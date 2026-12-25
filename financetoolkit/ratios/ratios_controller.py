@@ -1748,21 +1748,12 @@ class Ratios:
         Calculate the inventory turnover ratio, an efficiency ratio that measures
         how quickly a company sells its inventory.
 
-        The inventory turnover ratio is an efficiency ratio that counts how many times a company sells and
-        replaces its inventory over a period. A higher ratio suggests the company manages its inventory well,
-        turning it into sales quickly instead of letting it sit in the warehouse.
+        The inventory turnover ratio is an efficiency ratio that counts how many times a company sells and replaces
+        its inventory over a period.
 
         The formula for the inventory turnover ratio is as follows:
 
         - Inventory Turnover Ratio = Cost of Goods Sold / Average Inventory
-
-        Inventory turnover is only comparable within an industry: a grocer turns its
-        stock many times a year, a maker of aircraft or luxury goods a few times at
-        most. A falling ratio, or one below peers, can come before markdowns or
-        write-downs of inventory that does not sell. Because the ratio divides cost of
-        goods sold by inventory, the inventory valuation method (LIFO or FIFO) and
-        year-end stock building for a peak season both move it; quarterly data with a
-        trailing window of four quarters smooths the seasonal effect.
 
         The sales to inventory ratio is one of the accounting ratios with which Ou and Penman (1989) predict
         the direction of earnings changes. It suits companies that do not report the cost of goods sold or
@@ -1771,6 +1762,16 @@ class Ratios:
         The formula for the sales to inventory ratio of Ou and Penman (1989) is as follows:
 
         - Sales to Inventory = Revenue / Average Inventory
+
+        A higher Inventory Turnover Ratio means inventory is sold and replaced faster instead of sitting in the
+        warehouse. Inventory turnover is only comparable within an industry: a grocer turns its stock many times a
+        year, a maker of aircraft or luxury goods a few times at most. A falling ratio, or one below peers, can come
+        before markdowns or write-downs of inventory that does not sell. Because the ratio divides cost of goods
+        sold by inventory, the inventory valuation method (LIFO or FIFO) and year-end stock building for a peak
+        season both move it; quarterly data with a trailing window of four quarters smooths the seasonal effect.
+
+        A higher Sales to Inventory ratio likewise means more sales per unit of inventory; compare it with the
+        company's own history, as a change in the gross margin moves it too.
 
         Also known as: stock turnover ratio, sales to inventory, inventory turnover at sales.
 
@@ -3618,18 +3619,6 @@ class Ratios:
 
         - Working Capital Turnover Ratio = Revenue / Average Working Capital
 
-        A high ratio means the company generates a large amount of revenue relative to its working capital, which
-        can signal an efficient (or, if extreme, undercapitalized) operation. A low ratio can point to excess
-        inventory, slow receivables collection or otherwise underused working capital.
-
-        The ratio only reads well when working capital is clearly positive. When current
-        assets and current liabilities are close, a small change in either swings the
-        ratio to very large or negative values, which says little about efficiency, so
-        check the working capital itself alongside it. Companies that run on negative working
-        capital, such as retailers paid by their customers before they pay their
-        suppliers, show a negative ratio that reflects their business model rather than
-        weak efficiency.
-
         The operating working capital turnover of Palepu, Healy and Peek leaves out the cash and the short-term
         debt, which are financing rather than operating items, so it measures the working capital the business
         itself ties up (Palepu, K. G., P. M. Healy and E. Peek, "Business Analysis and Valuation: IFRS Edition",
@@ -3640,6 +3629,20 @@ class Ratios:
         - Operating Working Capital = (Total Current Assets - Cash and Short Term Investments) - (Total
           Current Liabilities - Short Term Debt)
         - Operating Working Capital Turnover = Revenue / Average Operating Working Capital
+
+        A higher Working Capital Turnover Ratio means the company generates a large amount of revenue relative to
+        its working capital, which can signal an efficient (or, if extreme, undercapitalized) operation. A low ratio
+        can point to excess inventory, slow receivables collection or otherwise underused working capital.
+
+        The ratio only reads well when working capital is clearly positive. When current assets and current
+        liabilities are close, a small change in either swings the ratio to very large or negative values, which
+        says little about efficiency, so check the working capital itself alongside it. Companies that run on
+        negative working capital, such as retailers paid by their customers before they pay their suppliers, show a
+        negative ratio that reflects their business model rather than weak efficiency.
+
+        A higher Operating Working Capital Turnover means less money tied up in receivables and inventory, net of
+        the payables that fund them, for each unit of revenue. It is read like the ratio above, with the same trap
+        when the working capital is close to zero.
 
         Also known as: working capital turnover, operating working capital turnover.
 
@@ -11342,10 +11345,6 @@ class Ratios:
           Long Term Investments
         - Net Borrowing Cost = Net Financial Expense / Average Net Financial Obligations
 
-        A company with net financial assets and net interest income has a negative expense over negative
-        obligations, so the ratio is then the after-tax return it earns on its net financial assets. When the
-        net financial obligations are close to zero the ratio is volatile and says little.
-
         The pre-tax cost of borrowing is the gross counterpart: the rate the company pays on its debt before the
         tax deduction and without netting the interest income and financial assets. It compares with the default
         spread of a rating or the yield on the company's bonds.
@@ -11353,6 +11352,15 @@ class Ratios:
         The formula for the pre tax cost of borrowing is as follows:
 
         - Pre Tax Cost of Borrowing = Interest Expense / Average Total Debt
+
+        When the company has net debt, a higher Net Borrowing Cost means that debt is more expensive, and borrowing
+        raises the return on common equity only while the return on net operating assets stays above it. A company
+        with net financial assets and net interest income has a negative expense over negative obligations, so the
+        ratio is then the after-tax return it earns on its net financial assets. When the net financial obligations
+        are close to zero the ratio is volatile and says little.
+
+        A higher Pre Tax Cost of Borrowing means lenders charge the company more on its debt, which can reflect debt
+        taken on when rates were higher.
 
         The balance sheet is split into operating and financial items:
 
@@ -11655,13 +11663,6 @@ class Ratios:
 
         - Income Quality Ratio = Cash Flow from Operations / Net Income
 
-        A higher ratio suggests higher earnings quality and a better ability to convert profits into cash flow.
-        A ratio above 1 means reported earnings are backed by at least as much operating cash flow,
-        as for companies with large depreciation charges. A ratio that stays below 1 for several
-        years, for example because receivables or capitalized costs keep growing, means earnings that
-        do not turn into cash. The ratio loses meaning, and can flip sign, when net
-        income is close to zero or negative.
-
         The cash to operating income ratio compares the cash with the profit before interest and taxes, so
         it is not moved by the financing and tax lines of the income statement (CFA Institute, International
         Financial Statement Analysis, chapter on cash flow ratios).
@@ -11669,6 +11670,16 @@ class Ratios:
         The formula for the cash to operating income ratio of the CFA Institute is as follows:
 
         - Cash to Operating Income = Cash Flow from Operations / Operating Income
+
+        A higher Income Quality Ratio suggests higher earnings quality and a better ability to convert profits into
+        cash flow. A ratio above 1 means reported earnings are backed by at least as much operating cash flow, as
+        for companies with large depreciation charges. A ratio that stays below 1 for several years, for example
+        because receivables or capitalized costs keep growing, means earnings that do not turn into cash. The ratio
+        loses meaning, and can flip sign, when net income is close to zero or negative.
+
+        A higher Cash to Operating Income ratio means more of the operating profit arrives as cash. It is read
+        against the company's own history and its industry, and loses meaning when the operating income is close to
+        zero or negative.
 
         Also known as: earnings quality ratio, cash flow to net income ratio, cash to income ratio.
 
@@ -14580,11 +14591,6 @@ class Ratios:
 
         - Debt to Assets Ratio = Total Debt / Total Assets
 
-        A higher Debt to Assets Ratio means a larger part of the company is financed with debt, so more of its cash
-        flow is committed to interest and repayments. A ratio above 1 means the debt exceeds the assets. Compare it
-        with companies in the same industry and with the company's own history, as the usual level of debt differs
-        between industries, and keep in mind that the assets are measured at book value.
-
         The total liabilities to total assets ratio is the broader version: the total liabilities include the
         operating liabilities (payables, deferred revenue, provisions) next to the debt. It is the leverage of the
         bankruptcy models of Ohlson (1980), Zmijewski (1984) and Shumway (2001) and the debt ratio of the CFA
@@ -14593,6 +14599,11 @@ class Ratios:
         The formula for the total liabilities to total assets ratio is as follows:
 
         - Total Liabilities to Total Assets = Total Liabilities / Total Assets
+
+        A higher Debt to Assets Ratio means a larger part of the company is financed with debt, so more of its cash
+        flow is committed to interest and repayments. A ratio above 1 means the debt exceeds the assets. Compare it
+        with companies in the same industry and with the company's own history, as the usual level of debt differs
+        between industries, and keep in mind that the assets are measured at book value.
 
         A higher Total Liabilities to Total Assets ratio means creditors and other claimants finance more of the
         company. A value above 1 means the liabilities exceed the assets, so the book equity is negative.
@@ -23214,10 +23225,6 @@ class Ratios:
         an average: for a company whose fiscal year ends in, for example, September, the price of the year is the
         September close, matching the shares of that fiscal year.
 
-        A higher market capitalization means the market puts a larger value on the company's equity. Compare
-        companies by it rather than by share price, which depends on the number of shares, and compare it with the
-        Enterprise Value, as the market capitalization leaves out debt and cash.
-
         Several companies can also be taken together as a basket, for example to compare a group of companies with
         a country. The market cap of a basket of N tickers is the sum of their market caps, and each ticker's
         share is its part of that total.
@@ -23226,6 +23233,10 @@ class Ratios:
 
         - Basket Market Capitalization = sum(i=1..N, Market Capitalization_i)
         - Basket Share_i = Market Capitalization_i / Basket Market Capitalization
+
+        A higher market capitalization means the market puts a larger value on the company's equity. Compare
+        companies by it rather than by share price, which depends on the number of shares, and compare it with the
+        Enterprise Value, as the market capitalization leaves out debt and cash.
 
         Also known as: market capitalization, basket market cap, aggregate market value,
         market cap weight.

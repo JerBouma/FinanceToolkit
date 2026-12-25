@@ -88,6 +88,11 @@ class DynamicsEconometrics:
         the growth of GNP ($$p = 4$$). A shift of the regime moves the mean at once, while a shock fades with the
         autoregression.
 
+        A smoothed probability close to 1 means the model is confident that a date belongs to that regime, while
+        values near 1 divided by the number of regimes mean it cannot tell them apart. A longer Expected Duration
+        means a more persistent regime. Compare the mean and volatility of the regimes before naming one calm or
+        turbulent, and remember that the probabilities are fitted with hindsight over the whole sample.
+
         The regimes are ordered from the lowest to the highest volatility, so Regime 1 is the calmest. Without a
         switching variance all regimes share one volatility, and they are ordered from the lowest to the highest mean
         instead, so Regime 1 is the one with the lowest mean. Without a switching variance the fit also tries a wider

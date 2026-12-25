@@ -1623,6 +1623,10 @@ class GovernmentEconomics:
         Data comes from the IMF's Quarterly Government Finance Statistics, further information
         can be found within https://data.imf.org/en/datasets/IMF.STA:QGFS
 
+        A rising interest bill can come from more debt or from debt being refinanced at higher rates, and the level
+        alone does not separate the two, so read it beside the debt to GDP ratio. The amounts are in national currency,
+        so compare countries through their growth rates rather than through their levels.
+
         Also known as: interest payments, debt service cost, interest outlays, cost of
         government debt.
 
@@ -1757,6 +1761,10 @@ class GovernmentEconomics:
 
         The ratio is a decimal fraction (0.0402 for 4.02% of GDP). On quarterly data the interest and the GDP are both
         summed over the last four quarters, an annual ratio without seasonal swings, and on yearly data over the year.
+
+        The ratio is roughly the average interest rate on the government's debt times its debt to GDP ratio, so a rise
+        comes from a higher rate, more debt or both, and the debt dynamics of the government module separate the two.
+        Compare countries and years on the same IMF definitions of interest and GDP.
 
         Also known as: interest to GDP, debt service to GDP.
 
@@ -1894,6 +1902,10 @@ class GovernmentEconomics:
         The ratio is a decimal fraction (0.1351 for 13.51% of revenue). On quarterly data the interest and the revenue
         are both summed over the last four quarters, an annual ratio without the seasonal swings of tax receipts, and on
         yearly data over the year.
+
+        A rising share means less of what the government collects is left for other spending, and it can rise with a
+        fall in revenue in a downturn even when the interest bill is unchanged. The four-quarter sum has no seasonal
+        swings, so consecutive quarters can be compared directly.
 
         Also known as: interest to revenue, interest burden on revenue, debt affordability.
 
@@ -2179,6 +2191,11 @@ class GovernmentEconomics:
         - Government Expenditure by Function to GDP Ratio = Function Expenditure / Nominal GDP
 
         The ratio is a decimal fraction (0.0311 for 3.11% of GDP).
+
+        Each function follows the COFOG classification rather than a national budget line, so a function's total can
+        differ from the budget of the ministry that carries its name, and countries compare only on that shared
+        definition. A change in the ratio can come from the spending or from GDP, so read the spending in its own amount
+        before attributing a move to the government.
 
         Also known as: defence spending to GDP, military spending to GDP, health spending to
         GDP, education spending to GDP, social spending to GDP, COFOG to GDP.

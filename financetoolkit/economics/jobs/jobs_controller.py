@@ -943,6 +943,11 @@ class JobsEconomics:
 
         - Job Vacancy Rate = Job Vacancies / (Occupied Posts + Job Vacancies)
 
+        The job vacancy rate is the share of posts, occupied or not, that employers are trying to fill, so it measures
+        unmet labour demand. Read it with the unemployment rate: a high vacancy rate beside a low unemployment rate
+        points to a tight labour market, while a shift of the Beveridge curve, vacancies against unemployment, means the
+        matching of vacancies and job seekers has changed.
+
         For more information, see the following sources:
 
         - Eurostat, Job vacancy statistics (jvs), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/jvs_esms.htm
@@ -1124,6 +1129,12 @@ class JobsEconomics:
         of real GDP (see the gross domestic product growth), yearly data from the Global Macro Database (the unemployment
         rate and real GDP).
 
+        Each coefficient is one regression over the sample, or over a rolling window when window is set, so a rolling
+        coefficient shows whether the link between growth and unemployment has changed. The potential growth moves with
+        the intercept, so it is less certain when the sample is short, and the R squared is the share of the variation
+        in yearly unemployment changes that growth explains, so a low value means growth says little about unemployment
+        in that sample.
+
         For more information, see the following sources:
 
         - Okun, A. M. (1962). "Potential GNP: Its Measurement and Significance." Proceedings of the Business and
@@ -1301,6 +1312,10 @@ class JobsEconomics:
         the ratio is somewhat lower than the vacancies over the unemployed counted directly; for the United States the
         two differ by the gap between payroll and household survey employment, a few percent.
 
+        Tightness moves with either of its two rates, so a rise can come from fewer unemployed people or from more
+        vacancies, and the two causes say different things about the market. A high ratio with unemployment rising too
+        points to vacancies and job seekers failing to match rather than to stronger demand alone.
+
         For more information, see the following sources:
 
         - Beveridge, W. H. (1944). Full Employment in a Free Society. George Allen & Unwin.
@@ -1474,6 +1489,10 @@ class JobsEconomics:
 
         The inflation rate is the change of the consumer price index on a year earlier (the harmonised index for the
         countries of Eurostat). The result is a decimal (0.04 for 4%).
+
+        A negative real wage growth means pay bought less than a year earlier, the squeeze households feel when
+        inflation outruns pay. Both series are changes on the same period a year earlier, so a single month's or quarter's move is
+        read against the same period of the year before rather than the one before it.
 
         For more information, see the following sources:
 
@@ -1694,6 +1713,10 @@ class JobsEconomics:
         - Labour Force Participation Rate = (Employed + Unemployed) / Population
         - Employment to Population Ratio = Employed / Population
 
+        A fall in participation with a steady unemployment rate means people left the labour force rather than that jobs
+        were lost, so read the two ratios together with the unemployment rate. The ratios cover people aged 15 and over,
+        so an ageing population moves them without any change in behaviour.
+
         For more information, see the following source:
 
         - International Labour Organization (2013). Resolution concerning statistics of work, employment and labour
@@ -1819,6 +1842,9 @@ class JobsEconomics:
 
         The data is the ILO's modelled estimates, yearly from 2004 for around 190 countries, with GDP at basic prices
         less taxes on production. The latest years are estimates the ILO revises.
+
+        The labour share moves with the profit share and wage growth, so read a change alongside them to see where the
+        shift went.
 
         For more information, see the following source:
 
@@ -3990,6 +4016,14 @@ class JobsEconomics:
 
         The average is the default.
 
+        Rising continued claims with steady initial claims means that people who lose their jobs take longer to find new
+        ones, since the level is a stock of insured unemployed and not a flow of new claims. Each value is dated to the
+        week of unemployment it covers, a week before the week it is filed, so line it up with the initial claims by
+        that week rather than by the release date.
+
+        The highest monthly claims are the largest weekly figure in the period, which catches a spike that the average
+        smooths out, so read it beside the average when claims move in a short burst.
+
         Also known as: continuing claims, continued claims, insured unemployment, ongoing
         jobless claims.
 
@@ -4115,6 +4149,10 @@ class JobsEconomics:
         IURSA. On monthly, quarterly or yearly data the weeks are combined into that period as for the initial claims: by
         default their average, or the highest, lowest or last week.
 
+        The rate is narrower than the unemployment rate because it counts only people receiving state benefits, so a
+        rise shows more people claiming benefits and not all unemployment. Compare it with the unemployment rate for the
+        wider picture.
+
         Also known as: IUR, insured unemployment rate, covered unemployment rate.
 
         Data source:
@@ -4230,6 +4268,10 @@ class JobsEconomics:
 
         For countries outside Europe the UN World Population Prospects publish life tables for every country (bulk files
         at population.un.org/wpp), and the Human Mortality Database long national histories (with free registration).
+
+        The drop in survivors from one age to the next is the number dying at that age, so the steps in lx show where
+        deaths concentrate, and life expectancy at birth is ex at age 0. Probabilities and rates are fractions while
+        survivors and years are counts, so check the measure before comparing levels across tables.
 
         Also known as: mortality table, qx table, survival table, actuarial table.
 

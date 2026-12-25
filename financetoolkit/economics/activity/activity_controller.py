@@ -587,6 +587,10 @@ class ActivityEconomics:
 
         - Real Retail Sales = Retail Sales * CPI_Latest / CPI
 
+        The growth to read is the change from the month before or the year before, since the advance estimate is revised
+        in later releases and the latest month can change after publication. The series covers retail trade and food
+        services only, so it leaves out most spending on services, which is a large part of household consumption.
+
         For more information, see the following source:
 
         - Higgins, P. C. (2014). "GDPNow: A Model for GDP 'Nowcasting'." Federal Reserve Bank of Atlanta Working Paper
@@ -903,6 +907,11 @@ class ActivityEconomics:
         The formula of the Federal Reserve's rate is as follows:
 
         - Capacity Utilization = Industrial Production Index / Capacity Index
+
+        A high share means little spare capacity, so price pressure tends to build, and a low share means slack. The two
+        countries measure different things: the United States is industry's output over the Federal Reserve's estimate
+        of sustainable maximum output, while the euro area is manufacturers' own answer on how full their capacity is,
+        so read each against its own history.
 
         For more information, see the following sources:
 
@@ -1492,6 +1501,10 @@ class ActivityEconomics:
         is not a rate, so it is not a decimal fraction. The index peaked in December 2021 at more than four standard
         deviations, when the reopening after COVID-19 met congested ports.
 
+        A rise is more strain on supply chains, which tends to reach goods prices with a lag, and not a sign of stronger
+        activity. Its monthly values move with the survey and freight inputs, so a single month is read against the
+        trend of the index.
+
         For more information, see the following sources:
 
         - Benigno, G., di Giovanni, J., Groen, J. J. J., & Noble, A. I. (2022). The GSCPI: A New Barometer of Global
@@ -1727,6 +1740,9 @@ class ActivityEconomics:
         It is updated six or seven times a month after major releases, so the latest quarter changes until the BEA's
         advance estimate; for a quarter the BEA has published, the value is the final nowcast before that estimate. It is
         a model estimate, not an official forecast of the Atlanta Fed.
+
+        The nowcast is an annualized rate, so 0.025 is 2.5% a year for that quarter and not the growth over the quarter,
+        and it compares with the BEA's advance estimate only once that estimate is out.
 
         For more information, see the following sources:
 
@@ -2058,6 +2074,10 @@ class ActivityEconomics:
         As time series, the releases give the actual value of every event by the period it covers, with the consensus
         estimate next to it. The series can be analysed further with the Econometrics class, for example how unusual the
         latest value is or how long it has been above or below zero.
+
+        Releases quoted in percent are decimals, so 4.1% is stored as 0.041, while survey levels such as the PMI and the
+        confidence indices keep their points. The change column is in the unit of the value it changes, so compare a
+        release only with earlier values of the same event.
 
         Also known as: economic calendar, macro calendar, economic releases.
 

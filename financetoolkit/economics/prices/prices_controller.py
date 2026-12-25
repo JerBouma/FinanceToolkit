@@ -692,6 +692,11 @@ class PricesEconomics:
         - Monthly = I(t) / I(t - 1) - 1
         - Annualized = (I(t) / I(t - 1))^12 - 1
 
+        A trimmed mean below the headline CPI points to large increases, such as in energy or food, having lifted the
+        headline, and one above it points to large decreases having pulled it down. The annualized change compounds one
+        month's move over twelve months and is very sensitive to a single month, so read the year over year change for
+        the trend.
+
         For more information, see the following sources:
 
         - Bryan, M. F., & Cecchetti, S. G. (1994). Measuring Core Inflation. In N. G. Mankiw (Ed.), Monetary Policy (pp.
@@ -825,6 +830,11 @@ class PricesEconomics:
 
         - Purchasing Power = 100 * CPI_Start / CPI
         - Purchasing Power of Cash = 100 * Overnight Rate Growth * CPI_Start / CPI
+
+        A value of 80 means the money has lost a fifth of its purchasing power since the start of the range, and the
+        cash line shows how much the overnight rate on the same money offset. The cash line stays above 100 only when
+        the interest outpaced inflation, so the gap between the two lines is the share of the loss the deposit rate
+        recovered.
 
         Also known as: real value of money, value of money, real value of cash, real return
         on cash, inflation erosion.
@@ -1019,6 +1029,10 @@ class PricesEconomics:
         None of the indices is seasonally adjusted, so changes are best taken year over year (the growth over a lag of 12
         on monthly data), as decimals (0.057 for 5.7%). The base year differs per country, so compare growth rather than
         levels.
+
+        The producer price index is what domestic producers receive for their output, so it shows cost pressure
+        upstream. Set a producer rise against the consumer index's change over the same months, since a rise the
+        consumer index has not yet shown has either not been passed on or not reached the shops.
 
         For more information, see the following source:
 
@@ -1512,6 +1526,11 @@ class PricesEconomics:
         the same base year, so the terms of trade are 100 in that year. They cover goods (for Eurostat industrial goods),
         not services.
 
+        A value above 100 means export prices have risen relative to import prices since the base year, so a unit of
+        exports buys more imports, and a fall below 100 costs real income even when output is unchanged. The terms of
+        trade show in the current account and, for commodity exporters, in the exchange rate, so read a fall beside
+        those.
+
         For more information, see the following source:
 
         - International Monetary Fund (2009). Export and Import Price Index Manual: Theory and Practice. Chapter 18,
@@ -1678,6 +1697,9 @@ class PricesEconomics:
 
         - Price to Income Ratio = Nominal House Price Index / Income Index * 100
         - Price to Rent Ratio = Nominal House Price Index / Rent Price Index * 100
+
+        A nominal index that rises while the real one stays flat means inflation accounts for the whole move, since the
+        real index is the nominal one divided by the consumer deflator.
 
         For more information, see the following source:
 
@@ -2015,6 +2037,10 @@ class PricesEconomics:
         as the NCREIF Property Index, which is not freely available anywhere. Appraisals lag and smooth market values
         (Geltner, 1993), so expect more volatility and less autocorrelation than an appraisal-based series would show.
 
+        The growth is over a year, so a positive value means commercial property costs more than a year earlier. The
+        national indices differ in method and coverage, so the direction of the growth is more comparable across
+        countries than the size of a move.
+
         For more information, see the following source:
 
         - Geltner, D. (1993). "Estimating Market Values from Appraised Values without Assuming an Efficient Market."
@@ -2170,6 +2196,10 @@ class PricesEconomics:
         Where the Exchange Rate is the average of the month in units of the currency per US
         dollar (e.g. 0.854 euro per US dollar, an EUR/USD rate of 1.171) and the Price is
         the price in US dollars, or in the currency when one is given.
+
+        Compare a commodity with its own history, since the units differ and the levels cannot be set against each
+        other. A real price well above its own long-run range says the commodity is dear in today's money, and the Pink
+        Sheet's monthly averages smooth out the spikes within a month.
 
         Also known as: Pink Sheet, commodity price history, long-run gold price, real gold
         price, real oil price, inflation-adjusted commodity prices, oil price in euros, gold

@@ -96,6 +96,11 @@ class HistoryEconomics(PricesEconomics):
         its authors expressly exclude commercial data providers. Accepting the licence confirms that the use is
         non-commercial.
 
+        The returns are nominal unless real is set, which divides each year's return by that year's CPI change, so a
+        high return in a high-inflation decade may not be a gain in purchasing power. Set equity and housing returns
+        against bills and bonds to read the premium of the riskier asset, and read a single decade against the full
+        history.
+
         Also known as: rate of return on everything, long-run returns, JST macrohistory,
         historical equity premium.
 
@@ -238,6 +243,10 @@ class HistoryEconomics(PricesEconomics):
         The formula is as follows, with $$CPI_Latest$$ the index of the latest year:
 
         - Real Value = Value * CPI_Latest / CPI
+
+        A move across decades shows the regime of an era, while a single year is read within its own history. The early
+        values rest on thinner evidence than the recent ones, so a change between two early dates is less certain than
+        one in recent decades.
 
         Also known as: three centuries of macroeconomic data, BoE millennium dataset, long
         run UK data.
@@ -398,6 +407,12 @@ class HistoryEconomics(PricesEconomics):
         The distribution per year, the quantiles of the 20,000 scenarios and their mean, summarises the set; every single
         scenario is available as well (20,000 columns per variable).
 
+        The scenario set holds decimal rates and returns for each year of the horizon, where year 0 is the end of the
+        quarter the set is for, so the value at a horizon is the rate that many years ahead along each path. Read the
+        real-world set and the market-consistent set separately, since the first describes expected outcomes and the
+        second is calibrated to market prices, so their averages and tails differ for that reason. Judge a result by the
+        distribution across the thousands of scenarios rather than by any single path.
+
         Also known as: DNB scenarioset, uniform scenario set, CP2022 scenarios, P-set,
         Q-set, regulatory economic scenario generator.
 
@@ -557,6 +572,10 @@ class HistoryEconomics(PricesEconomics):
 
         A return is the change of the dividend-adjusted price over each period, as a decimal, in US dollars. The prices
         come from FinancialModelingPrep when an API key is set on the Economics class and from Yahoo Finance otherwise.
+
+        The proxies are listed funds, so their prices move daily with the market, and their correlation with equities
+        partly reflects the listing and not only the underlying assets. Each proxy starts at its own date, so compare
+        the returns over the period all of them cover.
 
         Also known as: private market proxies, listed private equity, alternative asset
         returns, hedge fund replication.
@@ -735,6 +754,10 @@ class HistoryEconomics(PricesEconomics):
         the next year, so it is not a timing tool. Comparisons with the distant past are imperfect, as accounting rules,
         payout policy (buybacks instead of dividends) and the composition of the index have changed. The Total Return
         CAPE corrects for the shift in payout policy.
+
+        A high CAPE means the price is high against ten years of average real earnings, and unlike the trailing P/E it
+        does not jump when earnings fall in a recession. Comparisons with the distant past need the caveat that
+        accounting rules and inflation have changed.
 
         For more information, see the following sources:
 
@@ -984,6 +1007,11 @@ class HistoryEconomics(PricesEconomics):
         the consumer price index and the 10-year Treasury yield, monthly from 1881, when ten years of inflation are
         available. The result equals the Excess CAPE Yield of Shiller's own file. Every value is a decimal (0.03 for 3%),
         and the trailing inflation is annually compounded.
+
+        A high value means the stocks' earnings yield exceeds the real bond yield, so stocks look relatively cheap, and
+        a negative value means bonds pay more than the stocks' earnings yield. The real bond yield is deflated by past
+        inflation rather than expected inflation, so the measure reacts to past inflation and is a decade-long signal
+        rather than a guide to the next year.
 
         For more information, see the following source:
 

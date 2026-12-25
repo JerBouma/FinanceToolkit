@@ -972,15 +972,16 @@ class RatesEconomics:
         Get the central bank policy rate of a variety of countries: the rate a central bank sets to steer inflation
         and the economy.
 
-        The central bank policy rate is the interest rate a central bank sets on its loans and advances to commercial
-        banks. Monetary authorities use it to control inflation, stabilize the currency and steer the economy.
+        The central bank policy rate is the interest rate a central bank steers money markets with, such as its target
+        for overnight lending between banks or the rate it pays on deposits, depending on its framework. Monetary
+        authorities use it to control inflation, stabilize the currency and steer the economy.
 
         The Bank for International Settlements (BIS) publishes the daily policy rates of around fifty central banks,
         including the Federal Reserve, the European Central Bank (as "Euro Area"), the Bank of England and the Bank of
         Japan, some back to the 1940s. For the United States it reports the midpoint of the Federal Reserve's target
         range for the federal funds rate (0.03875 for a range of 3.75% to 4.00%). For the euro area it reports the main
         refinancing rate up to 17 September 2024 and the deposit facility rate from 18 September 2024, when the ECB began
-        steering money markets with it; the European Central Bank rates have either rate throughout. Yearly data comes
+        steering money markets with that rate. Yearly data comes
         from the Global Macro Database (GMDB) instead, except for the euro area and, from the year they adopted the euro,
         its members: those are the BIS rate on the last day of each year (4.50% for 2023 and 3.00% for 2024). The fall
         between these two years is partly the change from the main refinancing rate to the deposit facility rate (3.15%
@@ -989,6 +990,8 @@ class RatesEconomics:
         area rates are empty.
 
         The rate is a decimal fraction per annum (0.05375 for 5.375%), like every other rate in the Finance Toolkit.
+
+        A change in the policy rate is a decision, so the path of moves says more than one month's level.
 
         Also known as: policy rate, benchmark rate, base rate.
 
@@ -1321,6 +1324,10 @@ class RatesEconomics:
         annual compounding, while the other three are par yields of bonds paying coupons twice a year, quoted with
         semi-annual (bond-equivalent) compounding. Other countries have no daily source.
 
+        A higher yield means a higher cost of long-term government borrowing and of the long loans that depend on it.
+        Read it against the central bank policy rate: a long rate above the policy rate means markets expect higher
+        short rates or ask a premium for holding long bonds.
+
         For more information, see the following source:
 
         - OECD, Long-term interest rates: https://www.oecd.org/en/data/indicators/long-term-interest-rates.html
@@ -1524,6 +1531,11 @@ class RatesEconomics:
         Days(t-1) is the number of calendar days the previous rate applies to (three over a weekend) and the Day Count is
         that of each money market: 360 for €STR and SOFR (ACT/360) and 365 for SONIA and TONA (ACT/365). The value on a
         day includes the interest up to that day, so the first day is 1.
+
+        The compounded growth of one unit shows what money deposited at the overnight rate earned, which is the figure
+        to set against inflation. Three of the benchmarks are unsecured overnight borrowing rates and SOFR is secured by
+        Treasuries, so a gap between two countries' overnight rates partly reflects which benchmark is measured rather
+        than a difference in policy.
 
         Also known as: €STR, ESTR, SONIA, TONA, SOFR, overnight risk-free rate.
 
@@ -1734,6 +1746,14 @@ class RatesEconomics:
         The formula for the gap to the natural rate is as follows:
 
         - Real Interest Rate Gap = Real Interest Rate - Natural Rate of Interest
+
+        The rate type changes what the figure measures: the policy rate in real terms shows the stance of policy, and
+        the long rate the real cost of long borrowing, so compare the same type over time. The monthly inflation is the
+        year over year change of that month, so a jump in prices lowers the real rate at once, while the nominal rate
+        moves only when markets reprice it.
+
+        A positive gap means the real rate restrains the economy and a negative one stimulates it. The natural rate is
+        an estimate revised with each quarter's data, so read the trend of the gap rather than its level.
 
         For more information, see the following source:
 
@@ -2797,6 +2817,10 @@ class RatesEconomics:
 
         See the data: https://www.fhfa.gov/data/national-mortgage-database-aggregate-statistics
 
+        A wider gap means more homeowners hold loans far below the market rate and are less likely to move, and the
+        shares below each rate bucket show where those loans sit. The gap alone is not enough: it matters only when a
+        large share of the loans sit below the market rate.
+
         For more information, see the following sources:
 
         - Batzer, R.M., Coste, J.R., Doerner, W.M., & Seiler, M.J. (2024). "The Lock-In
@@ -3069,6 +3093,10 @@ class RatesEconomics:
           filled. The bonds are indexed to euro area inflation (HICP excluding tobacco).
 
         Yields are decimal fractions per annum (0.0174 for 1.74%).
+
+        A rise in the real curve with the nominal curve unchanged means the breakeven inflation fell. The nominal minus
+        real gap is the breakeven inflation, which also carries an inflation risk and a liquidity premium, so a move in
+        it is not a pure change in expected inflation.
 
         Also known as: TIPS yield curve, real Treasury yield curve, index-linked gilt curve,
         Bund linker real yields, inflation-linked bond yields.
@@ -3536,6 +3564,11 @@ class RatesEconomics:
         The expected inflation of each horizon is the average yearly CPI inflation over the next 1 to 30 years, a decimal
         fraction (0.0304 for 3.04%).
 
+        Reading the horizons against each other shows the expected path of inflation, and a long horizon above a short
+        one says the model expects inflation to pick up. Because the model splits the Treasury yields into expected
+        inflation and premia from estimated inputs, compare it with the breakeven and survey measures, since the three
+        can disagree when the premia change.
+
         For more information, see the following sources:
 
         - Haubrich, J., Pennacchi, G., & Ritchken, P. (2012). Inflation Expectations, Real Rates, and Risk Premia:
@@ -3684,6 +3717,9 @@ class RatesEconomics:
           ECB's quarterly Survey of Professional Forecasters, from 1999.
 
         Rates are decimal fractions (0.0223 for 2.23%).
+
+        The survey moves in steps as forecasters revise their view, so a move in the breakeven that the survey does not
+        share points to the bond market's premia rather than to the forecasters' outlook.
 
         For more information, see the following source:
 
@@ -4052,6 +4088,9 @@ class RatesEconomics:
         - Overnight Reverse Repo: the amount accepted in the New York Fed's overnight reverse repo operations of the
           day, published the same afternoon; zero before the facility opened in 2013.
 
+        The Treasury's cash and the money funds' parking move the measure as well as the Fed's asset purchases, so split
+        net liquidity into its components before reading a policy effect.
+
         Also known as: Fed net liquidity, dollar liquidity.
 
         Data source:
@@ -4235,6 +4274,15 @@ class RatesEconomics:
         economies in the decades before the pandemic, partly with a slower trend growth, and that the declines
         resemble each other, which points to global forces.
 
+        A real short rate above the estimate restrains output and one below it stimulates it, so comparing the real rate
+        with this estimate reads the stance of policy. The estimates are uncertain and revised as each quarter's data
+        arrive, so read the trend rather than the level, and expect an earlier date to differ from the first published
+        figure.
+
+        The output gap is the gap of output from its potential, so a positive value means output above potential and a
+        negative one below it. It enters the estimate through the IS and Phillips relations, so read it with the natural
+        rate rather than alone.
+
         For more information, see the following sources:
 
         - Laubach-Williams Natural Rate: Laubach, T., & Williams, J. C. (2003). "Measuring the Natural Rate of
@@ -4394,6 +4442,9 @@ class RatesEconomics:
         Household expectations run above those of professional forecasters (see the inflation expectations) and of the
         bond market (see the breakeven inflation expectations), and react more to the prices households pay often, such
         as gasoline (Coibion and Gorodnichenko, 2015) and groceries (D'Acunto, Malmendier, Ospina and Weber, 2021).
+
+        The 25th and 75th percentiles bound the middle half of the respondents' expectations, so a wider range means
+        households disagree more about inflation, which is a separate signal from the median moving up or down.
 
         For more information, see the following sources:
 

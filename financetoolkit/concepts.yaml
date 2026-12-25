@@ -658,6 +658,11 @@ real_and_nominal_interest_rates:
     (Gürkaynak, Sack and Wright, 2010). A real rate above the natural rate of interest restrains the economy and one
     below it stimulates it (Laubach and Williams, 2003), which is how central banks read the stance of their policy.
 
+    A borrower and a lender agree the nominal rate on the inflation they expect, so the real rate they bargain for is the
+    expected one. When inflation turns out higher than expected, the realised real rate falls and the borrower gains at
+    the lender's expense, although the nominal rate in the contract has not moved. A nominal rate that looks unchanged
+    can therefore hide a large change in what the loan is worth.
+
     The Finance Toolkit has the real interest rate per country as the nominal long-term, short-term or policy rate
     minus inflation, the real yield curves of inflation-linked government bonds, the breakeven inflation rates and
     the natural rate of interest.
@@ -1792,6 +1797,11 @@ look_ahead_bias:
     from the day its figures were filed with the SEC, as FinancialModelingPrep reports, the statements leave out
     the periods filed after the end date and the US economic series of FRED are taken as first published. Tickers
     without filing dates are then left out, and the figures are those reported today, so later restatements remain.
+    To see how much of a result depends on look-ahead, run it twice, once with point in time switched on and once without:
+    the part of the result that disappears when the filing dates are applied came from figures that were not yet published
+    when the decision would have been made. A result that holds in both runs is free of that timing problem, though
+    restated figures still bias it.
+
   example: |
     ```python
     from financetoolkit import Toolkit

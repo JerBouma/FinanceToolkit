@@ -386,8 +386,8 @@ class SeasonalityTechnicals:
 
         A Relative Strength line that rises means the ticker has outperformed the Benchmark since the first date, and
         one that falls means it has lagged. Mansfield values above zero mean the ticker is above its own average of that
-        ratio, and the Rating is a rank, so a high Rating says the ticker beat most of the others over the last year
-        rather than how much it gained.
+        ratio, and the Rating ranks the weighted performance over the last year against the other tickers, so a high
+        Rating says the ticker beat most of them rather than how much it gained.
 
         For more information, see the following papers and books:
 

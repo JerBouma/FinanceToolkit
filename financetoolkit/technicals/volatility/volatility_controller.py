@@ -3668,9 +3668,9 @@ class VolatilityTechnicals:
         standard deviation (with $$n - 1$$ in the denominator) of the prices of the period.
 
         A price near the upper band lies well above the least-squares line of the period, and one near the lower band
-        well below it. The slope of the line shows the trend of the period, and wider bands mean the prices spread
-        further from it. The bands describe the window the line was fitted on, so a price outside them is a move away
-        from that fit, not a forecast.
+        well below it. The bands use the standard deviation of the prices themselves rather than of their distance from
+        the line, so a strong trend widens them. The line is fitted over the whole date range unless a window is given,
+        so its values use prices after each date: read the channel as a description of the period, not a forecast.
 
         For more information, see the following sources:
 

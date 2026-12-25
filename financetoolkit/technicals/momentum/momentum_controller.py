@@ -5491,9 +5491,9 @@ class MomentumTechnicals:
         `signal_window`.
 
         A KST above zero means the four smoothed rates of change are on balance positive, so the price is rising across
-        the cycles it covers, and below zero the opposite. A crossing of the KST above its signal line is the bullish
-        crossover that the MACD is read with. The signal line is a smoothing of the KST itself, so it lags the KST, and
-        the weights and windows set the KST's scale, so compare it with its own history rather than a fixed level.
+        the cycles it covers, and below zero the opposite. The signal line is a smoothing of the KST itself, so it lags
+        the KST, and the weights and windows set the KST's scale, so compare it with its own history rather than a fixed
+        level.
 
         For more information, see the following sources:
 
@@ -6156,10 +6156,9 @@ class MomentumTechnicals:
 
         The KDJ has no single primary source; it extends Lane's stochastic.
 
-        Read J first: a J above 100 or below 0 is overbought or oversold before K and D reach those levels, and a
-        crossing of K over D is the signal, as with the stochastic. J is three times K minus two times D, so it moves
-        faster than K and D and is the noisier of the three lines. Compare the lines with the 0 to 100 range of the
-        stochastic, since J is not bounded by it.
+        J is three times K minus two times D, so it moves faster than K and D and is the noisiest of the three lines.
+        Because J is not bounded by the 0 to 100 range of the stochastic, compare it with its own history as well as
+        with those levels.
 
         For more information, see the following sources:
 
@@ -6668,9 +6667,8 @@ class MomentumTechnicals:
         smoothing starts on its first input, as in Schaff (2008).
 
         A value near 100 means the MACD sits at the top of its range over the cycle, and a value near 0 at the bottom.
-        The Schaff Trend Cycle turns before the MACD line does, so a turn in it is read against the level it had come
-        from, and a crossover of the MACD is confirmed only once the cycle has turned too. A shorter cycle window makes
-        the value swing between its ends more often.
+        Because the STC is a double smoothing of a rescaled MACD, a turn in it is read against the level it had come
+        from, and a shorter cycle window makes the value swing between its ends more often.
 
         With Fries' Elastic Volume Weighted Moving Average in place of the EMAs, the MACD is the Elastic Volume
         Weighted MACD and the result the Elastic Volume Weighted Schaff Trend Cycle (EVSTC): the averages move
@@ -7369,10 +7367,10 @@ class MomentumTechnicals:
         downwards). The EMA over $$2 * n - 1$$ periods has the smoothing constant $$1 / n$$ of Wilder's average.
 
         The RSI Moving Average above the QQE is an uptrend and below it a downtrend, and the crossing of the two lines
-        is the change of trend that the QQE marks. The line trails at a multiple of the average move, so in a steady
-        rise or fall of the RSI it stays close to the RSI, while a stretch of little movement lets it sit far from the
-        RSI and the crossings come late. Compare the crossings with the price, since the RSI measures the momentum of
-        the price rather than its level.
+        is the change of trend that the QQE marks. The distance of the stop line is a multiple of the average move of
+        the RSI, so in a stretch of little movement the line sits close to the RSI and crosses on small moves, while a
+        sharp move widens the distance and delays the crossings. Compare the crossings with the price, since the RSI
+        measures the momentum of the price rather than its level.
 
         Also known as: QQE, QQE fast and slow line.
 

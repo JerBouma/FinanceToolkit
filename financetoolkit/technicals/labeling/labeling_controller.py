@@ -155,8 +155,8 @@ class LabelingTechnicals:
         An event is 1 on a date a rise through the threshold sets off and -1 for a fall, and 0 on every other date, so
         count the events rather than the dates they fall on. A higher threshold gives fewer events, and the CUSUM
         threshold is in daily volatilities while the z-score threshold is in standard deviations, so compare the two
-        filters only through the number of events they produce. An event picks a date to label and is not a signal of
-        direction.
+        filters only through the number of events they produce. The sign gives the side of the move that set the event
+        off, not a forecast of the next move.
 
         For more information, see the following books and papers:
 
@@ -1302,9 +1302,9 @@ class LabelingTechnicals:
         open on t (0 without an open bet). With a step size s, Steps is $$m_t / s$$ rounded to the nearest whole number
         and the Discrete $$m_t$$ is capped at -1 and 1. Here Step Size is the `step_size`.
 
-        A reserve bet size has the sign of the net open bets and grows with how far that net count sits from the count
-        the strategy usually holds, so a usual count gives a small bet and an unusually large one a bet close to 1 or
-        -1. Because it rests on the distribution fitted to the net count, compare it with the Budget bet size, which
+        A reserve bet size has the sign of the net open bets and grows as the net count moves away from zero in the
+        distribution fitted to it, so an unusually large net count gives a bet close to 1 or -1 and a net count near
+        zero a small one. Because it rests on that fitted distribution, compare it with the Budget bet size, which
         spreads the budget over the bets open at their most, rather than treating the two as the same measure.
 
         The bets come from the meta-labels: the Side is the side of a bet, the Holding Period the periods until it

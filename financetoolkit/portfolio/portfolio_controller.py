@@ -1397,8 +1397,8 @@ class Portfolio:
         that every transaction has the benchmark price of the same date to compare with.
 
         The benchmark return over a period is read on the same dates as the portfolio's own return, so the two can be
-        compared directly. A benchmark that does not hold the same assets or currencies compares a different set of
-        choices as well as the decisions, so its gap to the portfolio is not only a measure of skill.
+        compared directly. A benchmark that holds other assets or currencies also measures those differences, so the gap
+        to the portfolio is not only a measure of skill.
 
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
@@ -1775,8 +1775,7 @@ class Portfolio:
         in.
 
         The prices are converted day by day, so the return of a foreign listing combines the asset's move with the
-        currency's. The daily and weekly series of one asset show the same move at two frequencies, so they agree in
-        direction but not in the size of each period's move.
+        currency's.
 
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
@@ -4345,10 +4344,10 @@ class Portfolio:
         the second when it flips; a position that shrinks keeps its average entry time.
 
         The Average Holding Period is in calendar days: the time the units that were closed had been held since their
-        average entry. A short one means positions are closed quickly and a long one that the portfolio holds them, and
-        the number of bets counts how often a position was opened from flat or flipped, so many transactions over few
-        bets means one view was traded over and over. The holding period is weighted by units rather than by bets, so
-        compare it with the horizon the strategy intends, not with the count of trades.
+        average entry. A short one means units are closed soon after they were bought or sold, and a long one means they
+        are held for a long time. A bet opens from flat or at a flip and ends when the position is flattened or flipped,
+        so many transactions over few bets means one view was traded over and over. The holding period is weighted by
+        units rather than by bets, so compare it with the horizon the strategy intends, not with the count of trades.
 
         For more information, see the following source:
 

@@ -172,10 +172,10 @@ class PatternTechnicals:
         average high-low range of the 5 previous candles, and two prices are the same ("equal")
         when they are within 5% of that range.
 
-        A 1 marks a bullish pattern and a -1 a bearish one, on the candle that completes it. A doji's 1 means indecision
-        rather than a rise, since dojis carry no direction. Read a pattern against the trend it appears in, because the
-        same shape signals a reversal at the end of a move and a pause within a trend; the sizes are relative to the
-        ticker's own recent candles, so a candle just short of a size condition is no pattern at all.
+        A 1 marks a bullish pattern and a -1 a bearish one, on the candle that completes it. Read a pattern against the
+        trend it appears in, because the same shape signals a reversal at the end of a move and a pause within a trend.
+        The sizes are relative to the ticker's own recent candles, so a candle just short of a size condition is no
+        pattern at all.
 
         For more information, see the following sources:
 
@@ -699,10 +699,9 @@ class PatternTechnicals:
           high (the high, or the previous close when higher) of its nine bars; a sell countdown
           ends on a completed buy setup or a close below the lowest true low of its setup.
 
-        A completed count is a possible turn, not a certain one: DeMark reads a completed buy count as a low and a
-        completed sell count as a high. The setup and countdown stop until the next flip, and the cancellation rules
-        decide whether a count still stands when the other side completes. Compare the counts with the price's own
-        range, since a completed count says where the trend has run out rather than where it will turn.
+        A completed count is a possible turn, not a certain one: DeMark reads a completed buy countdown as a low and a
+        completed sell countdown as a high. The cancellation rules decide whether a count still stands when the other
+        side completes, so check them before reading a completed count as a turn.
 
         For more information, see the following sources:
 
@@ -1098,11 +1097,9 @@ class PatternTechnicals:
         - New High/Low: a close above every close of the previous n periods (1),
           a 52-week high with daily prices by default, or below every one of them (-1).
 
-        A 1 in a signal column marks the period an indicator crossed its line upwards and a -1 the period it crossed
-        downwards, so count the signals rather than the periods they stay on. The moving average and MACD crossovers are
-        trend changes that lag the price, while the RSI and Bollinger signals mark the price moving into or out of a
-        zone it can stay in for a long time. Each zone gives one signal on entering and one on leaving, not a signal
-        every period it is inside.
+        The moving average and MACD crossovers are trend changes that lag the price, while the RSI and Bollinger signals
+        mark the price moving into or out of a zone or band it can stay in for a long time, so count the signals rather
+        than the periods they stay on.
 
         For more information, see the following books and papers:
 

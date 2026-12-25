@@ -635,9 +635,8 @@ class OverlapTechnicals:
         average $$1 / n$$ of the way to the close, so it reacts more slowly than an EMA of the same n: a Wilder's average
         of n periods equals an EMA of $$2 * n - 1$$ periods. Wilder used 14 periods.
 
-        The Wilder Moving Average is the slowest of these averages for its length: its smoothing is that of an EMA of
-        $$2 * n - 1$$ periods, so compare it with that EMA rather than with one of n periods. A rise in it means the
-        price has been above it for a long stretch, and a turn in the price shows in it late.
+        The Wilder Moving Average turns later than an SMA or an EMA of the same length, so a turn in the price shows in
+        it late, and a rise in it means the closes have been above it on balance.
 
         The Triangular Moving Average (TMA) is a simple moving average of a simple moving average, which gives the
         prices in the middle of the window the largest weight and the oldest and latest prices the smallest.
@@ -652,8 +651,8 @@ class OverlapTechnicals:
         than an SMA of the same length, at the cost of more lag.
 
         The Triangular Moving Average is an SMA of an SMA, so a turn in it confirms a turn in the price rather than
-        leading it, and it lags more than an SMA of the same length. Use it to see the underlying direction, while a
-        shorter average is the better tool for timing. A price above a rising TMA is read as an uptrend.
+        leading it, and it turns about as late as an SMA of the same length. Use it to see the underlying direction,
+        while a shorter average is the better tool for timing. A price above a rising TMA is read as an uptrend.
 
         The Weighted Moving Average (WMA), also called the linearly weighted moving average, gives each price a weight
         that rises linearly from the oldest to the latest price of the window.
@@ -934,8 +933,8 @@ class OverlapTechnicals:
         price when the trend turns.
 
         The direction of the Holt-Winters Moving Average is read as the trend, and a price well above it as the trend
-        speeding up. Because it is the level projected one step ahead, it sits a little below the price in an uptrend
-        and a little above it in a downtrend. Its three smoothing factors set how far the forecast leads the price, so
+        speeding up. Because it is the level projected one step ahead, it sits a little above the price in an uptrend
+        and a little below it in a downtrend. Its three smoothing factors set how far the forecast leads the price, so
         compare averages only at the same factors.
 
         The Elastic Volume Weighted Moving Average (EVWMA) of Christian Fries (2001) moves the average towards each
@@ -976,10 +975,6 @@ class OverlapTechnicals:
         Where Close(t-i) and Weight(t-i) are the close and the weight i periods ago. Like the VWMA, it leans towards
         the prices at which most trading took place, and since the weight includes the close, also somewhat towards
         the higher prices of the window.
-
-        The Volume Adjusted Moving Average leans towards the higher prices of the window as well as the busy ones, since
-        its weight is the volume times the close. Compare it with the Volume Weighted Moving Average of the same length,
-        which weights by volume alone. A rising VAMA with the price above it is read as an uptrend.
 
         The Volume Adjusted Moving Average includes the price in its weights, so it sits above an SMA of the same
         length even when the volume is flat; compare it with the Volume Weighted Moving Average, which weights by
@@ -2379,12 +2374,12 @@ class OverlapTechnicals:
         Where Extreme is the extreme price of the current leg. In a rising leg the trend turns down when the Low falls
         to the Down Threshold or below, and otherwise the Extreme follows the highs; in a falling leg the trend turns
         up when the High rises to the Up Threshold or above, and otherwise the Extreme follows the lows. A leg only
-        turns once a minimum number of periods has passed since its extreme. Here Sensitivity is is the `sensitivity`.
+        turns once a minimum number of periods has passed since its extreme. Here Sensitivity is the `sensitivity`.
 
         The Trend Direction shows whether the current leg is rising from its last low (1) or falling from its last high
         (-1), and the Periods Since Pivot shows how long ago that extreme was set. A long run of periods since the pivot
-        means the leg has not reversed by the sensitivity, while the Zig Zag value itself is the extreme of the current
-        leg, so it moves as long as the leg runs and settles only once the trend turns.
+        means the leg has not reversed by the sensitivity. The Zig Zag value is the extreme of the current leg, so it
+        moves while the leg runs and is replaced when the trend turns.
 
         For more information, see the following sources:
 
@@ -3662,11 +3657,8 @@ class OverlapTechnicals:
         own number of periods. Here $$n_jaw$$ is the `jaw_window`, $$n_teeth$$ the `teeth_window` and $$n_lips$$ the
         `lips_window`.
 
-        The Jaw, Teeth and Lips read as a set: lines intertwined and close together mean no trend, and lines fanning out
-        in the order Lips, Teeth, Jaw mean a trend is under way. Gator Upper bars growing above zero show the Jaw and
-        Teeth opening up, and Gator Lower bars growing below zero show the Teeth and Lips opening up. Because each
-        shifted line reflects the average some periods back, read the lines as a whole rather than as a crossover
-        signal.
+        Read the lines as a whole rather than as crossover signals, since each one is an average shifted forward and so
+        reflects the prices some periods back.
 
         For more information, see the following sources:
 

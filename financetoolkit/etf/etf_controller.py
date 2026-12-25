@@ -516,10 +516,10 @@ class ETF:
         - Cumulative Weight_i = sum(j=1..i, Weight_j)
         - Smallest Weight_n = Total Weight - Cumulative Weight_{N-n}
 
-        The cumulative weight shows how much of the fund the largest holdings make up, and reading down it shows how the
-        weight is spread. The smallest-weight line counts how many of the smallest holdings are needed to add up to the
-        largest one's weight, not what any single small holding weighs. Treat the weights as the positions at the date
-        Financial Modeling Prep published them, which can be weeks behind the fund.
+        Reading down the cumulative weight shows how the weight is spread across the holdings. The smallest-weight line
+        is a running sum from the bottom of the list, so compare it with the largest holding's weight rather than with
+        any single small holding. Treat the weights as the positions at the date Financial Modeling Prep published them,
+        which can be weeks behind the fund.
 
         Also known as: fund holdings, ETF constituents, fund portfolio.
 
@@ -684,9 +684,8 @@ class ETF:
 
         The weight of the ticker in each holder is how much of that fund it makes up, so a large weight means the fund
         is concentrated in the company, while the shares and market value show how much buying and selling the holder
-        can move. A company held by funds shows index and fund exposure rather than a view on the company, which Ben-
-        David, Franzoni and Moussawi (2018) associate with higher volatility. Read the list as the latest publication,
-        which can be weeks old.
+        can move. Exposure through an index fund reflects that fund's rules rather than a view on the company. Read the
+        list as the latest publication, which can be weeks old.
 
         Also known as: ETF holders, ETF ownership.
 

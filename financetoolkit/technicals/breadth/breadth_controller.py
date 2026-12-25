@@ -3610,9 +3610,8 @@ class BreadthTechnicals:
         and $$n_run$$ the `run_window`.
 
         A Fast Average above the Slow Average means the volume flowing into the price has recently been stronger than in
-        the longer run, the crossover of a moving average system applied to OBV. The OBV starts at 0 on the start date,
-        so its level says nothing about one period against another; compare the two averages with each other and read
-        the flags, rather than the values alone.
+        the longer run, the crossover of a moving average system applied to OBV. Compare the two averages with each
+        other and read the flags rather than the level of OBV, which depends on the start date.
 
         For more information, see the following sources:
 

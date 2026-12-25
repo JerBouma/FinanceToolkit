@@ -1146,9 +1146,10 @@ class CycleTechnicals:
         Components), and the Fast Limit and Slow Limit bound the smoothing factor Alpha. Angles are in degrees.
 
         MAMA is read against the price and against FAMA, whose crossings Ehlers takes as changes of direction. The
-        smoothing factor is capped at the fast limit and floored at the slow limit, and it is at the fast limit when the
-        phase changes by one degree or less per period, so MAMA follows the price closely in that case and flattens as
-        the phase changes faster. Compare MAMA values only at the same limits.
+        smoothing factor is the fast limit while the phase changes by one degree or less per period, falls as the phase
+        changes faster, and stops at the slow limit once the change exceeds the ratio of the two limits in degrees. MAMA
+        therefore follows the price closely when the phase changes slowly and flattens when it changes fast. Compare
+        MAMA values only at the same limits.
 
         For more information, see the following sources:
 

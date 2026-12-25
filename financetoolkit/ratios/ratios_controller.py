@@ -5732,6 +5732,12 @@ class Ratios:
         lower returns over the following years than those that grow them the least, more so than the
         book-to-market ratio, size or past returns predict.
 
+        A higher asset growth means the total assets grew faster over the year, whether through capital expenditure,
+        acquisitions, working capital or the financing behind them. Cooper, Gulen and Schill read a high figure as a
+        sign of lower returns to come, so a rise in asset growth is a reason to check what the growth bought rather
+        than a sign of success in itself. The values are decimals, so a negative value means the assets shrank, and a
+        company with zero or negative beginning assets has no value.
+
         Also known as: total asset growth, investment, CMA investment, ASSETG.
 
         For more information, see the following sources:
@@ -6343,6 +6349,13 @@ class Ratios:
         divestiture or a release of working capital) is a source of capital rather than a use and counts as
         zero, as does an item the company does not report. The repurchases are gross: shares issued to
         employees are a source, not a smaller use.
+
+        Each share is one use's part of the six uses together, so the shares of a period add up to one wherever the
+        company spent something. A higher share of dividends means a larger part of the spending went to shareholders,
+        but the shares do not show the size of the spending, so a falling share of capital expenditure can mean less
+        investment or more spending elsewhere; check the amounts beside them. A use that is zero is either not
+        reported or a net inflow such as a divestiture, so a zero share does not mean the company spent nothing on
+        that use.
 
         Also known as: uses of capital, capital deployment, cash deployment.
 
@@ -8380,6 +8393,12 @@ class Ratios:
         the expenses cover. The cost of goods sold is
         included because the depreciation and amortization from the cash flow statement also covers the part
         charged to it, and because paying suppliers and production staff is a cash cost.
+
+        The defensive interval ratio is in days: a higher value means the company could keep paying its daily cash
+        costs for longer from its cash, marketable securities and receivables without any new income, and a low value
+        is the warning sign. Because the daily expenses are built over the window of the statements, a quarterly
+        figure is only comparable with another quarterly figure, not with an annual one. A fall in expenses raises the
+        ratio without any change in cash, so read it together with the expenses it divides by.
 
         Also known as: defensive interval period, basic defense interval.
 
@@ -11209,6 +11228,13 @@ class Ratios:
         obligations plus the common equity (the operating assets minus the operating
         liabilities and the minority interest).
 
+        A higher RNOA means the operations earned more after tax per unit of the net operating assets they need, which
+        is the return on the business itself, apart from how it is financed. Compare it with the net borrowing cost:
+        borrowing adds to the return on equity only while the RNOA is above that cost, so a company whose RNOA is
+        below its borrowing cost loses on its debt. The denominator is a net figure, so a company whose net financial
+        assets exceed its common equity has a negative net operating asset base, and a sign that flips the ratio;
+        check the net operating assets beside it.
+
         Also known as: RNOA, return on operating assets.
 
         For more information, see the following sources:
@@ -13169,6 +13195,13 @@ class Ratios:
         al. (2015) and Novy-Marx (2013); Chen and Zimmermann note this in their replication and Wang (2020)
         defines the measure on lagged total assets as well.
 
+        A higher value means more of the operating profit was received in cash over the year, per unit of the total
+        assets the company started the year with. Ball et al. read it against the profitability that includes
+        accruals: where the two differ, the gap is the accruals, which the accrual anomaly links to lower returns
+        later. The figure is a share of the starting assets, so it compares profitability across companies of
+        different sizes, while the research and development added back in it is treated as an investment rather than
+        an expense.
+
         Also known as: CbOP, cash operating profitability, cash-based profitability, accrual-free profitability.
 
         For more information, see the following sources:
@@ -14187,6 +14220,12 @@ class Ratios:
 
         Where $$Delta$$ is the change over a year, with the flows of that year, and Total Shareholder Equity(t-1) the
         equity a year earlier.
+
+        A value near zero means book equity moved as net income and the transactions with shareholders explain it. A
+        positive value means equity rose by more than those explain, and a negative value that it fell by more, and
+        most of that gap sits in other comprehensive income, which the line below isolates. Landsman et al. find that
+        the part of the surplus from share transactions at prices other than the market price predicts returns, so
+        read a large value as a question about the price paid as well as an accounting item.
 
         Also known as: dirty surplus accounting, clean surplus violation, other comprehensive income to
         equity, RDS.
@@ -22611,7 +22650,8 @@ class Ratios:
         - Dividend Streak = 0 if Dividends per Share <= Dividends per Share(t-1)
 
         A long streak shows a dividend policy that held through recessions; it says nothing about how large the
-        increases were, so a token raise keeps it going.
+        increases were, so a token raise keeps it going. A streak that began before the first year of the data is
+        counted only from that year, so the streak in the data can be shorter than the company's actual record.
 
         For more information, see the following sources:
 
@@ -22744,6 +22784,12 @@ class Ratios:
         The formula for the price to cash flow of Lakonishok, Shleifer and Vishny (1994) is as follows:
 
         - Price to Cash Flow = Market Cap / (Net Income + Depreciation and Amortization)
+
+        A higher price to cash flow ratio means the market pays more for each unit of operating cash flow, so the
+        stock looks more expensive on this measure, and a low one means the reverse. Read it with the price to
+        earnings ratio: a large gap between the two shows that the reported earnings and the cash differ, for example
+        through working capital. A company with negative operating cash flow has a negative ratio that says nothing
+        about cheapness, so read the ratio only for periods with positive cash flow.
 
         Also known as: P/CF ratio, cash flow to price (its inverse), CF/P.
 
@@ -27771,6 +27817,11 @@ class Ratios:
         So a quarterly payer has an expected month three months after its last dividend. It looks only at the
         timing, not at whether the dividend is then paid.
 
+        A value of 1 marks a month in which the company's own schedule says a dividend is due, so it forecasts the
+        timing of a payment and not its amount or a change of policy. It is compared with the Dividend Omission, which
+        takes the same months and checks whether the due dividend was paid, so a 1 without a payment is the event to
+        look at.
+
         The Dividend Omission marks a month in which a dividend was due but not paid. Michaely, Thaler and Womack
         (1995) find that prices fall sharply when a dividend is omitted and keep drifting down over the following
         year.
@@ -27951,8 +28002,7 @@ class Ratios:
 
         Factor analysis tests whether a ratio predicts returns. Its central measure is the information coefficient
         (IC) of each period: the Spearman rank correlation between the ratio of the tickers at the end of the
-        period and their return over the following horizon. An IC of 1 means the ratio ranks the later returns
-        perfectly, -1 in reverse and 0 that it says nothing about them. The IC measures skill in Grinold and
+        period and their return over the following horizon. The IC measures skill in Grinold and
         Kahn's fundamental law of active management, IR ≈ IC × √breadth: a small but consistent IC across many
         tickers and periods gives a high information ratio.
 
@@ -27984,6 +28034,13 @@ class Ratios:
         $$R_{i,t+h}$$ is the return less the mean return over the N tickers. The mean return of a quantile has the
         standard deviation over the T periods divided by $$sqrt(T)$$ as its standard error, and the Standard Error Per
         Period divides it by $$sqrt(h)$$, as the Mean Return Per Period converts the mean return to a single period.
+
+        An IC of 1 means the ratio ranks the later returns perfectly, -1 in reverse and 0 that it says nothing about
+        them, so a mean IC above zero says the ratio ranks the returns in the right direction. Read the mean IC with
+        its t-statistic, since a mean IC with a small t-statistic over the periods is not evidence of skill. The top
+        minus bottom spread and the alpha of the factor portfolio show the return the ratio would have earned before
+        costs, the turnover shows the costs that trading it would have raised, and the rank autocorrelation shows how
+        slowly the ranks change.
 
         When the returns are demeaned, the IC and the quantile returns use the demeaned returns, with the mean
         over the tickers of the ticker's own group when groups are given. The weights are then demeaned and

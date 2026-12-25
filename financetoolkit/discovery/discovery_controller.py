@@ -399,6 +399,11 @@ class Discovery:
         matter for the analysis. The largest companies come first, and market capitalizations are compared in US
         dollars, so listings in different currencies are screened and ranked on equal terms.
 
+        A company on the list meets every criterion at the time of the screen, and the list changes with prices, so
+        the same screen run on another day can give different companies. A company that passes is a candidate for
+        analysis, not a recommendation, and the screen says nothing about how a company is valued beyond the bounds
+        set on it.
+
         Also known as: stock screener, equity screener.
 
         Data source:
@@ -569,6 +574,10 @@ class Discovery:
         Finance Toolkit. Stocks outside the United States carry the suffix of their exchange, such as ASML.AS for
         Euronext Amsterdam, so the list is also the place to find the symbol of a company on a given exchange.
 
+        The price in the list is the latest quote when the list was fetched, not a price on a given date, so the same
+        symbol gives a different price on each call. A company appears once for every exchange it lists on, so the
+        list holds several symbols for one company, and the exchange suffix tells which listing a symbol is.
+
         Data source:
         - FinancialModelingPrep, Company Symbols List (stock-list):
           https://site.financialmodelingprep.com/developer/docs/stable/company-symbols-list
@@ -628,6 +637,11 @@ class Discovery:
         publishes it for every company it covers, next to the number of shares outstanding and the date of the
         figures. The free float is the share of the outstanding shares that is available for trading, as a decimal
         (0.85 is 85%).
+
+        A free float of one means every outstanding share can trade, and a lower value means part of the company is
+        held by holders who do not trade it, such as a controlling owner, so the traded part is a smaller share of the
+        company. The float and the outstanding shares are dated by the figures' date, so compare a float with the
+        outstanding shares of the same date rather than with a later count.
 
         Data source:
         - FinancialModelingPrep, All Shares Float (shares-float-all):
@@ -694,6 +708,11 @@ class Discovery:
         is +1.25%). Where the sector performance gives either one date's snapshot of every sector or the history of a
         single sector, this lines up the histories of all sectors, which shows which parts of the market lead and which
         lag over time.
+
+        A higher value means the sector's companies rose more on average that day, so a sector line above the others
+        shows it led over the period. Each value is one day's average change and not a return over the period, so
+        compounding the daily values gives an approximate performance, and a single day's value is noisy, so read the
+        path of the lines rather than one point.
 
         Without a date range, the result covers the last year up to today.
 
@@ -2475,6 +2494,10 @@ class Discovery:
         once. Without a date or a sector, it is the snapshot of the latest business day that has one, looking back up
         to five business days (a market holiday has none).
 
+        A positive value means the sector's companies rose on average that day and a negative one that they fell, so
+        the snapshot ranks the sectors by one day's moves. A single session is noisy, so read the snapshot against the
+        history of the same sectors before drawing a conclusion.
+
         Also known as: sector returns.
 
         Data source:
@@ -2576,6 +2599,10 @@ class Discovery:
         It comes as a snapshot of every industry on one date or as the history of one industry over time, not both at
         once. Without a date or an industry, it is the snapshot of the latest business day that has one, looking back
         up to five business days (a market holiday has none).
+
+        A positive value means the industry's companies rose on average that day and a negative one that they fell, so
+        the snapshot ranks the industries by one day's moves. A single session is noisy, so read the snapshot against
+        the history of the same industries before drawing a conclusion.
 
         Also known as: industry returns.
 
@@ -2911,6 +2938,11 @@ class Discovery:
         aggregate or simple averages over the companies of an industry, so an industry with few companies or a few
         very large ones gives a noisy average.
 
+        A company's own figure is read against its industry's and the same region's: a beta above the industry's means
+        more sensitivity to the market than its peers, and a multiple above the industry's average means the market
+        pays more for each unit of its earnings or sales. The averages are fixed at the start of the year, so compare
+        a company's figures with the industry's figures of the same year.
+
         Also known as: Damodaran industry data, industry averages.
 
         Args:
@@ -3071,6 +3103,11 @@ class Discovery:
         The EPS and revenue figures are in the currency the source reports them in for each listing, which is the
         reporting currency for some listings and the trading currency for others (Richemont's estimated revenue is in
         euros in Zurich and in US dollars for its depositary receipt), so they are not converted or used for ranking.
+
+        A release whose reported EPS is above the estimate beat the analysts' expectation and one below it missed,
+        while an upcoming release has only the estimate, so the reported figure stays empty until the company reports.
+        Compare EPS only within one listing, since the currency can differ between rows, and read the revenue the same
+        way.
 
         Also known as: earnings release dates, earnings dates.
 

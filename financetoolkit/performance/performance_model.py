@@ -1738,7 +1738,7 @@ def get_fama_and_french_model_single(
 @by_own_trading_days(compound=True)
 def get_alpha(
     asset_returns: pd.Series | pd.DataFrame | float,
-    benchmark_returns: pd.Series | float,
+    benchmark_returns: pd.Series | pd.DataFrame | float,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
@@ -1758,7 +1758,8 @@ def get_alpha(
 
     Args:
         asset_returns (pd.Series | float): The asset's or portfolio's return.
-        benchmark_returns (pd.Series | float): The benchmark's return over the same period.
+        benchmark_returns (pd.Series | pd.DataFrame | float): The benchmark's return over the same period,
+            one series for all assets or one column per asset.
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which gives the difference of every return.
 
@@ -1766,6 +1767,7 @@ def get_alpha(
         pd.Series | pd.DataFrame: Alpha values with time as index and assets as columns.
     """
     validate_window("window", window, 2)
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
     if window is not None:
         return (
             asset_returns.sub(benchmark_returns, axis=0).rolling(window=window).mean()
@@ -1776,7 +1778,11 @@ def get_alpha(
             index=asset_returns.index, columns=asset_returns.columns, dtype=np.float64
         )
         for column in alpha.columns:
-            alpha.loc[:, column] = asset_returns[column] - benchmark_returns
+            alpha.loc[:, column] = asset_returns[column] - (
+                benchmark_returns[column]
+                if isinstance(benchmark_returns, pd.DataFrame)
+                else benchmark_returns
+            )
     elif isinstance(asset_returns, (pd.Series | float)):
         alpha = asset_returns - benchmark_returns
     else:
@@ -1789,7 +1795,7 @@ def get_jensens_alpha(
     asset_returns: pd.Series | pd.DataFrame | float,
     risk_free_rate: pd.Series | pd.DataFrame | float,
     beta: pd.Series | pd.DataFrame | float,
-    benchmark_returns: pd.Series | float,
+    benchmark_returns: pd.Series | pd.DataFrame | float,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate Jensen's Alpha: the return earned above what the CAPM predicts for the asset's
@@ -1820,7 +1826,8 @@ def get_jensens_alpha(
         or a DataFrame with the rate of each asset over the periods of its own calendar.
         beta (pd.Series | pd.DataFrame | float): The asset's or portfolio's Beta, see
         `get_beta`.
-        benchmark_returns (pd.Series | float): The benchmark's return over the same period.
+        benchmark_returns (pd.Series | pd.DataFrame | float): The benchmark's return over the same period,
+            one series for all assets or one column per asset.
 
     Returns:
         pd.Series | pd.DataFrame: A Series or DataFrame of Jensen's Alpha values with
@@ -1836,9 +1843,14 @@ def get_jensens_alpha(
                 if isinstance(risk_free_rate, pd.DataFrame)
                 else risk_free_rate
             )
+            column_benchmark_returns = (
+                benchmark_returns[column]
+                if isinstance(benchmark_returns, pd.DataFrame)
+                else benchmark_returns
+            )
             jensens_alpha.loc[:, column] = asset_returns[column] - (
                 column_risk_free_rate
-                + beta[column] * (benchmark_returns - column_risk_free_rate)
+                + beta[column] * (column_benchmark_returns - column_risk_free_rate)
             )
     elif isinstance(beta, (pd.Series | float)) and isinstance(
         asset_returns, (pd.Series | float)
@@ -1860,7 +1872,7 @@ def get_treynor_ratio(
     asset_returns: pd.Series | pd.DataFrame | float,
     risk_free_rate: pd.Series | pd.DataFrame | float,
     beta: pd.Series | pd.DataFrame | float,
-    benchmark_standard_deviation: pd.Series | float | None = None,
+    benchmark_standard_deviation: pd.Series | pd.DataFrame | float | None = None,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
@@ -1909,7 +1921,7 @@ def get_treynor_ratio(
         or a DataFrame with the rate of each asset over the periods of its own calendar.
         beta (pd.Series | pd.DataFrame | float): The asset's or portfolio's Beta
         (systematic risk), see `get_beta`.
-        benchmark_standard_deviation (pd.Series | float | None, optional): The standard deviation
+        benchmark_standard_deviation (pd.Series | pd.DataFrame | float | None, optional): The standard deviation
         of the benchmark over the same periods as `asset_returns` (one value per period for a
         DataFrame). When given, the modified Treynor ratio is returned. Defaults to None.
         window (int | None, optional): The number of observations of a rolling window, at least 2,
@@ -2674,7 +2686,7 @@ def get_m2_ratio(
     asset_returns: pd.Series | pd.DataFrame,
     risk_free_rate: pd.Series | pd.DataFrame,
     asset_standard_deviation: pd.Series | pd.DataFrame | None = None,
-    benchmark_standard_deviation: pd.Series | float | None = None,
+    benchmark_standard_deviation: pd.Series | pd.DataFrame | float | None = None,
     benchmark_returns: pd.Series | None = None,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
@@ -2724,7 +2736,7 @@ def get_m2_ratio(
         asset_standard_deviation (pd.Series | pd.DataFrame | None, optional): The asset's (or
         portfolio's) standard deviation, over the same window as `asset_returns`. Required
         without a window, not used with one. Defaults to None.
-        benchmark_standard_deviation (pd.Series | float | None, optional): The benchmark's standard
+        benchmark_standard_deviation (pd.Series | pd.DataFrame | float | None, optional): The benchmark's standard
         deviation, over the same window as `asset_returns`. Required without a window, not used
         with one. Defaults to None.
         benchmark_returns (pd.Series | None, optional): The benchmark returns, aligned to the same
@@ -2779,8 +2791,10 @@ def get_m2_ratio(
                 (asset_returns[column] - column_risk_free_rate)
                 / asset_standard_deviation[column]
             )
-            m2_ratio.loc[:, column] = (
-                column_risk_free_rate + sharpe_ratio * benchmark_standard_deviation
+            m2_ratio.loc[:, column] = column_risk_free_rate + sharpe_ratio * (
+                benchmark_standard_deviation[column]
+                if isinstance(benchmark_standard_deviation, pd.DataFrame)
+                else benchmark_standard_deviation
             )
     elif isinstance(asset_returns, (pd.Series | float)) and isinstance(
         asset_standard_deviation, (pd.Series | float)
@@ -2800,7 +2814,7 @@ def get_m2_ratio(
 
 def get_m2_excess_return(
     m2_ratio: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series | float,
+    benchmark_returns: pd.Series | pd.DataFrame | float,
     method: str = "arithmetic",
 ) -> pd.Series | pd.DataFrame:
     """
@@ -2824,7 +2838,8 @@ def get_m2_excess_return(
 
     Args:
         m2_ratio (pd.Series | pd.DataFrame): The M2 measure per period (columns per asset).
-        benchmark_returns (pd.Series | float): The benchmark return over the same periods.
+        benchmark_returns (pd.Series | pd.DataFrame | float): The benchmark return over the same periods,
+        one series for all assets or one column per asset.
         method (str, optional): The kind of excess return. Options are: "arithmetic"
             (arithmetic M2 excess return), "geometric" (geometric M2 excess return). Defaults to
             "arithmetic".
@@ -5405,7 +5420,7 @@ def get_appraisal_ratio(
 def get_modified_jensens_alpha(
     jensens_alpha: pd.Series | pd.DataFrame,
     beta: pd.Series | pd.DataFrame,
-    benchmark_standard_deviation: pd.Series | float | None = None,
+    benchmark_standard_deviation: pd.Series | pd.DataFrame | float | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the modified Jensen's alpha, Jensen's Alpha per unit of Beta, or the alternative
@@ -5434,7 +5449,7 @@ def get_modified_jensens_alpha(
     Args:
         jensens_alpha (pd.Series | pd.DataFrame): Jensen's Alpha, see `get_jensens_alpha`.
         beta (pd.Series | pd.DataFrame): The Beta that Jensen's Alpha was calculated with.
-        benchmark_standard_deviation (pd.Series | float | None, optional): The standard deviation
+        benchmark_standard_deviation (pd.Series | pd.DataFrame | float | None, optional): The standard deviation
         of the benchmark over the same periods (one value per period for a DataFrame). When
         given, the alternative Jensen's alpha is returned. Defaults to None.
 
@@ -5529,9 +5544,9 @@ def get_fama_decomposition(
     asset_returns: pd.Series | pd.DataFrame,
     risk_free_rate: pd.Series | pd.DataFrame | float,
     beta: pd.Series | pd.DataFrame | float,
-    benchmark_returns: pd.Series | float,
+    benchmark_returns: pd.Series | pd.DataFrame | float,
     asset_standard_deviation: pd.Series | pd.DataFrame,
-    benchmark_standard_deviation: pd.Series | float,
+    benchmark_standard_deviation: pd.Series | pd.DataFrame | float,
 ) -> tuple[pd.Series | pd.DataFrame, pd.Series | pd.DataFrame]:
     """
     Calculate the Fama (1972) decomposition: how much of the excess return came from security
@@ -5605,12 +5620,12 @@ def get_fama_decomposition(
         or a DataFrame with the rate of each asset over the periods of its own calendar.
         beta (pd.Series | pd.DataFrame | float): The asset's or portfolio's Beta, see
         `get_beta`.
-        benchmark_returns (pd.Series | float): The benchmark's return over the same
-        period.
+        benchmark_returns (pd.Series | pd.DataFrame | float): The benchmark's return over the same
+        period, one series for all assets or one column per asset.
         asset_standard_deviation (pd.Series | pd.DataFrame): The asset's or portfolio's
         total return standard deviation (Sigma_Portfolio) over the same window used to
         estimate `beta`.
-        benchmark_standard_deviation (pd.Series | float): The benchmark's total return
+        benchmark_standard_deviation (pd.Series | pd.DataFrame | float): The benchmark's total return
         standard deviation (Sigma_Market) over the same window used to estimate `beta`.
 
     Returns:
@@ -5635,11 +5650,16 @@ def get_fama_decomposition(
                 if isinstance(risk_free_rate, pd.DataFrame)
                 else risk_free_rate
             )
+            column_benchmark_returns = (
+                benchmark_returns[column]
+                if isinstance(benchmark_returns, pd.DataFrame)
+                else benchmark_returns
+            )
             capm_actual_beta = column_risk_free_rate + beta[column] * (
-                benchmark_returns - column_risk_free_rate
+                column_benchmark_returns - column_risk_free_rate
             )
             capm_total_risk = column_risk_free_rate + total_risk_ratio[column] * (
-                benchmark_returns - column_risk_free_rate
+                column_benchmark_returns - column_risk_free_rate
             )
 
             selectivity.loc[:, column] = asset_returns[column] - capm_total_risk

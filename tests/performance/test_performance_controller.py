@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 from scipy import stats
 
+from financetoolkit import Toolkit
 from financetoolkit.performance import factor_data_model, performance_model
 from financetoolkit.performance.performance_controller import Performance
 from financetoolkit.risk import risk_model
@@ -3075,3 +3076,91 @@ def test_factor_correlations_over_the_whole_range_name_the_factor_dates(monkeypa
 
     # The tickers' prices start in 2024, the factors measured in 1926.
     assert set(correlations.index.get_level_values(0)) == {"1926-07-01 to 1926-09-30"}
+
+
+def _performance_of_a_listing(
+    test_toolkit, tickers: list[str], start_date: str, last_date: str = "2022-12-31"
+) -> Performance:
+    """The tickers from `start_date` on, with MSFT traded from 2021-06-01 to `last_date`."""
+    historical = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    names = historical.columns.get_level_values(1)
+    traded = (historical.index >= "2021-06-01") & (historical.index <= last_date)
+    historical.loc[~traded, names == "MSFT"] = np.nan
+    historical = historical.loc[start_date:, names.isin([*tickers, "Benchmark"])]
+
+    # The first price of a ticker, and of the date range, has no return.
+    historical.loc["2021-06-01", ("Return", "MSFT")] = np.nan
+    historical.loc[start_date, "Return"] = np.nan
+
+    toolkit = Toolkit(
+        tickers=tickers,
+        historical=historical,
+        convert_currency=False,
+        start_date=start_date,
+        end_date="2022-12-31",
+        rounding=None,
+        sleep_timer=False,
+    )
+    toolkit._daily_risk_free_rate = test_toolkit._daily_risk_free_rate
+    toolkit._daily_treasury_data = test_toolkit._daily_treasury_data
+
+    return toolkit.performance
+
+
+def test_alpha_compares_a_listing_with_the_benchmark_over_the_dates_it_traded(
+    test_toolkit,
+):
+    # MSFT lists in June 2021 and stops trading in August 2022, AAPL trades throughout.
+    performance = _performance_of_a_listing(
+        test_toolkit, ["AAPL", "MSFT"], "2019-12-31", last_date="2022-08-31"
+    )
+    daily = performance._historical_data["daily"]["Return"]
+    traded = daily.loc[daily["MSFT"].notna()]
+
+    alpha = performance.get_alpha()
+
+    for year in ("2021", "2022"):
+        own_dates = (1 + traded.loc[year]).prod() - 1
+        whole_year = (1 + daily.loc[year]).prod() - 1
+        period = pd.Period(year, "Y")
+
+        assert alpha.loc[period, "MSFT"] == pytest.approx(
+            own_dates["MSFT"] - own_dates["Benchmark"]
+        )
+        assert alpha.loc[period, "AAPL"] == pytest.approx(
+            whole_year["AAPL"] - whole_year["Benchmark"]
+        )
+        assert abs(own_dates["Benchmark"] - whole_year["Benchmark"]) > 0.01
+
+
+@pytest.mark.parametrize(
+    "metric, options",
+    [
+        ("get_alpha", {}),
+        ("get_alpha", {"period": "quarterly", "rolling": 2}),
+        ("get_alpha", {"method": "jensen"}),
+        ("get_capital_asset_pricing_model", {}),
+        ("get_treynor_ratio", {"modified": True}),
+        ("get_m2_ratio", {"excess": "arithmetic"}),
+        ("get_appraisal_ratio", {}),
+        ("get_appraisal_ratio", {"method": "alternative"}),
+        ("get_fama_decomposition", {}),
+        ("get_capital_market_line", {}),
+    ],
+)
+def test_a_listing_scores_the_same_whether_or_not_the_range_starts_before_it(
+    test_toolkit, metric, options
+):
+    before_listing = _performance_of_a_listing(
+        test_toolkit, ["AAPL", "MSFT"], "2019-12-31"
+    )
+    from_listing = _performance_of_a_listing(test_toolkit, ["MSFT"], "2021-06-01")
+
+    expected = getattr(from_listing, metric)(**options)["MSFT"]
+    result = getattr(before_listing, metric)(**options)["MSFT"]
+
+    assert expected.notna().to_numpy().any()
+    np.testing.assert_allclose(
+        result.loc[expected.index].to_numpy(dtype=float),
+        expected.to_numpy(dtype=float),
+    )

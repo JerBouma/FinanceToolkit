@@ -807,6 +807,11 @@ class AnalysisConstruction:
           Equal weights in assets that all follow the market are many assets but close
           to one bet.
 
+        The Herfindahl-Hirschman Index and the Effective Number of Assets carry the same information inverted, so the
+        two should never disagree, and the Diversification Ratio and the Effective Number of Bets are the measures to
+        read beside them. A Diversification Ratio near one means the portfolio's risk is almost the weighted average of
+        its assets' volatilities, so holding them together gained little, whatever the number of holdings.
+
         For more information, see the following papers:
 
         - Choueifaty, Y. and Coignard, Y. (2008). "Toward Maximum Diversification." The
@@ -947,6 +952,13 @@ class AnalysisConstruction:
 
         Losses, drawdowns, the Value at Risk and the Conditional Value at Risk are
         negative returns, as in the Risk module.
+
+        Read the annualized return and volatility together, since a higher return bought with a higher volatility is not
+        better on its own; the Sharpe and Sortino ratios combine the two against the risk free rate, and the benchmark
+        column shows what the same date range would have given without the weights. The Sortino ratio counts only the
+        shortfalls below the risk free rate, so it does not penalize large gains the way the Sharpe ratio does, and the
+        drawdown and the tail loss come from the periods in this date range, so a range without a crash shows little of
+        the worst case.
 
         For more information, see the following papers:
 
@@ -1224,6 +1236,11 @@ class AnalysisConstruction:
         that none of fourteen optimizers consistently beat 1/N out of sample, because the
         estimation error in the expected returns outweighs the gain from optimizing; a
         backtest shows whether that holds for these assets.
+
+        Compare the optimizer's line with the equal-weight and benchmark lines after costs: a gap over these dates says
+        the optimizer did better here, but one history cannot separate skill from luck, so a small gap is not evidence
+        in either direction. Set the turnover beside the costs it generated, since a strategy whose gross gain is
+        consumed by trading costs does not beat the 1/N portfolio in practice, whatever its gross line shows.
 
         For more information, see the following papers:
 
@@ -1561,6 +1578,12 @@ class AnalysisConstruction:
         for daily returns). It is the expected return for a single period scaled to a year, without compounding, which
         is the input mean-variance analysis assumes; a few extreme periods move it as much as many ordinary ones.
 
+        A higher Historical Mean means the asset's returns averaged more per period over these dates, which is an
+        estimate of the expected return and not a forecast of what the asset will earn. Set it against the Geometric
+        Mean of the same history: a large gap between the two comes from volatility, and the Historical Mean is the one
+        that flatters volatile assets. Figures are comparable across assets only over identical dates, since a shorter
+        or later history of the same asset gives a different average.
+
         The Geometric Mean is the compounded average return over the history: the constant yearly return that turns
         the first value into the last, also called the compound annual growth rate (CAGR).
 
@@ -1572,6 +1595,12 @@ class AnalysisConstruction:
         lies below the arithmetic average by about half the variance of the returns, so volatile assets look less
         attractive than with the Historical Mean; it describes the growth of wealth that was achieved rather than the
         expected return of a single period.
+
+        A higher Geometric Mean means the asset compounded faster over the same dates, which is the growth an investor
+        holding it actually received, and a volatile asset with a high Historical Mean can show a lower figure here than
+        a calm one. Do not set it beside a forward-looking figure such as the CAPM Expected Return as if both estimated
+        the same quantity, because this one is a realized growth rate over a history. For the same average return, more
+        dispersion between the periods gives a lower value.
 
         The Exponentially Weighted Mean is the average return with weights that fall geometrically with the age of a
         period, so recent periods count most and the estimate follows changes in the trend.
@@ -1719,6 +1748,18 @@ class AnalysisConstruction:
         Assets ranked together share the average $$c_j$$ of the positions they occupy. Every asset's expected return over
         its volatility is its centroid value, so the ordering sets the Sharpe ratios and the size of the past returns
         plays no part, which removes their estimation error from the weights.
+
+        Read the Centroid Expected Return as a rank score: the top asset gets the highest value, and the values are
+        fixed by the ordering and the number of assets, so the spacing between them says nothing about how much better
+        one asset is expected to do than another. Each value is scaled by the asset's volatility, so two assets at the
+        same rank but with different risks get different expected returns, and the riskier one looks more attractive,
+        which is the trap to check when the ordering comes from a score rather than from a view.
+
+        Read each asset across the columns: a large move from the Historical Mean to a shrunk, CAPM or centroid figure
+        shows how much of that asset's estimate came from its own average, and an asset whose figures agree across the
+        columns is one that the history and the models place in the same spot. Where the estimators disagree on which
+        assets lead, mean-variance weights built on them will disagree too, so the table shows how much the choice of
+        estimator can move a portfolio.
 
         For more information, see the following papers:
 
@@ -2048,6 +2089,12 @@ class AnalysisConstruction:
         scaled identity). It gives a predictable amount of shrinkage for every sample, where the estimated intensities
         change with it.
 
+        The diagonal moves towards the average variance: an asset more volatile than average gets a smaller variance
+        here than in the sample, and a calmer one a larger variance. Every off-diagonal covariance is cut by the same
+        share, so the pairwise co-movement keeps its ordering and the estimate is the sample matrix with its extremes
+        pulled in, not a new view on the assets. Because the share is chosen rather than fitted, a result that holds for
+        two different shares says little about which one is right.
+
         The Semicovariance measures how the assets move together below a return of zero, each return above it counting
         as zero, for an investor who minds only losses (Estrada, 2008). Markowitz (1959) proposed the semivariance as
         the measure of downside risk; Estrada made it usable in mean-variance optimizers as a symmetric matrix.
@@ -2105,6 +2152,13 @@ class AnalysisConstruction:
         The signal eigenvectors and the total variance stay; what goes are the smallest eigenvalues, which make the
         inverse of the matrix, and with it optimized weights, chase estimation error.
 
+        The Denoised Covariance keeps the sample variances on the diagonal, so what changes is how the assets co-move: a
+        correlation that falls after denoising was carried by eigenvalues that random returns alone could produce. The
+        denoising acts on the spectrum as a whole, so a single pair can move either way, and the difference matrix
+        against the sample is what to read rather than any one entry. If most eigenvalues lie above the upper edge, few
+        are replaced and the estimate stays close to the sample; if most lie below it, the denoised matrix is mostly
+        their average.
+
         The Spectral Denoised Covariance sets the eigenvalues of the correlation matrix that random returns alone
         could produce to zero, so only the signal remains (López de Prado, 2020).
 
@@ -2128,6 +2182,11 @@ class AnalysisConstruction:
 
         It keeps only the common factors, so the correlations of the assets come from their exposure to them; it needs
         at least one eigenvalue above the edge.
+
+        The correlations of this matrix come only from the eigenvalues above the upper edge, so a pair's value is what
+        the few common factors say about it and nothing from the noise part. The number of those eigenvalues, which the
+        Random Matrix Statistics output reports as the signal count, is also the rank of the matrix: with fewer of them
+        than assets, a calculation that needs the inverse of the matrix has none.
 
         The Targeted Shrinkage Covariance shrinks the part of the correlation matrix that random returns alone could
         produce towards its own diagonal, and leaves the signal part as it is (López de Prado, 2020).
@@ -2262,6 +2321,12 @@ class AnalysisConstruction:
         With four or fewer assets every pair is linked and it is the sample covariance. The precision matrix is zero
         for pairs that are not linked, so they co-move only through the assets between them.
 
+        The precision matrix is what the estimate is built on: a zero in it, which this method forces for pairs without
+        a link, means the two assets are unrelated once the rest are held fixed, while the covariance itself is
+        generally dense and does not show those zeros. Because the links follow the strongest correlations, a small
+        change in the sample can rewire the graph and move the pattern of zeros, so two estimates should be compared
+        only when their graphs match.
+
         The Geodesic Shrinkage moves the sample covariance towards the identity matrix scaled by the average variance
         along the geodesic of the positive definite matrices, the shortest path between the two in their natural
         geometry, rather than along a straight line (Bhatia, 2007; Musolas, Smith and Marzouk, 2021).
@@ -2280,6 +2345,12 @@ class AnalysisConstruction:
 
         The smallest eigenvalues rise and the largest fall in proportion, so the matrix stays positive definite and
         better conditioned for every delta, where a straight-line shrinkage moves the eigenvalues by the same amount.
+
+        The matrix keeps the eigenvectors of the sample covariance, so the directions of risk the history found stay in
+        place and only their sizes move towards the average variance. Read a difference from the sample matrix as a
+        change in those sizes rather than in the directions, and expect the variances and correlations to change as a
+        consequence. The order of the directions by size is kept, so a direction that dominated the sample still
+        dominates after the estimate, only less strongly.
 
         The Regime Adjusted Exponentially Weighted Covariance rescales an exponentially weighted covariance by a
         short-term volatility update: a multiplier that compares the risk the covariance predicted with the risk that
@@ -2343,6 +2414,12 @@ class AnalysisConstruction:
 
         The split m is the one of a few candidates whose estimates lie closest to the second parts' sample covariances
         (Lam, 2016). The estimate shrinks the extreme eigenvalues without a model or a target.
+
+        A high variance along a direction means the second part of the periods moved that way, since the sizes come from
+        periods that did not choose the directions, so the estimate is not inflated by the same noise that picked them.
+        Compared with the sample covariance, its largest directions tend to come out smaller and its smallest larger,
+        which is the correction the method is for. The output averages over many random splits of the history, so it
+        reflects the whole history rather than one choice of split.
 
         The Constant Conditional Correlation GARCH Covariance forecasts the covariance of the next period from a
         GARCH(1, 1) volatility per asset and a constant correlation between their standardized returns (Bollerslev,
@@ -2746,6 +2823,12 @@ class AnalysisConstruction:
         noise variance $$sigma^2$$ minimizes the Fit Error (López de Prado, 2020, section 2.4), and the signal eigenvalues
         are those above $$lambda_plus$$.
 
+        Read the Upper Edge as the largest eigenvalue that unrelated returns would reach for this number of periods and
+        assets, and count the Signal Eigenvalues as the factors that stand clearly above it. The Signal Share is the
+        part of the total variance those factors carry, so a high share with few signal eigenvalues means a handful of
+        common factors drives the correlation. The fit is a rough guide with a handful of assets, where too few
+        eigenvalues pin the density down, so the count only means much for a larger universe.
+
         For more information, see the following sources:
 
         - Marčenko, V. A. and Pastur, L. A. (1967). "Distribution of Eigenvalues for Some
@@ -3045,6 +3128,10 @@ class AnalysisConstruction:
         Where $$rho_{i,j}$$ is the Pearson correlation of the covariance estimate. Assets that move strongly against each
         other end up close together, as hedges of one another, so a cluster can hold both sides of a hedge.
 
+        A pair that is close in this distance but far apart in the Pearson Correlation is a pair that moves against each
+        other, since the distance ignores the sign. The distance is zero only where the absolute correlation is one, so
+        it measures how strongly two assets are linked regardless of direction and does not say which way they move.
+
         The Squared Angular Codependence is the squared Pearson correlation of the covariance estimate, the share of
         the variance of one asset that the other explains, the same construction as the Absolute Angular Codependence
         on the squared correlation (López de Prado, 2020, chapter 3).
@@ -3077,6 +3164,11 @@ class AnalysisConstruction:
 
         A theta of 1 compares only how the assets move together, 0 only how their returns are distributed. Two assets
         with the same ranks but a different volatility are close at $$theta = 1$$ and apart at $$theta = 0$$.
+
+        A pair with a moderate correlation gets a smaller codependence here than under the absolute version, because
+        squaring a number between zero and one makes it smaller, so this matrix keeps only the strong relations close.
+        Read the distance together with the Pearson Correlation to see the sign this measure drops: a close pair here
+        with a strongly negative Pearson Correlation is a hedge.
 
         For more information, see the following papers:
 
@@ -3528,6 +3620,11 @@ class AnalysisConstruction:
         residuals of the CCC-GARCH(1, 1) model, rescaled to unit variance and multiplied by each asset's volatility for
         the next period (Bollerslev, 1990), which gives the coskewness the model expects for the next period.
 
+        A positive entry means the products of the three deviations from the average are positive on balance, which
+        happens in a period when none or two of the three assets are below their averages, and a negative entry means
+        they are negative on balance. Each entry is a sum of such products, so a single large move can set the sign of
+        an entry, which is why coskewness from a short history is unstable.
+
         For more information, see the following papers:
 
         - Jondeau, E. and Rockinger, M. (2006). "Optimal Portfolio Allocation under Higher
@@ -3645,6 +3742,11 @@ class AnalysisConstruction:
         residuals of the CCC-GARCH(1, 1) model at the next-period volatilities as the returns, the next-period cokurtosis
         of the model.
 
+        With the default standardized moments, a diagonal entry is the kurtosis of one asset, which is 3 for a normal
+        distribution, so a diagonal above 3 marks heavier tails than normal, and an off-diagonal entry is large when two
+        assets have their extreme returns in the same periods. The fourth power gives the largest deviations most of the
+        weight, so one extreme period can set an entry, and a short history is a poor guide to joint tails.
+
         For more information, see the following papers:
 
         - Jondeau, E. and Rockinger, M. (2006). "Optimal Portfolio Allocation under Higher
@@ -3759,6 +3861,11 @@ class AnalysisConstruction:
 
         Block bootstraps keep the dependence between consecutive returns, such as
         volatility clustering, that drawing single periods would break.
+
+        A wide interval says the single history cannot pin the number down; it does not show that the estimate is
+        biased, and a narrow one is no guarantee, because the spread only reflects variation inside this history. A
+        regime change that the history does not contain is therefore invisible to the intervals, however precise they
+        look.
 
         For more information, see the following papers:
 
@@ -3895,6 +4002,12 @@ class AnalysisConstruction:
         The R Squared is the share of an asset's variance the factors explain and the
         Residual Volatility (with $$n - 1$$ in the denominator, annualized) what they leave, the idiosyncratic risk
         the factor covariance keeps on the diagonal.
+
+        A loading is the change in an asset's return for a unit change in a factor, measured with the other factors in
+        the model, so a loading of zero means the factor explains none of the asset's return in this sample, not that
+        the asset is unrelated to it. Read the R Squared with the loadings: a low value leaves most of the asset's
+        variance to its own risk, which the residual volatility shows, while the Alpha is only the part the factors do
+        not explain and carries its own sampling error.
 
         For more information, see the following sources:
 
@@ -4071,6 +4184,11 @@ class AnalysisConstruction:
         The risk measure is any of the asset risk contributions: the volatility (annualized), the expected shortfall,
         the drawdowns or the other measures of the Risk module (per period).
 
+        Read each factor's contribution as its share of the portfolio's risk, so the contributions add up to the total
+        and a negative one means that factor reduces the risk. A large Other row says the portfolio's risk comes from
+        asset-specific risk the factors cannot span, and a factor can carry a large share with a small exposure when the
+        portfolio's risk moves most with it.
+
         For more information, see the following sources:
 
         - Meucci, A. (2009). "Managing Diversification." Risk, 22(5), 74-79.
@@ -4237,6 +4355,11 @@ class AnalysisConstruction:
         linearly, as their weighted average (Stone, 1961), or logarithmically, as their weighted geometric average
         scaled to sum to one (Genest and Zidek, 1986). Optionally, an expert far from the consensus weighs less, by a
         penalty on the relative entropy of their probabilities to those of the consensus.
+
+        Read the posterior probabilities against the equal prior, or the prior moments against the posterior ones: a
+        view the history already supports changes them little, while a view it contradicts pushes the probability onto
+        the periods that point the view's way. The posterior moments then rest on those periods, so a large change in an
+        expected return or volatility after a view far from the history says more about the view than about the asset.
 
         For more information, see the following sources:
 

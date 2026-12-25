@@ -890,6 +890,13 @@ def get_jump_test(
     quantile; the Z Statistic and P Value are the z-Statistic and p-Value of the result. The measures
     come from `get_realized_measures`.
 
+        A Z Statistic above the normal quantile at the chosen alpha, equivalently a P Value below alpha, says that the
+        day's realized variance exceeds its bipower variation by more than sampling noise, so the day held a jump. The
+        test is one-sided: a negative Z Statistic, where the bipower variation is the larger, is not a jump. The
+        Significant Jump Variation is the size of the jump in the realized variance, and zero means no significant jump
+        on that day, not that the day was calm. With few intraday returns the test is less reliable, so compare days
+        with the same sampling frequency.
+
     For more information, see the following papers:
 
     - Barndorff-Nielsen, O.E. and Shephard, N. (2006). "Econometrics of Testing for Jumps in Financial

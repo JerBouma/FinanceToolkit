@@ -222,6 +222,10 @@ class VolatilityRisk:
         volatility more than a rise of the same size. It nests several models: with $$delta = 2$$ and $$gamma = 0$$ it is
         the GARCH, with $$delta = 1$$ the threshold GARCH and with $$gamma = 0$$ the nonlinear GARCH.
 
+        The fitted delta sets how the size of a shock maps into volatility: above 2 it weighs the largest shocks more
+        than the GARCH does, and below 2 less. Read delta together with gamma, which sets the sign of the asymmetry, and
+        compare the models on the same window rather than their parameters alone.
+
         The Threshold GARCH (TGARCH) of Zakoian (1994) models the conditional volatility rather than the variance,
         piecewise linear in the last shock with a different slope for falls and rises.
 
@@ -229,11 +233,14 @@ class VolatilityRisk:
 
         - sigma_t = omega + alpha * (abs(e(t-1)) - gamma * e(t-1)) + beta * sigma(t-1)
 
-        Where $$sigma_t$$ is the conditional volatility of period t, $$e(t-1)$$ the shock of the period before, $$omega$$
-        a positive constant, $$alpha$$ the reaction to the last shock, $$gamma$$ between -1 and 1 the leverage and
-        $$beta$$ the weight of the last volatility. A fall raises the volatility by $$alpha * (1 + gamma)$$ times its size
-        and a rise by $$alpha * (1 - gamma)$$, so a positive $$gamma$$ is the leverage effect. Working with the volatility
-        rather than its square makes it less sensitive to a single extreme shock than the GARCH.
+        Where $$sigma_t$$ is the conditional volatility of period t, $$e(t-1)$$ the shock of the period before,
+        $$omega$$ a positive constant, $$alpha$$ the reaction to the last shock, $$gamma$$ between -1 and 1 the leverage
+        and $$beta$$ the weight of the last volatility. A fall raises the volatility by $$alpha * (1 + gamma)$$ times
+        its size and a rise by $$alpha * (1 - gamma)$$, so a positive $$gamma$$ is the leverage effect.
+
+        A large shock moves the TGARCH forecast linearly rather than through its square, so one extreme return moves it
+        less than in the GARCH. Compare the slopes for falls and rises rather than gamma alone, since both also depend
+        on alpha.
 
         The Nonlinear GARCH (NGARCH) of Higgins and Bera (1992) is the symmetric power model: the volatility to a
         power $$delta$$, estimated from the data, reacts to the size of the last shock to the same power.
@@ -242,10 +249,14 @@ class VolatilityRisk:
 
         - sigma_t^delta = omega + alpha * abs(e(t-1))^delta + beta * sigma(t-1)^delta
 
-        Where $$sigma_t$$ is the conditional volatility of period t, $$e(t-1)$$ the shock of the period before, $$omega$$
-        a positive constant, $$alpha$$ the reaction to the last shock, $$beta$$ the weight of the last volatility and
-        $$delta$$ the positive power. A power below 2 weighs large shocks less than the GARCH does, a power above 2 more.
-        Like the GARCH it treats falls and rises alike.
+        Where $$sigma_t$$ is the conditional volatility of period t, $$e(t-1)$$ the shock of the period before,
+        $$omega$$ a positive constant, $$alpha$$ the reaction to the last shock, $$beta$$ the weight of the last
+        volatility and $$delta$$ the positive power.
+
+        A fitted power below 2 weighs large shocks less than the GARCH does, and a power above 2 weighs them more, so
+        the power is the first thing to read: it sets how the size of a shock maps into the variance. Because the model
+        treats falls and rises alike, it cannot show a leverage effect; for that, compare it with the GJR-GARCH or the
+        APARCH fitted to the same returns.
 
         The Absolute Value GARCH (AVGARCH) is the absolute value model within the family of GARCH models of Hentschel
         (1995): the volatility reacts to the size of the last standardized shock, which can be shifted as well as rotated,
@@ -1226,10 +1237,7 @@ class VolatilityRisk:
 
         The news impact curve of Engle and Ng (1993) shows how a GARCH-family model lets news move volatility: the
         conditional variance of the next period as a function of this period's shock, with this period's variance at the
-        unconditional (long-run) variance of the model. For GARCH it is a parabola that is symmetric around zero: a fall
-        raises the next variance by as much as a rise of the same size. The asymmetric models (GJR-GARCH, EGARCH, APARCH,
-        TGARCH, AVGARCH and NAGARCH) let it rise more steeply to the left when they find a leverage effect, so bad news
-        raises volatility by more than good news, and the power models bend it into a different shape than a parabola.
+        unconditional (long-run) variance of the model.
 
         The formula for the news impact curve puts the residual $$e_t = z * sigma$$ and the variance
         $$sigma_t^2 = sigma^2$$ into the variance recursion of the model:
@@ -1246,6 +1254,12 @@ class VolatilityRisk:
 
         - News Impact(z) = exp(ln(sigma^2) + gamma * (tau_1 * z + tau_2 * (z^2 - 1)))
         - sigma^2 = exp((omega + gamma * xi) / (1 - beta - gamma * phi))
+
+        A curve that is steeper on the left than on the right means bad news raises the next variance by more than good
+        news of the same size, the leverage effect, and the GJR-GARCH curve has that shape whenever its leverage term is
+        positive. For GARCH it is a parabola that is symmetric around zero, so a fall raises the next variance by as
+        much as a rise of the same size. The curve holds the current variance at its unconditional level, so it shows
+        how the model responds to a shock of each size rather than a forecast of volatility.
 
         For more information, see the following papers:
 
@@ -1679,9 +1693,8 @@ class VolatilityRisk:
         trend can raise it, as it assumes that prices have no drift.
 
         The Compounded Volatility keeps the close-to-close returns but scales them differently: rather than with the
-        square root of time, it gives the standard deviation of the period's return when the daily returns compound,
-        the exact value for independent daily returns with the measured mean and variance. It exceeds the close-to-close
-        volatility when the returns are large (a cryptocurrency's yearly volatility) and barely differs for small ones.
+        square root of time, it gives the standard deviation of the period's return when the daily returns compound, the
+        exact value for independent daily returns with the measured mean and variance.
 
         The formula for the Compounded Volatility is as follows:
 
@@ -1690,6 +1703,12 @@ class VolatilityRisk:
 
         Where r are the daily returns, var their sample variance (with $$n - 1$$ in the denominator), g their geometric
         mean and P the trading days per period.
+
+        A higher Compounded Volatility than the Close-to-Close Volatility means the daily returns are large enough that
+        compounding changes the spread, as it does for a cryptocurrency's yearly figure; for small daily returns the two
+        barely differ. Compare them for the same period: a gap shows that scaling with the square root of time is off
+        for these returns, and the compounded figure is exact only for independent daily returns with the measured mean
+        and variance.
 
         Also known as:
         - Close-to-Close Volatility: historical volatility, standard deviation of returns
@@ -1907,6 +1926,13 @@ class VolatilityRisk:
         $$b_0$$, $$b_d$$, $$b_w$$ and $$b_m$$ are estimated by ordinary least squares. The range-based estimators replace
         $$RV_t$$ with the daily Parkinson, Garman-Klass or Rogers-Satchell variance term.
 
+        A higher HAR-RV forecast means the model expects more Realized Variance on the next day, in squared daily
+        returns and not annualized, so take its square root for the daily volatility. The forecast is a fitted mix of
+        today's variance and its weekly and monthly averages, so a forecast above today's value usually means those
+        averages are above today's variance. The coefficients are estimated on the same sample the values are fitted to,
+        so the values show how well the regression tracks past days; the last horizon days are forecasts of days not yet
+        observed, made with those same coefficients.
+
         For more information about the method, see the following paper:
 
         - Corsi, F. (2009). "A Simple Approximate Long-Memory Model of Realized
@@ -2111,6 +2137,12 @@ class VolatilityRisk:
         of the positive and the negative returns, $$mu_1 = sqrt(2 / pi)$$ is the mean absolute value of a standard normal
         and $$M / (M - 1)$$ the small-sample factor of Huang and Tauchen (2005), which matters for hourly bars with
         $$M = 7$$.
+
+        A higher Realized Variance means the day's price moved more, measured per day and not annualized, and its square
+        root is the Realized Volatility on the scale of the returns. Read it with the semivariances: a Negative
+        Semivariance larger than the Positive one means the day's variance came mostly from falls. A large Jump
+        Variation relative to the Realized Variance means the day's move came from jumps rather than from many small
+        steps, and the jump test says whether that gap is significant.
 
         For more information, see the following papers:
 
@@ -2497,6 +2529,12 @@ class VolatilityRisk:
         Where MAR is the minimum acceptable return and n the number of all returns, so returns above the MAR count as a
         shortfall of zero rather than being left out.
 
+        A higher Downside Deviation means the shortfalls below the MAR are larger or more frequent, in the units of the
+        returns. Returns above the MAR count as zero, so a higher MAR counts more returns as shortfalls and raises the
+        figure, and the value is only comparable at the same MAR. The Sortino Ratio divides the mean excess return by
+        the Downside Deviation at a MAR of zero on the excess returns, so only that setting matches it, and a lower
+        Downside Deviation makes the same excess return look better.
+
         The Semi-Deviation of Markowitz (1959) is the Downside Deviation with the mean as the minimum acceptable
         return: the dispersion below each sample's own mean.
 
@@ -2506,6 +2544,11 @@ class VolatilityRisk:
 
         Where Mean is the average return and the sum is divided by $$n - 1$$, as the sample variance is, since the mean is
         estimated from the same returns. Its square is the semi-variance.
+
+        A higher Semi-Deviation means the returns scatter more below their own average over the window. Because it is
+        measured from the mean rather than from a chosen MAR, it does not depend on that choice, which makes it the one
+        to compare across assets over the same window. Only the returns below the mean enter it, so a long left tail
+        tends to raise it relative to the standard deviation.
 
         For more information, see the following sources:
 
@@ -2810,12 +2853,10 @@ class VolatilityRisk:
         Calculate the Volatility Skewness or Variability Skewness: whether the returns of an investment portfolio
         or asset spread out more on the gain side than on the loss side of a minimum acceptable return.
 
-        The Volatility Skewness (Bacon 2008) divides the upside variance by the downside variance around a
-        minimum acceptable return (MAR): above 1 the returns spread out more on the gain side than on the
-        loss side, below 1 the volatility comes mostly from losses. The Variability Skewness is its square
-        root, the Upside Deviation over the Downside Deviation, on the scale of the returns. Both describe
-        the asymmetry of the return distribution without the third moment, which a single extreme return
-        can dominate.
+        The Volatility Skewness (Bacon 2008) divides the upside variance by the downside variance around a minimum
+        acceptable return (MAR). The Variability Skewness is its square root, the Upside Deviation over the Downside
+        Deviation, on the scale of the returns. Both describe the asymmetry of the return distribution without the third
+        moment, which a single extreme return can dominate.
 
         The formula for the Volatility Skewness is as follows:
 
@@ -2825,6 +2866,11 @@ class VolatilityRisk:
         Where MAR is the minimum acceptable return and the sums run over all n returns of the sample, so it is the
         upside variance over the downside variance, both divided by the number of all returns, and the Variability
         Skewness equals the Upside Deviation over the Downside Deviation.
+
+        A Volatility Skewness above 1 means the returns spread out more above the MAR than below it, and below 1 the
+        volatility comes mostly from losses. The Variability Skewness reads the same way on the scale of the returns: a
+        value above 1 means the Upside Deviation exceeds the Downside Deviation. A higher MAR raises the downside
+        variance and lowers the upside one, so the ratio falls as the MAR rises.
 
         For more information, see the following sources:
 

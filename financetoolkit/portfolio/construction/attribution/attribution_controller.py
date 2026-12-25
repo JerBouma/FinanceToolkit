@@ -661,6 +661,12 @@ class AttributionConstruction:
         - M = (1 + R)^((T - 1) / T) if R = B
         - alpha_t = (R - B - M * sum(s=1..T, R_s - B_s)) / sum(s=1..T, (R_s - B_s)^2) * (R_t - B_t)
 
+        Read each sector's Allocation and Selection as the two decisions the portfolio made: a positive Allocation means
+        the overweights went to sectors that beat the benchmark or the underweights to those that lagged, and a positive
+        Selection means its stocks beat the benchmark's within the sector. Interaction is the product of the weight
+        difference and the return difference, so it is large only where the portfolio both weighted a sector differently
+        and picked stocks differently from the benchmark there.
+
         For more information, see the following papers:
 
         - Brinson, G.P. and Fachler, N. (1985). "Measuring Non-US Equity Portfolio
@@ -1026,6 +1032,10 @@ class AttributionConstruction:
         of the assets (and the risk free rate, as the Fama and French factors are excess returns) and their residual
         returns. The Tilt Return is what the average exposure earned and the Timing Return what moving the exposures
         around it added, which is zero for weights that stay the same.
+
+        Read the Common Return against the Specific Return to see how much of the result the factors explain, a large
+        Specific Return meaning the assets' own returns drove it. Read the Tilt Return against the Timing Return to see
+        whether the average exposures or their changes earned the common part.
 
         For more information, see the following sources:
 

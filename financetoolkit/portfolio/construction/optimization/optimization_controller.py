@@ -384,6 +384,12 @@ class OptimizationConstruction:
         squared distance from the equal weights plus 1/N, so a higher γ moves the
         portfolio towards equal weights, which tempers the estimation error in Σ.
 
+        The optimizer never looks at expected returns, so a high weight reflects a low variance and low co-movement with
+        the other assets in the sample, not a good return, and an asset with a poor expected return can still hold a
+        large weight. With the default bounds the weights are long only and fully invested, and the result is only as
+        reliable as the covariance it is built from, so a large weight on an asset with a short or calm history reflects
+        that history rather than a lasting safety.
+
         For more information, see the following papers:
 
         - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
@@ -608,6 +614,11 @@ class OptimizationConstruction:
 
         An L2 regularization $$gamma$$ adds the penalty $$gamma * w' * w$$ to the variance in the denominator,
         $$(w' * mu - r_f) / sqrt(w' * (Sigma + gamma * I) * w)$$, which moves the portfolio towards equal weights.
+
+        Read the weights as the mix that the expected returns make most efficient, so the ratio the result reports is an
+        in-sample figure built from those expected returns, not a measured outcome. Compare the weights with the minimum
+        variance portfolio, since the difference is what the expected returns add, and a difference that rests on a few
+        assets with noisy estimates should not be trusted.
 
         For more information, see the following papers:
 
@@ -849,6 +860,11 @@ class OptimizationConstruction:
         equal weights: with a target return the weights minimize w'(Σ + γI)w, the utility
         becomes w'μ - (λ/2) w'Σw - γ w'w and with a target volatility the weights
         maximize w'μ - γ w'w, with the volatility limit still on w'Σw.
+
+        Above the minimum variance portfolio, a higher target return or a lower risk aversion gives a portfolio with
+        more volatility, so the weights trace the frontier as the setting moves. Read a single set of weights against
+        the return and volatility it reports rather than against another method's weights, because a different setting
+        puts the same method at a different point of the frontier.
 
         For more information, see the following papers:
 
@@ -1801,6 +1817,12 @@ class OptimizationConstruction:
         losses in the worst periods, or the CDaR, which splits by the drawdowns. Raffinot (2017,
         2018) allocates across hierarchical clusters with such measures.
 
+        The weight of an asset depends on where its cluster sits in the tree and not on its return: the method uses the
+        covariance matrix and the cluster order, and the returns only when a risk measure other than variance is chosen,
+        so two assets with the same variance can get different weights when they sit in different branches. Read a
+        weight as a branch's share of the whole budget and compare branches rather than single assets, since changing
+        the linkage method changes the tree and so the weights.
+
         For more information, see the following papers:
 
         - López de Prado, M. (2016). "Building Diversified Portfolios that Outperform Out of
@@ -2024,6 +2046,12 @@ class OptimizationConstruction:
         The halves are then split further on Ã and D̃. The assets are clustered and
         ordered as in Hierarchical Risk Parity, so γ = 0 gives its weights.
 
+        Set against the Hierarchical Risk Parity weights, which the method reduces to at zero, the difference is what
+        the cross-half covariance adds to each split; set against the minimum variance weights, which it moves towards
+        as the share rises, it shows how far the split stays from the full information. A large swing between two runs
+        with different shares means the cross-half block carries much of the result, so check that the result is not
+        driven by a small, noisy block.
+
         For more information, see the following papers:
 
         - Cotton, P. (2024). "Schur Complementary Allocation: A Unification of
@@ -2203,6 +2231,11 @@ class OptimizationConstruction:
         periods and their portfolios earn the block's returns, so every return the final method sees is out of sample
         (a K-fold cross-validation without shuffling). Without folds it uses the in-sample returns R W, which favours
         the methods that fit the past best.
+
+        Read the weights of the final method as each portfolio's share of the blend, and the stacked weights as the
+        blend itself: a method with a near-zero share adds little that the others do not already give. With folds the
+        shares reflect out-of-sample performance, and without them they reflect in-sample fit, so a method that fits the
+        past best gets the largest share in the second case, which is the case to distrust.
 
         For more information, see the following sources:
 
@@ -2433,6 +2466,11 @@ class OptimizationConstruction:
         the CDaR. With equal weights within the clusters, the assets of a cluster share its
         weight equally while the clusters are still split by the risk of their inverse risk
         portfolios, the HERC2 variant of Riskfolio-Lib.
+
+        Read a HERC weight as the asset's share of its cluster times the cluster's share of the whole, so a small weight
+        can come from a cluster with many assets rather than from the asset itself. The number of clusters decides how
+        the weight splits between the groups, so two runs should be compared only when they use the same number of
+        clusters, whether it is given or chosen by one of the criteria above.
 
         For more information, see the following papers:
 
@@ -2695,6 +2733,12 @@ class OptimizationConstruction:
         weight of every asset is w = W v. With another risk measure than the variance, the minimum variance objective
         minimizes that measure of the historical returns and the risk parity objective equalizes its risk
         contributions, within the clusters and across them on the returns of the clusters' portfolios.
+
+        Each asset's weight is its share of its cluster's portfolio times the share the cluster gets across clusters, so
+        an asset with a low weight may simply belong to a cluster the optimizer gave little, and the cluster composition
+        is the first thing to check. The within-cluster weights depend on the objective chosen for them, so the same
+        assets can get different weights under another objective, and the expected returns enter only through that
+        objective.
 
         For more information, see the following papers:
 
@@ -3077,6 +3121,12 @@ class OptimizationConstruction:
         This ratio is maximized exactly as a linear programme with the Charnes-Cooper
         transformation: with $$y = kappa * w$$ and $$kappa > 0$$, maximize $$bar(r)' * y - tau * kappa$$ subject to
         $$sum(t=1..T, max(0, tau * kappa - r_t' * y)) / T = 1$$ and the weight constraints, then $$w = y / kappa$$.
+
+        An Omega ratio of one means the average return equals the minimum acceptable return, and a ratio above one means
+        the average return is above it, the more so the more the returns above that level outweigh the shortfalls below
+        it. The weights are the mix with the highest ratio over the historical returns, so a high ratio can rest on a
+        few large gains above the minimum acceptable return, and the downside the portfolio leaves should be checked
+        separately.
 
         For more information, see the following papers:
 
@@ -3831,6 +3881,10 @@ class OptimizationConstruction:
         sign, which frees it. That λ is a corner. On the line between two corners the Sharpe ratio has a single
         stationary point, which gives the maximum Sharpe ratio portfolio in closed form.
 
+        A corner is where an asset reaches a bound or leaves one, so the set of assets at their bounds changes only at
+        corners. An asset that stays at a bound across many corners is held there by the constraints rather than by the
+        estimates, and the frontier is read from the highest return corner down to the minimum variance corner.
+
         For more information, see the following papers:
 
         - Markowitz, H. (1956). "The Optimization of a Quadratic Function Subject to Linear
@@ -4013,6 +4067,11 @@ class OptimizationConstruction:
           Charnes-Cooper transformation (Charnes and Cooper, 1962).
         - The utility: maximize $$R(w) - (lambda / 2) * w' * Sigma * w$$ with $$lambda$$ the risk aversion.
         - The minimum variance: minimize $$w' * Sigma * w$$ subject to $$R(w)$$ being at least the target return.
+
+        Compare the robust return of the weights with the plain expected return of the same weights: the gap is what the
+        protection costs in expected return, and the portfolio with the smallest gap is not necessarily the one with the
+        best expected return. Raising the confidence level widens the region, so the gap grows with it, and the result
+        describes the least favourable case within the region rather than the most likely one.
 
         For more information, see the following papers:
 
@@ -4302,6 +4361,11 @@ class OptimizationConstruction:
         shift is either none or down to -100%, so the worst case is found exactly. At a radius of 0 it is the historical
         mean-CVaR portfolio.
 
+        A larger radius moves the portfolio towards holdings whose losses stay small under heavier-tailed distributions
+        than the sample shows, and at a radius of zero it is the historical mean-CVaR portfolio. Compare the weights
+        with that historical portfolio: the gap grows with the radius, and since the radius is a choice, the result
+        states how much protection was wanted rather than a forecast.
+
         For more information, see the following papers:
 
         - Mohajerin Esfahani, P. and Kuhn, D. (2018). "Data-Driven Distributionally Robust
@@ -4500,6 +4564,11 @@ class OptimizationConstruction:
         assets and Σ their annualized covariance matrix. The square of the ratio is the
         number of independent risk factors a long-only portfolio effectively holds.
 
+        The ratio measures the gain from holding the assets together, and the weights go to the holdings that offset
+        each other most, not to those with the best return or the lowest volatility. With the bounds not binding, the
+        weight of an asset uncorrelated with the others falls as its volatility rises, so the portfolio leans towards
+        the calm assets.
+
         For more information, see the following papers:
 
         - Choueifaty, Y. and Coignard, Y. (2008). "Toward Maximum Diversification." The
@@ -4692,6 +4761,12 @@ class OptimizationConstruction:
         The information ratio is $$(w' * mu + (1 - sum(w)) * r_f - mu_b) / TE(w)$$, with $$mu$$ and $$mu_b$$ the
         annualized expected returns
         and the part not invested at the risk free rate $$r_f$$, which leaves the tracking error as it is.
+
+        A low tracking error means the portfolio's returns move with the benchmark's, not that it earns the benchmark's
+        return: a steady gap above the benchmark has no volatility of its own and adds nothing to the figure. The
+        information ratio, when it is the objective, adds the part not invested at the risk free rate to its numerator
+        and leaves the tracking error unchanged, so an under-invested portfolio can look better on that ratio for
+        reasons unrelated to its holdings.
 
         For more information, see the following papers:
 
@@ -4941,6 +5016,13 @@ class OptimizationConstruction:
         1 - fraction, is held in cash at the risk free rate (borrowed when the fraction is
         above one).
 
+        The growth mix is the one that compounds fastest over these returns, not the one with the highest average
+        return: the logarithm falls without limit as a period's return approaches minus one hundred per cent, so one
+        period with a near-total loss weighs heavily against an asset. The approximate method is a mean-variance
+        portfolio with a fixed risk aversion, so its weights match the exact ones only where the returns are small and
+        close to normal, and a gap between the two methods shows that the second-order approximation is not adequate for
+        these returns.
+
         For more information, see the following papers:
 
         - Kelly, J.L. (1956). "A New Interpretation of Information Rate." Bell System
@@ -5163,6 +5245,11 @@ class OptimizationConstruction:
         the actual returns drawn with replacement, which keeps their fat tails and skew.
         The objective is optimized on the sample mean and sample covariance of every draw
         within the constraints, and the weights are averaged.
+
+        A weight in the resampled portfolio is an average over the draws, so an asset that is favoured in only a few of
+        them gets a small weight even when a single optimization on the estimates would have given it a large one.
+        Compare the result with the weights of the same objective on the estimates themselves: a large gap marks assets
+        whose weight rests on the noise in their estimates, which the averaging spreads out.
 
         For more information, see the following sources:
 
@@ -5466,6 +5553,11 @@ class OptimizationConstruction:
         The posterior returns of the assets are the asset part of $$mu_a$$. Factor views are premiums, without the risk
         free rate; without factor views and with the factors left out, it is the Black-Litterman Model itself.
 
+        Compare the posterior return of each asset with its implied return: a move for an asset that no view names shows
+        how much its loading on the viewed factors carries the change, which is the channel the augmented model adds to
+        the asset-only one. A factor view that the implied premium already matches leaves the returns where they were,
+        so a result far from the implied return needs a view that the market portfolio does not agree with.
+
         The Bayesian Black-Litterman Model of Kolm and Ritter (2017) puts the views on the factors of a factor model
         rather than on the assets: the prior is the factor model itself, with the historical average factor returns as
         the prior factor premiums, the views update those premiums, and the asset returns follow from the model. It
@@ -5487,6 +5579,11 @@ class OptimizationConstruction:
         Without views the expected return of every asset is its average return, $$alpha + B * mu_f$$, and the weights are
         the mean-variance portfolio of $$mu$$ and $$Sigma_Post$$; a view on a factor moves every asset in proportion to
         its loading on that factor.
+
+        The posterior covariance adds the uncertainty of the premiums to the factor covariance and the residual
+        variance, so the residual part does not shrink with the views: an asset with a large residual variance keeps its
+        risk whatever is said about the factors. The intercept of each asset is not moved by the views, so an asset with
+        a high intercept keeps part of its return from the history however the views are set.
 
         For more information, see the following papers:
 
@@ -5866,6 +5963,11 @@ class OptimizationConstruction:
         - The gross exposure $$sum(i=1..N, abs(w_i))$$ against `gross_exposure`, when given.
         - The turnover $$sum(i=1..N, abs(w_i - w_{0,i}))$$ from the current weights $$w_{0,i}$$ against
           `maximum_turnover`, when there are current weights.
+
+        Read each row as one limit: a Difference of zero, shown as Within in the Result column, means the weights meet
+        it, and a positive or negative Difference is the amount by which the value is over the maximum or under the
+        minimum, in the same decimal units as the weights. The Result column restates that amount in percentage points,
+        and a breach here is a breach of the weights as given, because nothing is scaled or repaired.
 
         For more information, see the following paper, which the turnover is defined as in:
 

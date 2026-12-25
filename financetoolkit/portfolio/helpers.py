@@ -199,16 +199,17 @@ def convert_column_to_float(column: pd.Series) -> pd.Series:
     thousands_comma = any(
         re.match(r"^-?\d{1,3}((,\d{3})+\.\d+|(,\d{3}){2,})$", value) for value in values
     )
-    # A single comma before three digits ("2,500") may separate thousands, so it is no evidence,
-    # unless the digits before it cannot be a thousands group: "0,125" and "1234,500" can only
-    # hold a decimal comma.
+    # A single comma before three digits ("2,500") may separate thousands, so it is no evidence.
     thousands_dot = any(
         re.match(
-            r"^-?(\d{1,3}((\.\d{3})+,\d+|(\.\d{3}){2,})"
-            r"|\d+,(\d{1,2}|\d{4,})|(0|\d{4,}),\d{3})$",
-            value,
+            r"^-?(\d{1,3}((\.\d{3})+,\d+|(\.\d{3}){2,})|\d+,(\d{1,2}|\d{4,}))$", value
         )
         for value in values
+    ) or (
+        # Unless the digits before it can not be a thousands group ("0,125", "1234,500"), in a
+        # column that does not already separate thousands with a comma.
+        not thousands_comma
+        and any(re.match(r"^-?(0\d*|\d{4,}),\d{3}$", value) for value in values)
     )
 
     return column.apply(

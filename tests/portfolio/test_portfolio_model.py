@@ -749,3 +749,49 @@ def test_a_file_with_an_uppercase_extension_is_read(tmp_path):
     location.write_text("Date,Price\n2024-01-02,650.40\n")
 
     assert read_excel(str(location))["Price"].tolist() == [650.40]
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (["00,125", "2.500"], [0.125, 2500.0]),
+        # A comma separating thousands elsewhere in the column keeps the dot decimal.
+        (["1,234.50", "0,125", "2.500"], [1234.5, 125.0, 2.5]),
+    ],
+)
+def test_a_leading_zero_reads_as_a_decimal_comma_only_without_other_evidence(
+    values, expected
+):
+    from financetoolkit.portfolio.helpers import convert_column_to_float
+
+    assert convert_column_to_float(pd.Series(values)).tolist() == expected
+
+
+def test_an_uppercase_extension_is_found_in_a_file_and_a_folder(tmp_path):
+    from financetoolkit.portfolio.portfolio_model import read_portfolio_dataset
+
+    location = tmp_path / "transactions.CSV"
+    location.write_text(
+        "Date,Name,Ticker,Price,Volume,Currency,Costs\n2024-01-02,Apple,AAPL,185.64,2,USD,-1\n"
+    )
+
+    for source in (str(location), str(tmp_path)):
+        dataset = read_portfolio_dataset(
+            excel_location=[source],
+            adjust_duplicates=False,
+            date_column=["Date"],
+            date_format_options=["%Y-%m-%d"],
+            name_columns=["Name"],
+            ticker_columns=["Ticker"],
+            price_columns=["Price"],
+            volume_columns=["Volume"],
+            currency_columns=["Currency"],
+            costs_columns=["Costs"],
+            column_mapping={
+                column.lower(): column
+                for column in ["Date", "Name", "Price", "Volume", "Costs", "Currency"]
+            }
+            | {"identifier": "Ticker"},
+        )[0]
+
+        assert len(dataset) == 1

@@ -575,9 +575,8 @@ class OverlapTechnicals:
         is not a double smoothing: it stays close to the price and turns earlier than the EMA, but it overshoots the price
         after a sharp move.
 
-        A price above a rising Double Exponential Moving Average is read as an uptrend and below a falling one as a
-        downtrend. Compare it with the EMA of the same length: the DEMA signals a turn earlier and also gives more
-        false ones.
+        The Double Exponential Moving Average signals a turn earlier than the EMA of the same length, and also gives
+        more false ones, so compare the two. The price above a rising DEMA is read as an uptrend.
 
         The Triple Exponential Moving Average (TEMA) of Patrick Mulloy (1994) takes the lag reduction of the DEMA one
         step further with a third EMA.
@@ -596,8 +595,8 @@ class OverlapTechnicals:
         follows the price even more closely than the DEMA and overshoots it further after a sharp move; it suits
         short-term signals rather than smoothing.
 
-        A price above a rising Triple Exponential Moving Average is read as an uptrend and below a falling one as a
-        downtrend. Compare it with a slower average, as on its own it changes direction on small moves.
+        The Triple Exponential Moving Average changes direction on small moves, so compare it with a slower average
+        before acting. The price above a rising TEMA is read as an uptrend.
 
         The Zero Lag Exponential Moving Average (ZLEMA) of John Ehlers and Ric Way (2010) removes the lag of the EMA by
         feeding it the price extrapolated by the lag the EMA would otherwise have.
@@ -615,9 +614,8 @@ class OverlapTechnicals:
         periods, with $$alpha = 2 / (n + 1)$$. The ZLEMA turns with the price, almost without lag, but the extrapolation
         makes it noisier than the EMA.
 
-        A price above a rising Zero Lag Exponential Moving Average is read as an uptrend and below a falling one as
-        a downtrend. Its turns come early, so compare them with the price or a slower average before reading a
-        change of trend.
+        The Zero Lag Exponential Moving Average turns early, so check its turns against the price or a slower
+        average before reading a change of trend. The price above a rising ZLEMA is read as an uptrend.
 
         The Wilder Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
         average J. Welles Wilder (1978) built his Relative Strength Index, Average True Range and Average Directional
@@ -631,9 +629,8 @@ class OverlapTechnicals:
         average $$1 / n$$ of the way to the close, so it reacts more slowly than an EMA of the same n: a Wilder's average
         of n periods equals an EMA of $$2 * n - 1$$ periods. Wilder used 14 periods.
 
-        A price above a rising Wilder Moving Average is read as an uptrend and below a falling one as a downtrend.
-        Compare it with an EMA of about twice the number of periods rather than the same number, as it reacts much
-        more slowly.
+        The Wilder Moving Average reacts much more slowly than an EMA of the same length, so compare it with an EMA
+        of about twice the number of periods. The price above a rising average is read as an uptrend.
 
         The Triangular Moving Average (TMA) is a simple moving average of a simple moving average, which gives the
         prices in the middle of the window the largest weight and the oldest and latest prices the smallest.
@@ -661,8 +658,8 @@ class OverlapTechnicals:
         for the latest. The latest price weighs n times as much as the oldest, so the WMA follows the price more closely
         than the SMA of the same length, and unlike the EMA it forgets a price completely once it leaves the window.
 
-        A price above a rising Weighted Moving Average is read as an uptrend and below a falling one as a downtrend.
-        Compare it with the SMA of the same length: a WMA above it means the latest prices are the higher ones.
+        A Weighted Moving Average above the SMA of the same length means the latest prices are the higher ones. The
+        price above a rising WMA is read as an uptrend.
 
         The Hull Moving Average (HMA) of Alan Hull (2005) combines weighted moving averages of different lengths to
         remove almost all lag while staying smooth.
@@ -712,8 +709,8 @@ class OverlapTechnicals:
         for the latest, and $$F_i$$ the i-th Fibonacci number: 1, 1, 2, 3, 5, 8, and so on. Since the weights grow
         geometrically, it behaves much like an EMA, with the latest few prices making up most of the average.
 
-        A price above a rising Fibonacci Weighted Moving Average is read as an uptrend and below a falling one as a
-        downtrend. Because a few recent prices dominate it, a single large move can change its direction.
+        A few recent prices dominate the Fibonacci Weighted Moving Average, so a single large move can change its
+        direction. The price above a rising average is read as an uptrend.
 
         The Pascal Weighted Moving Average (PWMA) weights the prices of the window with a row of Pascal's triangle,
         the binomial coefficients, which form a bell curve that peaks in the middle of the window.
@@ -756,8 +753,8 @@ class OverlapTechnicals:
         price that moved in a straight line. Kaufman's settings are $$n = 10$$, $$f = 2$$ and $$s = 30$$.
 
         A rising Kaufman Adaptive Moving Average is read as an uptrend and a falling one as a downtrend, while a
-        flat one means a market without direction. A turn of the KAMA is the signal, compared with the price to see
-        whether it holds.
+        flat one means a market without direction. A turn of the KAMA is the signal; check that the price confirms
+        it.
 
         The Tillson T3 Moving Average (T3) of Tim Tillson (1998) applies a generalized DEMA three times, for an average
         that is both smooth and quick.
@@ -784,8 +781,8 @@ class OverlapTechnicals:
         runs from 2 to 6. A volume factor of 0 makes it the EMA applied three times, 1 the DEMA applied three times;
         Tillson uses 0.7. The T3 is smoother than the DEMA and TEMA and overshoots the price less after a sharp move.
 
-        A price above a rising Tillson T3 Moving Average is read as an uptrend and below a falling one as a
-        downtrend. A higher volume factor means quicker turns and more overshoot.
+        A higher volume factor gives the Tillson T3 Moving Average quicker turns and more overshoot, and a lower one
+        a calmer line. The price above a rising T3 is read as an uptrend.
 
         The Arnaud Legoux Moving Average (ALMA) of Arnaud Legoux and Dimitris Kouzis-Loukas (2009) weights the prices of
         the window with a Gaussian curve whose peak can be moved towards the latest price, which balances smoothness
@@ -808,9 +805,8 @@ class OverlapTechnicals:
         the latest prices and makes the ALMA quick; close to 0, it puts it on the oldest and makes the ALMA smooth. A
         larger $$sigma$$ narrows the curve. The authors' settings are $$n = 9$$, $$o = 0.85$$ and $$sigma = 6$$.
 
-        A price above a rising Arnaud Legoux Moving Average is read as an uptrend and below a falling one as a
-        downtrend. Its behaviour depends on the offset and sigma chosen, so compare averages only with the same
-        settings.
+        The offset and sigma set how the Arnaud Legoux Moving Average behaves, so compare averages only with the
+        same settings. The price above a rising ALMA is read as an uptrend.
 
         The Volume Weighted Moving Average (VWMA) weights each close with the volume traded in its period, so the
         prices at which most shares changed hands count the most.
@@ -894,8 +890,8 @@ class OverlapTechnicals:
         straight line, to 2, a price that fills the plane as it moves back and forth, and $$alpha$$ from 1 to 0.01 with it
         (Ehlers, 2005): the FRAMA follows a trend closely and flattens in a sideways market.
 
-        A price above a rising Fractal Adaptive Moving Average is read as an uptrend and below a falling one as a
-        downtrend. A flat FRAMA means the price moves back and forth without direction.
+        A flat Fractal Adaptive Moving Average means the price moves back and forth without direction, while a
+        rising or falling one means a trend. The price above a rising FRAMA is read as an uptrend.
 
         The Holt-Winters Moving Average (HWMA) applies the exponential smoothing of Holt (1957) and Winters (1960),
         which smooths the level and the trend of a series separately, to the price, with the acceleration of the price
@@ -921,8 +917,8 @@ class OverlapTechnicals:
         price when the trend turns.
 
         The Holt-Winters Moving Average forecasts the next price, so in a steady trend the price stays close to it,
-        a little below. Its direction is read as the trend, and a price well above it as the trend speeding up.
-        Compare averages only with the same three smoothing factors.
+        a little below in an uptrend and a little above in a downtrend. Its direction is read as the trend, and a
+        price well above it as the trend speeding up. Compare averages only with the same three smoothing factors.
 
         The Elastic Volume Weighted Moving Average (EVWMA) of Christian Fries (2001) moves the average towards each
         close by the share of the volume that traded in that period, so a period of heavy trading moves it much more
@@ -962,9 +958,9 @@ class OverlapTechnicals:
         the prices at which most trading took place, and since the weight includes the close, also somewhat towards
         the higher prices of the window.
 
-        A price above a rising Volume Adjusted Moving Average is read as an uptrend and below a falling one as a
-        downtrend. Its weights include the price itself, so it sits above an SMA of the same length even when the
-        volume is flat; compare it with the Volume Weighted Moving Average, which weights by volume alone.
+        The Volume Adjusted Moving Average includes the price in its weights, so it sits above an SMA of the same
+        length even when the volume is flat; compare it with the Volume Weighted Moving Average, which weights by
+        volume alone. The price above a rising VAMA is read as an uptrend.
 
         The SuperSmoother of John Ehlers is a low-pass filter that removes the cycles shorter than its critical period
         n with far less lag than a moving average of the same length.

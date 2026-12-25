@@ -150,7 +150,7 @@ class TestingEconometrics:
         A $$z_U$$ above zero means the first sample tends to the larger values, and the equal distributions null is
         rejected when the two-sided p-value is below the significance level. The test detects a shift in location, not a
         difference in spread, so two samples with the same median but different volatility can pass it. Read it next to
-        the t-test: a difference in means that this test misses is usually one driven by a few extreme values, which
+        the t-test: a difference in means that this test misses may be one driven by a few extreme values, which
         ranks cannot see.
 
         The Wilcoxon Signed-Rank Test of Wilcoxon (1945) compares two samples paired by date, through the ranks of their

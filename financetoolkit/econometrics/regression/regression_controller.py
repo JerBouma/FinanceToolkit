@@ -564,10 +564,11 @@ class RegressionEconometrics:
         Where y is the dependent series, X the independent series plus a constant (when a constant is added), e the
         residuals, n the number of observations and k the number of coefficients.
 
-        Read the GLS coefficients as the same quantities as the Ordinary Least Squares ones: autocorrelated errors alone
-        leave both estimators aimed at the same coefficients, and what changes is their standard error. A Durbin-Watson
-        test helps establish whether the residuals are autocorrelated in the first place, and a large gap between the
-        GLS and OLS coefficients points to a misspecified model rather than to autocorrelation alone.
+        Read the GLS coefficients as the same quantities as the Ordinary Least Squares ones: autocorrelated errors
+        leave both estimators unbiased for the same coefficients, and what changes is their standard error. A
+        Durbin-Watson test helps establish whether the residuals are autocorrelated in the first place. The AR(1)
+        correction is estimated from the OLS residuals, so a large gap between the GLS and OLS coefficients means
+        the correction moved the estimates, and the fit should be checked before either is trusted.
 
         For more information about the method, see the following paper:
 

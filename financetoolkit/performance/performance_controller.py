@@ -1138,8 +1138,12 @@ class Performance:
         - Beta_Blume = 0.67 * Beta_OLS + 0.33
 
         Where $$Beta_OLS$$ is the Ordinary Least Squares Beta, the covariance of the asset and benchmark returns over the
-        variance of the benchmark returns. It suits a forecast of next year's Beta better than a description of last
-        year's, and leaves the ranking of the assets unchanged.
+        variance of the benchmark returns.
+
+        Read the Blume Adjusted Beta as the Ordinary Least Squares Beta moved a third of the way towards 1: an
+        estimate above 1 comes down and one below 1 comes up, and the ranking of the assets does not change. It is
+        built to forecast the next window's Beta rather than to describe this one, so judge it against the Beta that
+        follows.
 
         The Vasicek Beta shrinks the Ordinary Least Squares Beta towards the average Beta of the assets, by how
         uncertain the estimate is. Vasicek (1973) treated the Beta of an asset as a draw from the Betas of all assets
@@ -1183,8 +1187,11 @@ class Performance:
 
         - Beta_Dimson = sum(k=-L..L, b_k)
 
-        For a liquid stock the slopes on the neighbouring periods are close to zero and the Dimson Beta is close to the
-        Ordinary Least Squares Beta; a clearly higher Dimson Beta points to a delayed reaction to the market.
+        Read the Dimson Beta against the Ordinary Least Squares Beta: the gap is the slope on the lagged and leading
+        benchmark returns, the part of the reaction that arrives late. For a liquid stock those slopes are close to
+        zero and the two Betas are close; a Dimson Beta well above the Ordinary Least Squares Beta points to a
+        delayed reaction. Only the leads and lags set by the number of lags are summed, so a reaction that takes
+        longer than that is not captured.
 
         The Scholes-Williams Beta corrects for nonsynchronous trading with three simple regressions. Scholes and Williams
         (1977) showed that the slopes on the previous, the same and the next benchmark return, divided by one plus twice
@@ -1202,7 +1209,11 @@ class Performance:
 
         - Beta_SW = (Beta_lag + Beta_0 + Beta_lead) / (1 + 2 * rho_m)
 
-        A value clearly above the Ordinary Least Squares Beta points to a delayed reaction to the market.
+        Read the Scholes-Williams Beta against the Ordinary Least Squares Beta: the lagged and leading slopes carry
+        the late part of the reaction, so a value above the Ordinary Least Squares Beta points to a delayed
+        reaction, as with the Dimson Beta. The sum is divided by one plus twice the benchmark's autocorrelation, so
+        a positively autocorrelated benchmark shrinks the estimate; that is a correction for timing, not a change in
+        risk.
 
         The Upside Beta is the Ordinary Least Squares Beta over the periods in which the benchmark rose only. Together
         with the Downside Beta it shows whether an asset follows the market more closely in one direction than in the
@@ -1213,8 +1224,11 @@ class Performance:
         - Beta_up = cov(R_a, R_m) / var(R_m)
 
         Where $$R_a$$ are the returns of the asset and $$R_m$$ those of the benchmark, both taken over the periods in
-        which the benchmark return was positive only. An Upside Beta above the Downside Beta means the asset takes part in
-        rising markets more than in falling ones.
+        which the benchmark return was positive only.
+
+        Read the Upside Beta as the asset's market exposure on the days the market rose: a higher value means it
+        takes part in rising markets more strongly. Each half holds fewer observations than the full sample, so a
+        gap between the Upside and Downside Betas can be noise; one that holds over several windows is more telling.
 
         The Downside Beta is the Ordinary Least Squares Beta over the periods in which the benchmark fell only. Bawa and
         Lindenberg (1977) built an asset pricing model on downside risk alone, and Ang, Chen and Xing (2006) found that
@@ -1226,9 +1240,11 @@ class Performance:
         - Beta_down = cov(R_a, R_m) / var(R_m)
 
         Where $$R_a$$ are the returns of the asset and $$R_m$$ those of the benchmark, both taken over the periods in
-        which the benchmark return was negative only. A Downside Beta above the Upside Beta means the asset falls harder
-        in down markets than it rises in up markets. Each half holds fewer observations than the full sample, so both are
-        noisier than the Ordinary Least Squares Beta.
+        which the benchmark return was negative only.
+
+        Read the Downside Beta as the exposure on the days the market fell: a value above the Upside Beta means the
+        asset falls harder in down markets than it rises in up markets. Both halves hold fewer observations than the
+        full sample, so both are noisier than the Ordinary Least Squares Beta.
 
         The Frazzini-Pedersen Beta is the Beta of the betting against beta factor of Frazzini and Pedersen (2014): a
         correlation with the benchmark over five years times the ratio of the volatilities over one year, shrunk towards
@@ -1244,6 +1260,11 @@ class Performance:
         It then shrinks that Beta towards 1, the average Beta of all stocks, with a weight of 0.6 on the estimate:
 
         - Beta_FP = 0.6 * Beta_TS + 0.4
+
+        Read the Frazzini-Pedersen Beta as the Beta the betting against beta factor uses: a high value means the
+        asset is treated as a high-Beta stock, the kind the factor sells against the low-Beta stocks it buys. The
+        0.4 weight on 1 pulls every value towards the market Beta, so the values differ less than the time series
+        Beta and are best compared as a ranking.
 
         Frazzini and Pedersen found that stocks with a low Beta earned more, and those with a high Beta less, than the
         Capital Asset Pricing Model predicts, as investors who cannot borrow buy high-Beta stocks for leverage. The
@@ -1261,6 +1282,11 @@ class Performance:
         Where $$sigma_a$$ and $$sigma_m$$ are the standard deviations of the asset and benchmark returns over the same
         dates. It equals the Ordinary Least Squares Beta divided by the correlation of the two, so it is never below the
         absolute value of that Beta and is far above it for an asset with a low correlation to the market.
+
+        Read the Fama Beta as the asset's total risk in units of market risk: 1 means its standard deviation equals
+        the market's, above 1 it is more volatile than the market and below 1 less. It carries no sign, so a
+        negative correlation with the market gives the same value as a positive one; read it next to the Ordinary
+        Least Squares Beta for the direction.
 
         For more information, see the following sources:
 
@@ -4298,10 +4324,13 @@ class Performance:
 
         Where $$hat(SR)$$ is the observed Sharpe Ratio, $$SR_star$$ the benchmark Sharpe Ratio (0 tests for any skill at
         all), n the number of returns, $$gamma_3$$ the skewness and $$gamma_4$$ the kurtosis of the returns (3 for a
-        normal distribution), and $$Phi$$ the standard normal distribution function. It is a probability between 0 and 1:
-        close to 1 the Sharpe Ratio is very likely above the benchmark, near 0.5 the evidence is inconclusive and a low
-        value means the observed ratio could well be noise. It does not depend on the time scale, as long as the observed
-        and the benchmark Sharpe Ratio share it.
+        normal distribution), and $$Phi$$ the standard normal distribution function. It is a probability between 0 and 1,
+        and it does not depend on the time scale, as long as the observed and the benchmark Sharpe Ratio share it.
+
+        Read the PSR as the confidence that the true Sharpe Ratio beats the benchmark: close to 1 it is very likely
+        above, near 0.5 the sample cannot tell it from the benchmark, and a low value means the observed ratio could
+        be noise. For a positive Sharpe Ratio a longer sample raises it, while negative skewness or fat tails lower
+        it, since both widen the denominator.
 
         The Deflated Sharpe Ratio (DSR) of Bailey and López de Prado (2014) is the Probabilistic Sharpe Ratio against the
         best Sharpe Ratio that luck alone would give among the strategies tried. A reported Sharpe Ratio is often the
@@ -4757,11 +4786,11 @@ class Performance:
         Where n is the number of excess returns and $$rho$$ their first-order autocorrelation, so the autocorrelation at
         lag k is taken as rho to the power k.
 
-        The Smart Sortino Ratio is never larger in size than the Sortino Ratio, as the penalty is at least 1, so the gap
-        between the two for the same asset is how much positive autocorrelation flatters the plain ratio. Without
-        autocorrelation the two are equal, and the stronger the positive autocorrelation, the lower the Smart Sortino
-        Ratio is. Negative autocorrelation raises the penalty as well, although it lowers the risk of holding the asset
-        over several periods, so a low Smart Sortino Ratio can overstate that risk.
+        The Smart Sortino Ratio divides the Sortino Ratio by the same penalty as the Smart Sharpe Ratio, which is at
+        least 1, so it is never above the Sortino Ratio in size. The gap between the two is the part of the plain
+        ratio that positive autocorrelation flatters, and it is zero without autocorrelation. The penalty also
+        applies to negative autocorrelation, so a low Smart Sortino Ratio can overstate the risk of holding the
+        asset over several periods.
 
         The Adjusted Sortino Ratio is the Sortino Ratio divided by the square root of 2, as Jack Schwager proposed to make
         it comparable with the Sharpe ratio: for symmetric returns the downside deviation is about $$1 / sqrt(2)$$ times
@@ -4804,10 +4833,10 @@ class Performance:
         skewness, $$gamma_4$$ their kurtosis (3 for a normal distribution) and $$Phi$$ the standard normal distribution
         function.
 
-        As the Adjusted Sortino Ratio is smaller than the Sortino Ratio, its probability lies closer to 0.5 than the
-        Probabilistic Sortino Ratio of the same returns. Read it as the probability that the true Adjusted Sortino Ratio
-        is positive: close to 1 it is very likely positive, close to 0 very likely negative. That standard error was
-        derived for the Sharpe ratio, so read the probability as indicative.
+        As the Adjusted Sortino Ratio is smaller in size than the Sortino Ratio, its probability lies closer to 0.5
+        than the Probabilistic Sortino Ratio of the same returns. Read it as the probability that the true Adjusted
+        Sortino Ratio is positive: close to 1 it is very likely positive, close to 0 very likely negative. The
+        standard error is the Sharpe one, so the same caveat applies.
 
         For more information, see the following sources:
 
@@ -7297,8 +7326,7 @@ class Performance:
         Calculate the Win Rate of an investment portfolio or asset against its benchmark: the share of
         days within each period in which the asset's return exceeds the benchmark's return.
 
-        The Win Rate, also called the batting average, is the share of days on which an asset beat its benchmark. Where
-        the average return can come from a few large wins, the Win Rate shows how consistently the asset outperforms.
+        The Win Rate, also called the batting average, is the share of days on which an asset beat its benchmark.
 
         The formula for the Win Rate is as follows:
 
@@ -7321,10 +7349,15 @@ class Performance:
         days with an Asset Return above the Benchmark Return; the down market win rate counts the days with a
         Benchmark Return below 0 instead.
 
-        A high Win Rate means the asset beat its benchmark on most days, which is consistency rather than size. Read it
-        next to the average excess return: a high Win Rate with a small average edge is steady but thin, while a low one
-        can still come with a large gain from a few big wins, and a manager who beats the benchmark on most days can
-        have a high Win Rate even with modest gains.
+        A high Win Rate means the asset beat its benchmark on most days, which is consistency rather than size:
+        where the average return can come from a few large wins, the Win Rate shows how often the asset
+        outperformed. Read it next to the average excess return, since a high Win Rate with a small average edge is
+        steady but thin, and a low one can still come with a large gain from a few big wins.
+
+        Read the up market Win Rate as the share of the benchmark's rising days on which the asset beat it: a high
+        value means it keeps pace with the market when the market rises, a low one that it lags even in good
+        markets. Read it with the down market Win Rate, where a high value means the asset lost less than the
+        benchmark on most days the benchmark fell.
 
         For more information, see the following source:
 
@@ -10392,9 +10425,10 @@ class Performance:
         says nothing about the risk taken to earn it. A cumulative return above 1 means the investment ended above where
         it started, and two cumulative values are only comparable over the same dates.
 
-        Read the unsmoothed return as the return the asset would show if its reported prices were not smoothed. Read the
-        smoothing index first: a value near zero means there is little smoothing to undo, while a clearly positive one
-        means the reported volatility understates the risk.
+        Read the unsmoothed return as the return the asset would show without the smoothing that the lag-one
+        autocorrelation of its reported returns reveals. Where that autocorrelation is positive the unsmoothed
+        returns swing more than the reported ones, so the reported volatility understates the risk. The Smoothing
+        Index is a separate measure: it is 1 for no smoothing and falls as the returns are smoothed more.
 
         For more information, see the following sources:
 
@@ -10715,8 +10749,7 @@ class Performance:
 
         A positive excess return means the asset beat the risk free rate over the period and a negative one that it fell
         short of it, so the sign shows whether taking the risk paid. Compare it across periods of the same length, as
-        the excess return of a longer period is measured over more days. The excess return of a period the data covers
-        only in part is measured against the risk free rate of those days alone.
+        the excess return of a longer period is measured over more days.
 
         Also known as: risk premium.
 
@@ -11065,10 +11098,13 @@ class Performance:
 
         Where $$R_a$$ is the return of the asset, $$R_m$$ that of the benchmark, $$R_f$$ the risk free rate, Beta the
         slope of the asset returns on the benchmark returns and the Jensen Alpha the return of the asset above
-        $$R_f + Beta * (R_m - R_f)$$. It is the information ratio of the CAPM regression: the Alpha per unit of the risk
-        taken to earn
-        it. A higher Appraisal Ratio is a better use of specific risk; it depends on the benchmark, which sets both the
-        Alpha and the residuals.
+        $$R_f + Beta * (R_m - R_f)$$.
+
+        Read the Appraisal Ratio as the Alpha earned per unit of specific risk: a higher value means the asset's
+        return above the CAPM expectation is large relative to the risk the market does not explain. The residual
+        standard deviation is put on the scale of the period, so a yearly Alpha gets a yearly denominator. The ratio
+        depends on the benchmark, which sets both the Alpha and the residuals, so compare it only across assets
+        measured against the same one.
 
         The Modified Jensen Alpha is the Jensen Alpha per unit of Beta, one of the ways Bacon (2008) scales the Jensen
         Alpha by risk. Where the Appraisal Ratio divides by the risk the market does not explain, the Modified Jensen
@@ -11083,6 +11119,11 @@ class Performance:
         with $$R_f$$ the risk free rate and $$R_m$$ the return of the benchmark, and Beta the slope of the asset returns
         on the benchmark returns. It is only meaningful for a clearly positive Beta: with a Beta close to zero it becomes
         very large, and a negative Beta flips its sign.
+
+        Read the Modified Jensen Alpha as the alpha earned per unit of market exposure: a higher value means more
+        Jensen Alpha for each unit of Beta, so managers who take different amounts of market risk can be compared.
+        Because it divides by Beta, the value is unstable for a Beta near zero and changes sign for a negative one,
+        so read it only for an asset with a clearly positive Beta.
 
         The Alternative Jensen Alpha is the Jensen Alpha per unit of systematic risk, the Beta times the volatility of the
         benchmark, the other way Bacon (2008) scales the Jensen Alpha by risk. It measures the market risk in the unit of
@@ -12059,7 +12100,7 @@ class Performance:
         and the Standard Error per Period divides it by $$sqrt(h)$$.
 
         A positive Information Coefficient means that tickers with a higher value of the factor tended to earn higher
-        forward returns over the horizon, and a positive alpha of the long-short portfolio over the equally weighted
+        forward returns over the horizon, and a positive alpha of the factor-weighted portfolio over the equally weighted
         tickers means the factor paid in the sample. Read the IC period by period, as a single period is noisy, and
         judge the quantile returns by their Standard Error, the standard deviation of their returns over the periods
         divided by the square root of their number. The alpha ignores costs, and the weights can be dominated by a few
@@ -15099,10 +15140,10 @@ class Performance:
         5th to 95th percentile is a 90% bootstrap interval.
 
         Read the spread of each statistic as the chance variation around the history: a narrow interval means the
-        statistic is stable across resamples, a wide one means the history alone says little about it. Resampling days
-        independently breaks up any serial correlation, so the spread of the drawdown and the other path statistics is
-        understated for returns that trend and overstated for returns that reverse, while shuffling keeps the same
-        returns and only shows how much the order mattered.
+        statistic is stable across resamples, a wide one means the history alone says little about it. Resampling
+        days independently breaks up any serial correlation, so a resample is a path without the trends or reversals
+        of the history, and the spread of the drawdown and the other path statistics describes that world. Shuffling
+        keeps the same returns and only shows how much their order mattered.
 
         For more information, see the following source:
 

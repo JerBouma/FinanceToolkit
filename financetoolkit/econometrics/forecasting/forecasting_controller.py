@@ -2420,9 +2420,8 @@ class ForecastingEconometrics:
         it.
 
         A lower Root Mean Squared Error means the two series stayed closer together in the typical period, and zero
-        means they were identical over the dates. Squaring the differences makes it dominated by a few large gaps, so
-        compare it with the Mean Absolute Error: the RMSE is never smaller than the MAE, and the more it exceeds it, the
-        more a few large gaps drive the error.
+        means they were identical over the dates. Because the differences are squared, a few large gaps can dominate
+        it: the RMSE is never smaller than the MAE, and a gap well above the MAE shows that.
 
         The Mean Absolute Error (MAE) is the average absolute difference between a series and its forecast, here a second
         ticker: every difference counts in proportion to its size.

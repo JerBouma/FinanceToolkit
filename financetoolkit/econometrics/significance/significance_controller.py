@@ -522,10 +522,8 @@ class SignificanceEconometrics:
         labelled by the year it ends; the same month for both gives the change over twelve months. A year without the
         value of either month has no change, so the current year is empty until its last month is published.
 
-        A higher Change means the series rose more over the same window in that year, measured against the size of its
-        starting value, and the Rank and Largest Since show whether that year stands out among the others. Compare the
-        same window across years, since a window that spans the turn of the year is labelled by the year it ends. The
-        current year has no change until its last month is published.
+        A higher Change means the series rose more over the same window in that year, measured against the size of
+        its starting value, and the Rank and Largest Since show whether that year stands out among the others.
 
         Args:
             from_month (int, optional): The month the window starts, 1 (January) to 12

@@ -559,7 +559,7 @@ class PricingOptions:
 
         The Leisen-Reimer value is close to converged at a few steps, and a small change from one odd step count to the
         next is the sign of convergence. Each strike has its own tree, so compare prices for one strike across step
-        counts, and use show_input_info to see the up and down moves and the probabilities behind the value.
+        counts, and read the up and down moves and the probabilities of the tree behind the value.
 
         The Exact Inversion Tree is the Leisen-Reimer Tree with the Peizer-Pratt inversion replaced by the exact
         inverse of the binomial distribution: the probability for which a tree of n steps ends above its middle with

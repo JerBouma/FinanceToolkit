@@ -536,6 +536,10 @@ def test_duplicates_in_another_case_are_merged(tmp_path):
         (["1.234,56", "2.500", "-1.500"], [1234.56, 2500.0, -1500.0]),
         (["1.234.567", "2.500"], [1234567.0, 2500.0]),
         (["12,5", "2.500", "0.125"], [12.5, 2500.0, 0.125]),
+        # "1234,500" and "0,125" cannot hold a thousands comma, so their comma is decimal
+        # and a dot in the same column separates thousands.
+        (["1234,500", "2.500"], [1234.5, 2500.0]),
+        (["0,125", "2.500"], [0.125, 2500.0]),
         (["2,500", "1.234"], [2.5, 1.234]),
         (["1,234.50", "1.234"], [1234.5, 1.234]),
         (["2,500", float("nan"), 3.0], [2.5, float("nan"), 3.0]),
@@ -736,3 +740,12 @@ def test_a_semicolon_file_with_decimal_commas_on_some_rows_is_read(tmp_path):
     )
 
     assert read_excel(str(location))["Price"].tolist() == ["650", "1150,50", "650,40"]
+
+
+def test_a_file_with_an_uppercase_extension_is_read(tmp_path):
+    from financetoolkit.portfolio.helpers import read_excel
+
+    location = tmp_path / "transactions.CSV"
+    location.write_text("Date,Price\n2024-01-02,650.40\n")
+
+    assert read_excel(str(location))["Price"].tolist() == [650.40]

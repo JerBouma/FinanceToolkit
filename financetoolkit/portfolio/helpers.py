@@ -58,9 +58,10 @@ def read_excel(location: str):
     Raises:
         ValueError: If the specified file does not have a '.xlsx' or '.csv' extension.
     """
-    if location.endswith(".xlsx") or location.endswith(".xls"):
+    # The extension's case says nothing about the file ("transactions.CSV" from Excel).
+    if location.lower().endswith((".xlsx", ".xls")):
         return read_workbook(location)
-    if location.endswith(".csv"):
+    if location.lower().endswith(".csv"):
         # The header tells the separator: the rows of a semicolon-separated file have commas
         # in their decimal numbers, which a comma-separated reading would split on.
         header = pd.read_csv(location, delimiter=",", nrows=0)
@@ -198,10 +199,14 @@ def convert_column_to_float(column: pd.Series) -> pd.Series:
     thousands_comma = any(
         re.match(r"^-?\d{1,3}((,\d{3})+\.\d+|(,\d{3}){2,})$", value) for value in values
     )
-    # A single comma before three digits ("2,500") may separate thousands, so it is no evidence.
+    # A single comma before three digits ("2,500") may separate thousands, so it is no evidence,
+    # unless the digits before it cannot be a thousands group: "0,125" and "1234,500" can only
+    # hold a decimal comma.
     thousands_dot = any(
         re.match(
-            r"^-?(\d{1,3}((\.\d{3})+,\d+|(\.\d{3}){2,})|\d+,(\d{1,2}|\d{4,}))$", value
+            r"^-?(\d{1,3}((\.\d{3})+,\d+|(\.\d{3}){2,})"
+            r"|\d+,(\d{1,2}|\d{4,})|(0|\d{4,}),\d{3})$",
+            value,
         )
         for value in values
     )

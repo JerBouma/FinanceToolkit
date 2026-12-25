@@ -338,11 +338,11 @@ class ProfitabilityModels:
             obligations plus the common equity (the operating assets minus the operating
             liabilities and the minority interest).
 
-        A higher return on common equity from the leverage effect means the borrowing added to it, and this is only so
-        while the RNOA stays above the net borrowing cost. A negative FLEV, from net financial assets, makes the
-        leverage effect a drag whenever those assets earn less than the operations. The margin and turnover split
-        shows which part of the RNOA moved: the margin shows what the operations keep from each unit of revenue, and
-        the turnover how much revenue each unit of net operating assets generates.
+        A positive leverage effect means the borrowing added to the return on common equity, which holds only while the
+        RNOA stays above the net borrowing cost. A negative FLEV, from net financial assets, makes the leverage effect a
+        drag whenever the RNOA is above that cost, that is, whenever those assets earn less than the operations. The
+        margin and turnover split shows which part of the RNOA moved: the margin shows what the operations keep from
+        each unit of revenue, and the turnover how much revenue each unit of net operating assets generates.
 
         Also known as: Nissim-Penman decomposition, ROCE decomposition, advanced DuPont analysis.
 
@@ -545,8 +545,6 @@ class ProfitabilityModels:
         The return decomposition separates the two sources of a share's price return over a window: the growth
         of its Earnings per Share and the change of the multiple investors pay for those earnings, the
         Price-to-Earnings ratio. Adding the dividends paid over the window gives the total return.
-
-
 
         Since the share price equals the Earnings per Share times the P/E ratio, the price
         relative over a window is the product of the earnings relative and the multiple

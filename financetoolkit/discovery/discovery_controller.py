@@ -303,6 +303,11 @@ class Discovery:
         An ISIN or CUSIP search returns every listing of the security, most traded first, so the primary listing leads
         (e.g. AAPL before AAPL.MX). The market capitalization of each listing is in the listing's own currency.
 
+        A row is one listing, so a company or security with several exchanges or share classes appears on several rows,
+        and the Exchange Code or the symbol suffix says which listing a row is. Only an ISIN or CUSIP search is ranked,
+        by traded volume with the most traded first, while a name or symbol search lists its matches in the provider's
+        order, which does not say which match is the company you mean.
+
         Also known as: ticker search, symbol lookup, instrument search.
 
         Args:
@@ -399,10 +404,10 @@ class Discovery:
         matter for the analysis. The largest companies come first, and market capitalizations are compared in US
         dollars, so listings in different currencies are screened and ranked on equal terms.
 
-        A company on the list meets every criterion at the time of the screen, and the list changes with prices, so
-        the same screen run on another day can give different companies. A company that passes is a candidate for
-        analysis, not a recommendation, and the screen says nothing about how a company is valued beyond the bounds
-        set on it.
+        A company on the list met the criteria when the screen was run. The list changes with prices and with the
+        exchange rates that convert market caps to US dollars, so the same screen on another day can give different
+        companies. A company that passes is a candidate for analysis, not a recommendation, and a company missing from a
+        list that was cut at its limit has not been ruled out.
 
         Also known as: stock screener, equity screener.
 
@@ -574,9 +579,9 @@ class Discovery:
         Finance Toolkit. Stocks outside the United States carry the suffix of their exchange, such as ASML.AS for
         Euronext Amsterdam, so the list is also the place to find the symbol of a company on a given exchange.
 
-        The price in the list is the latest quote when the list was fetched, not a price on a given date, so the same
-        symbol gives a different price on each call. A company appears once for every exchange it lists on, so the
-        list holds several symbols for one company, and the exchange suffix tells which listing a symbol is.
+        Each row is a listing, identified by its symbol and name, so a price or a market value has to come from a quote
+        or a profile. A company appears once for every exchange it lists on, so the list holds several symbols for one
+        company, and the exchange suffix tells which listing a symbol is.
 
         Data source:
         - FinancialModelingPrep, Company Symbols List (stock-list):
@@ -709,10 +714,10 @@ class Discovery:
         single sector, this lines up the histories of all sectors, which shows which parts of the market lead and which
         lag over time.
 
-        A higher value means the sector's companies rose more on average that day, so a sector line above the others
-        shows it led over the period. Each value is one day's average change and not a return over the period, so
-        compounding the daily values gives an approximate performance, and a single day's value is noisy, so read the
-        path of the lines rather than one point.
+        Each value is the average change of a sector's companies on that day, so a line above the others means that
+        sector rose more on that day, not that it led over the period. Compounding the daily values gives an approximate
+        performance over a longer span, since each value is an average of the companies' moves and not an index return,
+        and one day is noisy, so read the path of the lines rather than a single point.
 
         Without a date range, the result covers the last year up to today.
 
@@ -1087,6 +1092,10 @@ class Discovery:
         Any of these symbols can be loaded into the Finance Toolkit. Each symbol is the coin quoted in a currency,
         such as BTCUSD for Bitcoin in US dollars.
 
+        A token is quoted against a currency in each row, and Exchange holds the provider's code, such as CCC in the
+        example, rather than a market. A blank supply means the provider gives no figure, which is not the same as a
+        zero, and the ICO Date is the date the provider records for the token's sale, not the date it started trading.
+
         Data source:
         - FinancialModelingPrep, Cryptocurrency List (cryptocurrency-list):
           https://site.financialmodelingprep.com/developer/docs/stable/cryptocurrency-list
@@ -1142,6 +1151,10 @@ class Discovery:
         The forex list holds every currency pair Financial Modeling Prep covers, over 1,000 of them. Any of these
         symbols can be loaded into the Finance Toolkit. Each symbol is the base currency followed by the quote
         currency, so EURUSD is the price of one euro in US dollars and a rise means the euro strengthened.
+
+        The From Currency is priced in the To Currency in every row, so the direction of a rate comes from those two
+        columns and not from the order of the names. The list shows which pairs the provider covers, not their rate or
+        whether a pair trades at a given moment.
 
         Data source:
         - FinancialModelingPrep, Forex List (forex-list):
@@ -1200,6 +1213,10 @@ class Discovery:
         interest, so their price change is the whole return of holding them, and they are compared with inflation and
         with stocks and bonds as a diversifier.
 
+        A row is one commodity symbol, and its Trade Month is the contract month the provider records for it, so the row
+        is a quoted contract and not the commodity's whole price history. A Currency of USX, as for cotton and feeder
+        cattle in the example, is US cents, so a price in it is a hundredth of the dollar amount.
+
         Data source:
         - FinancialModelingPrep, Commodities List (commodities-list):
           https://site.financialmodelingprep.com/developer/docs/stable/commodities-list
@@ -1253,6 +1270,10 @@ class Discovery:
         The ETF list holds every exchange traded fund symbol Financial Modeling Prep covers. Any of these symbols can
         be loaded into the Finance Toolkit, and the ETF module gives the holdings, sector and country weights and
         other details of each fund.
+
+        The list gives each ETF its symbol and name only, so the list shows that a fund exists and what it is called,
+        not its holdings, size or category, which the ETF tools give. The suffix on a symbol, such as .TW or .DE, names
+        the listing, and the same fund can appear under several symbols.
 
         Data source:
         - FinancialModelingPrep, ETF Symbol Search (etf-list):
@@ -1311,6 +1332,10 @@ class Discovery:
         be loaded into the Finance Toolkit, mostly with a caret in front, such as ^GSPC for the S&P 500. An index
         is a measure rather than something to buy, so it is used as a benchmark; most indices track the prices alone,
         without the dividends, which a total return index or a fund that tracks the index includes.
+
+        An index row shows the Currency it is quoted in, which can differ from the currency of the companies in it, so a
+        USD index is not a list of US companies. The list shows that an index exists and not its members, and members
+        are available only for the S&P 500, NASDAQ 100 and Dow Jones.
 
         Data source:
         - FinancialModelingPrep, Stock Market Indexes List (index-list):
@@ -1567,6 +1592,10 @@ class Discovery:
         Financial Modeling Prep collects the latest articles, each with the ticker it concerns (when there is one),
         the publisher, the title, a short snippet and the link to the article.
 
+        Symbol is the ticker the provider tags to an article, which can be one of several companies the title compares,
+        as the BKNG row in the example is for a story about Advance Auto Parts and Booking Holdings. The rows are newest
+        first by Published Date, so they show what was published recently and not what the market did.
+
         Also known as: stock news feed.
 
         Data source:
@@ -1638,6 +1667,10 @@ class Discovery:
         General news is the stream of articles about the economy and the market as a whole rather than about a single
         company, as Financial Modeling Prep collects it.
 
+        The headlines are about the economy or the market as a whole, newest first by Published Date, with their
+        publisher and link. A count of headlines on one topic shows how much was published, not how much it matters, and
+        the list does not say whether any story moved prices.
+
         Also known as: general market news.
 
         Data source:
@@ -1704,6 +1737,10 @@ class Discovery:
         A press release is an official statement a company issues itself, for example to announce its earnings, a
         merger or another corporate event. Unlike news articles, they come straight from the company. Financial
         Modeling Prep collects the latest releases across all companies.
+
+        A release is a statement a company issued itself, with Symbol the company, so it shows that the company
+        announced something and not that the announcement is true or moved the price. The list is newest first across
+        all companies, and one release can appear more than once, as a retransmission does in the search example.
 
         Also known as: corporate announcements, company press releases.
 
@@ -1775,6 +1812,10 @@ class Discovery:
         Cryptocurrency news is the stream of articles about digital assets and the markets they trade in, as Financial
         Modeling Prep collects it.
 
+        Articles are about digital assets, newest first by Published Date, and Symbol is the coin the provider tags to
+        an article. Coverage can lead a price or follow it, and the list does not say which, so a burst of articles on
+        one coin shows attention and not the direction of its price.
+
         Also known as: crypto news feed, digital asset news.
 
         Data source:
@@ -1837,6 +1878,10 @@ class Discovery:
 
         Forex news is the stream of articles about currencies and the foreign exchange market, as Financial Modeling
         Prep collects it.
+
+        Articles are about currencies and the foreign exchange market, newest first, and a pair in Symbol is the
+        provider's tag rather than a measure of how far the story moved the rate. Read a headline with the rate of the
+        pair it names, since the list does not show whether the rate moved before or after the article.
 
         Also known as: forex news feed, currency market news.
 
@@ -1905,6 +1950,11 @@ class Discovery:
         Modeling Prep collects them, where the latest stock news covers the market as a whole. Each article comes with
         the ticker it concerns, the publisher, the title, a short snippet and the link to the article, and the search
         can be narrowed to a date range.
+
+        The rows are articles the provider tags to the symbols given, newest first, so the Symbol column confirms the
+        tag but not that the list covers all of a company's coverage. An article that compares two companies can carry
+        one of their tickers, and a ticker with few rows can reflect how articles are tagged rather than a quiet
+        company.
 
         Also known as: stock news search.
 
@@ -1986,6 +2036,10 @@ class Discovery:
         merger or another corporate event. The press release search finds the releases of specific companies, as
         Financial Modeling Prep collects them, and can be narrowed to a date range.
 
+        Releases are tagged to the symbols given, newest first, and a tag can be wrong: the AAPL row in the example is a
+        release by another company, QIMC, so read the Title and the link as well. A short list means fewer releases were
+        found in the date range and page, not that the company issued few.
+
         Also known as: press release search.
 
         Args:
@@ -2063,6 +2117,10 @@ class Discovery:
         them, where the latest crypto news covers the digital asset market as a whole. It can be narrowed to a date
         range.
 
+        The rows are articles tagged to the coins given, and BTCUSD and ETHUSD are searched when none is given. An Ether
+        headline can carry the BTCUSD tag, as one row of the example does, so the tag says which coin the search matched
+        and the title says what the article is about.
+
         Also known as: crypto news search.
 
         Args:
@@ -2137,6 +2195,10 @@ class Discovery:
         The forex news search finds the articles about specific currency pairs, as Financial Modeling Prep collects
         them, where the latest forex news covers the foreign exchange market as a whole. It can be narrowed to a date
         range.
+
+        Only articles tagged to the pairs given appear, and the seven major pairs (EURUSD, USDJPY, GBPUSD, USDCHF,
+        AUDUSD, USDCAD and NZDUSD) are searched when none is given, newest first. A pair with no rows has no tagged
+        article in the date range, which does not show that the pair was quiet.
 
         Also known as: forex news search.
 
@@ -2224,6 +2286,11 @@ class Discovery:
         that recently took place, with the expected pricing, the exchange and the number of shares. It differs from
         the "IPO Date" on a company's profile, which only shows a single past date.
 
+        An offering is listed in date order by its Date, and Status shows its stage (Priced in the example), with
+        Shares, Price Range, Deal Size and Market Cap blank until the provider has them. The Price Range is the range an
+        offering was set at, not the price it later traded at, and Date (ISO) can fall a day after Date for the same
+        offering, so compare rows on the same column.
+
         Also known as: IPO pipeline, upcoming listings.
 
         Data source:
@@ -2291,6 +2358,11 @@ class Discovery:
         Financial Modeling Prep lists these filings with the filing date, the date they became effective and the
         company's CIK number, and links to the official SEC documents.
 
+        A row is one SEC filing ahead of an offering, listed in symbol order, so read its Filing, Accepted and
+        Effectiveness dates for timing. The Form column names the SEC form, and the example rows are all CERT filings,
+        so a row is a filing and not necessarily the registration itself, and an effectiveness date does not mean shares
+        were sold.
+
         Also known as: pre-IPO SEC filings, IPO disclosures.
 
         Data source:
@@ -2356,6 +2428,11 @@ class Discovery:
         discounts and commissions, and the proceeds before expenses, with links to the official SEC prospectus
         documents.
 
+        A row is the prospectus of one symbol, listed in symbol order, and the ACON and ACONW rows of the example share
+        the same price, CIK and totals, so the terms belong to the offering and repeat across its symbols. IPO Date can
+        be earlier than the Filing Date (ACON is dated 2022 in a 2024 filing), so it does not date this offering, and
+        the proceeds are the terms set in the filing rather than a later trading result.
+
         Also known as: IPO prospectus, S-1 and 424B4 filings.
 
         Data source:
@@ -2417,6 +2494,11 @@ class Discovery:
         the number of shares but not the value of the company. The splits calendar of Financial Modeling Prep lists
         the upcoming and recent splits of all companies with their date and ratio, in the same way as the earnings and
         dividend calendars.
+
+        A split is one row on its Date, in date order, with the ratio as Numerator over Denominator, read as the
+        Toolkit's stock splits are: 3 over 2 gives 1.5 times the shares, and a numerator below the denominator is a
+        reverse split. Split Type says stock-split for every row of the example, including the 1 over 8 row, so the
+        ratio gives the direction, and a future date is an expected split that can still change.
 
         Also known as: split calendar, upcoming stock splits.
 
@@ -2494,9 +2576,9 @@ class Discovery:
         once. Without a date or a sector, it is the snapshot of the latest business day that has one, looking back up
         to five business days (a market holiday has none).
 
-        A positive value means the sector's companies rose on average that day and a negative one that they fell, so
-        the snapshot ranks the sectors by one day's moves. A single session is noisy, so read the snapshot against the
-        history of the same sectors before drawing a conclusion.
+        A positive value means the sector's companies rose on average that day and a negative one that they fell. The
+        snapshot is listed by sector name, so sort it by Average Change to rank the sectors for that day, and compare
+        that ranking with the sectors' history, since one session is noisy.
 
         Also known as: sector returns.
 
@@ -2600,9 +2682,9 @@ class Discovery:
         once. Without a date or an industry, it is the snapshot of the latest business day that has one, looking back
         up to five business days (a market holiday has none).
 
-        A positive value means the industry's companies rose on average that day and a negative one that they fell, so
-        the snapshot ranks the industries by one day's moves. A single session is noisy, so read the snapshot against
-        the history of the same industries before drawing a conclusion.
+        A positive value means the industry's companies rose on average that day and a negative one that they fell. The
+        snapshot comes in alphabetical order of industry, so sorting it by Average Change is what ranks the industries,
+        and that ranking of one day's moves is best checked against the same industries' history.
 
         Also known as: industry returns.
 
@@ -3024,6 +3106,11 @@ class Discovery:
         Financial Modeling Prep lists the most recently announced deals with the acquirer, the target and a link to the
         underlying SEC filing.
 
+        A row is a filing about a deal, indexed by the acquirer's Symbol and listed in symbol order rather than by date,
+        so sort by Transaction Date for timing. One deal can appear on several rows, one for each listed security of the
+        acquirer (the IPXG rows of the example), and the first row of the example names the same company as acquirer and
+        target, so check the names before counting deals.
+
         Also known as: M&A announcements, deal announcements.
 
         Data source:
@@ -3104,10 +3191,10 @@ class Discovery:
         reporting currency for some listings and the trading currency for others (Richemont's estimated revenue is in
         euros in Zurich and in US dollars for its depositary receipt), so they are not converted or used for ranking.
 
-        A release whose reported EPS is above the estimate beat the analysts' expectation and one below it missed,
-        while an upcoming release has only the estimate, so the reported figure stays empty until the company reports.
-        Compare EPS only within one listing, since the currency can differ between rows, and read the revenue the same
-        way.
+        A release whose reported EPS is above the estimate beat the analysts' expectation, one below it missed, and one
+        equal to it was in line, while an upcoming release has only the estimate, so the reported figure stays empty
+        until the company reports. Compare EPS only within one listing, since the currency can differ between rows, and
+        read the revenue the same way.
 
         Also known as: earnings release dates, earnings dates.
 
@@ -3209,6 +3296,11 @@ class Discovery:
         filings an early signal of company news. Financial Modeling Prep lists the most recent filings across all
         companies.
 
+        A filing reports a material event, and the list follows the provider's order, which is not by date, so sort by
+        Accepted Date for timing. A filing can repeat under several symbols, as MOBXW and CLAYU do in the example, so a
+        company's related securities can share one filing. Has Financials is a flag from the provider and not a reading
+        of the filing, so open the Final Link before relying on any figures in it.
+
         Also known as: 8-K filings, current reports.
 
         Data source:
@@ -3283,6 +3375,11 @@ class Discovery:
         insiders have been followed by higher returns (Lakonishok and Lee, 2001), so clusters of buying in particular
         can be worth a closer look.
 
+        A row is one reported transaction by one insider, so a run of sales by one person is several rows and a cluster
+        is a count of rows, not of people, as the NTRA rows of one seller show in the example. Transaction Type codes
+        the trade (P-Purchase, S-Sale), the list is not re-sorted here, and it does not say why the insider traded, so a
+        row is a filing and not a verdict on the price.
+
         Also known as: insider trades, insider transactions, Form 4 filings.
 
         For more information, see the following paper:
@@ -3356,6 +3453,11 @@ class Discovery:
         Modeling Prep collects the latest disclosures of either chamber: who traded which security, when, which way and
         for how much. The amount is disclosed as a range, such as $1,001 - $15,000. The trades of specific companies
         over a date range come from the Toolkit's congressional trades.
+
+        A row is a disclosed trade by a member, a spouse or a dependent (Owner says which), and Amount is a range, so
+        read Amount Low and Amount High and do not add the ranges up into a total traded. The Transaction Date comes
+        before the Disclosure Date, often by weeks, and the list is sorted by disclosure, so an older trade can sit
+        above a newer one; a blank Symbol, as in one row of the example, means no ticker was given for the asset.
 
         Also known as: recent congressional trading disclosures.
 
@@ -3437,6 +3539,11 @@ class Discovery:
         United States trade at the same time. The exchange holidays give the holidays and shortened days of an
         exchange.
 
+        A row is an exchange's regular session with its local hours and UTC offset, and Is Market Open is a reading of
+        the moment the list was fetched (cached for a minute), not a schedule. The hours leave out pre-market and after-
+        hours trading, so a False does not mean nothing can trade, and the offset written in each hour is the one in
+        force when it was fetched, so convert with it rather than with a fixed number of hours.
+
         Also known as: trading hours, market hours, exchange sessions.
 
         Data source:
@@ -3508,6 +3615,11 @@ class Discovery:
         (such as the day after Thanksgiving on the New York exchanges, which close at 13:00) has an adjusted opening
         or closing time. Financial Modeling Prep lists both for each exchange. Knowing them matters for anything that
         counts trading days, such as settlement dates, option expiries and the number of days in a return series.
+
+        A row marks a day the exchange is closed or shortened, so a row with Is Closed set to False is a trading day
+        with an Adjusted Close Time and not a holiday. The list is the exchange's calendar and not a record of trading,
+        so count trading days as the weekdays not marked closed, and treat a date that is missing as unconfirmed, since
+        the list holds only the dates the provider returns.
 
         Also known as: market holidays, trading holidays, exchange calendar.
 

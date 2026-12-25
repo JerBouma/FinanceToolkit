@@ -135,11 +135,11 @@ class ValuationModels:
               Cash and Cash Equivalents - Short Term Investments
 
         A higher enterprise value than market capitalization means the company carries more debt, preferred equity and
-        minority interest than the cash and marketable securities it holds, so the value of its operations is above
-        the value of its shares. A lower one means net cash. Compare enterprise value with market capitalization
-        rather than with the share price, since a multiple of enterprise value counts the debt in the price, and note
-        that the value can turn negative when the cash and investments exceed the market value of the shares plus the
-        debt, preferred equity and minority interest.
+        minority interest than the cash and marketable securities it holds, so the value of its operations is above the
+        value of its shares. A lower one means net cash. Compare enterprise value with market capitalization to see how
+        much debt, preferred equity and minority interest add to the price of the company, since an enterprise value
+        multiple counts those claims as well. The value can turn negative when the cash and investments exceed the
+        market value of the shares plus the debt, preferred equity and minority interest.
 
         Also known as: EV breakdown, enterprise value components, EV bridge.
 
@@ -909,11 +909,12 @@ class ValuationModels:
         - Effective Tax Rate = Tax Rate * min(1, max(EBIT, 0) / Interest Expense)
         - WACC = Equity / Value * Cost of Equity + Debt / Value * Pre Tax Cost of Debt * (1 - Effective Tax Rate)
 
-        The optimal debt ratio is the one with the lowest WACC in the table, and it is a target only if the business
-        and its rating would really carry that debt. The WACC falls as debt replaces equity while the interest is
-        covered, and rises once the rating falls and the cost of debt and the beta climb, so read the rows on either
-        side of the minimum together. The beta and the cost of equity at each ratio show what the leverage costs,
-        which is what stops the WACC from falling without limit.
+        The optimal debt ratio is the one with the lowest WACC in the table, and it is a target only if the business and
+        its rating would really carry that debt. The table stops at 90% debt, so a lowest WACC at either end is the edge
+        of the table and not an optimum. The WACC falls as debt replaces equity while the interest is covered, and rises
+        once the rating falls and the cost of debt and the beta climb, so read the rows on either side of the minimum
+        together. The beta and the cost of equity at each ratio show what the leverage costs, which is what stops the
+        WACC from falling without limit.
 
         For more information, see the following books and data:
 
@@ -1289,10 +1290,10 @@ class ValuationModels:
         It needs five years of estimates, so it is the model most often without a rate.
 
         A higher Claus-Thomas rate means the price is lower relative to the book value and the abnormal earnings
-        forecast, so the market requires a higher return on the same forecast. The rate rests on the assumed
-        inflation, the risk free rate less three percentage points, so a change in the risk free rate moves the growth
-        of the perpetuity as well as the discount rate. Read it with the Average Implied Cost of Capital rather than
-        alone.
+        forecast, so the market requires a higher return on the same forecast. The growth in perpetuity is set at the
+        10-year risk-free rate less three percentage points, which stands in for inflation, so a change in the risk-free
+        rate moves the growth of the perpetuity as well as the discount rate. Read it with the Average Implied Cost of
+        Capital rather than alone.
 
         The Ohlson-Juettner-Nauroth Model of Ohlson and Juettner-Nauroth (2005) values a share by its expected
         earnings and their abnormal growth, without book values: the growth from the first to the second forecast
@@ -3012,11 +3013,11 @@ class ValuationModels:
         - Normalized Operating Income = mean(Operating Income)
         - Normalized Net Income = mean(Net Income)
 
-        A higher normalized figure means the company earns more in a typical year of its cycle than its latest
-        reported earnings show. A normalized figure above the reported one means the latest year is below the cycle
-        average, a trough, and one below it means a peak, so compare the two with the company's own cycle. Each method
-        suits a different company, the margin method one whose margins swing and the average-earnings method one that
-        did not grow over the cycle, and each is only as good as the years it averages over.
+        A higher normalized figure means the company earns more in a typical year of its cycle than its latest reported
+        earnings show. A normalized figure above the reported one means the latest year is below the cycle average, a
+        trough, and one below it means a peak, so compare the two with the company's own cycle. The average-earnings
+        method suits a company that did not grow over the cycle, while the margin and return methods keep its growth,
+        and each is only as good as the years it averages over.
 
         For more information, see the following sources:
 

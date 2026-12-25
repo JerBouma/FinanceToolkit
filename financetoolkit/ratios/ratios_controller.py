@@ -14222,10 +14222,10 @@ class Ratios:
         equity a year earlier.
 
         A value near zero means book equity moved as net income and the transactions with shareholders explain it. A
-        positive value means equity rose by more than those explain, and a negative value that it fell by more, and
-        most of that gap sits in other comprehensive income, which the line below isolates. Landsman et al. find that
-        the part of the surplus from share transactions at prices other than the market price predicts returns, so
-        read a large value as a question about the price paid as well as an accounting item.
+        positive value means equity rose by more than those explain, and a negative value that it fell by more, and part
+        of that gap can sit in other comprehensive income, which the line below isolates. Landsman et al. find that the
+        part of the surplus from share transactions at prices other than the market price predicts returns, so read a
+        large value as a question about the price paid as well as an accounting item.
 
         Also known as: dirty surplus accounting, clean surplus violation, other comprehensive income to
         equity, RDS.
@@ -22785,11 +22785,12 @@ class Ratios:
 
         - Price to Cash Flow = Market Cap / (Net Income + Depreciation and Amortization)
 
-        A higher price to cash flow ratio means the market pays more for each unit of operating cash flow, so the
-        stock looks more expensive on this measure, and a low one means the reverse. Read it with the price to
-        earnings ratio: a large gap between the two shows that the reported earnings and the cash differ, for example
-        through working capital. A company with negative operating cash flow has a negative ratio that says nothing
-        about cheapness, so read the ratio only for periods with positive cash flow.
+        With the default operating cash flow, a higher ratio means the market pays more for each unit of cash from
+        operations, so the stock looks more expensive on this measure, and a low one means the reverse. Read it with the
+        price to earnings ratio, since a large gap between the two reflects the working capital and other items that
+        separate earnings from cash. A company with negative operating cash flow, or with negative earnings plus
+        depreciation under the other method, has a negative ratio that says nothing about cheapness, so read the ratio
+        only for periods with positive cash flow.
 
         Also known as: P/CF ratio, cash flow to price (its inverse), CF/P.
 

@@ -899,10 +899,9 @@ class QualityModels:
         intensities are scaled by the total assets at the start of the year, and the variances
         are taken over the past five years with at least three available.
 
-        A higher G-Score means more of the eight signals are met, which is the profitability, conservatism and
-        steadiness Mohanram looked for among growth companies. Each signal is relative to the median of the tickers
-        given, so the score changes when the group does, and two scores are comparable only within the same group and
-        period.
+        A higher G-Score means more of the eight signals are met, which Mohanram (2005) built to separate winners from
+        losers among low book-to-market (growth) stocks. Each signal is relative to the median of the tickers given, so
+        the score changes when the group does, and two scores are comparable only within the same group and period.
 
         For more information, see the following paper:
 
@@ -2185,9 +2184,9 @@ class QualityModels:
         evaluated, and Criteria Evaluated is their number.
 
         A higher Criteria Met means the stock passes more of Graham's tests, with seven the most. It is read against
-        Criteria Evaluated, because a company with less data is tested on fewer criteria and its count is not
-        comparable with a full one. Graham meant the criteria as a minimum, so a failed criterion is the reason to
-        read in the seven columns.
+        Criteria Evaluated, because a company with less data is tested on fewer criteria and its count is not comparable
+        with a full one. Graham meant the criteria as a minimum, so a 0 in one of the seven columns names the test a
+        company failed.
 
         For more information, see the following sources:
 
@@ -2323,9 +2322,9 @@ class QualityModels:
 
         A higher accruals ratio means more of the earnings are not backed by cash, and Sloan links high accruals to
         lower future returns, so values near zero or negative are a sign of high earnings quality. The two versions
-        count different things: the balance sheet version moves with acquisitions and divestitures, which the cash
-        flow version avoids, so when they disagree the cash flow version is the cleaner read.
-
+        count different things: Hribar and Collins (2002) show that balance sheet changes misstate accruals when a
+        company acquires or divests, which the cash flow version avoids, so where they disagree the cash flow version is
+        the better guide.
 
         For more information, see the following papers:
 
@@ -2663,10 +2662,10 @@ class QualityModels:
         financial assets.
 
         Each component shows how much of the total accruals comes from that part of the balance sheet, scaled by the
-        average total assets, so the components add up to the total. Richardson et al. rank the parts by how reliably
-        they are measured and how persistent they are in earnings, so a large positive change in working capital or in
-        the non-current operating items is the one to examine first. A negative component offsets accruals from the
-        other parts, and the total is the figure to compare with the balance sheet accruals ratio.
+        average total assets, so the components add up to the total. Richardson et al. (2005) study how persistent each
+        part is in earnings, so the parts are worth reading one by one rather than only through their total. A negative
+        component offsets accruals from the other parts, and the total is the figure to compare with the balance sheet
+        accruals ratio.
 
         For more information, see the following papers:
 
@@ -3065,11 +3064,11 @@ class QualityModels:
         rise, up to 8. The means run over the window of years up to t, so the consistency runs from -1 (every
         change a decline) to 1 (every change an increase).
 
-        A higher earnings consistency means the changes in EPS over the window were more often rises of a similar
-        size: 1 when every change is an increase and -1 when every change is a decline, with values near zero where
-        the rises and falls balance out. The streak is capped at 8 periods and resets to zero at the first period
-        without a rise, so a long run reads as 8. Read the two together, since the streak looks only at the latest run
-        of rises while the consistency looks at the whole window.
+        A higher earnings consistency means the changes in EPS over the window were more often rises on balance: 1 when
+        every change is an increase, -1 when every change is a decline, and values near zero where rises and falls
+        offset each other. The streak is capped at 8 periods and resets to zero at the first period without a rise, so a
+        long run reads as 8. Read the two together, since the streak looks only at the latest run of rises while the
+        consistency looks at the whole window.
 
         For more information, see the following papers:
 

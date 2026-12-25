@@ -779,7 +779,8 @@ class Portfolio:
         Files and folders that have a price column are passed on as they are.
         """
         if isinstance(dataset, list) or (
-            isinstance(dataset, str) and not dataset.endswith(("csv", "xlsx", "xls"))
+            isinstance(dataset, str)
+            and not dataset.lower().endswith((".csv", ".xlsx", ".xls"))
         ):
             return dataset
 

@@ -81,9 +81,9 @@ def read_portfolio_dataset(
 
     # A folder stands for the spreadsheets in it, which are read after the files given directly.
     for file in excel_location:
-        if file.split(".")[-1] not in ["xlsx", "xls", "csv"]:
+        if file.lower().split(".")[-1] not in ["xlsx", "xls", "csv"]:
             for sub_file in os.listdir(file):
-                if sub_file.endswith(("xlsx", "xls", "csv")):
+                if sub_file.lower().endswith(("xlsx", "xls", "csv")):
                     additional_files.append(f"{file}/{sub_file}")
         else:
             spreadsheet_files.append(file)

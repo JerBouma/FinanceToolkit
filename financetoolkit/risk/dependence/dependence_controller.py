@@ -339,11 +339,11 @@ class DependenceRisk:
 
         Compare the copula parameters across the families of the same pair, since the AIC is only comparable between
         families fitted to the same ranks: a lower AIC means the family fits the pair better after counting its
-        parameters. The sign and size of Rho or Theta set the direction and the strength of the dependence in its
-        family, and a Theta at the independence end of its range means the family finds almost no dependence: the lower
-        end for Clayton and Gumbel, zero for Frank. The implied tail dependence is the chance that one asset is in its
-        worst (or best) tail when the other is, so compare it across pairs rather than reading it as a precise
-        probability.
+        parameters. The sign of Rho sets the direction of the dependence for the Gaussian and Student-T copulas, and the
+        sign of Theta does so for Frank, while Clayton and Gumbel describe positive dependence only. A Theta at the
+        independence end of its range means the family finds almost no dependence: the lower end for Clayton and Gumbel,
+        zero for Frank. The implied tail dependence is the chance that one asset is in its worst (or best) tail when the
+        other is, so compare it across pairs rather than reading it as a precise probability.
 
         For more information about the method, see:
 

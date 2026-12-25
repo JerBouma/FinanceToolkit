@@ -1161,8 +1161,9 @@ class LiquidityRisk:
         A higher Bekker-Parkinson Volatility means wider daily ranges once the spread is removed, so it is the
         volatility the High/Low range would show without the bid-ask spread. It is read in the same units as the
         Parkinson Volatility and sits below it where the spread is wide, so compare the two over the same period: the
-        gap is the part of the range that the spread explains. A value of zero means the two-day range was narrow enough
-        that the spread explained all of it, not that the asset was calm.
+        gap is the part of the range that the spread explains. A value of zero means the two-day ranges were narrow
+        relative to the single-day ranges, so the spread accounts for the whole range, which says nothing about how calm
+        the asset was.
 
         For more information about the method, see the following sources:
 
@@ -1314,10 +1315,11 @@ class LiquidityRisk:
         the last window periods.
 
         A turnover of 0.1 means that 10% of the shares outstanding changed hands in the period, and a value above 1
-        means more shares were traded than there are outstanding. A higher Share Turnover means the asset is traded more
-        actively and, in the Datar, Naik and Radcliffe reading, is cheaper to trade. Turnover is relative to the shares
-        outstanding, so it compares across companies of different size, but it says nothing about how far a trade moves
-        the price. A high Turnover Coefficient of Variation means trading activity is erratic from period to period.
+        means more shares were traded than there are outstanding. A higher Share Turnover means the stock is traded more
+        actively, and in the Datar, Naik and Radcliffe reading the less liquid stocks, the ones with low turnover,
+        earned higher returns. Turnover is relative to the shares outstanding, so it compares across companies of
+        different size, but it says nothing about how far a trade moves the price. A high Turnover Coefficient of
+        Variation means trading activity is erratic from period to period.
 
         For more information about the method, see the following papers:
 

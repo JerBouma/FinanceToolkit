@@ -2089,12 +2089,11 @@ class AnalysisConstruction:
         scaled identity). It gives a predictable amount of shrinkage for every sample, where the estimated intensities
         change with it.
 
-        A higher Fixed Shrinkage entry is a higher covariance after the shrinkage, and the diagonal moves towards the
-        average variance: an asset more volatile than average gets a smaller variance here than in the sample, and a
-        calmer one a larger variance. Every off-diagonal covariance is cut by the same share, so the pairwise
-        co-movement keeps its ordering and the estimate is the sample matrix with its extremes pulled in, not a new view
-        on the assets. Because the share is chosen rather than fitted, a result that holds for two different shares says
-        little about which one is right.
+        The diagonal moves towards the average variance: an asset more volatile than average gets a smaller variance
+        here than in the sample, and a calmer one a larger variance. Every off-diagonal covariance is cut by the same
+        share, so the pairwise co-movement keeps its ordering and the estimate is the sample matrix with its extremes
+        pulled in, not a new view on the assets. Because the share is chosen rather than fitted, a result that holds for
+        two different shares says little about which one is right.
 
         The Semicovariance measures how the assets move together below a return of zero, each return above it counting
         as zero, for an investor who minds only losses (Estrada, 2008). Markowitz (1959) proposed the semivariance as

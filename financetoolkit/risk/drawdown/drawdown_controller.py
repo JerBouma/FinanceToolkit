@@ -272,10 +272,10 @@ class DrawdownRisk:
         Uryasev (2002), the average of the deepest m · alpha paths with the one at the boundary counted with its fraction.
 
         A more negative CED means the worst declines within a path of the chosen length are deeper on average, so
-        compare it only between assets over the same window and alpha. With a window of 21 daily returns it reads as how
-        deep the decline within a bad month gets, on average over the worst share of months set by alpha. It averages
-        whole-path declines rather than single days, so unlike the Maximum Drawdown a single crash moves it less, and it
-        does not grow with the length of the data.
+        compare it only between assets over the same window and alpha. With paths of a month of daily returns it reads
+        as how deep the decline within a bad month gets, on average over the worst share of paths set by alpha. It
+        averages whole-path declines rather than single days, so unlike the Maximum Drawdown a single crash moves it
+        less, and it does not grow with the length of the data.
 
         For more information, see the following sources:
 
@@ -1437,13 +1437,12 @@ class DrawdownRisk:
         The Active Drawdown is the drawdown of the last period, $$Drawdown_T$$. The Active Recovery is the share of the
         decline from the peak to the trough that has been made good (0 at the trough, 1 back at the peak).
 
-        A more negative Average Drawdown means the declines were deeper on average, and the Drawdown Deviation says how
-        much they vary: it is the root mean square of the depths over all periods, so it grows when deep declines are
-        frequent or deep. Read the Coverage with them: a low Coverage with deep drawdowns means rare but severe
+        A more negative Average Drawdown means the declines were deeper on average. The Drawdown Deviation is the root
+        mean square of the depths over all periods, so it grows when declines are frequent or deep rather than measuring
+        how much they vary. Read the Coverage with them: a low Coverage with deep drawdowns means rare but severe
         episodes, while a high Coverage means the asset spends much of its time below its high. The Average Recovery
         Ratio compares the time to recover with the time to fall, so a value above one means recoveries took longer than
-        the decline. Recovery figures cover only the episodes that recovered, so compare them across assets over the
-        same window.
+        the decline. Recovery figures cover only the episodes that recovered, so set them beside each other only over the same window.
 
         For more information, see the following sources:
 

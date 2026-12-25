@@ -2227,8 +2227,7 @@ class DistributionRisk:
         (the upper side). With the mean of each sample as the MAR it gives the semi-moments around the mean (order 2:
         the semi-variance with n in the denominator).
 
-        A higher Lower Partial Moment means the shortfalls below the MAR are larger or more frequent, and the order
-        decides which of the two it is. Read order 0 as a share of periods below the MAR, and higher orders as giving
+        A higher Lower Partial Moment means more and larger shortfalls below the MAR, and the order decides how much each one counts. Read order 0 as a share of periods below the MAR, and higher orders as giving
         more weight to the largest losses, so that the worst few returns dominate the figure. Compare figures only at
         the same order and MAR. The Upper Partial Moment is read the same way for gains: a higher one means larger or
         more frequent returns above the MAR.
@@ -2966,10 +2965,9 @@ class DistributionRisk:
         for the gains.
 
         A higher Range means the gain tail lies further from the loss tail, so the distribution is wider where it
-        matters. Each tail is measured with alpha and beta, so a figure is comparable only at the same alpha and beta.
-        The plain Range is the most sensitive to a single extreme return, so compare it with the VaR Range, which
-        ignores everything beyond the quantiles, and a Range much wider than the VaR Range points to extreme returns
-        doing the work.
+        matters. The tail ranges take alpha and beta, so compare them only at the same alpha and beta. The plain Range
+        is the most sensitive to a single extreme return, so compare it with the VaR Range, which ignores everything
+        beyond the quantiles; a Range much wider than the VaR Range points to extreme returns doing the work.
 
         For more information, see the following sources:
 

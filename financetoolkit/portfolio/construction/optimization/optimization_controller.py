@@ -3124,9 +3124,9 @@ class OptimizationConstruction:
 
         An Omega ratio of one means the average return equals the minimum acceptable return, and a ratio above one means
         the average return is above it, the more so the more the returns above that level outweigh the shortfalls below
-        it. The weights are the mix with the highest ratio over the historical returns, so a portfolio can score well by
-        taking large losses above the minimum acceptable return, which the ratio does not count, and the downside it
-        leaves should be checked separately.
+        it. The weights are the mix with the highest ratio over the historical returns, so a high ratio can rest on a
+        few large gains above the minimum acceptable return, and the downside the portfolio leaves should be checked
+        separately.
 
         For more information, see the following papers:
 

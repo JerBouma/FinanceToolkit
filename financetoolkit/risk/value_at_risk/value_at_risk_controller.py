@@ -357,11 +357,10 @@ class ValueAtRiskRisk:
         probability (0.05 for the 95% confidence level), and the degrees of freedom v, Location and Scale are fitted to
         the returns by maximum likelihood.
 
-        A Student-T VaR further below zero than the Gaussian VaR at the same alpha means the fitted tails are fatter
-        than the normal ones, and the fewer the degrees of freedom, the larger that gap. Compare it with the Historical
-        VaR too: a Student-T figure close to the Historical VaR means the fitted tail matches the shape of the returns,
-        while a large difference points to a fit that misses the tail. A short window pins the degrees of freedom down
-        poorly, so the tail is then less certain.
+        Set it beside the Historical VaR at the same alpha: a close match means the fitted tail has the shape of the
+        returns, and a large gap points to a fit that misses the tail. The Student-T scale is not the standard
+        deviation, so the size of this figure cannot be read against the Gaussian VaR as a measure of tail fatness. A
+        short window pins the degrees of freedom down poorly, so the tail is then less certain.
 
         The EVT VaR uses Extreme Value Theory: it fits a Generalized Pareto Distribution to the losses beyond a high
         threshold only (peaks over threshold) and takes the VaR from that tail.
@@ -795,10 +794,9 @@ class ValueAtRiskRisk:
         standard deviation.
 
         A more negative Gaussian CVaR means a larger average loss in the worst alpha share of periods, and it is always
-        further below zero than the Gaussian VaR at the same alpha. Compare it with the Historical CVaR over the same
-        window: when the historic figure is clearly further below zero, the tail is fatter than the normal distribution,
-        and the Gaussian CVaR understates the average loss, more so at small alphas. Because it is set by the mean and
-        the standard deviation alone, it changes only as those two move.
+        further below zero than the Gaussian VaR at the same alpha. Set it against the Historical CVaR at the same
+        alpha: where the historic figure lies further below, the average tail loss is heavier than a normal distribution
+        implies. Because it is set by the mean and the standard deviation alone, it changes only as those two move.
 
         The Cornish-Fisher CVaR, also called the modified CVaR or modified Expected Shortfall, corrects the Gaussian
         CVaR for the skewness and excess kurtosis of the returns. It averages the returns below the Cornish-Fisher
@@ -842,11 +840,10 @@ class ValueAtRiskRisk:
         Where v, Location and Scale are fitted to the returns by maximum likelihood. The tail only has a mean for more
         than one degree of freedom.
 
-        A Student-T CVaR further below zero than the Gaussian CVaR at the same alpha means the fitted tail is fatter,
-        and the fewer the degrees of freedom, the larger the gap. Compare it with the Student-T VaR at the same alpha:
-        the difference between the two is the average loss beyond the level, which is what the CVaR adds to the VaR. The
-        fitted degrees of freedom decide how far that average loss reaches, so a window that changes them changes the
-        CVaR most.
+        Compare it with the Student-T VaR at the same alpha: the difference between the two is the average loss beyond
+        the level, which the CVaR adds to the VaR. The Student-T scale is not the standard deviation, so read it against
+        the Historical CVaR rather than the Gaussian one. As the fitted degrees of freedom approach one, the tail mean
+        and so the CVaR grow without bound, which is why a fit at one or below gives no value.
 
         The Laplace CVaR assumes a Laplace (double exponential) distribution of the returns, whose tails decay
         exponentially and so are fatter than those of the normal distribution.
@@ -1543,9 +1540,8 @@ class ValueAtRiskRisk:
         holds a share of the returns of at least alpha (for instance fewer than 20 returns at an alpha of 0.05), the EVaR
         is that worst return.
 
-        A more negative Historic EVaR means a larger loss at the chosen alpha. It sits between the historic CVaR and the
-        worst return of the window, so it is further below zero than the historic CVaR. A figure equal to the worst
-        return says the window is too short to resolve the tail at that alpha.
+        A more negative Historic EVaR means a larger loss at the chosen alpha. A figure equal to the worst return says
+        the window has too few returns to resolve the tail at that alpha.
 
         For more information about the method, see the following sources:
 
@@ -1970,9 +1966,9 @@ class ValueAtRiskRisk:
         applied to the squared losses).
 
         A higher EQS means deeper losses in the tail, but it is in squared returns, so the number to read is its square
-        root: the size of a typical tail loss on the scale of the returns. Compare that root with the Conditional Value
-        at Risk of the same asset at the same alpha. The root equals the CVaR when the tail losses are of similar size
-        and sits above it when a few tail losses are much deeper than the rest, since squaring gives them more weight.
+        root: the root mean square of the tail losses, on the scale of the returns. Compare that root with the
+        Conditional Value at Risk of the same asset at the same alpha. The root is at or above the CVaR, and equal to it
+        only when all the tail losses are the same size, since squaring gives the deeper losses more weight.
 
         For more information, see the following sources:
 

@@ -222,10 +222,9 @@ class VolatilityRisk:
         volatility more than a rise of the same size. It nests several models: with $$delta = 2$$ and $$gamma = 0$$ it is
         the GARCH, with $$delta = 1$$ the threshold GARCH and with $$gamma = 0$$ the nonlinear GARCH.
 
-        A gamma above zero means a fall raises the volatility more than a rise of the same size. The power delta sets
-        how the size of a shock maps into volatility: a fitted delta above 2 weighs the largest shocks more than the
-        GARCH does, and a delta below 2 weighs them less. Read delta together with gamma, since delta governs the size
-        of a shock and gamma its sign, and compare the models on the same window rather than their parameters alone.
+        The fitted delta sets how the size of a shock maps into volatility: above 2 it weighs the largest shocks more
+        than the GARCH does, and below 2 less. Read delta together with gamma, which sets the sign of the asymmetry, and
+        compare the models on the same window rather than their parameters alone.
 
         The Threshold GARCH (TGARCH) of Zakoian (1994) models the conditional volatility rather than the variance,
         piecewise linear in the last shock with a different slope for falls and rises.
@@ -239,11 +238,9 @@ class VolatilityRisk:
         and $$beta$$ the weight of the last volatility. A fall raises the volatility by $$alpha * (1 + gamma)$$ times
         its size and a rise by $$alpha * (1 - gamma)$$, so a positive $$gamma$$ is the leverage effect.
 
-        A gamma above zero means a fall raises the volatility by more than a rise of the same size: the slope is alpha
-        times one plus gamma for a fall and alpha times one minus gamma for a rise. Since the model works with the
-        volatility itself, a large shock moves the forecast linearly rather than through its square, so one extreme
-        return moves it less than in the GARCH. Compare the implied slopes for falls and rises rather than gamma alone,
-        because both slopes also depend on alpha.
+        A large shock moves the TGARCH forecast linearly rather than through its square, so one extreme return moves it
+        less than in the GARCH. Compare the slopes for falls and rises rather than gamma alone, since both also depend
+        on alpha.
 
         The Nonlinear GARCH (NGARCH) of Higgins and Bera (1992) is the symmetric power model: the volatility to a
         power $$delta$$, estimated from the data, reacts to the size of the last shock to the same power.
@@ -1708,10 +1705,10 @@ class VolatilityRisk:
         mean and P the trading days per period.
 
         A higher Compounded Volatility than the Close-to-Close Volatility means the daily returns are large enough that
-        compounding adds to the spread, as it does for a cryptocurrency's yearly figure. For small daily returns the two
-        barely differ. Compare them for the same period: a gap between them shows that scaling with the square root of
-        time understates the spread, and the compounded figure is exact only for independent daily returns with the
-        measured mean and variance.
+        compounding changes the spread, as it does for a cryptocurrency's yearly figure; for small daily returns the two
+        barely differ. Compare them for the same period: a gap shows that scaling with the square root of time is off
+        for these returns, and the compounded figure is exact only for independent daily returns with the measured mean
+        and variance.
 
         Also known as:
         - Close-to-Close Volatility: historical volatility, standard deviation of returns
@@ -1930,10 +1927,11 @@ class VolatilityRisk:
         $$RV_t$$ with the daily Parkinson, Garman-Klass or Rogers-Satchell variance term.
 
         A higher HAR-RV forecast means the model expects more Realized Variance on the next day, in squared daily
-        returns and not annualized, so take its square root for the daily volatility. Because the forecast combines
-        today's variance with its weekly and monthly averages, a forecast above today's value means the longer averages
-        are higher than today and the variance is expected to rise back toward them. The fitted values are in-sample, so
-        they show how well the regression tracks past days rather than a true out-of-sample forecast.
+        returns and not annualized, so take its square root for the daily volatility. The forecast is a fitted mix of
+        today's variance and its weekly and monthly averages, so a forecast above today's value usually means those
+        averages are above today's variance. The coefficients are estimated on the same sample the values are fitted to,
+        so the values show how well the regression tracks past days; the last horizon days are forecasts of days not yet
+        observed, made with those same coefficients.
 
         For more information about the method, see the following paper:
 
@@ -2533,8 +2531,9 @@ class VolatilityRisk:
 
         A higher Downside Deviation means the shortfalls below the MAR are larger or more frequent, in the units of the
         returns. Returns above the MAR count as zero, so a higher MAR counts more returns as shortfalls and raises the
-        figure, and the value is only comparable at the same MAR. The Sortino Ratio divides the excess return by this
-        figure, so a lower Downside Deviation makes the same excess return look better.
+        figure, and the value is only comparable at the same MAR. The Sortino Ratio divides the mean excess return by
+        the Downside Deviation at a MAR of zero on the excess returns, so only that setting matches it, and a lower
+        Downside Deviation makes the same excess return look better.
 
         The Semi-Deviation of Markowitz (1959) is the Downside Deviation with the mean as the minimum acceptable
         return: the dispersion below each sample's own mean.

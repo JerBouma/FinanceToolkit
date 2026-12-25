@@ -177,7 +177,8 @@ CALENDAR_YEARS_PLAN_MESSAGE = (
     "calendar_years is not available with Yahoo Finance or the Free plan of FinancialModelingPrep: comparing "
     "companies by calendar year needs several years of quarterly statements and they only hold the latest few "
     "quarters. A paid FinancialModelingPrep plan provides them (https://www.jeroenbouma.com/fmp). Use ttm=True "
-    "to compare companies on their latest twelve months."
+    "to compare companies on their latest twelve months. Only build calendar years from other sources when asked "
+    "to, and say they are your own estimate rather than Finance Toolkit figures."
 )
 
 CALENDAR_YEARS_TRAILING_MESSAGE = "calendar_years can not be combined with trailing: every column already is one calendar year of quarters."

@@ -773,6 +773,57 @@ def test_get_tracking_error_and_information_ratio_per_column():
     pd.testing.assert_series_equal(information_ratio, active.mean() / active.std())
 
 
+def test_the_benchmark_can_be_one_column_per_asset():
+    # Asset B listed within the first period, so it has its own benchmark return for it.
+    returns = pd.DataFrame({"A": [0.10, 0.05], "B": [0.02, 0.08]})
+    benchmark = pd.DataFrame({"B": [0.01, 0.04], "A": [0.07, 0.04]})
+    benchmark_volatility = pd.DataFrame({"B": [0.10, 0.15], "A": [0.20, 0.15]})
+    beta = pd.DataFrame({"A": [1.1, 0.9], "B": [1.4, 1.2]})
+    volatility = pd.DataFrame({"A": [0.25, 0.20], "B": [0.30, 0.35]})
+    rate = pd.Series([0.01, 0.02])
+
+    alpha = performance_model.get_alpha(returns, benchmark)
+    jensens_alpha = performance_model.get_jensens_alpha(returns, rate, beta, benchmark)
+    m2_ratio = performance_model.get_m2_ratio(
+        returns, rate, volatility, benchmark_volatility
+    )
+    selectivity, diversification = performance_model.get_fama_decomposition(
+        returns, rate, beta, benchmark, volatility, benchmark_volatility
+    )
+
+    for asset in returns.columns:
+        own = [asset]
+        pd.testing.assert_series_equal(
+            alpha[asset],
+            performance_model.get_alpha(returns[own], benchmark[asset])[asset],
+        )
+        pd.testing.assert_series_equal(
+            jensens_alpha[asset],
+            performance_model.get_jensens_alpha(
+                returns[own], rate, beta[own], benchmark[asset]
+            )[asset],
+        )
+        pd.testing.assert_series_equal(
+            m2_ratio[asset],
+            performance_model.get_m2_ratio(
+                returns[own], rate, volatility[own], benchmark_volatility[asset]
+            )[asset],
+        )
+        expected = performance_model.get_fama_decomposition(
+            returns[own],
+            rate,
+            beta[own],
+            benchmark[asset],
+            volatility[own],
+            benchmark_volatility[asset],
+        )
+        pd.testing.assert_series_equal(selectivity[asset], expected[0][asset])
+        pd.testing.assert_series_equal(diversification[asset], expected[1][asset])
+
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_alpha(returns, benchmark.rename(columns={"B": "C"}))
+
+
 def test_capture_ratios_use_geometric_averages():
     benchmark = pd.Series([0.02, -0.01, 0.03, -0.02, 0.01], name="Benchmark")
     returns = pd.DataFrame({"A": [0.03, -0.02, 0.01, -0.01, 0.02]})

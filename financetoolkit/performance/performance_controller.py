@@ -535,7 +535,9 @@ class Performance:
             daily_returns, get_observations_per_year(daily_returns)
         )
 
-    def _get_benchmark_volatility(self, period: str, rolling: int | None) -> pd.Series:
+    def _get_benchmark_volatility(
+        self, period: str, rolling: int | None
+    ) -> pd.Series | pd.DataFrame:
         """
         The volatility of the benchmark per period, the systematic risk of the modified Treynor
         ratio and the alternative Jensen's alpha divided by Beta: the standard deviation of its
@@ -548,7 +550,8 @@ class Performance:
             rolling (int | None): The rolling window, None for a ratio per period.
 
         Returns:
-            pd.Series: The benchmark volatility, indexed by period.
+            pd.Series | pd.DataFrame: The benchmark volatility, indexed by period, with a column per
+            ticker for a ratio per period (see `_get_benchmark_per_ticker`).
         """
         if rolling:
             return (
@@ -557,10 +560,7 @@ class Performance:
                 .std()
             )
 
-        return get_volatility(
-            self._get_column("daily", "Return", within_period=False, benchmark=True),
-            period,
-        )
+        return get_volatility(self._get_benchmark_per_ticker("daily"), period)
 
     def _get_downside_deviation(
         self,
@@ -690,6 +690,44 @@ class Performance:
             ]
 
         return self._data_cache[key]
+
+    def _get_benchmark_per_ticker(self, period: str) -> pd.DataFrame:
+        """
+        The Return of the benchmark per period next to each ticker: its daily returns compounded
+        from the first to the last return of that ticker. A ticker that listed (or stopped trading)
+        within a period is then compared with the benchmark over the dates it traded instead of the
+        whole period, as the risk free rate and the Active Premium are. It is the benchmark's own
+        Return for every period the ticker traded throughout.
+
+        Args:
+            period (str): The period to compound the daily returns over.
+
+        Returns:
+            pd.DataFrame: The benchmark returns, one column per ticker.
+        """
+        returns = self._get_column("daily", "Return", within_period=False)
+        benchmark_returns = self._get_column(
+            "daily", "Return", within_period=False, benchmark=True
+        )
+
+        benchmark_per_ticker = pd.DataFrame(
+            {
+                ticker: benchmark_returns.loc[
+                    returns[ticker]
+                    .first_valid_index() : returns[ticker]
+                    .last_valid_index()
+                ]
+                for ticker in returns.columns
+            },
+            index=returns.index,
+        )
+
+        if period == "daily":
+            return benchmark_per_ticker
+
+        return performance_model.get_returns(
+            benchmark_per_ticker.loc[self._start_date : self._end_date], period
+        )
 
     @handle_errors
     @log_each_message_once()
@@ -1688,12 +1726,9 @@ class Performance:
             beta = performance_model.get_beta(returns, benchmark_returns)
 
         risk_free_rate = self._risk_free_rate_data[period]
-        benchmark_returns = self._get_column(
-            period, "Return", within_period=False, benchmark=True
-        )
 
         capm = performance_model.get_capital_asset_pricing_model(
-            risk_free_rate, beta, benchmark_returns
+            risk_free_rate, beta, self._get_benchmark_per_ticker(period)
         )
 
         return finalize_dataset(
@@ -3720,6 +3755,8 @@ class Performance:
             the periods without a value left out.
 
         Notes:
+        - A ticker that listed (or stopped trading) within a period is compared with the benchmark over the dates it
+        traded, not over the whole period. The full results show the benchmark return of the whole period.
         - The annualized method agrees with PerformanceAnalytics' ActivePremium on the daily returns (252 observations
         a year). PerformanceAnalytics compares on the dates both have a return; the Toolkit annualizes each on
         its own calendar within the ticker's history, so a cryptocurrency keeps its weekend returns.
@@ -3781,7 +3818,7 @@ class Performance:
                 self._get_column(period, "Return", within_period=False),
                 self._risk_free_rate_data[period],
                 beta,
-                self._get_column(period, "Return", within_period=False, benchmark=True),
+                self._get_benchmark_per_ticker(period),
             )
 
             return finalize_dataset(
@@ -3845,9 +3882,7 @@ class Performance:
 
         period = period if period else "quarterly" if self._quarterly else "yearly"
         returns = self._get_column(period, "Return", within_period=False)
-        benchmark_returns = self._get_column(
-            period, "Return", within_period=False, benchmark=True
-        )
+        benchmark_returns = self._get_benchmark_per_ticker(period)
 
         if rolling:
             alpha = performance_model.get_alpha(
@@ -3863,9 +3898,16 @@ class Performance:
         alpha = alpha.dropna(how="all", axis=0)
 
         if show_full_results:
-            full_results = pd.concat([returns, benchmark_returns, alpha], axis=1).loc[
-                self._start_date : self._end_date
-            ]
+            full_results = pd.concat(
+                [
+                    returns,
+                    self._get_column(
+                        period, "Return", within_period=False, benchmark=True
+                    ),
+                    alpha,
+                ],
+                axis=1,
+            ).loc[self._start_date : self._end_date]
             full_results.columns = (
                 [f"Actual Return {ticker}" for ticker in self._tickers_with_returns]
                 + ["Benchmark Returns"]
@@ -6252,12 +6294,9 @@ class Performance:
             )
         else:
             daily_returns = self._get_column("daily", "Return", within_period=False)
-            benchmark_daily_returns = self._get_column(
-                "daily", "Return", within_period=False, benchmark=True
-            )
             period_standard_deviation = get_volatility(daily_returns, period)
             benchmark_standard_deviation = get_volatility(
-                benchmark_daily_returns, period
+                self._get_benchmark_per_ticker("daily"), period
             )
 
             m2_ratio = performance_model.get_m2_ratio(
@@ -6269,7 +6308,7 @@ class Performance:
 
         if excess:
             m2_ratio = performance_model.get_m2_excess_return(
-                m2_ratio, benchmark_period_returns, excess
+                m2_ratio, self._get_benchmark_per_ticker(period), excess
             )
 
         return finalize_dataset(
@@ -8430,9 +8469,9 @@ class Performance:
         risk_free_rate = self._risk_free_rate_data[period]
         period_returns = (1 + returns).groupby(level=0).prod(min_count=1) - 1
         period_excess_return = period_returns - risk_free_rate[period_returns.columns]
-        benchmark_period_excess_return = risk_free_rate[period_returns.columns].rsub(
-            (1 + benchmark_returns).groupby(level=0).prod(min_count=1) - 1,
-            axis=0,
+        benchmark_period_excess_return = (
+            self._get_benchmark_per_ticker(period)
+            - risk_free_rate[period_returns.columns]
         )
 
         capital_market_line = {}
@@ -11033,9 +11072,7 @@ class Performance:
         period_returns = self._get_column(period, "Return", within_period=False)
 
         risk_free_rate = self._risk_free_rate_data[period]
-        benchmark_period_returns = self._get_column(
-            period, "Return", within_period=False, benchmark=True
-        )
+        benchmark_period_returns = self._get_benchmark_per_ticker(period)
 
         jensens_alpha = performance_model.get_jensens_alpha(
             period_returns, risk_free_rate, beta, benchmark_period_returns
@@ -11239,9 +11276,7 @@ class Performance:
 
         period_returns = self._get_column(period, "Return", within_period=False)
         risk_free_rate = self._risk_free_rate_data[period]
-        benchmark_period_returns = self._get_column(
-            period, "Return", within_period=False, benchmark=True
-        )
+        benchmark_period_returns = self._get_benchmark_per_ticker(period)
 
         if rolling:
             # The standard deviations of the same period returns and rolling window as the
@@ -11256,13 +11291,10 @@ class Performance:
             )
         else:
             daily_returns = self._get_column("daily", "Return", within_period=False)
-            daily_benchmark_returns = self._get_column(
-                "daily", "Return", within_period=False, benchmark=True
-            )
 
             asset_standard_deviation = get_volatility(daily_returns, period)
             benchmark_standard_deviation = get_volatility(
-                daily_benchmark_returns, period
+                self._get_benchmark_per_ticker("daily"), period
             )
 
         selectivity, diversification = performance_model.get_fama_decomposition(

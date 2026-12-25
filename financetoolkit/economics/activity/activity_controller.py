@@ -587,11 +587,9 @@ class ActivityEconomics:
 
         - Real Retail Sales = Retail Sales * CPI_Latest / CPI
 
-        The retail sales are a monthly level in millions of US dollars, seasonally adjusted, and the month to month and
-        year over year changes are the growth to read; the nominal series includes the price effect. The real series
-        divides out the consumer price index so that every month is in the money of the latest month, and its growth is
-        the change in volume, which is the figure to set against the change in consumer spending. The series covers
-        retail trade and food services only, so it leaves out most spending on services.
+        The growth to read is the change from the month before or the year before, since the advance estimate is revised
+        in later releases and the latest month can change after publication. The series covers retail trade and food
+        services only, so it leaves out most spending on services, which is a large part of household consumption.
 
         For more information, see the following source:
 
@@ -910,10 +908,10 @@ class ActivityEconomics:
 
         - Capacity Utilization = Industrial Production Index / Capacity Index
 
-        The capacity utilization is a decimal share of productive capacity in use, so 0.764 is 76.4%. A high share means
-        little slack, and firms are more likely to raise prices and invest, while a low share means slack and output
-        below potential. The United States and the euro area measure it differently, so read each country against its
-        own history rather than against the other's level.
+        A high share means little spare capacity, so price pressure tends to build, and a low share means slack. The two
+        countries measure different things: the United States is industry's output over the Federal Reserve's estimate
+        of sustainable maximum output, while the euro area is manufacturers' own answer on how full their capacity is,
+        so read each against its own history.
 
         For more information, see the following sources:
 
@@ -1503,11 +1501,9 @@ class ActivityEconomics:
         is not a rate, so it is not a decimal fraction. The index peaked in December 2021 at more than four standard
         deviations, when the reopening after COVID-19 met congested ports.
 
-        The global supply chain pressure index is in standard deviations from its average, so zero is average pressure
-        and 1 is one standard deviation above it, and it is not a rate. Because demand is removed from it, a rise points
-        to strain on the supply side, such as slower deliveries and higher freight costs, rather than to stronger
-        demand. Read its level against its own history, since the components are survey and freight series that do not
-        all move together.
+        A rise is more strain on supply chains, which tends to reach goods prices with a lag, and not a sign of stronger
+        activity. Its monthly values move with the survey and freight inputs, so a single month is read against the
+        trend of the index.
 
         For more information, see the following sources:
 
@@ -1745,11 +1741,8 @@ class ActivityEconomics:
         advance estimate; for a quarter the BEA has published, the value is the final nowcast before that estimate. It is
         a model estimate, not an official forecast of the Atlanta Fed.
 
-        The GDP nowcast is the seasonally adjusted annualized growth rate of real GDP for the running quarter, as a
-        decimal, so 0.025 is 2.5% a year for that quarter and not the growth over the quarter. The value changes with
-        each update until the BEA's advance estimate, and after that the figure is the last nowcast before the estimate,
-        so compare it with the advance estimate only once that is published. It is a model estimate built from the data
-        released so far, not a forecast of the Atlanta Fed.
+        The nowcast is an annualized rate, so 0.025 is 2.5% a year for that quarter and not the growth over the quarter,
+        and it compares with the BEA's advance estimate only once that estimate is out.
 
         For more information, see the following sources:
 
@@ -2082,11 +2075,9 @@ class ActivityEconomics:
         estimate next to it. The series can be analysed further with the Econometrics class, for example how unusual the
         latest value is or how long it has been above or below zero.
 
-        The economic calendar lists each scheduled release with its previous value, its consensus estimate and, once
-        published, its actual value, so a surprise is the actual value measured against the consensus rather than
-        against the previous value. The impact column is the calendar's own rating of how much a release usually moves
-        markets, not a measured reaction. Releases quoted in percent are decimals in the data, so 4.1% is stored as
-        0.041, and the change is in the same unit, so compare values only within one unit.
+        Releases quoted in percent are decimals, so 4.1% is stored as 0.041, while survey levels such as the PMI and the
+        confidence indices keep their points. The change column is in the unit of the value it changes, so compare a
+        release only with earlier values of the same event.
 
         Also known as: economic calendar, macro calendar, economic releases.
 

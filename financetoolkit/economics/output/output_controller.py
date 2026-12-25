@@ -2342,15 +2342,10 @@ class OutputEconomics:
         quarter's profits times four), in billions of dollars. Profits include those the rest of the world pays US
         corporations and exclude those US subsidiaries of foreign companies send abroad.
 
-        Corporate profits are the national accounts' measure of what US corporations earn from current production, in
-        billions of dollars at seasonally adjusted annual rates, so each quarter is comparable with the others. The
-        profit share is profits divided by gross domestic income, so a rise in profits with a flat share means income
-        grew with them, while a rising share means profits grew faster than the economy's income. The measure with the
-        inventory and capital consumption adjustments is the one used in the national accounts, and the before tax
-        figure without them follows company accounts more closely, so choose the one that fits the question.
-
-        Profits after tax are the same profits less the taxes on corporate income, so the gap between the two measures
-        is the tax on profits, and a change in the tax burden shows in that gap rather than in profits before tax.
+        A rising profit share means corporations took a larger part of the income the economy earned, and the labour
+        income share in the Jobs module shows the other side of that split, so read the two together. Profits after tax
+        are the before tax figure less the tax on corporate income, so a change in the tax rate moves the gap between
+        the two measures and not the profits before tax.
 
         Also known as: corporate earnings, national accounts profits, profits with IVA and CCAdj, NIPA profits,
         profit share, profit margin of the economy.
@@ -3076,12 +3071,10 @@ class OutputEconomics:
 
         The ratio is a decimal fraction (-0.35 for -35% of GDP).
 
-        The net international investment position to GDP ratio is the position as a decimal share of nominal GDP, so a
-        negative value means the country owes the rest of the world that share of its annual output. A large negative
-        ratio marks dependence on foreign financing, which leaves a country exposed when capital inflows stop, while a
-        large positive one means the country is owed income from abroad. Because the position and the GDP are converted
-        at the same end-of-period exchange rate, the ratio moves with the position and the economy, not with the gap
-        between end-of-period and average rates, so compare it across countries and years.
+        The position is turned into national currency with the end-of-period rate and divided by GDP in national
+        currency, so a change in the ratio comes from the position or the economy and not from the gap between the end-
+        of-period and the average exchange rate. A negative ratio marks dependence on foreign financing, which leaves a
+        country exposed when capital inflows stop, while a positive one means the country is owed income from abroad.
 
         For more information, see the following sources:
 
@@ -3221,11 +3214,9 @@ class OutputEconomics:
         aggregates. A change therefore includes valuation effects (exchange rates, the gold price) as well as purchases
         and sales.
 
-        The foreign exchange reserves are the total reserve assets of a country's central bank at each year end, in
-        millions of US dollars, including gold. Reserves are read against what they may have to cover, such as the
-        import cover or the short-term external debt the reserve assets are expected to pay, rather than as a level on
-        its own. A change includes valuation effects from exchange rates and gold prices, so a rise in reserves is not
-        always a central bank purchase of foreign currency.
+        Reserves are read against the claims they may have to meet, and by the balance of payments identity a fall in
+        them alongside a current account deficit means the deficit is being paid from the buffer rather than covered by
+        new foreign lending.
 
         For more information, see the following sources:
 

@@ -607,11 +607,9 @@ class StabilityEconomics:
         is disposable income plus interest paid for households, and gross operating surplus plus interest paid for
         corporations.
 
-        The debt service ratio is the share of income that goes to interest and repayments of debt, so a higher ratio
-        leaves less of the income for spending or investment. It rises when interest rates rise even if the debt itself
-        is unchanged, so read a rise together with the rate it reflects. The series is computed separately for
-        households and corporations, whose incomes are defined differently, so compare each with its own history rather
-        than comparing the two levels.
+        The ratio is a decimal share of income, so 0.15 means 15% of income goes to interest and repayments. Repayments
+        count with interest, so a longer average maturity lowers the ratio at a given debt, and a fall can reflect a
+        longer maturity rather than a lighter debt load.
 
         For more information, see the following sources:
 
@@ -871,15 +869,9 @@ class StabilityEconomics:
         the credit to GDP ratio) in national currency, adjusted for breaks, from all lenders, quarterly for around 45
         economies.
 
-        The credit impulse is the change in new credit as a share of GDP, so a positive value means new borrowing rose
-        relative to the economy compared with a year earlier, and a negative value means it fell. It is read as the
-        direction of private demand rather than as a level, so a falling impulse can weigh on growth even while the
-        stock of credit still rises. Because it compares one year's flow with the year before, read the trend across
-        several quarters rather than a single quarter's move.
-
-        The new credit line is the year's rise in the credit stock, a flow in national currency. When it falls from the
-        year before, the impulse is negative even if the stock of credit still grows, which is the case the impulse is
-        built to show.
+        The impulse is a decimal share of GDP, so 0.02 means new credit was two percentage points of GDP higher than a
+        year before. Each value needs the same quarter of the year before, so the first values come a year after the
+        credit series starts.
 
         For more information, see the following source:
 
@@ -1039,11 +1031,9 @@ class StabilityEconomics:
         The volatility is a decimal fraction per annum (0.155 for a VIX of 15.5), and the MOVE a decimal yield change per
         annum (0.0105 for a MOVE of 105 basis points). The Cboe SKEW index is not included since it is not a volatility.
 
-        The implied volatility is a decimal per annum, so 0.155 is a VIX of 15.5, and it is read across the maturities
-        as the term structure: a rising curve means the market prices more volatility further out than now. The indices
-        differ in the market and the instrument, such as the bond volatility or the oil index, so a level is comparable
-        only with the same index's history. Use the term structure as a target for calibrating models, because it is the
-        volatility the option prices imply rather than a realized volatility.
+        The volatility is read across the maturities as a curve, where a rising curve means options price more
+        volatility further out than now. Each index measures a different market, such as bonds or oil, so a level is
+        comparable only with the same index's history.
 
         For more information, see the following paper:
 
@@ -1268,11 +1258,9 @@ class StabilityEconomics:
         Growth rates, inflation, interest rates, spreads and the VIX are decimal fractions (0.054 for 5.4%); price index
         levels, the stock market index and exchange rates are as published.
 
-        The stress test scenarios are the paths regulators set for the economy and markets under a baseline and an
-        adverse case, so they are assumed values for testing banks and insurers, not forecasts. Read the adverse path
-        against the baseline, and against the historic scenario, to see how severe the stress is, since the two
-        authorities define their variables differently. The scenarios are targets for checking a scenario generator or a
-        model, so a result that fails to reproduce them says something about the model.
+        A scenario is an assumed path, so a result under it shows how a bank or insurer would fare on that path and not
+        how likely the path is. Read the adverse path against the baseline to judge how severe the stress is, since the
+        two authorities define their variables differently.
 
         Also known as: supervisory scenarios, CCAR, DFAST, EBA stress test, adverse
         scenario, severely adverse scenario.
@@ -1532,11 +1520,10 @@ class StabilityEconomics:
         institutions can fund their activities (Funding), the valuations of assets considered stores of value (Safe
         Assets), and implied and realized volatility in equity, credit, currency and commodity markets (Volatility).
 
-        The OFR financial stress index is read against zero, where a positive value is stress above the average and a
-        negative value stress below it, and the change over time shows whether stress is building. The contributions
-        show what drives a move: a rise led by volatility is a different risk from one led by credit or funding, so read
-        the category and the region columns before the total. Because the index is built from market variables, it
-        tracks how markets price risk and not the state of the real economy.
+        A positive value is stress above the index's average and a negative one stress below it, so the level is read
+        against zero and the change shows whether stress is building. The category contributions show what drives a
+        move, and because the index is built from market prices, it tracks how markets price risk rather than the state
+        of the real economy.
 
         For more information, see the following sources:
 

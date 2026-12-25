@@ -96,11 +96,10 @@ class HistoryEconomics(PricesEconomics):
         its authors expressly exclude commercial data providers. Accepting the licence confirms that the use is
         non-commercial.
 
-        The long-run asset returns are yearly total returns, with dividends, rents and coupons reinvested, so they
-        compound into the long-run growth of each asset class. Read the equity and housing returns against the bills and
-        bonds to see the premium each asset earned over the safer assets, and read a single decade against the full
-        history, since wars and inflations dominate some periods. The sample covers 18 countries, so compare countries
-        over the years they all cover.
+        The returns are nominal unless real is set, which divides each year's return by that year's CPI change, so a
+        high return in a high-inflation decade may not be a gain in purchasing power. Set equity and housing returns
+        against bills and bonds to read the premium of the riskier asset, and read a single decade against the full
+        history.
 
         Also known as: rate of return on everything, long-run returns, JST macrohistory,
         historical equity premium.
@@ -245,11 +244,9 @@ class HistoryEconomics(PricesEconomics):
 
         - Real Value = Value * CPI_Latest / CPI
 
-        The headline series are the Bank of England's long records of British output, prices, rates and asset prices, so
-        a move over decades shows the regime of an era, while a single year is read within its own history. Rates and
-        growth rates are decimal fractions and the levels are as published, so check the unit of a series before
-        comparing it with another. The dataset is no longer updated, so a recent change needs another source, and the
-        real series depend on the deflator used across the whole history.
+        A move across decades shows the regime of an era, while a single year is read within its own history. The early
+        values rest on thinner evidence than the recent ones, so a change between two early dates is less certain than
+        one in recent decades.
 
         Also known as: three centuries of macroeconomic data, BoE millennium dataset, long
         run UK data.
@@ -576,11 +573,9 @@ class HistoryEconomics(PricesEconomics):
         A return is the change of the dividend-adjusted price over each period, as a decimal, in US dollars. The prices
         come from FinancialModelingPrep when an API key is set on the Economics class and from Yahoo Finance otherwise.
 
-        The proxy returns are the total returns of listed funds that track an asset class, so they are marked to market
-        daily and include the funds' fees. Listed prices move more and correlate more with equities than the appraisal-
-        based returns of private funds do, so a high correlation with equities partly reflects the listing and not only
-        the asset. Each proxy starts at a different date, so compare returns over the period all of them cover, and not
-        the full history of one proxy against another.
+        The proxies are listed funds, so their prices move daily with the market, and their correlation with equities
+        partly reflects the listing and not only the underlying assets. Each proxy starts at its own date, so compare
+        the returns over the period all of them cover.
 
         Also known as: private market proxies, listed private equity, alternative asset
         returns, hedge fund replication.
@@ -760,11 +755,9 @@ class HistoryEconomics(PricesEconomics):
         payout policy (buybacks instead of dividends) and the composition of the index have changed. The Total Return
         CAPE corrects for the shift in payout policy.
 
-        The CAPE is the price divided by ten years of average real earnings, and the trailing P/E is the price divided
-        by the last twelve months of earnings, so a higher CAPE means the market price is high relative to long-run
-        earnings. The trailing P/E moves sharply in a recession when earnings fall, while the CAPE smooths that out, so
-        read the two together. The CAPE is a long-horizon valuation gauge and not a short-term timing signal, and
-        comparisons with the distant past need the caveat that accounting and inflation have changed.
+        A high CAPE means the price is high against ten years of average real earnings, and unlike the trailing P/E it
+        does not jump when earnings fall in a recession. Comparisons with the distant past need the caveat that
+        accounting rules and inflation have changed.
 
         For more information, see the following sources:
 
@@ -1015,11 +1008,10 @@ class HistoryEconomics(PricesEconomics):
         available. The result equals the Excess CAPE Yield of Shiller's own file. Every value is a decimal (0.03 for 3%),
         and the trailing inflation is annually compounded.
 
-        The excess CAPE yield is a decimal difference between the earnings yield of US stocks and the real 10-year
-        Treasury yield, so a higher value means stocks offer more earnings than bonds after inflation and look
-        relatively cheap. A low or negative value means bonds pay more than the stocks' earnings yield. The real bond
-        yield subtracts the inflation of the previous ten years, not an expectation, so the measure reacts to past
-        inflation, and it is a decade-long signal rather than a yardstick for the next year.
+        A high value means the stocks' earnings yield exceeds the real bond yield, so stocks look relatively cheap, and
+        a negative value means bonds pay more than the stocks' earnings yield. The real bond yield is deflated by past
+        inflation rather than expected inflation, so the measure reacts to past inflation and is a decade-long signal
+        rather than a guide to the next year.
 
         For more information, see the following source:
 

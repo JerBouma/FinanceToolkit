@@ -2023,11 +2023,10 @@ class Toolkit:
         Prep publishes it. It holds key figures such as the beta, market capitalization, currency, ISIN, industry and
         IPO date, which together give an overall understanding of the company.
 
-        The company profile is a snapshot of the company today rather than a series, so its beta, market capitalization
-        and industry describe the company as it stands now, not on the Toolkit's end date. A beta above one means the
-        price has moved more than the market on average, and a beta below one less, so read it against one. The price,
-        the market capitalization and the DCF value are converted at today's exchange rate into the Toolkit's currency,
-        which makes listings comparable but means the amounts do not follow the exchange rate of an earlier period.
+        The profile is a snapshot of today, so its beta, market capitalization and industry describe the company now,
+        not on the Toolkit's end date. A beta above one means the price has moved more than the market on average, and
+        below one less. The price, market capitalization and DCF value are converted at today's exchange rate, so the
+        amounts do not follow the exchange rate of an earlier period.
 
         Also known as: company profile, company overview.
 
@@ -2126,11 +2125,11 @@ class Toolkit:
         200 day average prices, the volume, the market capitalization, the exchange and the time of the quote.
         Together they show where a ticker trades right now and how that compares with its recent range and averages.
 
-        The current quote is today's trading and not a series, so it is as current as the provider's last update and
-        does not follow the Toolkit's dates. A price near the Year High or Year Low shows where the stock sits in the
-        past year's range, and a price above its 50 and 200 day averages shows it trades above its recent trend, with
-        the reverse below. The amounts are converted at today's exchange rate, so a percentage change is the same as in
-        the listing currency while the price in the Toolkit's currency also carries today's currency move.
+        The quote is as current as the provider's last update and does not follow the Toolkit's dates. A price near the
+        Year High or Year Low shows where the stock sits in the past year's range, and a price above its 50 and 200 day
+        averages shows it trades above its recent trend, with the reverse below. Amounts are converted at today's
+        exchange rate, so the percentage change matches the listing currency while the price in the Toolkit's currency
+        also carries today's currency move.
 
         Also known as: real-time price, current stock price, live quote.
 
@@ -2236,11 +2235,10 @@ class Toolkit:
         - Price Earnings (PE)
         - Price to Book (PB)
 
-        The rating is Financial Modeling Prep's score for a company on each date, so a row says where the score stood
-        then and the history shows how it moved, not what the stock will do. A higher score in each of the six
-        components means the company looked stronger on that test, and a company can score 5 on returns and 1 on
-        valuation, so read the components before the overall Rating Score. The scores come from FMP's own model, which
-        the Toolkit does not recalculate, so compare a company with its own history rather than with a fixed level.
+        A row shows where the score stood on that date, so the history shows how it moved and not what the stock will
+        do. A higher score on each of the six components means the company looked stronger on that test, and the
+        components are read before the overall Rating Score, since a company can be strong on returns and weak on
+        valuation. The scores come from FMP's own model, which the Toolkit does not recalculate.
 
         Also known as: stock rating, fundamental score, quantitative rating.
 
@@ -2659,12 +2657,11 @@ class Toolkit:
 
         This data requires a Premium FMP subscription.
 
-        The EPS Surprise and Revenue Surprise compare the reported figure with the analyst estimate: a positive value
-        means the company beat the consensus and a negative value means it missed, and the size is a fraction of the
-        estimate's size, not a percentage. The SUE scales the EPS surprise by the spread of earlier surprises, so a
-        large SUE means an unusual beat or miss for that company, not a large one in money terms. Read the Reaction
-        against the Benchmark Reaction, since the Abnormal Reaction is the part of the move the market did not share
-        with the benchmark.
+        The EPS and revenue surprise are the reported figure less the consensus, as a fraction of the consensus's size,
+        so 0.05 is a beat of 5% and a negative value a miss. The SUE divides the EPS surprise by the spread of the
+        earlier EPS surprises, so a large SUE marks an unusual beat or miss for that company rather than a large sum of
+        money. Read the reaction against the benchmark reaction, since the abnormal reaction is the part of the move the
+        benchmark did not share.
 
         Also known as: earnings beat or miss, standardized unexpected earnings, SUE, forecast error.
 
@@ -2834,11 +2831,10 @@ class Toolkit:
         forex news. Any other ticker is searched in both the stock and the crypto news, since a ticker such as BTCUSD
         cannot be told apart from a stock by its format; the feed it does not belong to simply returns nothing.
 
-        The stock news lists the articles matched to each ticker, so counting them shows how much coverage a ticker
-        received in the period and not how the news was received, as the feed carries no sentiment score. The feed holds
-        only the articles Financial Modeling Prep collects, so the coverage reflects its selection rather than every
-        story about the company. A ticker with no rows in the dates has no article in the feed searched for its type, so
-        read it as no coverage in those dates rather than as a quiet company.
+        The feed carries no sentiment score, so counting articles shows how much coverage a ticker received, not how the
+        news was received. It holds only the articles Financial Modeling Prep collects, so a ticker with no rows in the
+        dates had no article in the feed searched for its type, which is no coverage in those dates rather than a quiet
+        company.
 
         Also known as: ticker news, company news feed, crypto news, forex news.
 
@@ -2962,9 +2958,8 @@ class Toolkit:
         another corporate event. Financial Modeling Prep collects the releases of the tickers, and the releases here
         cover the Toolkit's start and end date.
 
-        The press releases are the company's own announcements, so the text is the company's account of an event and is
-        not checked by the Toolkit. They cover only the Toolkit's dates, so a period without releases means none were
-        issued in it. A count of releases reflects how often a company chose to announce, not how much happened to it.
+        A count of releases reflects how often a company chose to announce, not how much happened to it, and a period
+        without releases means none is in FMP's feed for the Toolkit's dates.
 
         Also known as: corporate announcements, company press release feed.
 
@@ -3044,11 +3039,8 @@ class Toolkit:
 
         This data requires a Premium FMP subscription.
 
-        Each value is the revenue a company reported for one region in one period, so a region's share of a period is
-        its value divided by the total of the regions in that period, not its growth. A region the company reports in
-        some periods and not in others is left blank in the periods where it is missing, which is not the same as zero
-        revenue, so compare regions only over periods where they are all reported. Names that differ only in
-        capitalisation are merged, which keeps one region's history together.
+        A region's share of a period is its value over the total of the regions in that period, not its growth. A blank
+        period is missing rather than zero revenue, so compare regions only over periods where they are all reported.
 
         Also known as: revenue by region, geographic revenue breakdown.
 
@@ -3175,11 +3167,9 @@ class Toolkit:
 
         This data requires a Premium FMP subscription.
 
-        Each value is the revenue a company reported for one product or business line in one period, so the share of a
-        line is read against the total of the lines in the same period, and a high share means the company depends on
-        that line. A line the company reports only in some periods is blank in the others, which is not zero revenue, so
-        a line that appears or disappears may reflect how the company reports rather than a change in sales. Compare the
-        lines within one period rather than their absolute sizes across companies that report them differently.
+        A line's share is read against the total of the lines in the same period, so a high share means the company
+        depends on that line. Compare the lines within one period rather than their absolute sizes across companies that
+        report them differently.
 
         Also known as: revenue by product, product segment revenue.
 
@@ -3322,11 +3312,9 @@ class Toolkit:
         `toolkit.risk.get_volatility`, `toolkit.risk.get_excess_volatility`) and the Performance module (e.g.
         `toolkit.performance.get_excess_return`).
 
-        The cumulative return is the growth of one unit invested at the first date, so a value of 1.25 means a 25% gain
-        since then, and it is read against the benchmark column rather than on its own. The adjusted close takes out the
-        dividends paid since each date, so compare adjusted closes across dates to see a total return, and read the
-        close for the price actually traded. The open, high, low and volume describe trading within each period only, so
-        a single period's range says nothing about the trend across periods.
+        The cumulative return is the growth of one unit invested at the first date, so 1.25 means a 25% gain since then,
+        and it is read against the benchmark column. The adjusted close includes dividends, so compare adjusted closes
+        across dates for a total return, and use the close for the price actually traded.
 
         Also known as: OHLCV, price history, open high low close volume.
 
@@ -3640,11 +3628,8 @@ class Toolkit:
 
         Volatility is a dedicated calculation in the Risk module (e.g. `toolkit.risk.get_volatility`).
 
-        Each bar is the open, high, low, close and volume of one interval, with the time in UTC and the bar at the
-        minute it starts. A bar with a volume of 0 is a filled-in row that repeats the last close where the ticker did
-        not trade, so it shows no price move and should not be counted as trading. When the range between the start and
-        end date is longer than the maximum period, the start date is ignored and the bars run back from the end date as
-        far as the provider keeps them.
+        Each bar is the open, high, low, close and volume of its interval, labelled with the minute it starts in UTC, so
+        the bars of different tickers line up by the moment they traded.
 
         Also known as: tick data, minute data, intraday price history.
 
@@ -3829,11 +3814,10 @@ class Toolkit:
         dividends scheduled after today are included too. A company that pays no dividend is logged as having no
         dividend data.
 
-        The dividend calendar lists each dividend with its declaration, record and payment dates. The yield in the data
-        is set at the time of each dividend rather than at today's price, so a high yield can come from a price that has
-        since fallen, and it is not the yield a buyer gets today. The amounts are in the currency of each listing and
-        are not converted to the Toolkit's currency, and dividends dated after today are scheduled rather than paid, so
-        the company can still change or cancel them.
+        The yield is the one reported for each dividend against the price on that date, so if the price has risen since,
+        today's yield is lower than the dated one. The amounts are in each listing's currency and are not converted to
+        the Toolkit's, and dividends dated after today are scheduled rather than paid, so the company can still change
+        them.
 
         Also known as: dividend dates, ex-dividend date, dividend history.
 
@@ -3982,11 +3966,9 @@ class Toolkit:
         them to identify socially responsible investments and to guide capital towards companies that prioritize
         long-term sustainability and responsible business practices.
 
-        The ESG scores are the Environmental, Social, Governance and combined ESG scores that Financial Modeling Prep
-        publishes per fiscal year, and a higher score means the company was rated better on that dimension. The three
-        dimensions can point in different directions for the same company, so read them separately before the combined
-        score. The scores are FMP's own and are not on a scale that the Toolkit defines, so compare a company with its
-        own earlier years or with companies in the same industry rather than with a fixed level.
+        The three dimensions can point in different directions for the same company, so read them separately before the
+        combined score. The scores are FMP's own and not on a scale the Toolkit defines, so compare a company with its
+        earlier years or with its industry.
 
         Also known as: environmental, social and governance scores, sustainability scores.
 
@@ -4200,11 +4182,9 @@ class Toolkit:
         its revenue in several countries the premium can be weighted by where the revenue comes from rather than by
         where the company is listed.
 
-        The equity risk premium is the extra return investors require for holding equities over the risk-free rate, so a
-        higher total premium for a country means a higher cost of equity there and a lower value for the same cash
-        flows. The country risk premium is the part that comes from the country's default spread, and the total already
-        includes it, so do not add it again on top of the total. Use the premium as a model input rather than as an
-        observed return, since it is an estimate from Damodaran's method.
+        A higher total premium for a country means a higher cost of equity there and a lower value for the same cash
+        flows. The total already includes the country risk premium, so the two are not added together, and the premium
+        is a model input estimated with Damodaran's method rather than an observed return.
 
         Also known as: market risk premium, MRP.
 
@@ -4421,11 +4401,10 @@ class Toolkit:
         - OI Non Commercial Net = Non Commercial Net / Open Interest
         - OI Commercial Net = Commercial Net / Open Interest
 
-        The net position of the non-commercial traders is their long contracts minus their short ones, so a positive
-        value means speculators hold more long than short, and its share of open interest puts that in relation to the
-        market's size. Read the net against its own history rather than against a fixed level, since a reading at an
-        extreme marks a crowded position. Commercial traders mostly use futures to hedge physical business, so their net
-        short reflects hedging and not a bearish view, and the report is as of Tuesday and published on Friday.
+        A positive net position means speculators hold more long than short contracts, and its share of open interest
+        puts that in relation to the market's size. Commercial traders mostly use futures to hedge physical business, so
+        their net short reflects hedging rather than a bearish view, and the report is as of Tuesday and published on
+        Friday.
 
         Also known as: COT report, CFTC positioning data, speculator/hedger positioning, net
         speculative position, managed money positioning.
@@ -4546,10 +4525,8 @@ class Toolkit:
         leadership team is composed, which is useful when assessing management quality or when following a change at
         the top.
 
-        The key executives list is a roster of the company's officers, with each one's title, reported pay, year of
-        birth and whether they are still active. It describes who leads the company and not how well they lead it, so
-        read a change in the list as a change in the leadership team. The pay and titles are the company's reported
-        figures and are not checked by the Toolkit.
+        The list describes who leads the company and not how well they lead it, so a change in it is a change in the
+        leadership team.
 
         Also known as: management team, company officers, leadership.
 
@@ -4636,11 +4613,9 @@ class Toolkit:
         compensation and the total. Comparing pay with the company's performance shows how well management incentives
         are aligned with shareholders. The years cover the Toolkit's start and end date.
 
-        The executive compensation figures are the amounts each named executive received in a year, as reported in the
-        proxy statement, so each row is one person and one year and the total is the sum of the parts. Stock and option
-        awards are the values the proxy reports for the grant, so a year's total can swing with the timing of grants
-        rather than with the pay policy, and comparing one executive's totals across years shows the trend more reliably
-        than comparing executives with each other.
+        Each row is one person and one year, and the total is the sum of the parts. Stock and option awards are the
+        values the proxy reports for the grant, so a year's total can swing with the timing of grants, and one
+        executive's totals across years show the trend more reliably than executives compared with each other.
 
         Also known as: executive pay, management compensation, proxy statement compensation.
 
@@ -4727,9 +4702,7 @@ class Toolkit:
         other securities such as depositary shares of preferred stock, so it shows which debt a company has listed
         rather than what is outstanding today.
 
-        The listed notes are debt securities a company has registered for listing, and their titles give the coupon and
-        maturity, so the list shows which debt is listed rather than how much debt is outstanding. A note that has
-        matured or been redeemed can still appear, so check the maturity in the title against today's date before
+        The coupon and maturity in each title identify the note, so compare the maturity with today's date before
         treating a note as outstanding.
 
         Also known as: listed debt, bonds issued, debt securities.
@@ -4814,9 +4787,8 @@ class Toolkit:
         the current one and the earlier ones show how the workforce developed, which can be set against revenue or
         profit to see how productive the workforce is. The figures cover the Toolkit's start and end date.
 
-        The employee count is the number of staff a company reports in its annual filing, so each figure is fixed at its
-        report and changes in steps from year to year rather than with the workforce. Set it against revenue or profit
-        per employee to see how productive the workforce is,.
+        A company reports the count once a year, so a change between two filings can reflect a restructuring or a
+        reclassification as well as hiring.
 
         Also known as: headcount, number of employees, workforce size.
 
@@ -4924,10 +4896,8 @@ class Toolkit:
         publishes it next to the number of shares outstanding and as a share of those outstanding shares, as a
         decimal. A low free float means few shares are available to trade.
 
-        The free float is the share of outstanding shares that can be traded, as a decimal, so 0.6 means 60% of the
-        shares are free to trade and the rest are held by insiders or other blocks. A low free float means a small
-        tradable supply, so the same buying or selling moves the price more, and it is read beside the trading volume
-        rather than alone.
+        A low free float means a small tradable supply, so the same buying or selling moves the price more, and it is
+        read beside the trading volume rather than alone.
 
         Also known as: free float, float shares, public float, share liquidity.
 
@@ -4998,10 +4968,8 @@ class Toolkit:
         took part in, as the acquirer or as the target, with the other party, the filing date and a link to the filing.
         The deals cover the Toolkit's start and end date.
 
-        The mergers and acquisitions list records each deal a company took part in, whether as the acquirer or as the
-        target, with the other party and the filing date. It describes a company's deal activity rather than the outcome
-        of the deals, so a long list is not a measure of success and a deal in the list may not have closed. Only deals
-        filed within the Toolkit's dates are included.
+        A deal in the list may not have closed, so the list shows deal activity and not the outcome of the deals, and a
+        long list is not in itself a measure of success.
 
         Also known as: M&A, acquisitions, mergers, takeovers.
 
@@ -5100,11 +5068,9 @@ class Toolkit:
         split ratio is a numerator and a denominator: a 4-for-1 split has numerator 4 and denominator 1, while a
         reverse split has a numerator smaller than its denominator. The splits cover the Toolkit's start and end date.
 
-        The stock split record gives each split's ratio as the number of new shares per old share: a 4-for-1 split has
-        numerator 4 and denominator 1, while a reverse split has a numerator below its denominator. A split changes the
-        share count and the price per share by the same ratio and leaves the company's value unchanged, so check the
-        ratio before reading a jump in the per-share price as a gain or a loss. A company that never split has no row,
-        so an empty result means no split in the dates, not missing data.
+        Shares and price per share move inversely: a 4-for-1 split multiplies the share count by four and divides the
+        price by four. Historical prices are already adjusted for splits, but a per-share figure reported before a split
+        is not, so check its date against the split. An empty result means FMP has no split recorded in the dates.
 
         Also known as: share splits, reverse splits, split history.
 
@@ -5198,12 +5164,8 @@ class Toolkit:
         (Lakonishok and Lee, 2001). Many disposals are routine, such as sales to cover taxes on vested stock awards.
         The statistics cover the Toolkit's start and end date.
 
-        The insider trade statistics count each quarter's acquisitions and disposals by insiders, and the
-        Acquired/Disposed Ratio is their ratio, so a value above one means insiders acquired more than they disposed of
-        in the quarter and a value below one the reverse. Many disposals are routine, such as sales to cover taxes on
-        vested stock awards, so a low ratio can reflect compensation rather than a view on the company. The open market
-        purchases and sales are the discretionary trades and say more than the totals, so read the ratio together with
-        them.
+        A value above one means insiders acquired more than they disposed of in the quarter, and the open market
+        purchases and sales are the discretionary trades, so they say more than the totals do.
 
         Also known as: insider trading statistics, Form 4 statistics.
 
@@ -5588,11 +5550,9 @@ class Toolkit:
 
         The filings cover the Toolkit's start and end date, by the filing date.
 
-        The beneficial ownership rows are the filings of investors that hold more than 5% of a class of a company's
-        shares, so the list shows the major holders and not the whole register. A 13D filing is made by an investor with
-        an active intent, while a 13G is the short form for passive holders such as index funds, so the form tells you
-        what kind of holder it is. The percentage is the holder's stake on the filing date, which can be months old, so
-        check the date before reading the stake as current.
+        A 13D is filed by an investor with an active intent and a 13G by a passive holder such as an index fund, so the
+        form shows what kind of holder it is. The percentage is the stake on the filing date, which can be months old,
+        so check the date before reading it as current.
 
         Also known as: 13D filings, 13G filings, major holders, 5% holders, blockholders, activist stakes.
 
@@ -5695,11 +5655,9 @@ class Toolkit:
         The holders are those of each fund's latest disclosure, whatever the Toolkit's dates, so the date of the
         positions differs between funds.
 
-        The mutual fund holders list each fund's position in the company as of that fund's latest disclosure, so the
-        shares and weight are that fund's position on its own date, which differs between funds. The change in shares
-        since the previous report shows whether a fund is buying or selling, and the weight is the company's share of
-        the fund, so a large weight means the fund is concentrated in the company, not that the fund owns much of the
-        company. Compare the changes across funds with the dates of their reports in mind.
+        The change in shares since the previous report shows whether a fund is buying or selling, and the weight is the
+        company's share of the fund, so a large weight means the fund is concentrated in the company and not that it
+        owns much of the company.
 
         Also known as: fund holders, mutual fund ownership, N-PORT holdings.
 
@@ -5803,12 +5761,10 @@ class Toolkit:
         volume is part of ordinary trading. Heavy short selling predicts lower returns in the following weeks
         (Boehmer, Jones and Zhang, 2008; Diether, Lee and Werner, 2009).
 
-        The short volume ratio is the short sale volume divided by the total volume of the day, as a decimal, so 0.4
-        means 40% of that day's trading was short sales. The z-score measures how far a day's ratio sits from the
-        ratio's average over the days before it, so a high z-score marks an unusual day for that company, and it is
-        compared across the days of one company rather than across companies. Short volume counts the trades of the day,
-        while the short positions still open are the short interest, and market makers also sell short to fill orders,
-        so a high ratio does not on its own mean the stock is being bet against.
+        The short volume ratio is the share of the day's volume sold short, as a decimal, so 0.4 is 40%. Its z-score
+        compares the day with the ratio over the earlier days, so it marks an unusual day for that company and is not
+        comparable across companies. Short volume is not short interest, the positions still open, which is read from
+        the short interest data.
 
         Also known as: short sale volume, short volume ratio, daily short volume, Reg SHO
         short volume.
@@ -5974,11 +5930,8 @@ class Toolkit:
         - Days to Cover = Short Interest / Average Daily Volume
         - Short Interest to Float = Short Interest / Float Shares
 
-        Short interest is the number of shares sold short and still open at the settlement date, a stock of positions
-        rather than a flow of trades. Days to cover divides it by the average daily volume, so a high figure means the
-        short positions would take many days of trading to buy back, and short interest to float is the part of the
-        tradable shares that is sold short. The data is published twice a month with a lag of about a week and a half,
-        so read a change between settlement dates rather than the latest figure as the current position.
+        The data is published twice a month for each settlement date and only after a delay, so read a change between
+        settlement dates rather than the latest figure as the current position.
 
         For more information, see the following papers:
 
@@ -6130,11 +6083,8 @@ class Toolkit:
         the grade was upgraded, downgraded or maintained. Following how the grades change over time shows how sentiment
         among analysts develops. The grades cover the Toolkit's start and end date.
 
-        The analyst grades record each grade a firm gave a company on one date, so the Upgrade and Downgrade actions
-        count how often analysts changed their view, while Maintain repeats the grade. The grades are the firms' own
-        labels, such as Buy, Overweight or Outperform, which are not on one scale across firms, so read the direction in
-        the Action column rather than comparing labels between firms. The list only covers the Toolkit's dates, so a
-        period without rows means no grade was published in it, not that the view stayed the same.
+        The grades are each firm's own labels, so read the direction in the Action column rather than comparing labels
+        across firms. A period without rows means no grade was published in it, not that the view stayed the same.
 
         Also known as: analyst ratings, upgrades and downgrades, analyst grades.
 
@@ -6255,12 +6205,11 @@ class Toolkit:
         The targets are today's, whatever the Toolkit's dates. The targets as they were published over time come from
         the price target history.
 
-        The price target measures show what analysts expect over about twelve months. Upside is the consensus target
-        divided by today's price, minus one, so a positive value means analysts expect a gain from today's quote, and
-        Dispersion is the range of targets over the consensus, where a wide range means the analysts disagree. Revision
-        Momentum compares the average of the last quarter's targets with the last year's, so a positive value means
-        targets have been raised; the Latest Target Date shows how old the consensus is, because a consensus can rest on
-        targets that are months old.
+        Upside is the consensus target over today's price, minus one, so a positive value means analysts expect a gain
+        from today's quote. Dispersion is the range of targets over the consensus, where a wide range means the analysts
+        disagree, and Revision Momentum compares the last quarter's average target with the last year's, so a positive
+        value means targets have been raised. The Latest Target Date shows how old the consensus is, since it can rest
+        on targets that are months old.
 
         Also known as: analyst price target, consensus price target, target upside, stale
         price targets.
@@ -6534,12 +6483,10 @@ class Toolkit:
 
         The counts cover the Toolkit's start and end date.
 
-        The analyst recommendations count the strong buy, buy, hold, sell and strong sell ratings per month, so a shift
-        in the counts shows analysts moving between ratings rather than one analyst changing. A falling Mean
-        Recommendation means the average view has become more positive, since the scale runs from 1 (strong buy) to 5
-        (strong sell), and the Buy Share is the fraction of analysts rating buy or strong buy. Read a move in the mean
-        against the number of analysts behind it, because a month with few analysts can shift the mean on one rating,
-        and the Buy Share is blank in a month without analysts.
+        A falling Mean Recommendation means the average view has become more positive, and the Buy Share is the fraction
+        of analysts rating buy or strong buy. Read a move in the mean against the number of analysts behind it, because
+        a month with few analysts can shift the mean on one rating, and the Buy Share is blank in a month without
+        analysts.
 
         Also known as: buy/hold/sell ratings, recommendation trends.
 
@@ -6667,12 +6614,9 @@ class Toolkit:
         - Buy Share = (Strong Buy + Buy) / Analysts
         - Mean Recommendation = (1 * Strong Buy + 2 * Buy + 3 * Hold + 4 * Sell + 5 * Strong Sell) / Analysts
 
-        The consensus gives the analysts' ratings today, so its Buy Share is the fraction of analysts rating buy or
-        strong buy and its Mean Recommendation runs from 1 (strong buy) to 5 (strong sell), where 3 is hold. The
-        consensus label is Financial Modeling Prep's summary of the same counts and is not a second, independent
-        opinion, so read it together with the counts behind it. Because it is a single snapshot, compare it with the
-        monthly counts in the analyst recommendations to see whether the view has moved, rather than with a date earlier
-        in the Toolkit.
+        The consensus label is FMP's summary of the same counts and not a second, independent opinion, so read it with
+        the counts behind it. Because it is a single snapshot, read it against the monthly counts in the analyst
+        recommendations to see whether the view has moved.
 
         Also known as: consensus rating, street consensus.
 
@@ -6829,9 +6773,7 @@ class Toolkit:
         that fiscal quarter, and beyond the latest it is every transcript between the Toolkit's start and end date.
 
         A transcript is the full text of a call as management and the analysts said it, so it is a record of what was
-        said, not a figure, and a word or theme count is only meaningful against the same company's earlier calls. By
-        default only the latest call is returned, so a history needs a fiscal period or a date range. The transcript is
-        the company's own account of its results and is not checked by the Toolkit against the financial statements.
+        said, not a figure, and a word or theme count is only meaningful against the same company's earlier calls.
 
         Also known as: earnings call, conference call transcript, earnings transcript.
 
@@ -7027,11 +6969,10 @@ class Toolkit:
         the daily yields within it, which approximates what a holder earned over the period rather than where the
         yield happened to close at its end.
 
-        The Treasury yield is the rate the US government pays on debt of each maturity, so the 13 week, 5 year, 10 year
-        and 30 year yields are read against one another as a curve. A higher yield means a higher return on government
-        debt and a higher rate for discounting, and a yield's change is read against the same maturity's earlier values.
-        The periodic rows hold the Open, High, Low and Close yield of each week, month, quarter or year, and the risk
-        free rate the models use is the average of the daily yields in the period, not its Close.
+        A higher yield means new buyers of the debt earn more and that discounting at this rate is higher, and a yield's
+        change is read against the same maturity's earlier values. The periodic rows hold the open, high, low and close
+        yield of each week, month, quarter or year, and the risk free rate the models use is the average of the daily
+        yields in the period, not its close.
 
         Also known as: US Treasury yields, Treasury rates.
 
@@ -7276,11 +7217,11 @@ class Toolkit:
         the subscription. Yahoo Finance can be enforced as the source instead, and is used automatically when the
         collection from Financial Modeling Prep fails.
 
-        The exchange rate converts the currency of the market data into the currency of the financial statements, so a
-        value of 1.1 for a statements currency of EUR and a market data currency of USD means one euro buys 1.1 dollars.
-        A rise in the rate means the statements' currency has become stronger against the market data's currency.
-        Compare a ratio built from the two currencies only at one rate per period, since mixing rates from different
-        dates puts a currency move into the ratio.
+        The rate is the price of one unit of the statements' currency in the market data's currency, so a value of 1.1
+        for statements in EUR and market data in USD means one euro buys 1.1 dollars, and the statement amounts are
+        multiplied by it. A rise means the statements' currency has strengthened against the market data's currency.
+        Compare a ratio built from the two currencies at one rate per period, since mixing rates from different dates
+        puts a currency move into the ratio.
 
         Also known as: currency exchange, FX rates, foreign exchange rates.
 
@@ -8043,11 +7984,9 @@ class Toolkit:
 
         - Common-Size Line = Line / Total Assets
 
-        The balance sheet is a snapshot at each period end, so its amounts are stocks to compare across dates and not
-        flows to add up over a year. A common-size line is the item divided by total assets, so a value of 0.4 means 40%
-        of the assets, which lets companies of different sizes be compared on their make-up. With currency conversion,
-        each period is translated at its closing exchange rate, so a currency move between two period ends shows in the
-        converted amounts as well as in the business.
+        The balance sheet is a snapshot at each period end, so its amounts are stocks to compare across dates, not flows
+        to add up over a year. With currency conversion each period is translated at its closing rate, so a currency
+        move between two period ends shows in the converted amounts as well as in the business.
 
         Also known as: assets, liabilities, shareholders equity, financial position, common-size balance sheet,
         vertical analysis.
@@ -8367,11 +8306,9 @@ class Toolkit:
 
         - Common-Size Line = Line / Revenue
 
-        The income statement covers a period, so its amounts are flows and a trailing result adds them across a window.
-        A common-size line is the item divided by the same period's revenue, so a net income line of 0.2 means 20 cents
-        of profit per unit of revenue, which is the margin to compare across companies and years. Operating Income can
-        come from Yahoo Finance for periods that Financial Modeling Prep does not cover, and Yahoo's figure leaves out
-        items it calls unusual, so the basis of the line can change at a period boundary.
+        The income statement covers a period, so its amounts are flows and a trailing window adds them across periods.
+        Operating Income changes its basis at the boundary between the sources, so a jump at that boundary can reflect
+        the source rather than the business.
 
         Also known as: profit and loss statement, P&L statement, statement of operations, common-size income
         statement, vertical analysis.
@@ -8708,11 +8645,9 @@ class Toolkit:
 
         - Common-Size Line = Line / Revenue
 
-        The cash flow statement covers a period, so its lines are flows and trailing results add them up; outflows carry
-        a minus sign, so Capital Expenditure and Dividends Paid are negative, and Free Cash Flow is operating cash flow
-        less capital expenditure. A common-size line is the item over the same period's revenue, so a negative common-
-        size capital expenditure is the spending per unit of revenue. Net Change in Cash is the converted change in
-        cash, and Forex Changes on Cash is the currency effect on that cash, which is not an operating result.
+        The cash flow statement covers a period, so its lines are flows and trailing results add them up. Forex Changes
+        on Cash is the currency effect on the cash balance and not an operating result, so leave it out when judging the
+        cash a business generates.
 
         Also known as: operating cash flow, investing activities, financing activities, common-size cash flow
         statement, vertical analysis.

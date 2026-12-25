@@ -118,13 +118,15 @@ class TestingEconometrics:
         - t = (bar(x_a) - bar(x_b)) / (s_p * sqrt(1 / n_a + 1 / n_b))
         - DF = n_a + n_b - 2
 
-        Where $$bar(x_a)$$ and $$bar(x_b)$$ are the means, $$s_a^2$$ and $$s_b^2$$ the sample variances (with $$n - 1$$ in
-        the denominator) and $$n_a$$ and $$n_b$$ the sizes of the two samples. t follows the t-distribution with DF
-        degrees of freedom: the equal means null is rejected when the two-sided p-value is below the significance level,
-        with a positive t meaning the first sample has the higher mean. Student's version is slightly more powerful, but
-        only valid when the variances are truly equal. When returns are volatile compared with their mean, even large
-        differences in average return need many observations to be significant, and returns that are correlated over time
-        or with each other make the p-value too small.
+        Where $$bar(x_a)$$ and $$bar(x_b)$$ are the means, $$s_a^2$$ and $$s_b^2$$ the sample variances (with $$n - 1$$
+        in the denominator) and $$n_a$$ and $$n_b$$ the sizes of the two samples. $$t$$ follows the t-distribution with
+        DF degrees of freedom under the null.
+
+        A positive t means the first sample has the higher mean, and the equal means null is rejected when the two-sided
+        p-value is below the significance level. When returns are volatile compared with their mean, even large
+        differences in average return need many observations to be significant, and returns that are correlated over
+        time or with each other make the p-value too small. Student's version is slightly more powerful but only valid
+        when the variances are truly equal, so Welch's version is the safer default.
 
         The Mann-Whitney U Test of Mann and Whitney (1947), equivalent to the Wilcoxon rank-sum test, compares the two
         samples through their ranks instead of their values. It tests the null hypothesis that the two samples come from
@@ -143,10 +145,13 @@ class TestingEconometrics:
         - z_U = (U - n_a * n_b / 2 - 0.5 * sign(U - n_a * n_b / 2)) / sigma_U
 
         Where $$n_a$$ and $$n_b$$ are the sizes of the two samples, $$n = n_a + n_b$$ and t the size of every group of
-        tied values. $$z_U$$ is standard normal under the null: it is rejected when the two-sided p-value is below the
-        significance level, with U above its mean $$n_a * n_b / 2$$ meaning the first sample tends to the larger values.
-        It detects a shift in location, not a difference in spread: two samples with the same median but different
-        volatility can pass it.
+        tied values. $$z_U$$ is standard normal under the null.
+
+        A $$z_U$$ above zero means the first sample tends to the larger values, and the equal distributions null is
+        rejected when the two-sided p-value is below the significance level. The test detects a shift in location, not a
+        difference in spread, so two samples with the same median but different volatility can pass it. Read it next to
+        the t-test: a difference in means that this test misses is usually one driven by a few extreme values, which
+        ranks cannot see.
 
         The Wilcoxon Signed-Rank Test of Wilcoxon (1945) compares two samples paired by date, through the ranks of their
         differences. It tests the null hypothesis that the differences are distributed symmetrically around zero against
@@ -166,10 +171,14 @@ class TestingEconometrics:
 
         Where $$a_t$$ and $$b_t$$ are the two samples on date t, m the number of non-zero differences and t the size of
         every group of tied absolute differences. $$Rank(abs(d_t))$$ is the rank of $$abs(d_t)$$ among the non-zero
-        differences, with ties at their average rank, and the sum runs over those differences. $$z_W$$ is standard normal
-        under the null: it is rejected when the two-sided p-value is below the significance level, with $$W_pos$$ above
-        its mean meaning the first sample tends to be the larger. Dropping zero differences and ties lowers its power for
-        data with many equal values.
+        differences, with ties at their average rank, and the sum runs over those differences. $$z_W$$ is standard
+        normal under the null.
+
+        A $$z_W$$ above zero means the first sample tends to be the larger on the paired dates, and the null that the
+        paired differences are centred on zero is rejected when the two-sided p-value is below the significance level.
+        The signed ranks of the paired differences limit the influence of a few large gaps to their rank. Many zero or
+        tied differences leave fewer informative dates and lower the power of the test, so check how many dates were
+        dropped.
 
         The Kolmogorov-Smirnov Test, in its two-sample form of Smirnov (1948), compares the whole distributions of two
         samples. It tests the null hypothesis that the two samples come from the same continuous distribution against the

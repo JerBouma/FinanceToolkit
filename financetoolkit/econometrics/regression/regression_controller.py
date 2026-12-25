@@ -146,6 +146,11 @@ class RegressionEconometrics:
         keeps some pull, and like every M-estimator it does not protect against an extreme value of an independent
         ticker (a leverage point).
 
+        Read the Huber coefficients against the Ordinary Least Squares ones: where they differ, a few large residuals
+        pull the least squares fit, and the Huber fit shows the slope that the bulk of the observations supports. The
+        z-statistics are the usual ones for a robust fit, so a coefficient can be significant in one fit and not in the
+        other, which says more about the outliers than about the relation.
+
         The Tukey Bisquare M-Estimator of Beaton and Tukey (1974) is a robust regression whose weights fall smoothly to
         zero:
         an observation whose residual lies beyond about 4.7 standard deviations is ignored entirely.
@@ -559,7 +564,10 @@ class RegressionEconometrics:
         Where y is the dependent series, X the independent series plus a constant (when a constant is added), e the
         residuals, n the number of observations and k the number of coefficients.
 
-        A Durbin-Watson test helps establish whether the residuals are autocorrelated in the first place.
+        Read the GLS coefficients as the same quantities as the Ordinary Least Squares ones: autocorrelated errors alone
+        leave both estimators aimed at the same coefficients, and what changes is their standard error. A Durbin-Watson
+        test helps establish whether the residuals are autocorrelated in the first place, and a large gap between the
+        GLS and OLS coefficients points to a misspecified model rather than to autocorrelation alone.
 
         For more information about the method, see the following paper:
 

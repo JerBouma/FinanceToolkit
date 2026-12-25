@@ -1161,6 +1161,13 @@ class Performance:
         Betas of the assets over the same period. A Beta estimated from few or noisy returns ends up close to the average
         of the assets, one estimated precisely stays close to its own value.
 
+        Read a Vasicek Beta between the Ordinary Least Squares Beta and the average Beta of the assets: the more an
+        estimate is pulled towards that average, the less its own sample was trusted. The gap to the Ordinary Least
+        Squares Beta therefore reflects how noisy the estimate is rather than a change in the market risk of the asset,
+        so compare the two instead of reading the Vasicek Beta against 1. With fewer than two assets there is no set of
+        other betas to average over, and the prior becomes a Beta of 1 with a variance of 0.25, which pulls the estimate
+        towards the market.
+
         The Dimson Beta adds the slopes on the benchmark returns of the periods before and after to the slope on the
         same period. Dimson (1979) showed that shares that trade infrequently react to market news with a delay, so
         their prices only catch up in later periods and the Ordinary Least Squares Beta understates their market risk;
@@ -1494,6 +1501,13 @@ class Performance:
         $$N_Equal$$ the number with $$abs(Residual(s)) = abs(Residual(t))$$. The Residual Largest Since of a date t is
         the last earlier date s with $$Residual(s) <= Residual(t)$$ when $$Residual(t) < 0$$, and with Residual(s) >=
         Residual(t) when $$Residual(t) > 0$$.
+
+        Read the Residual as the part of the return the market did not explain: a large residual means the asset moved
+        for its own reasons in that period, while the Beta-Implied Return is what the market move alone would have
+        produced. The Residual Percentile places that residual against the asset's own earlier residuals, so a value
+        near one marks a move that is unusual for this stock, and the Residual Value puts the same move in money. The
+        trap is that a Beta which changed during the period leaves that change in the residual, as the Beta is estimated
+        before the period starts.
 
         Also known as: beta-adjusted return, market-implied move, idiosyncratic return, abnormal return.
 
@@ -1870,14 +1884,6 @@ class Performance:
         French model runs a linear regression and reads the exposure to each factor from its R-squared or slope,
         this measure takes the correlation instead.
 
-        A correlation close to 1 with the market factor means the asset moves mostly with the market; a positive
-        correlation with the size factor (SMB) points to a small-company tilt, with the value factor (HML) to a value
-        tilt and a negative one to a growth tilt, and likewise for profitability (RMW) and investment (CMA). The
-        square of a correlation is the R-squared of a regression on that factor alone. Unlike the slopes of the Fama
-        and French model, the correlations look at every factor on its own, so factors that move together, such as
-        value and investment, can both show a high correlation where the regression credits only one of them. They
-        say how closely the asset follows a factor, not how much it moves with it: a slope (Beta) gives the size.
-
         The formula for the factor asset correlation is as follows:
 
         - Excess Return = Daily Asset Return - RF
@@ -1885,6 +1891,14 @@ class Performance:
 
         Where RF is the daily risk free rate of the Fama and French dataset, corr the Pearson correlation and the
         factor returns the daily Fama and French 5 Factor returns, all within each period (such as each year).
+
+        A correlation close to 1 with the market factor means the asset moves mostly with the market; a positive
+        correlation with the size factor (SMB) points to a small-company tilt, with the value factor (HML) to a value
+        tilt and a negative one to a growth tilt, and likewise for profitability (RMW) and investment (CMA). The
+        square of a correlation is the R-squared of a regression on that factor alone. Unlike the slopes of the Fama
+        and French model, the correlations look at every factor on its own, so factors that move together, such as
+        value and investment, can both show a high correlation where the regression credits only one of them. They
+        say how closely the asset follows a factor, not how much it moves with it: a slope (Beta) gives the size.
 
         For more information, see the following paper:
 
@@ -2040,16 +2054,18 @@ class Performance:
         minus big companies), value (HML, high minus low book-to-market), profitability (RMW, robust minus weak
         profitability) and investment (CMA, conservative minus aggressive investment).
 
-        Factors that move closely together capture much of the same return, so a high correlation between two of
-        them means an exposure to one largely comes with an exposure to the other. The risk-free rate can be
-        correlated with each factor as well.
-
         The formula for the factor correlation is as follows:
 
         - Factor Correlation = corr(Factor A Return, Factor B Return)
 
         Where corr is the Pearson correlation of the daily Fama and French 5 Factor returns within each period
         (such as each year).
+
+        A high factor correlation means the two factors move closely together, so an exposure to one largely comes with
+        an exposure to the other. A factor correlation near zero means the two carry different sources of return. The
+        trap is to read the matrix as how much an asset moves with each factor: it only shows how the factors relate to
+        each other, and the slopes of a regression on the factors answer that other question. The matrix also shows how
+        the risk-free rate correlates with each factor.
 
         For more information, see the following paper:
 
@@ -2714,6 +2730,13 @@ class Performance:
 
         Where MKT, ME, IA, ROE and EG are the factors above; the q-factor model leaves out EG.
 
+        Read the q5 loadings as tilts, as with the Fama and French slopes: a positive ME slope is a small-company tilt,
+        a positive IA slope a tilt towards firms that invest conservatively, a positive ROE slope a tilt towards
+        profitable firms and a positive EG slope one towards firms with high expected investment growth. The EG slope is
+        the factor the q-factor model does not have, so it shows what expected growth adds to the explanation. As with
+        any factor regression, the R Squared is the share of the daily excess return the factors explain, and the rest
+        is stock-specific news.
+
         For more information, see the following papers:
 
         - Fama, E.F. and French, K.R. (1993). "Common Risk Factors in the Returns on Stocks and Bonds." Journal of
@@ -3099,11 +3122,10 @@ class Performance:
         alphas are jointly zero.
 
         The Gibbons, Ross and Shanken (GRS) test checks whether a factor model prices a set of assets, by testing
-        whether the alphas of all of them are jointly zero. One alpha can look significant by chance when many
-        tickers are tested; the GRS statistic tests all of them at once, taking into account that the tickers'
-        residuals are correlated. A low p-value means that at least one ticker earns a return the factors do not
-        explain, so the factor model does not price this set of assets. With only the market factor it is the
-        original test of whether the market portfolio is mean-variance efficient (the CAPM).
+        whether the alphas of all of them are jointly zero. One alpha can look significant by chance when many tickers
+        are tested; the GRS statistic tests all of them at once, taking into account that the tickers' residuals are
+        correlated. With only the market factor it is the original test of whether the market portfolio is mean-variance
+        efficient (the CAPM).
 
         The formula for the GRS test is as follows:
 
@@ -3122,6 +3144,11 @@ class Performance:
         N and $$T - N - L$$ degrees of freedom, for N tickers and L factors. $$hat(theta_p)^2$$ is the squared (daily)
         Sharpe ratio of the factors and $$hat(theta)^2$$ that of the factors and tickers together: the GRS statistic is
         large when adding the tickers improves the best Sharpe ratio.
+
+        A low p-value means that at least one ticker earns a return the factors do not explain, so the factor model does
+        not price this set of assets. A high p-value does not show that the factors price them, only that the data give
+        no reason to reject it. The test pools all tickers, so one ticker with a large alpha can drive it, and the
+        alphas of the tickers are worth reading one by one.
 
         For more information about the method, see the following papers:
 
@@ -3257,6 +3284,12 @@ class Performance:
         Where Excess Return is the daily asset return minus RF, the daily risk free rate of the Fama and French
         dataset, so that Mkt - RF is the market factor (Mkt-RF). The regression is fitted on the daily returns within
         each period (such as each quarter).
+
+        A positive Momentum slope means the asset's returns move with the prior winners, a negative one with the prior
+        losers, so the slope shows whether the asset takes part in the momentum premium. A Momentum slope that stays
+        large next to the Size and Value slopes shows exposure to momentum that the Fama and French three factors do not
+        capture. The slope is estimated over short periods, so it can swing with a few months of returns and is worth
+        judging over several periods.
 
         For more information about the method, see the following paper:
 
@@ -4202,11 +4235,17 @@ class Performance:
 
         - Smart Sharpe Ratio = SR / sqrt(1 + 2 * sum(k=1..n-1, (n - k) / n * abs(rho)^k))
 
-        Where SR is the Sharpe Ratio, n the number of excess returns and $$rho$$ their first-order autocorrelation, so the
-        autocorrelation at lag k is taken as rho to the power k. Without autocorrelation the penalty is 1 and the Smart
-        Sharpe Ratio equals the Sharpe Ratio; the stronger the autocorrelation, the lower it is. It simplifies the
-        correction of Lo (2002), which uses the autocorrelation at every lag rather than powers of the first one, and it
-        penalizes negative autocorrelation as well, which in fact lowers the risk over several periods.
+        Where SR is the Sharpe Ratio, n the number of excess returns and $$rho$$ their first-order autocorrelation, so
+        the autocorrelation at lag k is taken as rho to the power k. It simplifies the correction of Lo (2002), which
+        uses the autocorrelation at every lag rather than powers of the first one, and it penalizes negative
+        autocorrelation as well, which in fact lowers the risk over several periods.
+
+        The Smart Sharpe Ratio is never larger in size than the Sharpe Ratio, as the penalty is at least 1, so the gap
+        between the two for the same asset is how much positive autocorrelation flatters the plain ratio. Without
+        autocorrelation the two are equal, and the stronger the positive autocorrelation, the lower the Smart Sharpe
+        Ratio is. Negative autocorrelation raises the penalty as well, although it lowers the risk of holding the asset
+        over several periods, so a Smart Sharpe Ratio below the Sharpe Ratio can overstate that risk when the
+        autocorrelation is negative.
 
         The Lo Annualized Sharpe Ratio is the Sharpe Ratio annualized as Lo (2002) proposes, with the annualization
         corrected for serially correlated returns. Multiplying a Sharpe Ratio by the square root of the number of returns
@@ -4239,9 +4278,12 @@ class Performance:
         - Adjusted Sharpe Ratio = SR * (1 + S / 6 * SR - (K - 3) / 24 * SR^2)
 
         Where SR is the Sharpe Ratio, S the skewness and K the kurtosis of the excess returns (3 for a normal
-        distribution). For normal returns it equals the Sharpe Ratio. The corrections grow with the Sharpe Ratio itself,
-        so they matter most for the high ratios of strategies that may hide tail risk, and hardly at all for a ratio of
-        daily returns.
+        distribution).
+
+        Compare the Adjusted Sharpe Ratio with the Sharpe Ratio of the same asset: a lower value means that negative
+        skewness or fat tails cost it, a higher one that positive skewness helps it. For normal returns the two are
+        equal, and the gap grows with the ratio itself, so it matters most for high ratios and hardly at all for a ratio
+        of daily returns.
 
         The Probabilistic Sharpe Ratio (PSR) of Bailey and López de Prado (2012) is the probability that the true Sharpe
         Ratio of an asset is above a benchmark Sharpe Ratio, given the length of the sample and the skewness and kurtosis
@@ -4713,8 +4755,13 @@ class Performance:
         - Smart Sortino Ratio = Sortino Ratio / sqrt(1 + 2 * sum(k=1..n-1, (n - k) / n * abs(rho)^k))
 
         Where n is the number of excess returns and $$rho$$ their first-order autocorrelation, so the autocorrelation at
-        lag k is taken as rho to the power k. Without autocorrelation the penalty is 1 and the Smart Sortino Ratio equals
-        the Sortino Ratio; the stronger the autocorrelation, the lower it is.
+        lag k is taken as rho to the power k.
+
+        The Smart Sortino Ratio is never larger in size than the Sortino Ratio, as the penalty is at least 1, so the gap
+        between the two for the same asset is how much positive autocorrelation flatters the plain ratio. Without
+        autocorrelation the two are equal, and the stronger the positive autocorrelation, the lower the Smart Sortino
+        Ratio is. Negative autocorrelation raises the penalty as well, although it lowers the risk of holding the asset
+        over several periods, so a low Smart Sortino Ratio can overstate that risk.
 
         The Adjusted Sortino Ratio is the Sortino Ratio divided by the square root of 2, as Jack Schwager proposed to make
         it comparable with the Sharpe ratio: for symmetric returns the downside deviation is about $$1 / sqrt(2)$$ times
@@ -4724,9 +4771,11 @@ class Performance:
 
         - Adjusted Sortino Ratio = Sortino Ratio / sqrt(2)
 
-        Where the Sortino Ratio is the average excess return divided by the downside deviation. An Adjusted Sortino Ratio
-        above the Sharpe ratio of the same returns points to returns skewed to the upside, one below it to returns skewed
-        to the downside.
+        Where the Sortino Ratio is the average excess return divided by the downside deviation.
+
+        An Adjusted Sortino Ratio above the Sharpe ratio of the same returns points to returns skewed to the upside, one
+        below it to returns skewed to the downside. Read it next to the Sharpe ratio of the same returns, as the
+        adjustment is only meant to make the two comparable.
 
         The Probabilistic Sortino Ratio is the probability that the true Sortino Ratio of an asset is above zero, with the
         standard error of the Probabilistic Sharpe Ratio of Bailey and López de Prado (2012) applied to it, as quantstats
@@ -4738,9 +4787,10 @@ class Performance:
 
         Where SoR is the Sortino Ratio of one return, n the number of excess returns, $$gamma_3$$ their skewness,
         $$gamma_4$$ their kurtosis (3 for a normal distribution) and $$Phi$$ the standard normal distribution function.
-        Close to 1 the Sortino Ratio is very likely positive, near 0.5 the evidence is inconclusive. That standard error
-        was derived for the Sharpe ratio; for the Sortino ratio it has no formal justification, so read the probability as
-        indicative.
+
+        Close to 1 the true Sortino Ratio is very likely positive, near 0.5 its sign is uncertain, and close to 0 it is
+        very likely negative. That standard error was derived for the Sharpe ratio; for the Sortino ratio it has no
+        formal justification, so read the probability as indicative.
 
         The Probabilistic Adjusted Sortino Ratio is the probability that the true Adjusted Sortino Ratio of an asset is
         above zero, with the standard error of the Probabilistic Sharpe Ratio of Bailey and López de Prado (2012) applied
@@ -4752,9 +4802,12 @@ class Performance:
 
         Where ASoR is the Adjusted Sortino Ratio of one return, n the number of excess returns, $$gamma_3$$ their
         skewness, $$gamma_4$$ their kurtosis (3 for a normal distribution) and $$Phi$$ the standard normal distribution
-        function. As the Adjusted Sortino Ratio is smaller than the Sortino Ratio, the probability lies closer to 0.5 than
-        the Probabilistic Sortino Ratio of the same returns. That standard error was derived for the Sharpe ratio, so read
-        the probability as indicative.
+        function.
+
+        As the Adjusted Sortino Ratio is smaller than the Sortino Ratio, its probability lies closer to 0.5 than the
+        Probabilistic Sortino Ratio of the same returns. Read it as the probability that the true Adjusted Sortino Ratio
+        is positive: close to 1 it is very likely positive, close to 0 very likely negative. That standard error was
+        derived for the Sharpe ratio, so read the probability as indicative.
 
         For more information, see the following sources:
 
@@ -5156,6 +5209,11 @@ class Performance:
         by its probability, and the Excess Return is the return minus the risk-free rate, the
         MAR of the Sortino Ratio (whose Downside Deviation this is).
 
+        A higher Upside Potential Ratio means more of the return sits above the minimum acceptable return for each unit
+        of the downside below it. Read it against the Sortino Ratio of the same asset: this ratio counts only the upside
+        and the downside, while the Sortino Ratio uses the whole mean excess return. The threshold is the main trap, as
+        a different minimum acceptable return changes both sides of the ratio and can rank assets differently.
+
         The Farinelli-Tibiletti Ratio of Farinelli and Tibiletti (2008) generalizes the Upside
         Potential Ratio with free orders for the gains and the losses, of which the Upside Potential
         Ratio is the case $$p = 1$$ and $$q = 2$$.
@@ -5165,9 +5223,13 @@ class Performance:
         - Farinelli-Tibiletti Ratio = ((1 / N) * SUM( MAX(Excess Return, 0)^p ))^(1/p) /
           ((1 / N) * SUM( MAX(-Excess Return, 0)^q ))^(1/q)
 
-        Where p is the order of the gains, q the order of the losses, and N and the Excess Return
-        are those of the Upside Potential Ratio. A higher p rewards large gains more and a higher q
-        penalizes large losses more, so investors who fear crashes rank assets with a high q.
+        Where p is the order of the gains, q the order of the losses, and N and the Excess Return are those of the
+        Upside Potential Ratio.
+
+        Read the Farinelli-Tibiletti Ratio like the Upside Potential Ratio: a higher value means more gain per unit of
+        loss, but its ranking depends on the orders p and q chosen, so compare assets at the same orders. A higher q
+        weighs large losses more, so an asset that ranks well at a high q is one whose losses stay small even in the
+        tail.
 
         For more information, see the following papers:
 
@@ -5667,6 +5729,11 @@ class Performance:
         the observations per year are 252 (365 for a ticker that trades on weekends). With
         one largest drawdown, $$D_Lar$$ is the Maximum Drawdown.
 
+        A higher Sterling Ratio means more return for each unit of the typical large drawdown, the idea of the Calmar
+        Ratio with the few deepest drawdowns averaged rather than the single worst one, so compare it with the Calmar
+        Ratio of the same asset. The fixed adjustment is a convention that keeps the ratio finite for a period without a
+        drawdown, and a different adjustment can change the ranking of assets.
+
         The original form of Deane Sterling Jones, popularised by Kestner (1996), divides the compound annual
         return of the last three years by the average of the maximum drawdown of each of those three years
         plus 10%: an average of annual maxima, one per year, where $$D_Lar$$ averages the deepest drawdowns
@@ -5858,6 +5925,11 @@ class Performance:
         the time spent under water as well as the depth, so the ratio differs from the version that
         sums one drawdown per episode.
 
+        Read the Burke Ratio as excess return per unit of drawdown risk: a higher value means the asset earned more
+        above the risk free rate for the drawdowns it suffered. The sum grows with every day spent under water, so the
+        ratio falls as an asset stays below its peak longer, and it is only comparable across assets measured over the
+        same period and frequency.
+
         The Modified Burke Ratio of Bacon (2008) divides by the root mean square drawdown instead, so that it does
         not shrink as the number of observations grows.
 
@@ -5867,6 +5939,11 @@ class Performance:
 
         Where N is the number of observations the drawdowns are measured over, so the Modified Burke Ratio equals the
         Burke Ratio times $$sqrt(N)$$.
+
+        Read the Modified Burke Ratio like the Burke Ratio, on the scale of a root mean square drawdown: a higher value
+        means more excess return per unit of typical drawdown depth, and it does not shrink with the length of the
+        sample. Since it equals the Burke Ratio times the square root of N, the two rank assets the same way only over
+        the same number of observations.
 
         For more information, see the following sources:
 
@@ -6180,10 +6257,9 @@ class Performance:
         that compare directly with the benchmark's return.
 
         The M2 Ratio of Modigliani and Modigliani (1997) rescales the (dimensionless) Sharpe ratio back into
-        return-space. It asks what return the portfolio would have earned had it been leveraged or de-leveraged,
-        via risk-free borrowing or lending, to match the benchmark's volatility exactly. That produces a number
-        directly comparable to the benchmark's actual return: an M2 above the benchmark's return means the portfolio
-        earned more for its risk than the benchmark, below it less.
+        return-space. It asks what return the portfolio would have earned had it been leveraged or de-leveraged, via
+        risk-free borrowing or lending, to match the benchmark's volatility exactly. That produces a number directly
+        comparable to the benchmark's actual return.
 
         The formula for the M2 Ratio is as follows:
 
@@ -6210,6 +6286,15 @@ class Performance:
 
         - Arithmetic M Squared Excess Return = M Squared - Benchmark Return
         - Geometric M Squared Excess Return = (1 + M Squared) / (1 + Benchmark Return) - 1
+
+        Read the M2 Ratio in the units of the benchmark's return: above that return the portfolio earned more for each
+        unit of risk, below it less, and the difference is read in the same percentage points as the returns. A
+        portfolio more volatile than the benchmark is scaled down and a less volatile one is scaled up, so the M2 Ratio
+        only compares portfolios measured against the same benchmark.
+
+        Read the M2 for Sortino against the benchmark's return, as for the M2 Ratio: above it the portfolio earned more
+        per unit of downside risk than the benchmark did. The two can disagree when the total and the downside risk of a
+        portfolio move apart, as the M2 Ratio scales by volatility and this one by downside deviation.
 
         For more information, see the following sources:
 
@@ -7212,9 +7297,8 @@ class Performance:
         Calculate the Win Rate of an investment portfolio or asset against its benchmark: the share of
         days within each period in which the asset's return exceeds the benchmark's return.
 
-        The Win Rate, also called the batting average, is the share of days on which an asset beat its benchmark.
-        Where the average return can come from a few large wins, the Win Rate shows how consistently the asset
-        outperforms: a manager who beats the benchmark on most days has a high Win Rate even with modest gains.
+        The Win Rate, also called the batting average, is the share of days on which an asset beat its benchmark. Where
+        the average return can come from a few large wins, the Win Rate shows how consistently the asset outperforms.
 
         The formula for the Win Rate is as follows:
 
@@ -7236,6 +7320,11 @@ class Performance:
         Where $$N_Up$$ is the number of days with a Benchmark Return above 0 and $$N_{Up,Win}$$ the number of those
         days with an Asset Return above the Benchmark Return; the down market win rate counts the days with a
         Benchmark Return below 0 instead.
+
+        A high Win Rate means the asset beat its benchmark on most days, which is consistency rather than size. Read it
+        next to the average excess return: a high Win Rate with a small average edge is steady but thin, while a low one
+        can still come with a large gain from a few big wins, and a manager who beats the benchmark on most days can
+        have a high Win Rate even with modest gains.
 
         For more information, see the following source:
 
@@ -7369,6 +7458,11 @@ class Performance:
         Where the product runs over the W returns of the window, $$N_Above$$ is the number of windows with a
         Window Return above the Benchmark Window Return and $$N_Differ$$ the number of windows in which the two
         differ.
+
+        A higher probability of outperformance means the asset beat its benchmark in more windows of this length, which
+        is more reliable than the gap of a single period. Consecutive windows share returns, so the probability rests on
+        fewer independent periods than the count suggests. Compare windows of different lengths, as an asset can lag
+        over a month and still come out ahead over three years.
 
         The windows end at every period from the first full window onwards, so consecutive windows overlap and
         a longer window has fewer of them. Measured on its own the window return is compared with 0 instead of
@@ -8916,6 +9010,12 @@ class Performance:
         Where T is the number of months. With a gamma of 0 it is the annualized geometric mean of
         the excess returns, Morningstar Return.
 
+        A higher MRAR means more return is left after the variation of the monthly returns is penalized. Compare it with
+        the annualized geometric mean excess return of the same fund, which is the MRAR at a gamma of 0: the gap is the
+        cost of the variation, and a fund with the same average return but more volatile months shows a lower MRAR.
+        Morningstar ranks funds within their category on it, so a value only means something next to funds measured over
+        the same window and risk free rate.
+
         For more information, see the following:
 
         - Morningstar (2023). "The Morningstar Rating for Funds." Morningstar Methodology, April 2023.
@@ -10148,6 +10248,10 @@ class Performance:
         Measured on calendar time, the rate does not depend on how often an asset trades, so a stock (which trades
         on weekdays) and a cryptocurrency (which trades every day) are measured over the same years.
 
+        A higher Compound Growth Rate means the investment grew faster on average per year from its first value to its
+        last, and it says nothing about the path in between. Pair it with a measure of volatility or drawdown, since two
+        investments with the same rate can have very different paths, and compare rates only over the same dates.
+
         Also known as: CAGR, compound annual growth rate, annualized return.
 
         Shares similar logic:
@@ -10282,6 +10386,15 @@ class Performance:
         Where $$rho_1$$ is the first order autocorrelation of each ticker's period returns over the date
         range; the first period has no predecessor and is NaN. The smoothing index measures how smoothed the
         returns are.
+
+        A higher period return means the asset grew more over the period with its dividends reinvested, the figure many
+        other measures start from. Read it against the benchmark's return over the same dates, since a return on its own
+        says nothing about the risk taken to earn it. A cumulative return above 1 means the investment ended above where
+        it started, and two cumulative values are only comparable over the same dates.
+
+        Read the unsmoothed return as the return the asset would show if its reported prices were not smoothed. Read the
+        smoothing index first: a value near zero means there is little smoothing to undo, while a clearly positive one
+        means the reported volatility understates the risk.
 
         For more information, see the following sources:
 
@@ -10445,6 +10558,11 @@ class Performance:
         The contribution holds the cross term, the currency move on the local gain, so the three returns of a
         period reconcile.
 
+        A positive Currency Contribution means the exchange rate added to the return in the Toolkit's currency, and a
+        negative one that it took away, so read it next to the Local Return, which is the asset's own performance. The
+        contribution includes the cross term, so it is the part of the return the currency explains and not the currency
+        return on its own, and a short period can be dominated by one move in the exchange rate.
+
         For more information, see the following sources:
 
         - Ankrim, E. M. and Hensel, C. R. (1994). "Multicurrency Performance Attribution." Financial
@@ -10595,6 +10713,11 @@ class Performance:
         covers. The compounding starts at 1 at the beginning of the date range, so the first cumulative value is
         1 plus the excess return of the first period.
 
+        A positive excess return means the asset beat the risk free rate over the period and a negative one that it fell
+        short of it, so the sign shows whether taking the risk paid. Compare it across periods of the same length, as
+        the excess return of a longer period is measured over more days. The excess return of a period the data covers
+        only in part is measured against the risk free rate of those days alone.
+
         Also known as: risk premium.
 
         Shares similar logic:
@@ -10726,11 +10849,13 @@ class Performance:
         one of them traded are compounded into the next day both traded, so a coin's week ends on the same day
         as a stock's.
 
-        The frequency of the returns sets the number of observations: yearly returns over five years give only a
-        handful of points per pair, which makes the correlations close to meaningless, so monthly or weekly returns
-        over the same span give more observations. Correlations between equity markets rise in bear markets (Longin
-        and Solnik, 2001), so a matrix estimated over a calm stretch understates how much assets fall together when it
-        matters.
+        A correlation near 1 means two assets tended to move together over the period, so holding both diversifies
+        little. A correlation near zero means no linear relation between them, and a negative one means they tended to
+        move in opposite directions. The frequency of the returns sets the number of observations: yearly returns over
+        five years give only a handful of points per pair, which makes the correlations close to meaningless, so monthly
+        or weekly returns over the same span give more observations. Correlations between equity markets rise in bear
+        markets (Longin and Solnik, 2001), so a matrix estimated over a calm stretch understates how much assets fall
+        together when it matters.
 
         For more information, see the following papers:
 
@@ -10971,6 +11096,11 @@ class Performance:
         with $$R_f$$ the risk free rate and $$R_m$$ the return of the benchmark, Beta the slope of the asset returns on
         the benchmark returns and $$sigma_m$$ the standard deviation of the benchmark returns. Like the Modified Jensen
         Alpha it is only meaningful for a clearly positive Beta.
+
+        Read the Alternative Jensen Alpha as a Sharpe-like ratio on the market-driven part of the risk: a higher value
+        means more Jensen Alpha for each unit of the volatility the asset takes on through its Beta, and it is unitless,
+        so it can be set next to other assets measured against the same benchmark. Since the Beta is in the denominator,
+        a Beta close to zero or below it distorts it, as it does the Modified Jensen Alpha.
 
         For more information, see the following sources:
 
@@ -11928,6 +12058,13 @@ class Performance:
         Error of a quantile is the standard deviation $$sigma$$ of its returns over the T periods divided by $$sqrt(T)$$,
         and the Standard Error per Period divides it by $$sqrt(h)$$.
 
+        A positive Information Coefficient means that tickers with a higher value of the factor tended to earn higher
+        forward returns over the horizon, and a positive alpha of the long-short portfolio over the equally weighted
+        tickers means the factor paid in the sample. Read the IC period by period, as a single period is noisy, and
+        judge the quantile returns by their Standard Error, the standard deviation of their returns over the periods
+        divided by the square root of their number. The alpha ignores costs, and the weights can be dominated by a few
+        extreme values of the factor.
+
         Shares similar logic:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28
         - alphalens, factor_returns: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L210
@@ -12612,11 +12749,8 @@ class Performance:
         Calculate the co-skewness of each asset with the benchmark: how the asset's return moves
         with the squared, i.e. large, moves of the market in either direction.
 
-        Co-skewness measures how the return of an asset moves with the squared, and so the large, moves of the
-        market in either direction. An asset with a negative co-skewness does worse when the market makes large
-        moves and adds to the downside skewness of a market portfolio, so investors demand a higher return for
-        holding it (Kraus and Litzenberger, 1976; Harvey and Siddique, 2000). A positive co-skewness works as a
-        hedge against large market moves.
+        Co-skewness measures how the return of an asset moves with the squared, and so the large, moves of the market in
+        either direction.
 
         The formulas for the standardized and the residual co-skewness are as follows:
 
@@ -12630,6 +12764,11 @@ class Performance:
         regression in the last line. The residual version only looks at the part of the asset's return the market
         does not explain, so the market's own skewness does not enter through the beta. For the benchmark itself
         the standardized co-skewness is the benchmark's skewness.
+
+        A negative Co-skewness means the asset does worse when the market makes large moves in either direction, the
+        risk investors are paid to bear, and a positive one means it does better then (Kraus and Litzenberger, 1976;
+        Harvey and Siddique, 2000). The residual version is the one to read for skewness beyond the market beta, as it
+        removes what the beta already explains.
 
         For more information about the method, see the following papers:
 
@@ -12742,10 +12881,8 @@ class Performance:
         Calculate the co-kurtosis of each asset with the benchmark: how the asset's return moves
         with the cubed moves of the market, i.e. how much it shares the market's extreme moves.
 
-        Co-kurtosis measures how the return of an asset moves with the cubed moves of the market, and so how much
-        it shares the market's extreme moves. An asset with a high co-kurtosis adds to the fat tails of a market
-        portfolio, and Dittmar (2002) shows that investors who dislike kurtosis demand a higher return for holding
-        it.
+        Co-kurtosis measures how the return of an asset moves with the cubed moves of the market, and so how much it
+        shares the market's extreme moves.
 
         The formulas for the standardized and the residual co-kurtosis are as follows:
 
@@ -12759,6 +12896,12 @@ class Performance:
         residual form Harvey and Siddique (2000) use for co-skewness. For the benchmark itself the standardized
         co-kurtosis is the benchmark's non-excess kurtosis (3 for normal returns); for an asset with a correlation
         ρ to normally distributed market returns it is 3ρ.
+
+        Compare the Co-kurtosis with 3 times the correlation with the market, its value for normal returns: above that,
+        the asset's large moves line up with the market's large moves more than normal returns would, which amplifies
+        the market in its tails, and below it they line up less. Dittmar (2002) shows that investors who dislike
+        kurtosis demand a higher return for holding such an asset. The residual version isolates the tail behaviour that
+        the market beta does not explain, so it is the one to read for tail risk beyond the beta.
 
         For more information about the method, see the following papers:
 
@@ -13387,6 +13530,11 @@ class Performance:
         averaged. With a top of 1, the default, it is the largest daily return of the period; the paper also uses
         the average of the five largest daily returns of the month as a robustness check.
 
+        A high MAX means the stock had an extreme up day within the period, which Bali, Cakici and Whitelaw read as
+        lottery-like demand rather than as a trend. In the paper a high MAX went with lower returns in the following
+        month, so a high value is a reason for caution, not a sign of strength. A top of 1 makes the measure sensitive
+        to a single day, so compare it with the average of the top few days before drawing a conclusion.
+
         For more information, see the following paper:
 
         - Bali, T.G., Cakici, N. and Whitelaw, R.F. (2011). "Maxing Out: Stocks as Lotteries and the Cross-Section
@@ -13930,6 +14078,11 @@ class Performance:
         over the F formation months, the last 12 months without the most recent one (months t-12 to t-2 for a
         signal used in month t). The standard deviation has $$n - 1$$ in the denominator.
 
+        Read Residual Momentum as a ranking signal: a high value means the stock's residual returns rose over the
+        formation months relative to their volatility, which the paper found predicts higher returns in the next month.
+        It is meant to be compared across stocks in the same month rather than read as a level, and because it is
+        standardized, a steady but small residual gain can rank above a large, erratic one.
+
         For more information, see the following papers:
 
         - Blitz, D., Huij, J. and Martens, M. (2011). "Residual Momentum." Journal of Empirical Finance, 18(3),
@@ -14082,6 +14235,11 @@ class Performance:
         liquidity factor, MKT, SMB and HML are the Fama and French three factors and the regression is ordinary
         least squares on the monthly excess returns of the 60 months up to and including the month shown, with at
         least 36 of them, as the paper estimates historical liquidity betas.
+
+        A high Liquidity Beta means the stock's return falls when market liquidity dries up and rises when it improves,
+        which the paper treats as a risk investors are paid for. Read it next to the market and size betas in the same
+        regression: a high value with a low market beta points to an exposure to liquidity rather than to the market.
+        The estimate rests on up to 60 months, so the ranking across stocks says more than the exact value.
 
         For more information, see the following papers:
 
@@ -14255,6 +14413,12 @@ class Performance:
         are seasonally adjusted with quarterly dummies estimated on the data up to each quarter (in real time, as
         in the paper) from 1968, and the regression is ordinary least squares on the quarterly excess returns of
         the 40 quarters up to and including the quarter shown, with at least 20 of them.
+
+        A high Intermediary Beta means the stock's return falls when broker-dealer leverage falls, the quarters in which
+        intermediaries deleverage and their marginal value of wealth is high, so it is an exposure investors who depend
+        on intermediaries will want paid for. Compare the betas across assets over the same quarters, since each one is
+        a time series regression on the same leverage factor. With 40 quarters at most, the estimate is noisy, so the
+        sign and the ranking say more than the exact value.
 
         For more information, see the following paper:
 
@@ -14439,7 +14603,11 @@ class Performance:
         - Momentum_{6,2} = prod(m=2..6, 1 + R_{t-m}) - 1
 
         Where $$R_{t-m}$$ is the return of the month m months before month t, so the signal compounds months t-6 to t-2.
-        It responds faster to a change in trend than the Twelve-Minus-One Momentum, at the cost of more noise.
+
+        A high Six-Minus-One Momentum means the stock gained over the five months from six to two months before the
+        current one, and it reads as a ranking signal, not as a forecast for one stock. Because its window is shorter
+        than the twelve-month one, it responds faster to a change in trend and carries more noise, so compare it with
+        the Twelve-Minus-One Momentum of the same stock before reading a turn into it.
 
         The Intermediate Momentum is the return over months 12 to 7 before month t, the first half of the momentum year.
         Novy-Marx (2012) found that this intermediate horizon, rather than the recent past, drives most of the
@@ -14929,6 +15097,12 @@ class Performance:
         daily risk-free rate) is drawn together with the return. Each statistic is summarized by the mean, the
         median, the standard deviation and the 5th, 25th, 75th and 95th percentiles over the resamples; the
         5th to 95th percentile is a 90% bootstrap interval.
+
+        Read the spread of each statistic as the chance variation around the history: a narrow interval means the
+        statistic is stable across resamples, a wide one means the history alone says little about it. Resampling days
+        independently breaks up any serial correlation, so the spread of the drawdown and the other path statistics is
+        understated for returns that trend and overstated for returns that reverse, while shuffling keeps the same
+        returns and only shows how much the order mattered.
 
         For more information, see the following source:
 
@@ -15435,6 +15609,11 @@ class Performance:
         deviation (with $$n - 1$$ in the denominator). The Annualized Return compounds continuously from the average log
         return, which equals the compounded annual growth over the returns.
 
+        Read the VWR against the Annualized Return of the same asset: while the deviation stays within the maximum
+        deviation, the penalty only shrinks the return and keeps its sign, and the VWR reaches zero at the maximum
+        deviation. Beyond it the penalty turns negative and flips the sign, so a gaining asset can end with a negative
+        VWR and a losing one with a positive one, which is why the VWR is read as a ranking and not as a return.
+
         Also known as: VWR.
 
         Shares similar logic:
@@ -15700,6 +15879,12 @@ class Performance:
         distribution function. The Implied Precision is the precision that reaches theta at the measured gains, losses and
         frequency, the Implied Frequency the number of bets a year that reaches theta at the measured precision, gains and
         losses.
+
+        A high Probability of Failure means the measured precision is unlikely to reach the Implied Precision, so the
+        strategy is unlikely to deliver the target Sharpe ratio with the bets it makes. Compare the Implied Precision
+        with the precision p: the closer they are, the less room for error there is, and the Implied Frequency gives the
+        number of bets a year the strategy would need at its current gains and losses. The probability rests on N
+        returns, so a short history gives a wide, less reliable estimate.
 
         For more information, see the following sources:
 

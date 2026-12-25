@@ -553,6 +553,11 @@ class StatisticsEconometrics:
         position (Hyndman and Fan's definition 7); the 0.5 quantile is then the median, the middle value or the mean of
         the two middle values. Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1).
 
+        A percentile is a value on the scale of the series: the 0.05 percentile of returns is the return that only 5% of
+        the observations fell below. The method matters for short series, as Linear interpolates between values while
+        Nearest Rank jumps from one to the next, so the two differ most when n is small. A rolling percentile moves with
+        its window, so compare it over the same window.
+
         For more information, see the following sources:
 
         - Hyndman, R.J. & Fan, Y. (1996). "Sample Quantiles in Statistical Packages." The
@@ -1923,9 +1928,10 @@ class StatisticsEconometrics:
           i * k * t / L)))^2)
         - f_k = k / L
 
-        Averaging S segments divides the variance of the estimate by about S, so peaks that stand out are less likely to
-        be chance; the resolution falls to $$1 / L$$, so cycles longer than a segment cannot be seen and close frequencies
-        merge.
+        A peak in the spectral density means that much of the variance sits in cycles of that length, a frequency $$f$$
+        being a cycle of $$1 / f$$ periods. Averaging S segments divides the variance of the estimate by about S, so a
+        peak that stands out is less likely to be chance, but the resolution falls to $$1 / L$$, so cycles longer than a
+        segment cannot be seen and close frequencies merge.
 
         For more information, see the following sources:
 

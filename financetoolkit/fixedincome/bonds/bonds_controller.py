@@ -848,12 +848,15 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         - Macaulay Duration = sum(t * PV_t) / Dirty Price
 
-        Where the cash flows $$CF_t$$ are the coupons, 100 times the annual coupon rate divided by 2 per half year, and
-        the principal of 100 repaid with the last coupon, on the bond's actual coupon dates. It is measured in years and
-        never exceeds the maturity: a zero-coupon bond's Macaulay Duration equals its maturity, and the higher the coupon,
-        the shorter the duration. It is also the holding period over which a parallel shift in yields leaves the bond's
-        return about unchanged, as the price change and the reinvestment of the coupons offset each other, which is why it
-        is the target of immunisation.
+        Where the cash flows $$CF_t$$ are the coupons, 100 times the annual coupon rate divided by 2 per half year,
+        and the principal of 100 repaid with the last coupon, on the bond's actual coupon dates. It is measured in
+        years and never exceeds the maturity: a zero-coupon bond's Macaulay Duration equals its maturity, and the
+        higher the coupon, the shorter the duration.
+
+        A higher Macaulay Duration means the bond's value arrives later, so its price is more sensitive to a change
+        in yield; the Modified Duration gives that sensitivity. It is also read as the holding period over which a
+        parallel shift in yields leaves the bond's return about unchanged, as the price change and the reinvestment
+        of the coupons offset each other, which is why it is the target of immunisation.
 
         The Modified Duration is the percentage change in the bond's price for a change in its yield. Hicks (1939)
         showed that the elasticity of the price with respect to one plus the yield equals the Macaulay Duration;

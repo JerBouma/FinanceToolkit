@@ -2633,6 +2633,10 @@ class JobsEconomics:
         uncertainty range, so the latest years are projections of the trend where new data is missing and the figures are
         revised with every release. The rate is published for both sexes together.
 
+        A lower under-five mortality rate means more children survive to their fifth birthday, and a fall of the
+        same number of deaths is a far larger step where the rate is already low. Compare countries at a similar
+        income, and do not read a small yearly change in the modelled figures as a measured one.
+
         Close relatives are the maternal mortality ratio, the life tables and the poverty rate.
 
         For more information, see the following sources:
@@ -2756,6 +2760,9 @@ class JobsEconomics:
         World Health Organization, UNICEF, UNFPA, the World Bank Group and the United Nations Population Division),
         which adjusts for the underreporting and misclassification of maternal deaths in civil registration. They are
         revised with each round and the ratio of a country with few births moves strongly from year to year.
+
+        A higher maternal mortality ratio means childbirth is more dangerous, which points to weak access to skilled
+        care. Read the trend over several years rather than one year, above all for a country with few births.
 
         Close relatives are the under-five mortality rate, the life tables and the poverty rate.
 
@@ -2995,6 +3002,10 @@ class JobsEconomics:
         The estimate comes from household surveys, which most countries run only every few years, so the years between
         them and the latest years are modelled and the figure is revised when a new survey arrives. The internet can be
         accessed from any device, so the measure includes mobile use.
+
+        A higher share of internet users means more of the population can be reached online, with less room left for
+        the number of users to grow. It counts any use in the last three months, so it does not say how good or
+        affordable the connection is.
 
         Close relatives are the labour productivity, the education completion rate and the electricity access.
 

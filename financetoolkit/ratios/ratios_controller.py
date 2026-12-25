@@ -22634,10 +22634,13 @@ class Ratios:
 
         - Dividend Growth = (Dividends per Share / Dividends per Share(t-n))^(1 / n) - 1
 
-        Where Dividends per Share are those of the last year and Dividends per Share(t-n) those n years earlier,
-        so with n equal to 1 it is the simple growth over the year and with n equal to 5 the five-year compound
-        annual growth rate. A growth rate above that of the earnings cannot last, as the payout ratio then keeps
-        rising; a special dividend in the base year makes the growth look low.
+        Where Dividends per Share are those of the last year and Dividends per Share(t-n) those n years earlier, so
+        with n equal to 1 it is the simple growth over the year and with n equal to 5 the five-year compound annual
+        growth rate.
+
+        A higher Dividend Growth Rate means the dividend per share has risen faster over the years measured. Compare
+        it with the growth of the earnings, since a dividend that grows faster than them cannot last as the payout
+        ratio keeps rising, and note that a special dividend in the base year makes the growth look low.
 
         The Dividend Streak is the number of consecutive years up to the period in which the dividend per share
         was higher than the year before. Indices select companies on it: the S&P 500 Dividend Aristocrats hold the

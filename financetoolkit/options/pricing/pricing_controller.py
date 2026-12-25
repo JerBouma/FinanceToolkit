@@ -1774,6 +1774,10 @@ class PricingOptions:
         Li (2010) found it more accurate than the earlier approximations he compared. It is slower than the closed
         forms as it solves the boundary at every point of the integral.
 
+        Read a QD+ value against the European Black-Scholes value of the same option, as the difference is the early
+        exercise premium it finds. Compare it with the QD Fixed Point value where precision matters: a gap between
+        the two is the error of approximating the exercise boundary instead of solving it.
+
         The Barone-Adesi-Whaley Approximation (Barone-Adesi and Whaley, 1987) writes the early exercise premium as a
         power of the stock price, which solves the Black-Scholes equation once a term of the equation is left out.
         The premium is scaled so that the option value meets the exercise value at the critical stock price $$S_star$$,

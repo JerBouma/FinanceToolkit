@@ -4804,6 +4804,13 @@ class ValuationModels:
         holders. That is the cash flow the Weighted Average Cost of Capital discounts into an Enterprise Value,
         from which the debt is then subtracted.
 
+        Compare the intrinsic value with the share price: a value above the price means the market prices the share
+        below what its projected cash flows are worth on these assumptions. In a five-year DCF the discounted terminal
+        value can make up most of the enterprise value, so the result is driven mostly by the gap between the WACC and
+        the perpetual growth rate. The intrinsic value is therefore better read as a range over several WACC and
+        growth assumptions than as a single number, with the perpetual growth rate at or below long-run nominal GDP
+        growth (Koller, Goedhart and Wessels, 2020).
+
         The terminal value can also come from the value driver formula of McKinsey or from an exit
         multiple. The growing perpetuity assumes the cash flow keeps growing with the reinvestment of
         the projection's last year, however much growth that reinvestment buys. The value driver
@@ -4846,13 +4853,6 @@ class ValuationModels:
 
         Where the FCFE Projections are the projected Free Cash Flows to Equity, discounted at the Cost of Equity, and
         N is the number of projection periods.
-
-        Compare the intrinsic value with the share price: a value above the price means the market prices the share
-        below what its projected cash flows are worth on these assumptions. In a five-year DCF the discounted terminal
-        value can make up most of the enterprise value, so the result is driven mostly by the gap between the WACC and
-        the perpetual growth rate. The intrinsic value is therefore better read as a range over several WACC and
-        growth assumptions than as a single number, with the perpetual growth rate at or below long-run nominal GDP
-        growth (Koller, Goedhart and Wessels, 2020).
 
         The Free Cash Flow to Equity valuation gives the equity value directly, so its value per share sits beside the
         share price without subtracting the debt again. Because the free cash flow to equity counts the net borrowing,

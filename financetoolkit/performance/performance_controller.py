@@ -6298,6 +6298,11 @@ class Performance:
         Where M Squared is the M2 Ratio. The benchmark's standard deviation is part of the formula, so the measure
         needs a benchmark.
 
+        Read the M2 Ratio in the units of the benchmark's return: above that return the portfolio earned more for each
+        unit of risk, below it less, and the difference is read in the same percentage points as the returns. A
+        portfolio more volatile than the benchmark is scaled down and a less volatile one is scaled up, so the M2 Ratio
+        only compares portfolios measured against the same benchmark.
+
         The M2 for Sortino of Bacon (2008) matches the downside risk of the benchmark instead of its total risk.
 
         The formula for the M2 for Sortino is as follows:
@@ -6315,11 +6320,6 @@ class Performance:
 
         - Arithmetic M Squared Excess Return = M Squared - Benchmark Return
         - Geometric M Squared Excess Return = (1 + M Squared) / (1 + Benchmark Return) - 1
-
-        Read the M2 Ratio in the units of the benchmark's return: above that return the portfolio earned more for each
-        unit of risk, below it less, and the difference is read in the same percentage points as the returns. A
-        portfolio more volatile than the benchmark is scaled down and a less volatile one is scaled up, so the M2 Ratio
-        only compares portfolios measured against the same benchmark.
 
         Read the M2 for Sortino against the benchmark's return, as for the M2 Ratio: above it the portfolio earned more
         per unit of downside risk than the benchmark did. The two can disagree when the total and the downside risk of a

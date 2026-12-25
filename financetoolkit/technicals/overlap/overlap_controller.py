@@ -1682,8 +1682,11 @@ class OverlapTechnicals:
 
         - Typical Price = (High + Low + Close) / 3
 
-        Where High, Low and Close are the highest, lowest and closing price of the period. It counts the close as one
-        of three prices, so it lies between the middle of the range and the close.
+        Where High, Low and Close are the highest, lowest and closing price of the period.
+
+        A Typical Price above the close means the period closed in the lower half of its range, and one below the
+        close that it closed in the upper half. It counts the close as one of three prices, so it lies between the
+        middle of the range and the close.
 
         The Average Price is the average of the open, high, low and close of a period: the four prices of a bar
         weighted equally.

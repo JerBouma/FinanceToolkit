@@ -2259,6 +2259,10 @@ class VolatilityRisk:
         integrated
         quarticity, which sets the variance of the statistic.
 
+        A Z Statistic above the quantile of the significance level, or a P Value below that level, is read as a jump
+        within that day. A day that does not reach it may still hold a small jump hidden by a volatile day, and over
+        many days some are flagged by chance, at about the significance level for days without a jump.
+
         For more information, see the following papers:
 
         - Barndorff-Nielsen, O.E. and Shephard, N. (2006). "Econometrics of Testing for Jumps in Financial

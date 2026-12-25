@@ -1674,9 +1674,9 @@ class Discovery:
         General news is the stream of articles about the economy and the market as a whole rather than about a single
         company, as Financial Modeling Prep collects it.
 
-        The headlines are about the economy or the market as a whole, newest first by Published Date, with their
-        publisher and link. A count of headlines on one topic shows how much was published, not how much it matters, and
-        the list does not say whether any story moved prices.
+        Read the headlines as what was published about the economy and the market, newest first by Published Date,
+        with their publisher and link. A count of headlines on one topic shows how much was written, not how much it
+        matters, and the list does not say whether any story moved prices.
 
         Also known as: general market news.
 

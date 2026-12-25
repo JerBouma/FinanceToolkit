@@ -1106,12 +1106,9 @@ class Performance:
         investors require and enters the cost of equity. The market is the benchmark, a broad index such as the S&P
         500.
 
-        Beta is read against 1, the benchmark's own Beta: above 1 the asset tends to amplify market moves, below 1 to
-        dampen them, and a negative Beta means it tends to move against the market. A Beta close to zero can come from
-        a low correlation with the market rather than from low volatility, so it is worth checking both before calling a
-        stock defensive. Every estimate rests on a sample of returns and moves from one window to the next, which is
-        why the estimators differ in how they deal with estimation noise, late reactions to the market and asymmetry
-        between rising and falling markets.
+        Every estimate rests on a sample of returns and moves from one window to the next, which is why the
+        estimators differ in how they deal with estimation noise, late reactions to the market and asymmetry between
+        rising and falling markets.
 
         The Ordinary Least Squares Beta (OLS Beta) is the textbook Beta: the slope of the least squares regression of
         the asset returns on the benchmark returns.
@@ -1126,6 +1123,11 @@ class Performance:
         returns over a rolling window of 36 give a steadier estimate. A stock that trades
         thinly or reacts to the market a day late gets too low an Ordinary Least Squares Beta, as part of its reaction
         falls on the next day.
+
+        Beta is read against 1, the benchmark's own Beta: above 1 the asset tends to amplify market moves, below 1
+        to dampen them, and a negative Beta means it tends to move against the market. A Beta close to zero can come
+        from a low correlation with the market rather than from low volatility, so it is worth checking both before
+        calling a stock defensive.
 
         The Blume Adjusted Beta pulls the Ordinary Least Squares Beta a third of the way towards 1. Blume (1971)
         found that Betas estimated in one window drift towards 1 in the next, about a third of the way, as an extreme
@@ -3659,14 +3661,11 @@ class Performance:
         difference of the returns, the annualized Active Premium or Jensen's Alpha above the return its
         Beta explains.
 
-        Alpha is the part of a return that the benchmark does not explain: what an investment earned above or below what
-        holding the benchmark would have given. As the benchmark itself can be held passively, Alpha measures whether
-        stock selection or timing added value. The measures differ in what
-        they take as the return the investment should have earned: the benchmark's own return, or the return the
-        Capital Asset Pricing Model (CAPM) expects for the investment's market risk. A positive Alpha means the
-        investment outperformed on that measure, a negative one that it underperformed. One period of outperformance is
-        weak evidence of skill, as Alpha is noisy, so look at it over several periods or next to its risk (the Appraisal
-        Ratio and the Information Ratio scale it by that).
+        Alpha is the part of a return that the benchmark does not explain: what an investment earned above or below
+        what holding the benchmark would have given. As the benchmark itself can be held passively, Alpha measures
+        whether stock selection or timing added value. The measures differ in what they take as the return the
+        investment should have earned: the benchmark's own return, or the return the Capital Asset Pricing Model
+        (CAPM) expects for the investment's market risk.
 
         The Alpha is the plain difference between the return of an asset and that of its benchmark over the same period,
         also called the active return. It makes no adjustment for risk: an asset with a Beta of 2 shows a large positive
@@ -3679,6 +3678,10 @@ class Performance:
         Where $$R_a$$ is the return of the asset and $$R_m$$ that of the benchmark over the period, each the daily returns
         within the period compounded. Over a rolling window the Alpha is the average of that difference over the periods
         of the window.
+
+        A positive Alpha means the investment beat the return it is measured against, a negative one that it fell
+        short of it. One period of outperformance is weak evidence of skill, as Alpha is noisy, so look at it over
+        several periods or next to its risk (the Appraisal Ratio and the Information Ratio scale it by that).
 
         The Active Premium is the difference between the annualized return of an asset and that of its benchmark over the
         whole date range, the annualized active return of Bacon (2008). Where the Alpha compares the returns of each
@@ -3977,8 +3980,7 @@ class Performance:
         The Treynor Ratio, introduced by Treynor (1965), evaluates the performance of an investment in relation to
         its market risk exposure: the return above the risk-free rate it earns for each unit of Beta. Where the
         Sharpe ratio divides by the total volatility, the Treynor Ratio divides by the market risk only, as the rest
-        of the risk disappears in a diversified portfolio. It suits a holding that is part of a larger, diversified
-        portfolio, and a higher value means more excess return per unit of market risk.
+        of the risk disappears in a diversified portfolio.
 
         The formula for the Treynor Ratio is as follows:
 
@@ -3986,6 +3988,12 @@ class Performance:
 
         Where the Portfolio Return is the daily returns within each period compounded, so the first period of the
         date range has a value as well.
+
+        A higher Treynor Ratio means more excess return per unit of market risk. Because it divides by the market
+        risk only, it suits a holding within a larger, diversified portfolio. Compare it with the benchmark's own
+        Treynor Ratio, its return above the risk free rate, as the benchmark has a Beta of 1. The main trap is a
+        Beta close to zero or below it, which makes the ratio very large or turns its sign around, so it no longer
+        ranks investments.
 
         The Modified Treynor Ratio of Bacon (2008) divides by the systematic risk instead, Beta times the volatility
         of the benchmark, which expresses the excess return per unit of market-driven volatility like a Sharpe
@@ -3998,6 +4006,10 @@ class Performance:
         Where the benchmark volatility is the standard deviation of its daily returns within the
         period scaled to the period ($$sqrt(252)$$ for a year), or the standard deviation of its returns
         over the rolling window.
+
+        A higher Modified Treynor Ratio means more excess return per unit of market-driven volatility. Compare it
+        with the benchmark's own value, which is its Sharpe ratio, as the benchmark's Beta is 1. A Beta close to
+        zero or below it distorts it as it does the Treynor Ratio.
 
         Also known as: Treynor's measure, reward-to-volatility ratio.
 

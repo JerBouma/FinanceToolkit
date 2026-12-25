@@ -14580,17 +14580,22 @@ class Ratios:
 
         - Debt to Assets Ratio = Total Debt / Total Assets
 
-        A higher ratio implies more debt in the company's capital structure, which could increase financial
-        risk.
+        A higher Debt to Assets Ratio means a larger part of the company is financed with debt, so more of its cash
+        flow is committed to interest and repayments. A ratio above 1 means the debt exceeds the assets. Compare it
+        with companies in the same industry and with the company's own history, as the usual level of debt differs
+        between industries, and keep in mind that the assets are measured at book value.
 
         The total liabilities to total assets ratio is the broader version: the total liabilities include the
-        operating liabilities (payables, deferred revenue, provisions) next to the debt. It is the leverage of
-        the bankruptcy models of Ohlson (1980), Zmijewski (1984) and Shumway (2001) and the debt ratio of the CFA
+        operating liabilities (payables, deferred revenue, provisions) next to the debt. It is the leverage of the
+        bankruptcy models of Ohlson (1980), Zmijewski (1984) and Shumway (2001) and the debt ratio of the CFA
         Institute.
 
         The formula for the total liabilities to total assets ratio is as follows:
 
         - Total Liabilities to Total Assets = Total Liabilities / Total Assets
+
+        A higher Total Liabilities to Total Assets ratio means creditors and other claimants finance more of the
+        company. A value above 1 means the liabilities exceed the assets, so the book equity is negative.
 
         Also known as: asset leverage, debt ratio, TLTA, total liabilities to total assets.
 
@@ -23208,6 +23213,10 @@ class Ratios:
         flow yields). It is the close on the last trading day on or before the end of each fiscal period and never
         an average: for a company whose fiscal year ends in, for example, September, the price of the year is the
         September close, matching the shares of that fiscal year.
+
+        A higher market capitalization means the market puts a larger value on the company's equity. Compare
+        companies by it rather than by share price, which depends on the number of shares, and compare it with the
+        Enterprise Value, as the market capitalization leaves out debt and cash.
 
         Several companies can also be taken together as a basket, for example to compare a group of companies with
         a country. The market cap of a basket of N tickers is the sum of their market caps, and each ticker's

@@ -1584,13 +1584,12 @@ class VolatilityRisk:
         Calculate the Volatility: how much the returns of an investment portfolio or asset fluctuate in each
         period, from the daily prices.
 
-        Volatility measures the amount of dispersion or variability in returns: it is the square root of the variance. A
-        higher volatility indicates greater variability, while a lower volatility suggests that returns are closer to the
-        mean. The close-to-close volatility uses only the daily closes. The range-based estimators (Parkinson,
-        Garman-Klass, Rogers-Satchell, Yang-Zhang and Garman-Klass Yang-Zhang) use more of the day's price action and are
-        therefore more statistically efficient (they need fewer observations to reach the same precision), at the cost
-        of additional assumptions about how prices move. The compounded volatility scales the daily returns as they
-        compound rather than with the square root of time.
+        Volatility measures the amount of dispersion or variability in returns: it is the square root of the
+        variance. The close-to-close volatility uses only the daily closes. The range-based estimators (Parkinson,
+        Garman-Klass, Rogers-Satchell, Yang-Zhang and Garman-Klass Yang-Zhang) use more of the day's price action
+        and are therefore more statistically efficient (they need fewer observations to reach the same precision),
+        at the cost of additional assumptions about how prices move. The compounded volatility scales the daily
+        returns as they compound rather than with the square root of time.
 
         The Close-to-Close Volatility is the standard deviation of the daily returns, scaled to the period.
 
@@ -1600,6 +1599,11 @@ class VolatilityRisk:
 
         Where std is the sample standard deviation (with $$n - 1$$ in the denominator) of the daily returns within the
         period, scaled to the period by the trading days per period.
+
+        A higher Volatility means the returns spread more widely around their average, so the outcome of holding the
+        asset is less certain. Compare it with the benchmark and with the asset's own history over periods of the
+        same length. It treats a rise like a fall. Volatility clusters, so calm periods tend to persist but can end
+        abruptly, and a low value is no promise about the next period.
 
         The Parkinson Volatility of Parkinson (1980) uses the daily trading range (High against Low) rather than the
         close-to-close return, assuming prices follow a continuous geometric Brownian motion with no drift and no
@@ -1612,6 +1616,10 @@ class VolatilityRisk:
 
         Where H and L are the daily High and Low and mean the average over the days in the period.
 
+        A higher Parkinson Volatility means wider daily ranges. Compare it with the Close-to-Close Volatility: it
+        does not see the moves between one close and the next open, so it reads low for an asset that often gaps
+        overnight.
+
         The Garman-Klass Volatility of Garman and Klass (1980) extends the Parkinson volatility with the Open and Close,
         which accounts for the move from the open to the close and makes it more efficient still, under the same
         assumptions of no drift and no overnight jumps.
@@ -1623,6 +1631,9 @@ class VolatilityRisk:
 
         Where H, L, O and C are the daily High, Low, Open and Close and mean the average over the days in the period.
 
+        A higher Garman-Klass Volatility means larger price moves during the day. Like the Parkinson Volatility it
+        leaves out overnight gaps, so compare it with the Close-to-Close Volatility to see how much they matter.
+
         The Rogers-Satchell Volatility of Rogers and Satchell (1991) is drift-independent: it remains unbiased when the
         asset has a non-zero expected return over the period, at the cost of still assuming no overnight jumps.
 
@@ -1632,6 +1643,9 @@ class VolatilityRisk:
         - Rogers-Satchell Volatility = sqrt(Rogers Satchell Variance * Trading Days per Period)
 
         Where H, L, O and C are the daily High, Low, Open and Close and mean the average over the days in the period.
+
+        A higher Rogers-Satchell Volatility means larger price moves during the day, with a steady trend not counted
+        as risk. It leaves out overnight gaps, so compare it with the Yang-Zhang Volatility, which includes them.
 
         The Yang-Zhang Volatility of Yang and Zhang (2000) is a weighted combination of the overnight (close-to-open)
         variance, the open-to-close variance and the Rogers-Satchell variance. It is both drift-independent and accounts
@@ -1646,6 +1660,9 @@ class VolatilityRisk:
         Where O and C are the daily Open and Close, $$C(t-1)$$ the previous Close and var the sample variance (with
         $$n - 1$$ in the denominator) over the n days in the period.
 
+        A higher Yang-Zhang Volatility means larger price moves, overnight and during the day together. It is read
+        like the Close-to-Close Volatility and can be compared with it.
+
         The Garman-Klass Yang-Zhang Volatility is the Garman-Klass volatility with the squared overnight (close-to-open)
         return of Yang and Zhang (2000) added, so it accounts for overnight jumps while keeping the Garman-Klass term for
         the session (still assuming no drift).
@@ -1657,6 +1674,9 @@ class VolatilityRisk:
 
         Where H, L, O and C are the daily High, Low, Open and Close, $$C(t-1)$$ the previous Close and mean the average
         over the days in the period.
+
+        A higher Garman-Klass Yang-Zhang Volatility means larger price moves, overnight gaps included. A strong
+        trend can raise it, as it assumes that prices have no drift.
 
         The Compounded Volatility keeps the close-to-close returns but scales them differently: rather than with the
         square root of time, it gives the standard deviation of the period's return when the daily returns compound,

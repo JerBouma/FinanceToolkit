@@ -60,6 +60,7 @@ from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     convert_annualized_rate_to_period,
     finalize_dataset,
+    get_period_labels,
     record_whole_range_dates,
     to_multi_index,
     to_period_index,
@@ -554,11 +555,7 @@ class Performance:
             ticker for a ratio per period (see `_get_benchmark_per_ticker`).
         """
         if rolling:
-            return (
-                self._get_column(period, "Return", within_period=False, benchmark=True)
-                .rolling(rolling)
-                .std()
-            )
+            return self._get_benchmark_per_ticker(period).rolling(rolling).std()
 
         return get_volatility(self._get_benchmark_per_ticker("daily"), period)
 
@@ -710,17 +707,13 @@ class Performance:
             "daily", "Return", within_period=False, benchmark=True
         )
 
+        # From the first to the last return of each ticker, gaps in between included; a ticker
+        # without any return has no benchmark return at all.
+        traded = returns.ffill().notna() & returns.bfill().notna()
         benchmark_per_ticker = pd.DataFrame(
-            {
-                ticker: benchmark_returns.loc[
-                    returns[ticker]
-                    .first_valid_index() : returns[ticker]
-                    .last_valid_index()
-                ]
-                for ticker in returns.columns
-            },
+            {ticker: benchmark_returns for ticker in returns.columns},
             index=returns.index,
-        )
+        ).where(traded)
 
         if period == "daily":
             return benchmark_per_ticker
@@ -728,6 +721,33 @@ class Performance:
         return performance_model.get_returns(
             benchmark_per_ticker.loc[self._start_date : self._end_date], period
         )
+
+    def _get_whole_periods(self, period: str) -> pd.DataFrame:
+        """
+        Whether each ticker traded through each period, so that the benchmark next to it
+        (see `_get_benchmark_per_ticker`) covers that whole period.
+
+        Args:
+            period (str): The period the returns are compounded over.
+
+        Returns:
+            pd.DataFrame: True per period and ticker when no benchmark return falls before the
+            ticker's first or after its last return.
+        """
+        returns = self._get_column("daily", "Return", within_period=False)
+        benchmark_returns = self._get_column(
+            "daily", "Return", within_period=False, benchmark=True
+        )
+
+        traded = returns.ffill().notna() & returns.bfill().notna()
+        missed = ~traded & benchmark_returns.notna().to_numpy().reshape(-1, 1)
+
+        if period == "daily":
+            return ~missed
+
+        missed = missed.loc[self._start_date : self._end_date]
+
+        return ~missed.groupby(get_period_labels(missed.index, period)).any()
 
     @handle_errors
     @log_each_message_once()
@@ -1389,8 +1409,12 @@ class Performance:
             beta = factor_model.sample_by_period(daily_beta, period)
         else:
             returns = self._get_column(period, "Return", within_period=not rolling)
-            benchmark_returns = self._get_column(
-                period, "Return", within_period=not rolling, benchmark=True
+            benchmark_returns = (
+                self._get_benchmark_per_ticker(period)
+                if rolling
+                else self._get_column(
+                    period, "Return", within_period=True, benchmark=True
+                )
             )
 
             if method != "ols":
@@ -1710,9 +1734,7 @@ class Performance:
 
         if rolling:
             returns = self._get_column(period, "Return", within_period=False)
-            benchmark_returns = self._get_column(
-                period, "Return", within_period=False, benchmark=True
-            )
+            benchmark_returns = self._get_benchmark_per_ticker(period)
 
             beta = performance_model.get_beta(
                 returns, benchmark_returns, window=rolling
@@ -3805,8 +3827,12 @@ class Performance:
             # otherwise from the daily returns within each period.
             within_period = not rolling
             returns = self._get_column(period, "Return", within_period=within_period)
-            benchmark_returns = self._get_column(
-                period, "Return", within_period=within_period, benchmark=True
+            benchmark_returns = (
+                self._get_benchmark_per_ticker(period)
+                if rolling
+                else self._get_column(
+                    period, "Return", within_period=True, benchmark=True
+                )
             )
             beta = (
                 performance_model.get_beta(returns, benchmark_returns, window=rolling)
@@ -4062,9 +4088,7 @@ class Performance:
 
         if rolling:
             returns = self._get_column(period, "Return", within_period=False)
-            benchmark_returns = self._get_column(
-                period, "Return", within_period=False, benchmark=True
-            )
+            benchmark_returns = self._get_benchmark_per_ticker(period)
 
             beta = performance_model.get_beta(
                 returns, benchmark_returns, window=rolling
@@ -6273,9 +6297,7 @@ class Performance:
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
         period_returns = self._get_column(period, "Return", within_period=False)
-        benchmark_period_returns = self._get_column(
-            period, "Return", within_period=False, benchmark=True
-        )
+        benchmark_period_returns = self._get_benchmark_per_ticker(period)
         risk_free_rate = self._risk_free_rate_data[period][period_returns.columns]
 
         if method == "sortino":
@@ -6449,9 +6471,7 @@ class Performance:
 
         if rolling:
             returns = self._get_column(period, "Return", within_period=False)
-            benchmark_returns = self._get_column(
-                period, "Return", within_period=False, benchmark=True
-            )
+            benchmark_returns = self._get_benchmark_per_ticker(period)
 
             tracking_error = performance_model.get_tracking_error(
                 returns, benchmark_returns, window=rolling
@@ -6597,9 +6617,7 @@ class Performance:
 
         if rolling:
             returns = self._get_column(period, "Return", within_period=False)
-            benchmark_returns = self._get_column(
-                period, "Return", within_period=False, benchmark=True
-            )
+            benchmark_returns = self._get_benchmark_per_ticker(period)
 
             information_ratio = performance_model.get_information_ratio(
                 returns, benchmark_returns, window=rolling
@@ -6755,8 +6773,10 @@ class Performance:
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
         returns = self._get_column(period, "Return", within_period=not rolling)
-        benchmark_returns = self._get_column(
-            period, "Return", within_period=not rolling, benchmark=True
+        benchmark_returns = (
+            self._get_benchmark_per_ticker(period)
+            if rolling
+            else self._get_column(period, "Return", within_period=True, benchmark=True)
         )
         periods_per_year = self._get_ratio_observations_per_year(
             period, rolling, returns.columns
@@ -6931,8 +6951,10 @@ class Performance:
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
         returns = self._get_column(period, "Return", within_period=not rolling)
-        benchmark_returns = self._get_column(
-            period, "Return", within_period=not rolling, benchmark=True
+        benchmark_returns = (
+            self._get_benchmark_per_ticker(period)
+            if rolling
+            else self._get_column(period, "Return", within_period=True, benchmark=True)
         )
         periods_per_year = self._get_ratio_observations_per_year(
             period, rolling, returns.columns
@@ -7284,8 +7306,10 @@ class Performance:
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
         returns = self._get_column(period, "Return", within_period=not rolling)
-        benchmark_returns = self._get_column(
-            period, "Return", within_period=not rolling, benchmark=True
+        benchmark_returns = (
+            self._get_benchmark_per_ticker(period)
+            if rolling
+            else self._get_column(period, "Return", within_period=True, benchmark=True)
         )
 
         win_rate = performance_model.get_win_rate(
@@ -7405,11 +7429,7 @@ class Performance:
         """
         check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
         returns = self._get_column(period, "Return", within_period=False)
-        benchmark_returns = (
-            self._get_column(period, "Return", within_period=False, benchmark=True)
-            if relative
-            else None
-        )
+        benchmark_returns = self._get_benchmark_per_ticker(period) if relative else None
 
         outperformance_probability = performance_model.get_outperformance_probability(
             returns.loc[self._start_date : self._end_date],
@@ -7994,8 +8014,10 @@ class Performance:
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
         returns = self._get_column(period, "Return", within_period=not rolling)
-        benchmark_returns = self._get_column(
-            period, "Return", within_period=not rolling, benchmark=True
+        benchmark_returns = (
+            self._get_benchmark_per_ticker(period)
+            if rolling
+            else self._get_column(period, "Return", within_period=True, benchmark=True)
         )
 
         if rolling:
@@ -11035,9 +11057,7 @@ class Performance:
 
         if rolling:
             returns = self._get_column(period, "Return", within_period=False)
-            benchmark_returns = self._get_column(
-                period, "Return", within_period=False, benchmark=True
-            )
+            benchmark_returns = self._get_benchmark_per_ticker(period)
 
             beta = performance_model.get_beta(
                 returns, benchmark_returns, window=rolling
@@ -11047,8 +11067,14 @@ class Performance:
             excess_return = performance_model.get_excess_return(
                 returns, risk_free_rate[returns.columns]
             )
+            # The benchmark over its whole period keeps its own risk free rate; over part of
+            # it, as next to a new listing, it takes the rate of the ticker's dates.
+            whole_period = self._get_whole_periods(period)
             benchmark_excess_return = performance_model.get_excess_return(
-                benchmark_returns, risk_free_rate[self._benchmark_name]
+                benchmark_returns,
+                risk_free_rate[returns.columns].mask(
+                    whole_period, risk_free_rate[self._benchmark_name], axis=0
+                ),
             )
         else:
             returns = self._get_column(period, "Return", within_period=True)
@@ -11259,9 +11285,7 @@ class Performance:
 
         if rolling:
             returns = self._get_column(period, "Return", within_period=False)
-            benchmark_returns = self._get_column(
-                period, "Return", within_period=False, benchmark=True
-            )
+            benchmark_returns = self._get_benchmark_per_ticker(period)
 
             beta = performance_model.get_beta(
                 returns, benchmark_returns, window=rolling
@@ -13282,8 +13306,10 @@ class Performance:
         check_rolling(rolling, self._historical_data, period)
 
         returns = self._get_column(period, "Return", within_period=not rolling)
-        benchmark_returns = self._get_column(
-            period, "Return", within_period=not rolling, benchmark=True
+        benchmark_returns = (
+            self._get_benchmark_per_ticker(period)
+            if rolling
+            else self._get_column(period, "Return", within_period=True, benchmark=True)
         )
 
         if rolling:

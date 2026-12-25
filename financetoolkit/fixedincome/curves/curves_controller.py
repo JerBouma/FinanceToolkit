@@ -1378,6 +1378,10 @@ class CurvesFixedIncome:
         The three-month rate is simple and not compounded, so put it on the same basis as a bond yield compounded at its
         coupon frequency before subtracting one from the other.
 
+        A higher three-month interest rate means money for one quarter costs more, mostly because the central bank
+        has raised its rate or is expected to. In a banking crisis an interbank rate also carries the credit risk of
+        banks, so it can rise while the policy rate falls.
+
         For more information, see the following sources:
 
         - OECD, Long-term interest rates: https://data.oecd.org/interest/long-term-interest-rates.htm

@@ -770,6 +770,11 @@ class VolatilityOptions:
         cross, which is calendar-spread arbitrage. The fit keeps the total variance non-negative through Gatheral's
         condition $$a + b * sigma * sqrt(1 - rho^2) >= 0$$.
 
+        A more negative rho in an SVI slice means lower strikes carry more implied volatility relative to higher
+        ones, and a higher b means both wings rise faster away from the forward. Compare the parameters across
+        expiries with care, as a slice fitted to few quotes can trade one parameter for another, and check whether
+        neighbouring slices cross.
+
         The Surface SVI Parametrization (SSVI) of Gatheral and Jacquier (2014) describes all expiries at once: every
         slice is an SVI smile whose shape depends only on the at-the-money total variance of its expiry, so three
         parameters fit the whole surface. Gatheral and Jacquier give conditions on those parameters under which the

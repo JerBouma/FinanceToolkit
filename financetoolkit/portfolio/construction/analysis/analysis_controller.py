@@ -1567,6 +1567,10 @@ class AnalysisConstruction:
         returns from a model of risk, by shrinking the averages towards a common value or by using only an ordering of
         the assets. Setting them side by side shows how much the choice moves the weights' most sensitive input.
 
+        Read each asset across the columns: a large move from the Historical Mean to a shrunk, CAPM or centroid
+        figure shows how much of that asset's estimate came from its own average. Where the estimators disagree on
+        which assets lead, mean-variance weights built on them will disagree too.
+
         The Historical Mean is the arithmetic average return per period, scaled to a year. It is the sample estimate
         of the expected return in the mean-variance analysis of Markowitz (1952), unbiased but noisy.
 
@@ -1754,12 +1758,6 @@ class AnalysisConstruction:
         one asset is expected to do than another. Each value is scaled by the asset's volatility, so two assets at the
         same rank but with different risks get different expected returns, and the riskier one looks more attractive,
         which is the trap to check when the ordering comes from a score rather than from a view.
-
-        Read each asset across the columns: a large move from the Historical Mean to a shrunk, CAPM or centroid figure
-        shows how much of that asset's estimate came from its own average, and an asset whose figures agree across the
-        columns is one that the history and the models place in the same spot. Where the estimators disagree on which
-        assets lead, mean-variance weights built on them will disagree too, so the table shows how much the choice of
-        estimator can move a portfolio.
 
         For more information, see the following papers:
 
@@ -3144,6 +3142,10 @@ class AnalysisConstruction:
         Where $$rho_{i,j}$$ is the Pearson correlation of the covariance estimate. Like the Absolute Angular Codependence
         it puts strongly negatively correlated assets close together, and it pushes weakly correlated assets further
         apart.
+
+        A higher Squared Angular Codependence means one asset explains more of the other's variance, so the pair
+        sits closer together. The sign is lost, so a hedge and a near copy look alike; compare with the Pearson
+        Correlation to tell which it is.
 
         The Generic Non-Parametric Representation Codependence (GNPR) combines how two assets move together, from the
         ranks of their returns, with how much their return distributions differ (Marti, Andler, Nielsen and Donnat,

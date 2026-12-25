@@ -3718,8 +3718,10 @@ class RatesEconomics:
 
         Rates are decimal fractions (0.0223 for 2.23%).
 
-        The survey moves in steps as forecasters revise their view, so a move in the breakeven that the survey does not
-        share points to the bond market's premia rather than to the forecasters' outlook.
+        A higher survey inflation expectation means forecasters see faster price rises over the longer term. Compare
+        it with the central bank's inflation target and with breakeven inflation: the survey moves in steps as
+        forecasters revise, so a move in the breakeven that it does not share points to the bond market's premia
+        rather than to the outlook.
 
         For more information, see the following source:
 
@@ -4256,6 +4258,10 @@ class RatesEconomics:
 
         Laubach and Williams found that the natural rate of the United States varied considerably over time and
         moved with the trend growth rate of output. It covers the United States only.
+
+        A higher Laubach-Williams Natural Rate means a higher real short rate is needed before policy restrains the
+        United States economy. Compare the real policy rate with it, and read the trend rather than one quarter,
+        since each release re-estimates the past.
 
         The Holston-Laubach-Williams Natural Rate of Holston, Laubach and Williams (2017) applies the Laubach-Williams
         model to the United States, Canada and the euro area, with the trend growth entering one for one. Since 2023 it

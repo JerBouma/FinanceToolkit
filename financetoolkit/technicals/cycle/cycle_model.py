@@ -493,9 +493,10 @@ def get_mesa_adaptive_moving_average(
     that adapt to the speed of the prices' cycle, so they follow fast moves and stay flat in a range.
 
     MAMA is an exponential moving average whose smoothing factor follows the rate at which
-    the phase of the price cycle changes, measured with the Hilbert transform: a phase that
-    jumps (the start of a move) gives the fast limit and MAMA follows the price, a phase that
-    advances slowly gives a smoothing factor towards the slow limit and MAMA flattens. FAMA
+    the phase of the price cycle changes, measured with the Hilbert transform: the fast limit
+    applies while the phase changes by one degree or less per period and MAMA follows the price,
+    a larger change gives a smaller smoothing factor, down to the slow limit, and MAMA
+    flattens. FAMA
     applies half the smoothing factor to MAMA, so it follows MAMA and crossings of the two
     signal changes of direction.
 

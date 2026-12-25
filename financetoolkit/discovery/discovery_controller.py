@@ -793,9 +793,11 @@ class Discovery:
 
         The biggest gainers are the stocks whose price rose the most during today's session, as Financial Modeling
         Prep ranks them. Each comes with its symbol, name and price and the change in price, in currency and as a
-        percentage. The largest moves mostly follow news about the company itself, such as earnings, a takeover bid,
-        a trial result or a change in guidance, and are most often found among small, thinly traded stocks, where a
-        few orders move the price far. A gain on low volume says less than one on heavy trading, so the list is a
+        percentage.
+
+        The largest moves mostly follow news about the company itself, such as earnings, a takeover bid, a trial
+        result or a change in guidance, and are most often found among small, thinly traded stocks, where a few
+        orders move the price far. A gain on low volume says less than one on heavy trading, so the list is a
         starting point to look for the reason behind the move rather than a signal.
 
         Data source:
@@ -866,12 +868,14 @@ class Discovery:
         """
         Get the stocks whose price fell the most today.
 
-        The biggest losers are the stocks whose price fell the most during today's session, as Financial Modeling Prep
-        ranks them. Each comes with its symbol, name and price and the change in price, in currency and as a
-        percentage. The largest falls mostly follow news about the company itself, such as disappointing earnings, a
-        profit warning, a failed trial or an investigation, and are most often found among small, thinly traded
-        stocks. The list is a starting point to look for the reason behind the fall: a fall on news that changes the
-        company's prospects can last, while one driven by a market-wide sell-off or thin trading may reverse.
+        The biggest losers are the stocks whose price fell the most during today's session, as Financial Modeling
+        Prep ranks them. Each comes with its symbol, name and price and the change in price, in currency and as a
+        percentage.
+
+        The largest falls mostly follow news about the company itself, such as disappointing earnings, a profit
+        warning, a failed trial or an investigation, and are most often found among small, thinly traded stocks. The
+        list is a starting point to look for the reason behind the fall: a fall on news that changes the company's
+        prospects can last, while one driven by a market-wide sell-off or thin trading may reverse.
 
         Data source:
         - FinancialModelingPrep, Biggest Stock Losers (biggest-losers):
@@ -942,11 +946,13 @@ class Discovery:
         """
         Get the stocks traded the most today.
 
-        The most active stocks are the stocks traded the most during today's session, as Financial Modeling Prep ranks
-        them. Each comes with its symbol, name and price and the change in price, in currency and as a percentage.
+        The most active stocks are the stocks traded the most during today's session, as Financial Modeling Prep
+        ranks them. Each comes with its symbol, name and price and the change in price, in currency and as a
+        percentage.
+
         Heavy trading shows where the market's attention is: large companies trade the most shares on an ordinary
-        day, while an unknown name on the list points to news or a large price move. Volume confirms a price move, so
-        a stock that moves far on heavy trading tells more than one that moves on few shares.
+        day, while an unknown name on the list points to news or a large price move. Volume confirms a price move,
+        so a stock that moves far on heavy trading tells more than one that moves on few shares.
 
         Data source:
         - FinancialModelingPrep, Top Traded Stocks (most-actives):
@@ -1018,12 +1024,13 @@ class Discovery:
         """
         Get a page of the delisted stocks, including their IPO date and delisting date.
 
-        Delisted stocks are companies whose shares no longer trade on an exchange. Financial Modeling Prep lists them
-        with the date they went public and the date they were delisted, which helps to keep the companies that
-        disappeared in an analysis of the past. Leaving them out gives survivorship bias: a backtest on today's
-        listed companies only includes the ones that survived, and so overstates the returns a strategy would have
-        earned. A delisting can follow a takeover, a move to another exchange or a bankruptcy, and the list does not
-        say which.
+        Delisted stocks are companies whose shares no longer trade on an exchange. Financial Modeling Prep lists
+        them with the date they went public and the date they were delisted, which helps to keep the companies that
+        disappeared in an analysis of the past.
+
+        Leaving them out gives survivorship bias: a backtest on today's listed companies only includes the ones that
+        survived, and so overstates the returns a strategy would have earned. A delisting can follow a takeover, a
+        move to another exchange or a bankruptcy, and the list does not say which.
 
         Data source:
         - FinancialModelingPrep, Delisted Companies (delisted-companies):
@@ -2780,11 +2787,12 @@ class Discovery:
 
         The price-to-earnings (P/E) ratio of a sector sets the share prices of its companies against their earnings,
         and so shows how richly the market values that sector. Financial Modeling Prep calculates it per exchange.
+
         Sectors differ in growth, risk and payout, so a technology sector trades on a higher P/E than utilities or
-        energy in most years; a sector's P/E says most against its own history, where a P/E far above its usual level
-        means the market expects higher earnings growth or accepts a lower return. Earnings fall in a recession
-        before prices do, so a cyclical sector can show its highest P/E near the bottom of its earnings, and sectors
-        whose companies lose money get a P/E that is very high or not meaningful.
+        energy in most years; a sector's P/E says most against its own history, where a P/E far above its usual
+        level means the market expects higher earnings growth or accepts a lower return. Earnings fall in a
+        recession before prices do, so a cyclical sector can show its highest P/E near the bottom of its earnings,
+        and sectors whose companies lose money get a P/E that is very high or not meaningful.
 
         It comes as a snapshot of every sector on one date or as the history of one sector over time, not both at
         once. Without a date or a sector, it is the snapshot of the latest business day that has one, looking back up
@@ -2886,7 +2894,9 @@ class Discovery:
 
         The price-to-earnings (P/E) ratio of an industry sets the share prices of its companies against their
         earnings, and so shows how richly the market values that industry. Financial Modeling Prep calculates it per
-        exchange. An industry's P/E is the benchmark for the P/E of the companies in it: a company on a P/E below its
+        exchange.
+
+        An industry's P/E is the benchmark for the P/E of the companies in it: a company on a P/E below its
         industry's is cheaper than its peers, unless it grows more slowly or carries more risk. The P/E says most
         against the industry's own history, as industries differ in growth and risk, and an industry whose companies
         lose money or whose earnings are near a cyclical low gets a P/E that is very high or not meaningful.
@@ -3694,8 +3704,10 @@ class Discovery:
         company's ESG scores with.
 
         ESG scores rate a company on environmental, social and governance matters, and they differ widely between
-        sectors: the environmental and social risks of an oil producer are not those of a software company. Financial
-        Modeling Prep therefore publishes the average Environmental, Social, Governance and ESG scores of each sector.
+        sectors: the environmental and social risks of an oil producer are not those of a software company.
+        Financial Modeling Prep therefore publishes the average Environmental, Social, Governance and ESG scores of
+        each sector.
+
         A company's scores (the Toolkit's ESG scores) read best against the average of its own sector, as its ESG
         rating's industry rank does.
 

@@ -3146,6 +3146,29 @@ def test_alpha_compares_a_listing_with_the_benchmark_over_the_dates_it_traded(
         ("get_appraisal_ratio", {"method": "alternative"}),
         ("get_fama_decomposition", {}),
         ("get_capital_market_line", {}),
+        ("get_beta", {"period": "monthly", "rolling": 3}),
+        ("get_alpha", {"period": "monthly", "method": "jensen", "rolling": 3}),
+        (
+            "get_capital_asset_pricing_model",
+            {"period": "monthly", "rolling": 3},
+        ),
+        ("get_treynor_ratio", {"period": "monthly", "rolling": 3}),
+        (
+            "get_treynor_ratio",
+            {"period": "monthly", "rolling": 3, "modified": True},
+        ),
+        ("get_appraisal_ratio", {"period": "monthly", "rolling": 3}),
+        (
+            "get_appraisal_ratio",
+            {"period": "monthly", "rolling": 3, "method": "alternative"},
+        ),
+        ("get_fama_decomposition", {"period": "monthly", "rolling": 3}),
+        ("get_m2_ratio", {"period": "monthly", "rolling": 3}),
+        ("get_tracking_error", {"period": "monthly", "rolling": 3}),
+        ("get_information_ratio", {"period": "monthly", "rolling": 3}),
+        ("get_upside_capture_ratio", {"period": "monthly", "rolling": 3}),
+        ("get_r_squared", {"period": "monthly", "rolling": 3}),
+        ("get_probabilistic_momentum", {"period": "monthly", "rolling": 3}),
     ],
 )
 def test_a_listing_scores_the_same_whether_or_not_the_range_starts_before_it(
@@ -3164,3 +3187,163 @@ def test_a_listing_scores_the_same_whether_or_not_the_range_starts_before_it(
         result.loc[expected.index].to_numpy(dtype=float),
         expected.to_numpy(dtype=float),
     )
+
+
+def test_a_ticker_without_any_data_has_no_benchmark_return(test_toolkit):
+    historical = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    names = historical.columns.get_level_values(1)
+    historical = historical.loc[
+        "2020-01-01":"2022-12-31", names.isin(["AAPL", "MSFT", "Benchmark"])
+    ].copy()
+    for field in ("Close", "Adj Close", "Return"):
+        historical[(field, "NODATA")] = np.nan
+
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT", "NODATA"],
+        historical=historical,
+        convert_currency=False,
+        start_date="2020-01-01",
+        end_date="2022-12-31",
+        rounding=None,
+        sleep_timer=False,
+    )
+    toolkit._daily_risk_free_rate = test_toolkit._daily_risk_free_rate
+    toolkit._daily_treasury_data = test_toolkit._daily_treasury_data
+    performance = toolkit.performance
+
+    benchmark = performance._get_benchmark_per_ticker("yearly")
+    assert benchmark["NODATA"].isna().all()
+    assert benchmark["AAPL"].notna().all()
+    assert performance._get_benchmark_per_ticker("daily")["NODATA"].isna().all()
+
+
+def test_rolling_ratios_of_a_ticker_ending_mid_month_use_the_benchmark_over_its_own_dates(
+    test_toolkit,
+):
+    # MSFT stops trading on 2022-09-15: its last month is compared with the benchmark over
+    # the days it traded, not over the whole month.
+    performance = _performance_of_a_listing(
+        test_toolkit, ["AAPL", "MSFT"], "2021-06-01", last_date="2022-09-15"
+    )
+    daily = performance._historical_data["daily"]["Return"]
+    own_benchmark = (1 + daily["Benchmark"].where(daily["MSFT"].notna())).groupby(
+        daily.index.asfreq("M")
+    ).prod(min_count=1) - 1
+    asset = performance._get_column("monthly", "Return", within_period=False)["MSFT"]
+    benchmark = pd.DataFrame({"MSFT": own_benchmark}).reindex(asset.index)
+    asset = asset.to_frame("MSFT")
+
+    expected = {
+        "get_downside_capture_ratio": performance_model.get_capture_ratio(
+            asset,
+            benchmark,
+            side="down",
+            window=3,
+            method="geometric",
+            periods_per_year=12,
+        )["MSFT"],
+        "get_win_rate": performance_model.get_win_rate(
+            asset, benchmark, market="all", window=3
+        )["MSFT"],
+        "get_outperformance_probability": performance_model.get_outperformance_probability(
+            asset, benchmark, windows=[1, 3]
+        )[
+            "MSFT"
+        ],
+    }
+    result = {
+        "get_downside_capture_ratio": performance.get_downside_capture_ratio(
+            period="monthly", rolling=3
+        )["MSFT"],
+        "get_win_rate": performance.get_win_rate(
+            period="monthly", rolling=3, market="all"
+        )["MSFT"],
+        "get_outperformance_probability": performance.get_outperformance_probability(
+            period="monthly", relative=True, windows=[1, 3]
+        )["MSFT"],
+    }
+
+    for metric, expected_values in expected.items():
+        assert expected_values.notna().to_numpy().any()
+        np.testing.assert_allclose(
+            result[metric].reindex(expected_values.index).to_numpy(dtype=float),
+            expected_values.to_numpy(dtype=float),
+            err_msg=metric,
+        )
+
+
+@pytest.mark.parametrize("start_date", ["2019-12-31", "2020-01-15"])
+def test_a_seven_day_ticker_takes_the_benchmark_risk_free_rate_in_the_appraisal_ratio(
+    test_toolkit, start_date
+):
+    # A ticker trading every day next to a benchmark that skips weekends: its own risk free
+    # rate differs, while the benchmark's excess return over a whole period keeps its own.
+    historical = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    historical = historical.loc["2019-12-31":"2022-12-31"]
+    days = pd.period_range(historical.index[0], historical.index[-1], freq="D")
+    historical = historical.reindex(days)
+    generator = np.random.default_rng(1)
+    returns = pd.Series(generator.normal(0, 0.03, len(days)), index=days)
+    for field in historical.columns.get_level_values(0).unique():
+        if (field, "MSFT") in historical.columns:
+            historical[(field, "BTC")] = historical[(field, "MSFT")].ffill()
+    historical[("Return", "BTC")] = returns
+    for field in ("Close", "Adj Close"):
+        historical[(field, "BTC")] = 100 * (1 + returns).cumprod()
+    names = historical.columns.get_level_values(1)
+
+    toolkit = Toolkit(
+        tickers=["BTC"],
+        historical=historical.loc[start_date:, names.isin(["BTC", "Benchmark"])].copy(),
+        convert_currency=False,
+        start_date=start_date,
+        end_date="2022-12-31",
+        rounding=None,
+        sleep_timer=False,
+    )
+    rate = pd.Series(np.linspace(0.01, 0.20, len(days)), index=days)
+    toolkit._daily_risk_free_rate = pd.DataFrame({"Adj Close": rate, "Close": rate})
+    toolkit._daily_treasury_data = test_toolkit._daily_treasury_data
+    performance = toolkit.performance
+
+    result = performance.get_appraisal_ratio(period="monthly", rolling=3)
+
+    asset = performance._get_column("monthly", "Return", within_period=False)
+    benchmark = performance._get_column(
+        "monthly", "Return", within_period=False, benchmark=True
+    )
+    risk_free_rate = performance._risk_free_rate_data["monthly"]
+    beta = performance_model.get_beta(asset, benchmark, window=3)
+    expected = performance_model.get_jensens_alpha(
+        asset, risk_free_rate, beta, benchmark
+    ) / performance_model.get_residual_standard_deviation(
+        performance_model.get_excess_return(asset, risk_free_rate[asset.columns]),
+        performance_model.get_excess_return(benchmark, risk_free_rate["Benchmark"]),
+        window=3,
+    )
+    expected = expected.loc[result.index]
+
+    assert not risk_free_rate["BTC"].equals(risk_free_rate["Benchmark"])
+    assert expected.notna().to_numpy().any()
+    np.testing.assert_allclose(
+        result["BTC"].to_numpy(dtype=float), expected["BTC"].to_numpy(dtype=float)
+    )
+
+
+@pytest.mark.parametrize("period", ["daily", "monthly"])
+def test_a_period_in_which_a_ticker_listed_is_not_a_whole_period(test_toolkit, period):
+    performance = _performance_of_a_listing(
+        test_toolkit, ["AAPL", "MSFT"], "2020-01-15"
+    )
+    # Flat on the days before the listing, the benchmark's return over the dates the
+    # ticker traded equals that of the whole month, which still is not a whole period.
+    daily = performance._historical_data["daily"]
+    daily.loc["2021-06-01", ("Return", "Benchmark")] = 0.0
+
+    whole_periods = performance._get_whole_periods(period)
+
+    listing = "2021-06-01" if period == "daily" else "2021-06"
+    after = "2021-07-01" if period == "daily" else "2021-07"
+    assert whole_periods["AAPL"].all()
+    assert not whole_periods.loc[listing, "MSFT"]
+    assert whole_periods.loc[after, "MSFT"]

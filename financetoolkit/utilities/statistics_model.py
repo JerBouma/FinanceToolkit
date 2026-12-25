@@ -1166,13 +1166,20 @@ def by_own_trading_days(
         # the same name of a DataFrame (a benchmark per column), is needed on every date the
         # column is calculated on.
         # Other DataFrames are results per asset (e.g. rolling betas), which may have gaps.
-        benchmark = signature.bind_partial(returns, *args, **kwargs).arguments.get(
-            "benchmark_returns"
-        )
+        arguments = signature.bind_partial(returns, *args, **kwargs).arguments
+        benchmarks = [
+            arguments[name]
+            for name in ("benchmark_returns", "benchmark_excess_returns")
+            if name in arguments
+        ]
         partners = [
             value
             for value in values
-            if on_index(value) and (isinstance(value, pd.Series) or value is benchmark)
+            if on_index(value)
+            and (
+                isinstance(value, pd.Series)
+                or any(value is benchmark for benchmark in benchmarks)
+            )
         ]
 
         # Without a gap every column keeps every row, so there is nothing to look up per column.

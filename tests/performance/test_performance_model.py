@@ -3440,3 +3440,75 @@ def test_backtest_statistics_table_passes_each_columns_argument_to_its_statistic
 
     assert table.loc["Scaled Mean", "A"] == pytest.approx(0.0023333333333333, rel=1e-9)
     assert table.loc["Scaled Mean", "B"] == pytest.approx(0.01, rel=1e-9)
+
+
+def test_a_series_asset_with_a_benchmark_per_asset_raises():
+    asset = pd.Series([0.10, 0.05], name="A")
+    benchmark = pd.DataFrame({"A": [0.07, 0.04]})
+
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_jensens_alpha(asset, 0.01, 1.1, benchmark)
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_m2_ratio(asset, 0.01, 0.2, benchmark)
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_fama_decomposition(asset, 0.01, 1.1, benchmark, 0.2, 0.15)
+
+
+def test_beta_estimates_take_a_benchmark_per_asset():
+    returns = pd.DataFrame(
+        {
+            "A": [0.02, -0.01, 0.03, 0.01, -0.02, 0.04, 0.00, 0.02],
+            "B": [0.01, 0.02, -0.03, 0.02, 0.01, -0.01, 0.03, -0.02],
+        }
+    )
+    benchmark = pd.DataFrame(
+        {
+            "A": [0.01, -0.02, 0.02, 0.02, -0.01, 0.03, 0.01, 0.01],
+            "B": [-0.01, 0.03, -0.02, 0.01, 0.02, -0.02, 0.02, -0.01],
+        }
+    )
+
+    for method, window in [("blume", None), ("blume", 4), ("scholes_williams", 4)]:
+        estimates = performance_model.get_beta_estimate(
+            returns, benchmark, method=method, window_size=window
+        )
+        for asset in returns.columns:
+            expected = performance_model.get_beta_estimate(
+                returns[[asset]],
+                benchmark[asset],
+                method=method,
+                window_size=window,
+            )
+            if window is None:
+                assert estimates[asset] == pytest.approx(expected[asset])
+            else:
+                pd.testing.assert_series_equal(estimates[asset], expected[asset])
+
+
+@pytest.mark.parametrize("window", [None, 5])
+def test_residual_standard_deviation_takes_a_benchmark_per_asset_with_gaps(window):
+    # A seven-day asset calendar, on which the benchmark has no value at weekends.
+    dates = pd.date_range("2024-01-01", periods=21, freq="D")
+    generator = np.random.default_rng(0)
+    returns = pd.DataFrame(
+        generator.normal(0, 0.01, (21, 2)), index=dates, columns=["A", "B"]
+    )
+    benchmark = pd.Series(generator.normal(0, 0.01, 21), index=dates).where(
+        dates.dayofweek < 5
+    )
+
+    check = (
+        pd.testing.assert_series_equal
+        if window is None
+        else pd.testing.assert_frame_equal
+    )
+    check(
+        performance_model.get_residual_standard_deviation(
+            returns,
+            pd.DataFrame({"A": benchmark, "B": benchmark}),
+            window=window,
+        ),
+        performance_model.get_residual_standard_deviation(
+            returns, benchmark, window=window
+        ),
+    )

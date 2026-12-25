@@ -780,7 +780,7 @@ class Portfolio:
         """
         if isinstance(dataset, list) or (
             isinstance(dataset, str)
-            and not dataset.lower().endswith(("csv", "xlsx", "xls"))
+            and not dataset.lower().endswith((".csv", ".xlsx", ".xls"))
         ):
             return dataset
 

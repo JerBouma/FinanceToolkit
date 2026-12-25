@@ -170,6 +170,12 @@ class InflationFixedIncome(MarketsFixedIncome):
         The year-on-year rates carry no convexity adjustment, which needs the volatilities of real and nominal
         rates.
 
+        Read the zero-coupon rate as the average inflation the government bond market expects over the whole life, a
+        breakeven rather than a forecast, since it is built from the yields of bonds and also carries the liquidity of
+        those bonds and any compensation for inflation risk. The year-on-year rate is the expected inflation of one
+        year ahead, so a year-on-year rate above the zero-coupon rate of the same maturity says the market expects
+        inflation to rise over the period.
+
         For more information, see the following sources:
 
         - Jarrow, R. and Yildirim, Y. (2003). "Pricing Treasury Inflation Protected Securities
@@ -338,6 +344,12 @@ class InflationFixedIncome(MarketsFixedIncome):
         compounded nominal and real zero rates of the Treasury and TIPS curves, $$Mean_k$$ the mean over the
         months of calendar month k and S the seasonal factors (all 1 without seasonality), with $$S_M$$ that
         of the calendar month of m and $$S_B$$ that of the base month.
+
+        Read the forward index as the expected CPI level in a given month, so comparing it with the index that has been
+        published shows whether the market expects inflation above or below what has been priced so far. The seasonal
+        factors come from the CPI history, so the path within a year reflects past seasonality and not a forecast of
+        this year's monthly pattern. A month that looks out of line with its neighbours is usually seasonality, so
+        compare the same calendar month across years.
 
         For more information, see the following sources:
 

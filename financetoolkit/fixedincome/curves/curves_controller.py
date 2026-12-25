@@ -435,6 +435,11 @@ class CurvesFixedIncome:
         The par yield is a nominal annual coupon rate paid at the coupon frequency, like the government bond yield
         curve.
 
+        Read the par yield as a coupon rate, not as a return on the bond: on an upward sloping spot curve it lies below
+        the spot rate of the same maturity, because it averages the lower rates that come before, and above it on a
+        falling curve. A par yield between two quoted maturities is interpolated from the bootstrap, so compare it with
+        the quoted neighbours before reading it as a traded rate.
+
         Also known as: par rate, par coupon rate.
 
         For more information, see the following books:
@@ -734,6 +739,11 @@ class CurvesFixedIncome:
 
         The zero rates are annually compounded, as EIOPA publishes them, and the instantaneous forward rate is
         continuously compounded, so it converges to $$ln(1 + UFR)$$.
+
+        Read the rates beyond the last liquid point as a convention set by the ultimate forward rate, not as market
+        prices: past that point the curve drifts towards the UFR, so a long-maturity rate mostly reflects the assumed
+        UFR and the speed of convergence. Inside the liquid maturities the curve reprices the quoted instruments
+        exactly, so a gap to a quote there points to the inputs rather than to the method.
 
         For more information, see the following sources:
 
@@ -1355,9 +1365,21 @@ class CurvesFixedIncome:
         short-term rates over the decade, a term premium for lending that long and, for some governments, a premium
         for credit risk, and it sets the cost of long-term borrowing in the country.
 
+        Read the 10-year yield as the market price of long borrowing: a rise means investors ask more to hold ten-year
+        debt, which can come from higher expected short rates, a larger term premium or more credit risk, and this
+        series does not separate them. Compare it with the 3-month rate of the same country, since a long rate above
+        the short rate is the usual upward slope and a short rate above the long one is the inversion that the yield
+        curve spread flags.
+
         The short-term (3-month) interest rate is the three-month interbank offered rate, such as EURIBOR for the euro
         area, a simple interest rate; where a country has no such rate, the OECD uses a three-month money market or
         Treasury bill rate. It follows the central bank's policy rate and the market's expectation of it.
+
+        Read the 3-month rate as the cost of short money, which follows the policy rate and the market's expectation of
+        it, so a move here mostly reflects a central bank decision or a change in the expected decisions, while the
+        10-year yield moves for longer reasons. The rate is simple and not compounded, so it is not on the same basis
+        as a bond yield compounded at its coupon frequency; put the two on one basis before subtracting one from the
+        other.
 
         For more information, see the following sources:
 
@@ -1509,6 +1531,12 @@ class CurvesFixedIncome:
         compounded zero rate r equals an annually compounded zero rate of $$exp(r) - 1$$, and a par yield is the
         coupon rate at which a bond prices at par, which differs from the zero rate of the same maturity
         whenever the curve is not flat.
+
+        Read the curve by its slope between two maturities of one country, and compare levels across countries only
+        after they are on one compounding basis. The slope shows whether the market expects short rates to rise or fall
+        and how much it charges for a longer loan, and a curve whose short end lies above its long end is inverted. The
+        Euro Area and German curves are zero rates, so their maturities are read directly, while a par or benchmark
+        curve at one maturity is a coupon rate that the reader has to convert before comparing it with a zero rate.
 
         Also known as: yield curve, term structure of interest rates, sovereign curve, Treasury curve, Bund
         curve, JGB curve.
@@ -2312,6 +2340,12 @@ class CurvesFixedIncome:
         The fitted curve is more reliable than its individual parameters, and beyond the longest maturity it tends to the
         level $$beta_0$$.
 
+        Read the four factors as a summary of one date's curve: the level is the long-run rate, the slope is the short
+        rate less the level, so a negative slope means an upward curve, and the two curvatures show the humps. A change
+        in the slope with the level unchanged is a change in the shape of the curve. Six parameters trade off against
+        each other, so a parameter that jumps while the fitted curve barely moves is an identification effect, and the
+        rate at a chosen maturity is the figure to compare.
+
         The Nelson-Siegel Model is the three-factor curve of Nelson and Siegel (1987): a level, a slope and one hump,
         a parsimonious form that fits the usual shapes of the yield curve, upward-sloping, inverted and humped, with
         four parameters. Diebold and Li (2006) showed that its three factors read as the level, slope and curvature of
@@ -2334,6 +2368,11 @@ class CurvesFixedIncome:
         $$beta_1$$ an inverted one. With three factors the parameters are better identified than those of the
         Nelson-Siegel-Svensson Model, which makes them suited to tracking the level, slope and curvature over time, but a
         single hump can miss the shape of the long end.
+
+        Read the three factors as the level, slope and curvature of one date's curve, the factors that a comparison or
+        a forecast over time uses. With three parameters they are better identified than the Svensson set, so a change
+        in one factor is a change in the shape of the curve, while a long end that a single hump cannot follow shows up
+        as a pattern in the residuals rather than in the factors.
 
         For more information, see the following papers:
 
@@ -2534,6 +2573,11 @@ class CurvesFixedIncome:
         - Carry Approximation = (z(T) - r) * h
         - Roll Down Approximation = -D * (z(T - h) - z(T))
 
+        Read the total as the return over the horizon if the curve does not move: a positive value on an upward curve
+        pays for holding a longer bond, and a negative value on an inverted curve means holding it costs money while
+        the curve stays put. It is not a forecast, since a parallel rise in yields larger than the total gives a loss,
+        so compare the total with the modified duration times the yield move one expects over the horizon.
+
         For more information, see the following sources:
 
         - Koijen, R.S.J., Moskowitz, T.J., Pedersen, L.H. and Vrugt, E.B. (2018). "Carry."
@@ -2709,6 +2753,12 @@ class CurvesFixedIncome:
         a rise in all yields (its loadings sum to a positive number), PC2 as a steepening (the longest
         maturity loads above the shortest) and the others so that their loadings sum to a positive
         number. The yields keep the compounding of the government bond yield curve they come from.
+
+        Read the components as shares of the curve's movement and the loadings as how each maturity moves with them: a
+        large first component means most of the change is a parallel move, so a level hedge covers most of the risk,
+        while a larger second or third share means the curve is changing shape. The shares come from the sample of
+        changes in the window, so a different window gives different shares, and the signs are a convention rather than
+        a direction of the market.
 
         For more information, see the following paper:
 
@@ -3047,6 +3097,12 @@ class CurvesFixedIncome:
         later (the 10-year point in 1971, the 20-year point in 1981 and the 30-year point in 1985). The Board notes
         that the curves are a staff research product rather than an official statistical release.
 
+        Read a point on the curve as the Board's fitted rate at that maturity, a smooth line through the prices of off-
+        the-run securities, so it is the typical yield for that term and not the yield of any single bond. The longer
+        maturities start later in the history, so compare them over the same dates. A gap between this curve and the
+        Treasury par curve of the same day reflects the fitting choice and the liquidity of the newest bonds rather
+        than a mispricing that could be traded.
+
         For more information, see the following sources:
 
         - Gürkaynak, R. S., Sack, B., & Wright, J. H. (2007). The U.S. Treasury Yield Curve: 1961 to the Present.
@@ -3188,6 +3244,12 @@ class CurvesFixedIncome:
         yields, are unaffected, but single parameters are then hard to read on their own. The Board notes that the
         parameters are a staff research product rather than an official statistical release.
 
+        Read the parameters as a summary of one day's curve rather than as separate quantities: Beta 0 is the long-run
+        level, Beta 0 plus Beta 1 the short rate, and Beta 2 and Beta 3 the humps. When the two taus are close, the
+        humps can take large offsetting values while the curve stays ordinary, so compare the yields the parameters
+        produce across days rather than any one parameter. Before the second hump was used, Beta 3 is empty, so a
+        change in the number of parameters over time is a change in the model and not in the market.
+
         For more information, see the following sources:
 
         - Svensson, L. E. O. (1994). Estimating and Interpreting Forward Interest Rates: Sweden 1992-1994. NBER Working
@@ -3305,6 +3367,12 @@ class CurvesFixedIncome:
         the basic curve after the upward and downward interest rate shocks of the Solvency II standard
         formula. Insurers that are allowed to apply the volatility adjustment discount with that curve, and
         the shocked curves give the interest rate risk capital requirement of the standard formula.
+
+        Read a rate as the one the insurer discounts with, so a difference from a market curve at a long maturity
+        reflects the ultimate forward rate rather than market pricing: beyond the last liquid point the curve is built
+        toward the regulatory forward rate. Compare the basic and the volatility-adjusted curves at the same maturity
+        to see what the adjustment adds, and read the shocked curves as the sensitivity that sets the interest rate
+        capital, not as forecasts of rates.
 
         Also known as: Solvency II discount curve, EIOPA RFR, risk-free rate term structure,
         UFR curve.

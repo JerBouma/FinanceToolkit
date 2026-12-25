@@ -1615,6 +1615,12 @@ class MarketOptions:
           Laws, and the Differential Pricing of Individual Equity Options." The Review of
           Financial Studies, 16(1), 101-143.
 
+        Read the SKEW index against 100, which is a symmetric distribution: each 10 points above it is a risk-neutral
+        skewness of one unit below zero, so a higher reading means the options price a larger fall relative to a rise.
+        Because it is priced from out-of-the-money options over the coming days, it is a price of tail risk and not a
+        forecast of a crash, and it moves with the prices of far out-of-the-money puts as well as with the realised
+        distribution. Compare it over time for the same ticker, since each ticker's options have their own skew.
+
         Also known as: SKEW index.
 
         Args:
@@ -1740,6 +1746,13 @@ class MarketOptions:
           Notes.
         - Carr, P. and Madan, D. (1998). "Towards a Theory of Volatility Trading." In Volatility:
           New Estimation Techniques for Pricing Derivatives, Risk Books, 417-427.
+
+        Read the fair strike as an annualized variance, so its square root is the volatility the option prices for the
+        whole period, and compare it with the variance the stock realized over the same dates rather than with a single
+        point of implied volatility. The value is for the holder of the variance leg: a positive value means the
+        variance realized so far, weighted with the fair variance of the time left, is above the strike. The strike is
+        a volatility, which the value squares, while the realized variance is the sum of squared daily log returns
+        scaled to a year, so pass the volatility as the strike and not the variance.
 
         Also known as: variance strike, fair variance strike.
 

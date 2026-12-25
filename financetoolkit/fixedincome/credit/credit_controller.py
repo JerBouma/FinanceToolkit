@@ -93,6 +93,12 @@ class CreditFixedIncome:
         semi-annually compounded spread. The spread of an index is the average of the spreads of its bonds, weighted by
         their market value.
 
+        Read a spread as the compensation for corporate credit risk after the embedded options are removed, so a wider
+        value means investors demand more over Treasuries for that risk in that rating or maturity bucket. It is not
+        the yield gap of any one bond, and the ratings and maturities are index buckets whose members change, so a jump
+        can come from a changed index as well as from a changed market. Compare the buckets with each other and over
+        time rather than reading a single level as cheap or expensive.
+
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Option-Adjusted Spread by
           rating (BAMLC0A1CAAA, BAMLC0A2CAA, BAMLC0A3CA, BAMLC0A4CBBB, BAMLH0A1HYBB, BAMLH0A2HYB, BAMLH0A3HYC):
@@ -637,6 +643,11 @@ class CreditFixedIncome:
         are semi-annual bond-equivalent rates, compounded twice a year, as the Treasury publishes
         them, and every value is the average over the month.
 
+        Read a point on the curve as the yield on high quality corporate debt at that maturity, not as the yield of one
+        traded bond, so it is the discount rate for long corporate liabilities rather than a price to trade at. Its
+        shape shows how much more the market asks for a longer horizon, and its level moves with Treasury yields as
+        well as with credit, so compare it with the Treasury par curve at the same maturity to tell the two apart.
+
         Also known as: HQM curve, corporate bond yield curve, pension discount curve, AA
         corporate curve.
 
@@ -758,6 +769,12 @@ class CreditFixedIncome:
 
         Both yields are semi-annual bond-equivalent par yields, compounded twice a year, so the spread
         is a difference of semi-annually compounded rates.
+
+        Read the spread as the credit compensation for investment grade companies at each maturity, so a wider value
+        means more is asked for default and liquidity risk at that horizon. Because it subtracts a Treasury yield of
+        the same maturity, a move in both yields that leaves the spread unchanged is a rate move and not a credit move.
+        Read the shape across maturities as well as the level, since the compensation may rise more steeply at one
+        horizon than at another.
 
         Also known as: corporate credit spread curve, credit spread term structure,
         investment grade spread.
@@ -886,6 +903,12 @@ class CreditFixedIncome:
         yield on public debt securities outstanding (from 1956), for Australia over the Australian
         government bond yield of the same tenor (end of month, interpolated between 5 and 10 years
         for 7 years, from 2013), and for the United States over the 10-year Treasury yield.
+
+        Read a yield as what companies pay on their debt, and a spread over the government yield as the credit
+        compensation on top of it. A rising spread with the government yield unchanged means the market charges more
+        for corporate risk, while a rise in both is a move in rates. The series differ in rating, tenor and averaging
+        (the German series averages all outstanding debt, not one rating), so judge each country's movement against its
+        own history rather than comparing levels across countries.
 
         Also known as: corporate credit spread, corporate bond yield by rating, euro credit
         spread, BBB spread.
@@ -1235,6 +1258,11 @@ class CreditFixedIncome:
         calm years of the history is lower than one calibrated on its worst years. Rates for the
         top ratings rest on very few defaults.
 
+        Read a rate as the share of a rating's issuers that defaulted within one year, a frequency across many
+        companies and not the probability for any one of them. A high value in a single year marks a bad year for that
+        rating, so judge a rating by its average across the years rather than by one of them. The top ratings rest on
+        very few defaults, so their figures move a lot from year to year and a zero says little about their true rate.
+
         Also known as: default frequency, annual default rate by rating, historical default
         rates.
 
@@ -1389,6 +1417,11 @@ class CreditFixedIncome:
         Spreads also pay for liquidity and for the uncertainty of the losses, so these
         risk-neutral probabilities are higher than the default rates that are observed
         historically; the gap is the credit risk premium.
+
+        Read the probability as what the spread implies under the assumed recovery and a constant hazard rate, so it is
+        the market's price for default and not a forecast of it, and a different recovery share moves it directly. A
+        value above the historical default rate of the same rating is expected, since the spread also pays for
+        liquidity and risk, and the gap between the two is the credit risk premium that the description names.
 
         For more information, see the following book:
 
@@ -1892,6 +1925,11 @@ class CreditFixedIncome:
         Where $$Treasury Yield_10$$ is the 10-year Treasury yield. Monthly spreads subtract the monthly
         average 10-year Treasury constant maturity yield; daily spreads are the ones FRED publishes
         against the daily 10-year yield.
+
+        Read the Aaa and Baa yields as what the safest and the riskiest investment grade companies pay to borrow, and
+        the Baa minus Aaa gap as the extra compensation for default risk inside investment grade. A widening gap with
+        the Treasury yield unchanged means the market asks more for the risk of the lower rated group, though the gap
+        also carries some liquidity, so read it against its own history rather than against a fixed level.
 
         For more information, see the following paper:
 

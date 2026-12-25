@@ -160,6 +160,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         their own account) and indirect bidders (bidding through a dealer, such as foreign and
         international monetary authorities and investment funds).
 
+        Read the high yield against the yields of earlier auctions of the same tenor, since the auction sets the price
+        of new debt and a rise over successive auctions means the Treasury paid more to sell it. Read the bid-to-cover
+        ratio the same way, over time for one security type, because its level differs by tenor and by the size of the
+        offering, and read the indirect share as the part of demand that came through dealers rather than as a measure
+        of total demand.
+
         Also known as: Treasury auction results, bid-to-cover ratio, auction demand,
         indirect bidders, Treasury issuance.
 
@@ -325,6 +331,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         periods fall on the bond's actual coupon dates, counted back from maturity (on the last day of the month for
         a bond maturing on a month's last day), and the time in the current period is counted on the 30/360 Bond
         Basis, the day count of US corporate bonds: 30 days to a month and 180 days to a coupon period.
+
+        Read the G spread as the yield over the Treasury of the same maturity, so it is the extra the market asks for a
+        bond's credit and liquidity risk over a government bond of that length. A wider spread means more compensation
+        is asked for that risk, and the modified duration says how much the price moves for a given change in yield, so
+        a long bond with a wide spread loses the most when spreads widen. The universe holds the bonds that ETFs own,
+        not every bond outstanding, so a missing issuer means it is not in those holdings.
 
         Also known as: corporate bond prices, bond yields, bond screener, credit spreads per
         bond, G-spread.
@@ -825,6 +837,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         duration that to the index rate, which their coupons follow, so it is close to zero. The Coupon of
         a floating rate note is the rate it accrues at, as FedInvest lists it.
 
+        Read the yield of each security as the one its own price implies: an older and a newer issue of the same
+        maturity can show different yields, and the gap comes from the coupon and the liquidity of each issue rather
+        than from a mispricing. Read the modified duration as the percentage price change per unit of yield, and for a
+        floating rate note it is close to zero, so its rate risk sits in the index it follows rather than in the yield
+        shown.
+
         Also known as: Treasury bond prices, Treasury yields per security, CUSIP yields,
         off-the-run Treasuries, FedInvest prices.
 
@@ -1074,6 +1092,11 @@ class MarketsFixedIncome(CurvesFixedIncome):
         it follows the prices more closely than the parametric models and leaves smaller residuals, but some of the
         bond-specific deviations then end up in the curve.
 
+        Read the exponential spline's residuals as the measure of how far each bond sits from the curve: it follows the
+        prices closely, so the curve itself is smooth and its forward rates stay stable at the long end. Because its
+        nine coefficients can absorb some bond-specific deviation, a bond that looks close to the curve may still be
+        off the market's pricing, so the residuals understate the richness or cheapness of an individual bond.
+
         The McCulloch Cubic Spline fits the discount function with a cubic spline, a smooth curve made of cubic pieces
         joined at knots. McCulloch (1971, 1975) introduced the spline estimate of the term structure: the discount
         function is linear in the spline's coefficients, so it is fitted to the bond prices by least squares, and the
@@ -1089,6 +1112,11 @@ class MarketsFixedIncome(CurvesFixedIncome):
         McCulloch places them. It is the most flexible of the curves and fits the prices closest, but its forward
         rates can swing between knots and beyond the longest bond, so its residuals understate how rich or cheap a
         bond is and its long end is less reliable.
+
+        Read the cubic spline's residuals with care: it fits the prices more closely than the other curves, so its
+        residuals are the smallest, but its forward rates can swing between knots and beyond the longest bond. A rich
+        or cheap reading on a long bond therefore depends on the least reliable part of the curve, and a residual is
+        worth reading only when the Svensson fit shows the same sign.
 
         For more information, see the following papers:
 
@@ -1719,6 +1747,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
         The reference CPI and the index ratio are truncated to six decimal places and rounded to five (31
         CFR 356, Appendix B, I.B), and the reference CPI of the dated date is the one TreasuryDirect
         publishes with the security.
+
+        Read the adjusted price as what a buyer pays per 100 of original par, so an index ratio above 1 means inflation
+        has lifted the principal since the security's dated date. The breakeven inflation rate is the inflation at
+        which the TIPS and the nominal Treasury of the same maturity earn the same, so a buyer who expects inflation
+        above it does better holding the TIPS and one who expects less does better holding the nominal bond. It is a
+        market price, not a forecast, since it also carries the difference in liquidity and any premium the market asks
+        for bearing inflation risk.
 
         For more information, see the following sources:
 

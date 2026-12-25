@@ -192,6 +192,12 @@ arbitrage:
     Where C and P are the call and put prices, S the stock price, K the strike price, r the continuously compounded
     risk-free rate, q the continuous dividend yield and t the time to expiration in years.
 
+    Read a gap from put-call parity as a data problem before a trading opportunity: the trade needs both legs at the
+    same moment and pays the costs of trading and borrowing, which the formula leaves out, so a gap inside the bid-
+    ask spread or the cost of borrowing is no arbitrage. The forward rates in the example show the same principle
+    for currencies, where the forward differs from the spot rate by the gap between the two countries' interest
+    rates.
+
     Covered interest parity applies the same rule to currencies: exchanging today and depositing abroad must give
     what depositing at home and exchanging forward gives. The Finance Toolkit uses no-arbitrage pricing in the
     put-call parity gap, the FX forward rates, the implied forward rates of the yield curve and the Treasury futures
@@ -388,6 +394,12 @@ moneyness:
     dividend yield and t the time to expiration in years. It is negative for a strike below the forward, zero at
     the money forward and positive above.
 
+    Read a strike's moneyness against the forward price rather than the stock price: a log-forward moneyness above
+    zero means the strike sits above where the stock is expected to stand at expiration, so a call is out of the
+    money on the forward even when the stock is close to the strike. Compare options by moneyness across expiries
+    rather than by strike, since the forward moves with the rate and the dividend yield, and the value nearest zero
+    is the at-the-money strike that holds the most time value.
+
     The delta of an option is a second measure of moneyness: about 0.5 at the money and closer to 1 or 0 deeper in
     or further out of the money, so skew can be compared at the 25-delta and 10-delta options. In the Finance
     Toolkit the option chains mark which options are in the money, the theoretical prices and Greeks are laid out
@@ -456,6 +468,12 @@ term_structure_of_interest_rates:
     Where r_1 and r_2 are the annually compounded zero-coupon rates of the near and far maturity and t_1 and t_2
     those maturities in years.
 
+    Read the curve at the maturity a decision needs and its slope as the difference between a long and a short
+    maturity: a positive slope is the usual upward curve. The forward rate is the rate the curve implies for a later
+    loan, which is not a forecast of that rate unless the expectations theory holds, since the term premium moves it
+    away from the expected rate. Compare like with like, because a par yield and a zero rate at the same maturity
+    differ whenever the curve is not flat.
+
     The Finance Toolkit has the US Treasury par yield curve, government bond yield curves per country, zero-coupon
     curves bootstrapped from them, the Federal Reserve's fitted zero-coupon curve of Gürkaynak, Sack and Wright,
     Nelson-Siegel-Svensson fits (Nelson and Siegel, 1987), forward rates, the yield curve slope and the term
@@ -514,6 +532,11 @@ compounding:
 
     Where r is the yearly rate, m the number of compounding periods per year and t the time in years. The last line
     restates a rate compounded m times a year as the continuously compounded rate that grows the same.
+
+    Read the compounding of a quoted rate before comparing rates: for the same growth, the quoted figure is lower
+    the more often it compounds, so a 5% rate compounded monthly has a continuously compounded equivalent a little
+    below 5%. The curves and option models here use continuous rates, so a rate quoted annually or semi-annually is
+    converted before it is set beside them.
 
     Markets quote rates on their own conventions. US Treasury notes and bonds, and the yields to maturity of US
     corporate bonds, are bond-equivalent yields compounded twice a year. Treasury bills are quoted as a discount
@@ -584,6 +607,11 @@ time_value_of_money:
     An annuity, a series of equal payments, is the time value of money applied to a loan: each payment repays part
     of the principal and pays the interest on what is still owed, so the present value of the payments at the loan
     rate equals the amount borrowed.
+
+    Read a present value as what a future amount is worth today at the rate used, so a higher rate lowers it and a
+    longer wait lowers it further. The discount rate carries the whole comparison, and a present value is only as
+    good as the rate chosen. A loan payment computed at a rate is a check on the method: discounted at that same
+    rate, the payments return the amount borrowed.
 
     The Finance Toolkit applies it throughout: the present value and yield to maturity of bonds, the zero-coupon
     curves that discount each maturity, the loan payment and amortization schedule of a mortgage, and the

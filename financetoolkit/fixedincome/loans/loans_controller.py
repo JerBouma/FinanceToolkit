@@ -112,6 +112,11 @@ class LoansFixedIncome:
         year), n the number of payments (the years times the payments per year) and $$Payment_0$$ the Payment on the
         first date, the base of the Change.
 
+        Read the payment as the monthly cost of the loan at that rate, with the principal held fixed, so the change
+        column isolates what a rate move alone does to the cost. The total interest is what the buyer pays beyond the
+        amount borrowed, and the first payment's interest shows how little of an early payment repays principal on a
+        long loan. A zero rate gives the principal divided by the number of payments.
+
         Also known as: mortgage payment, monthly payment, annuity payment, mortgage calculator,
         loan calculator, cost of a mortgage.
 
@@ -225,6 +230,11 @@ class LoansFixedIncome:
         Where P is the payment per period, r the rate per payment (the rate divided by the payments per year), n the
         number of payments (the years times the payments per year) and $$Affordable Loan_0$$ the Affordable Loan on the
         first date, the base of the Change.
+
+        Read the affordable loan as the principal a fixed monthly payment supports at each rate: a fall in it is the
+        borrowing power that higher rates take away from the same budget. The change against the start date shows that
+        loss in proportion. The figure is for a 30-year loan at the stated rate, so a shorter term or another rate
+        gives a different amount for the same payment.
 
         Also known as: affordability, how much can I borrow, mortgage affordability, borrowing
         capacity, loan amount from payment.

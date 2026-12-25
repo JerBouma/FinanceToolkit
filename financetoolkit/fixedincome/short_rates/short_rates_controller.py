@@ -101,6 +101,13 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         difference between the model's and the market's zero-coupon rates over the maturities
         of the curve. The Hull-White model adds a time-varying mean that does.
 
+        Read the speed of reversion as how quickly the rate returned to its average in this history: a half-life that
+        is long against the length of the sample means the rate barely reverted within it, so the long-run mean is
+        poorly estimated and should not be trusted as a level. Read the Feller ratio next to the CIR results, since a
+        ratio below 1 means the model's rate can reach zero. Check the Curve RMSE before using the model for pricing,
+        because a large value means the model's curve misses today's market by that much, and the model does not
+        reproduce the curve it was not calibrated to.
+
         For more information, see the following papers:
 
         - Vasicek, O. (1977). "An Equilibrium Characterization of the Term Structure."
@@ -308,6 +315,12 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         being cut off, which matters most when the Feller ratio is below 1.
 
         The simulated short rates are continuously compounded, the rate these models describe.
+
+        Read the percentiles as the range of rate outcomes the model allows under its assumptions, not as a forecast of
+        the rate. The 5th and 95th percentiles bracket the rate in nine out of ten simulated paths at each date, and
+        the mean is the expected path under the model, which for Hull-White follows today's curve. A wide band comes
+        from volatility and a long horizon, and a band that sits further from the mean on one side shows an asymmetry
+        the model implies, not one seen in the history.
 
         For more information, see the following sources:
 
@@ -536,6 +549,12 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         The short rate and the model parameters are continuously compounded. The zero-coupon
         curve is annually compounded, and the strike is a nominal annual rate paid m times a
         year, with no day count.
+
+        Read the price per unit of notional as the value today of the right to enter the swap, so multiplying it by the
+        notional gives the cost of that right. Every swaption here is struck at the forward swap rate, so the price is
+        driven mostly by the volatility the model fits to the history and by the time to expiry, and the grid is most
+        useful when compared across expiries and tenors. For a Bermudan, a price at or above its European counterpart
+        is the value of the extra exercise dates, and the difference is the early exercise value on the tree.
 
         For more information, see the following sources:
 

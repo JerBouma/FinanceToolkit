@@ -172,6 +172,11 @@ class PatternTechnicals:
         average high-low range of the 5 previous candles, and two prices are the same ("equal")
         when they are within 5% of that range.
 
+        A 1 marks a bullish pattern and a -1 a bearish one, on the candle that completes it. Read a pattern against the
+        trend it appears in, because the same shape signals a reversal at the end of a move and a pause within a trend.
+        The sizes are relative to the ticker's own recent candles, so a candle just short of a size condition is no
+        pattern at all.
+
         For more information, see the following sources:
 
         - Nison, S. (1991). "Japanese Candlestick Charting Techniques." New York Institute of
@@ -556,6 +561,10 @@ class PatternTechnicals:
         Where Other High and Other Low are the highest high and the lowest low of the other periods from $$t - l - r$$
         to t, besides $$t - r$$. Each fractal is 1 when its condition holds, else 0. Here Right Bars is the `right_bars`.
 
+        An up fractal of 1 marks a high that is higher than the bars on both sides of it, and a down fractal of 1 a low
+        lower than those on both sides. The mark appears Right Bars after the high or low, so it is a level to watch
+        rather than a turn on the bar where it sits, and the price has to break the level for the signal Williams used.
+
         For more information, see the following sources:
 
         - Williams, B.M. (1995). "Trading Chaos: Applying Expert Techniques to Maximize Your
@@ -689,6 +698,10 @@ class PatternTechnicals:
           countdown) or when a close rises above the TDST level of its setup, the highest true
           high (the high, or the previous close when higher) of its nine bars; a sell countdown
           ends on a completed buy setup or a close below the lowest true low of its setup.
+
+        A completed count is a possible turn, not a certain one: DeMark reads a completed buy countdown as a low and a
+        completed sell countdown as a high. The cancellation rules decide whether a count still stands when the other
+        side completes, so check them before reading a completed count as a turn.
 
         For more information, see the following sources:
 
@@ -1083,6 +1096,10 @@ class PatternTechnicals:
           lower band.
         - New High/Low: a close above every close of the previous n periods (1),
           a 52-week high with daily prices by default, or below every one of them (-1).
+
+        The moving average and MACD crossovers are trend changes that lag the price, while the RSI and Bollinger signals
+        mark the price moving into or out of a zone or band it can stay in for a long time, so count the signals rather
+        than the periods they stay on.
 
         For more information, see the following books and papers:
 

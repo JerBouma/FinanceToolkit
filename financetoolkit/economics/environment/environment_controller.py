@@ -572,6 +572,10 @@ class EnvironmentEconomics:
         country area; a rural or urban breakdown is available from the source but not used here, so the value covers all
         areas together.
 
+        A higher level means the average resident breathes more fine particles, and a level above the guideline of 5
+        micrograms per cubic metre carries added health risk. A national figure can hide a heavily polluted city,
+        and dust or wildfire smoke can move a single year without any change in policy.
+
         Close relatives are the carbon footprint, the renewable energy and the safe drinking water.
 
         For more information, see the following sources:
@@ -1060,6 +1064,10 @@ class EnvironmentEconomics:
         reporting measure: it counts the waste sent to recycling, while losses in the sorting and recycling process vary,
         and since 2020 the EU counts the waste that enters the final recycling step, which lowers the figures of countries
         that previously counted collected waste. Countries also differ in what they count as municipal waste.
+
+        A higher recycling rate means a larger share of municipal waste returns as material, to be compared with the
+        EU targets and with how much waste a country generates per person. A jump or drop can come from a change in
+        what is counted rather than in what households do.
 
         Close relatives are the municipal waste and the circular material use rate.
 

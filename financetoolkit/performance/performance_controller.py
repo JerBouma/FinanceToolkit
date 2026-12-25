@@ -2348,6 +2348,11 @@ class Performance:
         Where N is the number of monthly returns in the quarter, year or whole range (or of daily returns in the
         week) and M the number of periods so far.
 
+        A positive factor return means the stocks with much of the characteristic did better than those with little
+        of it over that period, and a negative one that the premium ran the other way. A single month or year says
+        little about whether a premium exists, so compare long periods and regions, and note that the returns are
+        before trading costs.
+
         For more information, see the following papers:
 
         - Fama, E.F. and French, K.R. (1993). "Common Risk Factors in the Returns on Stocks and Bonds."
@@ -2532,6 +2537,11 @@ class Performance:
 
         Where N is the number of daily returns in the period, every portfolio return in the long-short formulas is
         a Period Return of the same period and M the number of periods so far.
+
+        A portfolio with a higher return than another did better over the period, which is not evidence that its
+        sort earns a premium. Compare the two legs over long histories, read a positive HML or WML as value or
+        winners ahead of growth or losers, and remember that an industry portfolio with few stocks can be driven by
+        one company.
 
         The columns carry Ken French's own names. The 49 industries are Agric (Agriculture), Food (Food Products),
         Soda (Candy and Soda), Beer (Beer and Liquor), Smoke (Tobacco Products), Toys (Recreation), Fun

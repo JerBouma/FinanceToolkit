@@ -179,12 +179,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
         Shares similar logic:
         - FinancePy, IborSwap.swap_rate: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/rates/ibor_swap.py#L280
 
-        Read the swap rate as the fixed rate that the market exchanges for the floating rate over that term, so a
-        higher rate at a maturity means the fixed side of a new swap costs more on this curve. The annuity is the
-        discounted value of one unit a year on the fixed leg, and the PV01 scales it to a basis point, so the annuity
-        times the notional is what a one basis point move in the rate is worth. Compare a swap rate with the government
-        yield of the same maturity: the difference is the swap spread, which is not a bond yield and should be read as
-        a difference between two curves.
+        The swap rate is the fixed rate that the market exchanges for the floating rate over that term, so a higher rate
+        at a maturity means the fixed side of a new swap costs more on this curve. The annuity is the discounted value
+        of one unit a year on the fixed leg, and the PV01 is the annuity times the notional times 0.0001, the value of a
+        one basis point move in the rate. Compare a swap rate with the government yield of the same maturity: the
+        difference is the swap spread, which is a difference between two curves rather than a bond yield.
 
         Also known as: par swap rate, swap curve, interest rate swap rate, forward swap rate,
         PV01, swap annuity, PVBP.
@@ -814,11 +813,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
         government bond yield curves of the date, whose bills price the first months, for the
         countries that have one.
 
-        Read the forward rate against the spot rate: a forward below the spot means the country's rates are below the
-        base country's, so its currency buys more forward than today, and a forward above the spot means the reverse.
-        The forward points carry that interest rate gap over the tenor. Covered interest parity holds in theory and
-        these figures apply it to the zero rates, so a forward that departs from the parity value by more than the cost
-        of trading is a deviation that the literature documents (Du, Tepper and Verdelhan, 2018) rather than a profit.
+        A forward below the spot means the country's rates are below the base country's, so its currency is at a forward
+        premium, and a forward above the spot means the reverse. The forward points carry that interest rate gap over
+        the tenor. The rates here are covered interest parity values, not traded forwards, so a traded forward that
+        departs from them by more than the costs of trading is a deviation of the kind the literature documents (Du,
+        Tepper and Verdelhan, 2018), not a profit.
 
         For more information, see the following sources:
 

@@ -858,10 +858,10 @@ class BondsFixedIncome(MarketsFixedIncome):
         parallel shift in yields leaves the bond's return about unchanged, as the price change and the reinvestment
         of the coupons offset each other, which is why it is the target of immunisation.
 
-        Read the Macaulay Duration in years: a value of 8 means the cash flows arrive on average 8 years out, weighted
-        by their share of the price, and it can never exceed the maturity. Compare bonds on it rather than on their
-        coupons, since two bonds with the same value have the same time-weighted exposure whatever their coupons, and a
-        high coupon with a long maturity can still show a shorter duration than a plain bond.
+        The Macaulay Duration is the average time to the cash flows in years, weighted by their share of the price, so a
+        value of 8 means the cash flows arrive on average 8 years out and it can never exceed the maturity. Compare
+        bonds on duration rather than on coupon alone, since a higher coupon pulls the cash flows forward and shortens
+        the duration below that of a zero-coupon bond of the same maturity.
 
         The Modified Duration is the percentage change in the bond's price for a change in its yield. Hicks (1939)
         showed that the elasticity of the price with respect to one plus the yield equals the Macaulay Duration;
@@ -2088,10 +2088,10 @@ class BondsFixedIncome(MarketsFixedIncome):
         Applying the simple formula to a 52-week bill instead overstates its yield, by about 4 to 7 basis points at
         discount yields of 4 to 5% (4.2265% instead of 4.1829% at a 4% discount yield).
 
-        Read the bond-equivalent yield as the figure to set against a coupon yield or a Treasury note, since it puts a
-        bill on the same basis. It is above the discount yield quoted for the bill, and the gap widens with the
-        maturity beyond half a year, where the semi-annual solution takes over. A value below the discount yield would
-        point to a price or day-count problem in the input rather than to the bill itself.
+        The bond-equivalent yield is the figure to set against a coupon yield or a Treasury note, since it puts a bill
+        on the same basis. It is above the discount yield quoted for the bill, and the gap grows with the days to
+        maturity, with the semi-annual solution taking over beyond half a year. A value below the discount yield would
+        point to a price or day-count problem in the input.
 
         Also known as: BEY, coupon-equivalent yield, investment rate, T-bill yield.
 
@@ -2239,11 +2239,10 @@ class BondsFixedIncome(MarketsFixedIncome):
         Accrued Interest is the coupon earned over the part that has passed. Given a price, the yield to maturity is the
         YTM at which the first two lines give that price, solved with the secant method.
 
-        Read the duration columns as the sensitivity of the price to the yield, in years for all three durations, so a
-        modified duration of 8 means a price change of about 8% for a one-point change in yield. Convexity adds the
-        curvature that the duration leaves out, and the Price Change row combines the two for the yield change given,
-        so it is an estimate for that move and not an exact price for a large one. A zero-coupon bond's Macaulay
-        Duration equals its maturity, which is a useful check on the first row of a table.
+        The duration columns are sensitivities to the yield, in years, so a modified duration of 8 means a price change
+        of about 8% for a one-point change in yield. Convexity adds the curvature that the duration leaves out, and the
+        Price Change row combines the two for the yield change given, so it is an estimate for that move and not an
+        exact price for a large one.
 
         For more information, see the following sources:
 

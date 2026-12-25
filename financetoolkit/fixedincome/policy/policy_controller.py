@@ -247,18 +247,9 @@ class PolicyFixedIncome:
         below it. The main refinancing rate matters more when banks rely on the ECB's weekly
         operations for funding.
 
-        Read the main refinancing rate against the deposit facility rate: the gap between them is the width of the
-        corridor. With ample liquidity the market rates sit near the deposit rate, so a change in the main refinancing
-        rate alone says little about the cost of overnight money; it matters for the banks that still borrow in the
-        weekly operations.
-
-        Read the marginal lending rate as the ceiling for overnight money of banks with collateral, which is why the
-        market rate rarely sits far above it. Because few banks use the facility, the rate mainly marks the top of the
-        corridor, and its distance from the deposit rate is the corridor's width.
-
-        Read the deposit facility rate as the rate that steers the overnight market when liquidity is ample, since the
-        euro short-term rate trades just below it. A change in it is the main signal of policy, while a market rate
-        that moves away from it points to liquidity conditions rather than to a new decision.
+        The corridor is the gap between the marginal lending rate and the deposit facility rate. A move in the deposit
+        facility rate is the signal of a policy decision, while a market rate that moves away from it points to
+        liquidity conditions rather than to a new decision.
 
         For more information, see the following sources:
 
@@ -421,21 +412,8 @@ class PolicyFixedIncome:
         spread between its 1st and 99th percentiles, or between SOFR and the EFFR, shows strain in
         the repo market.
 
-        Read the EFFR as the unsecured overnight dollar rate that the Federal Open Market Committee targets, so a move
-        in its target range shows up here first. A rate that drifts inside or outside the range without a decision
-        points to the reserves in the federal funds market rather than to a new policy stance.
-
-        Read the OBFR beside the EFFR: the two are close in normal times, and a gap that opens between them shows
-        unsecured funding costs diverging for banks that also borrow in Eurodollar deposits. On its own the OBFR tracks
-        the EFFR, so the information lies in the difference.
-
-        Read the TGCR as the rate on overnight cash lent against Treasuries by money market funds, which makes it the
-        secured alternative to the Federal Reserve's reverse repurchase facility. A sustained gap above that facility's
-        rate points to cash that is scarce for the lenders in the repo market.
-
-        Read the BGCR against the TGCR: the two usually lie within a few basis points, so a BGCR well above the TGCR
-        shows dealers paying more for cash than the tri-party market does. Both rates follow the same policy rate, so
-        the gap between them is what to read rather than either level.
+        The EFFR shows a move in the target range first, while a drift within the range without a decision points to
+        funding conditions in the federal funds market rather than to a new policy stance.
 
         For more information, see the following sources:
 

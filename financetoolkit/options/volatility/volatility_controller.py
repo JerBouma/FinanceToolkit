@@ -792,11 +792,9 @@ class VolatilityOptions:
         with the expiry. With three parameters for the whole surface it follows each smile less closely than the
         Stochastic Volatility Inspired Parametrization.
 
-        Read the SSVI smile against the SVI smile of the same expiry: SSVI follows the quotes less closely, because
-        three parameters describe every expiry, so its gaps to the market are largest where a smile has a shape the
-        common form cannot take. Its advantage is that all expiries sit on one surface, so the at-the-money total
-        variance has to rise with the expiry for the surface to stay free of calendar-spread arbitrage, and that rise
-        is the first thing to check.
+        The gaps between the SSVI and SVI smiles are largest where a smile takes a shape the common form cannot. The
+        advantage of SSVI is that all expiries sit on one surface, so the at-the-money total variance has to rise with
+        the expiry to keep the surface free of calendar-spread arbitrage, and that rise is the first thing to check.
 
         The SABR Model (Hagan, Kumar, Lesniewski and Woodward, 2002), short for stochastic alpha, beta, rho, lets the
         forward price follow a process whose volatility is itself random and correlated with it. Hagan et al. expand
@@ -822,11 +820,9 @@ class VolatilityOptions:
         per expiry. The expansion is accurate near the money and for short expirations; far in the wings and for long
         expirations it can imply a negative density, which is butterfly arbitrage.
 
-        Read the surface as the fitted smile rather than the quotes: the model's implied volatility at each strike is
-        smooth by construction, so a gap to a market quote points to noise in that quote or a poor fit at that strike,
-        and the residual is the number to check. The left side of an equity smile is steeper than the right, which is
-        the skew the parameters describe, and the wings are where the fit departs most from the quotes, so check the
-        residuals there first.
+        The surface is the fitted smile rather than the quotes: the model's implied volatility is smooth by
+        construction, so a gap to a market quote points to noise in that quote or to a poor fit at that strike. Check
+        the residuals in the wings first, where the expansion is least accurate.
 
         For more information, see the following sources:
 
@@ -1954,12 +1950,9 @@ class VolatilityOptions:
         $$ln(S_T / F)$$ with F the forward price, Re the real part, i the imaginary unit and Integral(0, Infinity, f) the
         integral of f over u from 0 to infinity.
 
-        Read the Heston-Nandi price against the Black-Scholes price at the same inputs: the difference comes from the
-        variance path, which starts at the variance the GARCH filter forecasts for tomorrow and reverts to its long-run
-        level. Because the variance path depends on the current level and on the leverage effect, the gap to Black-
-        Scholes at one volatility is a difference in the path, and the skew across strikes shows the leverage effect.
-        The parameters come only from the ticker's own daily returns, so a short history gives a less reliable fit than
-        a long one.
+        A gap between the Heston-Nandi and Black-Scholes prices at the same inputs comes from the variance path, and the
+        skew across strikes shows the leverage effect. The parameters come only from the ticker's own daily returns, so
+        a short history gives a less reliable fit than a long one.
 
         Also known as: HN-GARCH, Heston-Nandi GARCH model.
 

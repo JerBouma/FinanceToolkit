@@ -231,10 +231,10 @@ class LoansFixedIncome:
         number of payments (the years times the payments per year) and $$Affordable Loan_0$$ the Affordable Loan on the
         first date, the base of the Change.
 
-        Read the affordable loan as the principal a fixed monthly payment supports at each rate: a fall in it is the
+        The affordable loan is the principal a fixed monthly payment supports at each rate: a fall in it is the
         borrowing power that higher rates take away from the same budget. The change against the start date shows that
-        loss in proportion. The figure is for a 30-year loan at the stated rate, so a shorter term or another rate
-        gives a different amount for the same payment.
+        loss in proportion. The figure is for a 30-year loan by default at the stated rate, so a shorter term gives a
+        different amount for the same payment.
 
         Also known as: affordability, how much can I borrow, mortgage affordability, borrowing
         capacity, loan amount from payment.

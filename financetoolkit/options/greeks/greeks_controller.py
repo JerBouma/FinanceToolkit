@@ -2517,11 +2517,10 @@ class GreeksOptions:
 
         The dual gamma of a call option and a put option are equal.
 
-        Read the dual gamma as the density of the risk-neutral distribution at the strike, discounted: a larger value
-        means the option prices more probability of the stock finishing at that strike. It is largest near the money
-        and for short expiries, so the change across strikes shows where the market's distribution is concentrated. The
-        value is the same for a call and a put, so it does not separate the two sides, and it is not itself a
-        probability because of the discounting.
+        The dual gamma is a density per unit of strike, discounted: it is the lognormal density at the strike under the
+        one volatility the option is priced with. Its shape across strikes therefore reflects that volatility and not
+        the market's own distribution. It is largest near the money and for short expiries, so the change across strikes
+        shows where that single-volatility density is concentrated.
 
         Also known as: strike gamma.
 

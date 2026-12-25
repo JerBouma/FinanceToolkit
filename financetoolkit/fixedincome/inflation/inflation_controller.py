@@ -345,11 +345,11 @@ class InflationFixedIncome(MarketsFixedIncome):
         months of calendar month k and S the seasonal factors (all 1 without seasonality), with $$S_M$$ that
         of the calendar month of m and $$S_B$$ that of the base month.
 
-        Read the forward index as the expected CPI level in a given month, so comparing it with the index that has been
+        The forward index is the expected CPI level in a given month, so comparing it with the index that has been
         published shows whether the market expects inflation above or below what has been priced so far. The seasonal
         factors come from the CPI history, so the path within a year reflects past seasonality and not a forecast of
-        this year's monthly pattern. A month that looks out of line with its neighbours is usually seasonality, so
-        compare the same calendar month across years.
+        this year's monthly pattern. A month that looks out of line with its neighbours is best read against the same
+        calendar month in other years.
 
         For more information, see the following sources:
 

@@ -435,10 +435,10 @@ class CurvesFixedIncome:
         The par yield is a nominal annual coupon rate paid at the coupon frequency, like the government bond yield
         curve.
 
-        Read the par yield as a coupon rate, not as a return on the bond: on an upward sloping spot curve it lies below
-        the spot rate of the same maturity, because it averages the lower rates that come before, and above it on a
-        falling curve. A par yield between two quoted maturities is interpolated from the bootstrap, so compare it with
-        the quoted neighbours before reading it as a traded rate.
+        A par yield is a coupon, not a return: on an upward sloping spot curve it lies below the spot rate of the same
+        maturity, because it averages the lower rates before it, and above it on a falling curve. A par yield between
+        two quoted maturities is interpolated from the bootstrap, so compare it with the quoted neighbours before
+        reading it as a traded rate.
 
         Also known as: par rate, par coupon rate.
 
@@ -1375,11 +1375,8 @@ class CurvesFixedIncome:
         area, a simple interest rate; where a country has no such rate, the OECD uses a three-month money market or
         Treasury bill rate. It follows the central bank's policy rate and the market's expectation of it.
 
-        Read the 3-month rate as the cost of short money, which follows the policy rate and the market's expectation of
-        it, so a move here mostly reflects a central bank decision or a change in the expected decisions, while the
-        10-year yield moves for longer reasons. The rate is simple and not compounded, so it is not on the same basis
-        as a bond yield compounded at its coupon frequency; put the two on one basis before subtracting one from the
-        other.
+        The three-month rate is simple and not compounded, so put it on the same basis as a bond yield compounded at its
+        coupon frequency before subtracting one from the other.
 
         For more information, see the following sources:
 
@@ -1532,11 +1529,9 @@ class CurvesFixedIncome:
         coupon rate at which a bond prices at par, which differs from the zero rate of the same maturity
         whenever the curve is not flat.
 
-        Read the curve by its slope between two maturities of one country, and compare levels across countries only
-        after they are on one compounding basis. The slope shows whether the market expects short rates to rise or fall
-        and how much it charges for a longer loan, and a curve whose short end lies above its long end is inverted. The
-        Euro Area and German curves are zero rates, so their maturities are read directly, while a par or benchmark
-        curve at one maturity is a coupon rate that the reader has to convert before comparing it with a zero rate.
+        The slope between two maturities of one country shows whether the market expects short rates to rise or fall,
+        and a curve whose short end lies above its long end is inverted. Compare levels across countries only on one
+        compounding basis.
 
         Also known as: yield curve, term structure of interest rates, sovereign curve, Treasury curve, Bund
         curve, JGB curve.
@@ -2369,10 +2364,9 @@ class CurvesFixedIncome:
         Nelson-Siegel-Svensson Model, which makes them suited to tracking the level, slope and curvature over time, but a
         single hump can miss the shape of the long end.
 
-        Read the three factors as the level, slope and curvature of one date's curve, the factors that a comparison or
-        a forecast over time uses. With three parameters they are better identified than the Svensson set, so a change
-        in one factor is a change in the shape of the curve, while a long end that a single hump cannot follow shows up
-        as a pattern in the residuals rather than in the factors.
+        The three factors are the level, slope and curvature of one date's curve, the factors that a comparison or a
+        forecast over time uses. A long end that a single hump cannot follow shows up in the residuals rather than in
+        the factors.
 
         For more information, see the following papers:
 
@@ -3097,11 +3091,10 @@ class CurvesFixedIncome:
         later (the 10-year point in 1971, the 20-year point in 1981 and the 30-year point in 1985). The Board notes
         that the curves are a staff research product rather than an official statistical release.
 
-        Read a point on the curve as the Board's fitted rate at that maturity, a smooth line through the prices of off-
-        the-run securities, so it is the typical yield for that term and not the yield of any single bond. The longer
-        maturities start later in the history, so compare them over the same dates. A gap between this curve and the
-        Treasury par curve of the same day reflects the fitting choice and the liquidity of the newest bonds rather
-        than a mispricing that could be traded.
+        The point is the Board's fitted rate at that maturity, a smooth line through the prices of off-the-run
+        securities, so it is the typical yield for that term rather than the yield of any single bond. A gap between
+        this curve and the Treasury par curve of the same day reflects the fitting choice and the liquidity of the
+        newest bonds rather than a mispricing that could be traded.
 
         For more information, see the following sources:
 
@@ -3244,11 +3237,9 @@ class CurvesFixedIncome:
         yields, are unaffected, but single parameters are then hard to read on their own. The Board notes that the
         parameters are a staff research product rather than an official statistical release.
 
-        Read the parameters as a summary of one day's curve rather than as separate quantities: Beta 0 is the long-run
-        level, Beta 0 plus Beta 1 the short rate, and Beta 2 and Beta 3 the humps. When the two taus are close, the
-        humps can take large offsetting values while the curve stays ordinary, so compare the yields the parameters
-        produce across days rather than any one parameter. Before the second hump was used, Beta 3 is empty, so a
-        change in the number of parameters over time is a change in the model and not in the market.
+        Read the parameters together rather than one at a time, since the yields they produce at fixed maturities are
+        the figure to compare across days. A change in the number of parameters over time is a change in the model, not
+        in the market.
 
         For more information, see the following sources:
 

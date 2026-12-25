@@ -93,11 +93,10 @@ class CreditFixedIncome:
         semi-annually compounded spread. The spread of an index is the average of the spreads of its bonds, weighted by
         their market value.
 
-        Read a spread as the compensation for corporate credit risk after the embedded options are removed, so a wider
-        value means investors demand more over Treasuries for that risk in that rating or maturity bucket. It is not
-        the yield gap of any one bond, and the ratings and maturities are index buckets whose members change, so a jump
-        can come from a changed index as well as from a changed market. Compare the buckets with each other and over
-        time rather than reading a single level as cheap or expensive.
+        A spread is the corporate credit compensation over Treasuries in that rating or maturity bucket, so a wider
+        value means investors ask more for that risk. It is not the yield gap of any one bond, and the buckets' members
+        change, so a jump can come from a changed index as well as from a changed market. Compare the buckets with each
+        other and over time rather than reading a single level as cheap or expensive.
 
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Option-Adjusted Spread by
@@ -904,11 +903,10 @@ class CreditFixedIncome:
         government bond yield of the same tenor (end of month, interpolated between 5 and 10 years
         for 7 years, from 2013), and for the United States over the 10-year Treasury yield.
 
-        Read a yield as what companies pay on their debt, and a spread over the government yield as the credit
-        compensation on top of it. A rising spread with the government yield unchanged means the market charges more
-        for corporate risk, while a rise in both is a move in rates. The series differ in rating, tenor and averaging
-        (the German series averages all outstanding debt, not one rating), so judge each country's movement against its
-        own history rather than comparing levels across countries.
+        Yields are what companies pay on their debt, and a spread over the government yield is the credit compensation
+        on top of it. A rise in the spread with the government yield unchanged means the market charges more for
+        corporate risk, while a rise in both is a move in rates. Judge each country against its own history, since the
+        series differ in rating, tenor and averaging.
 
         Also known as: corporate credit spread, corporate bond yield by rating, euro credit
         spread, BBB spread.
@@ -1258,10 +1256,9 @@ class CreditFixedIncome:
         calm years of the history is lower than one calibrated on its worst years. Rates for the
         top ratings rest on very few defaults.
 
-        Read a rate as the share of a rating's issuers that defaulted within one year, a frequency across many
-        companies and not the probability for any one of them. A high value in a single year marks a bad year for that
-        rating, so judge a rating by its average across the years rather than by one of them. The top ratings rest on
-        very few defaults, so their figures move a lot from year to year and a zero says little about their true rate.
+        The rate is the share of a rating's issuers that defaulted within one year, a frequency across many companies
+        and not the probability for any one of them. A high value in a single year marks a bad year for that rating, so
+        judge a rating by its average across the years rather than by one of them.
 
         Also known as: default frequency, annual default rate by rating, historical default
         rates.
@@ -1418,10 +1415,10 @@ class CreditFixedIncome:
         risk-neutral probabilities are higher than the default rates that are observed
         historically; the gap is the credit risk premium.
 
-        Read the probability as what the spread implies under the assumed recovery and a constant hazard rate, so it is
+        The probability is what the spread implies under the assumed recovery and piecewise flat hazard rates, so it is
         the market's price for default and not a forecast of it, and a different recovery share moves it directly. A
-        value above the historical default rate of the same rating is expected, since the spread also pays for
-        liquidity and risk, and the gap between the two is the credit risk premium that the description names.
+        value above the historical default rate of the same rating is expected, since the spread also pays for liquidity
+        and risk.
 
         For more information, see the following book:
 

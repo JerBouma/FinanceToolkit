@@ -377,11 +377,9 @@ class MultiAssetOptions:
         approaches zero (a strike near minus the second asset's forward price): there the put can be worth several
         tenths where the exact value is close to zero.
 
-        Read the Kirk value against the Bjerksund-Stensland value at the same inputs: the gap is the error of the Kirk
-        approximation, which grows as the second asset's forward price plus the strike approaches zero. At a strike of
-        zero the two should agree with Margrabe's exact price, so a gap there is a sign of an input problem, and a put
-        much higher than the Bjerksund-Stensland put, or one that looks like a large overpricing at a strike near minus
-        that forward price, is the error this method is known for.
+        The gap between the Kirk and Bjerksund-Stensland values is the cost of the Kirk lognormal shortcut, which grows
+        where that approximation is least accurate. At a strike of zero the two agree, so a gap there points to an input
+        problem rather than to the approximation.
 
         The Bjerksund-Stensland Approximation (Bjerksund and Stensland, 2014) values the spread option as the strategy
         that exercises when the first asset's forward price at expiration exceeds a boundary in the second asset's
@@ -418,12 +416,11 @@ class MultiAssetOptions:
         and lose accuracy as it approaches zero, but the Bjerksund-Stensland Approximation stays close to the exact
         value there, where the Kirk Approximation can overprice the put by several tenths.
 
-        Read the spread value as the price of the right to the difference between the two prices above the strike, so a
-        call rises with the first asset's forward price and falls with the second's. A higher correlation between the
-        two assets lowers the volatility of the spread and therefore the value of both the call and the put, which is
-        the opposite of what a single asset does. Read the value beside the two forward prices and their volatilities:
-        where the spread is close to its intrinsic value with little time left, there is little volatility left to pay
-        for.
+        The spread value is the price of the right to the difference between the two prices above the strike, so a call
+        rises with the first asset's forward price and falls with the second's. A higher correlation lowers the
+        volatility of the spread and so the value of both the call and the put, the opposite of a single asset, where
+        volatility raises value. Where the spread is near its intrinsic value with little time left, there is little
+        volatility left to pay for.
 
         For more information, see the following sources:
 

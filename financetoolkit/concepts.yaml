@@ -695,6 +695,11 @@ risk_free_rate:
 
     Where the Annual Risk-Free Rate is the Treasury yield of the day and 252 the number of trading days in a year.
 
+    A higher risk-free rate means an asset has to earn more before it beats cash, so for the same return the excess
+    return and the ratios built on it fall as rates rise. Read an excess return with the rate the Toolkit used, since a
+    long Treasury yield is not riskless over a short holding period: it moves with interest rates in a way a three-month
+    bill largely does not.
+
     The Finance Toolkit uses a US Treasury yield as its risk-free rate: the 10-year yield unless the Toolkit is set
     to the 13-week, 5-year or 30-year one. The performance, risk and models modules take it per day, or as the
     average of the daily yields within a week, month, quarter or year, which is closer to what a holder earned
@@ -1275,6 +1280,11 @@ market_efficiency:
     returns with the Ljung-Box test and the BDS test, which also picks up nonlinear dependence. The alpha of a
     ticker against the Capital Asset Pricing Model or a factor model measures whether it earned more than its risk
     explains.
+
+    A test that does not reject a random walk is not proof of efficiency: it only shows that the pattern the test looks
+    for is absent, and the joint hypothesis problem means a rejection can come from the return model rather than from
+    the market. Read the runs test next to the variance ratio test: a positive Z means returns alternate, a negative one
+    that they stay on one side, and both are evidence about the weak form only.
   example: |
     ```python
     from financetoolkit import Toolkit
@@ -1573,6 +1583,11 @@ factor_models:
     Where the excess return is the return of the asset minus the risk-free rate, Mkt - RF the excess return of the
     market and the other terms the returns of the long-short factor portfolios. The alpha is the return the factors
     do not explain and the R-squared the share of the variance they do.
+
+    A large loading on one of the factors means the asset's return moves with that factor, which can explain a return
+    that looked like skill. The alpha is what the factors leave, and a positive alpha is only a sign of skill if it
+    stays after every factor is in the model, so compare it with the R-squared before concluding anything: a low
+    R-squared leaves most of the return to the asset itself.
 
     The Finance Toolkit estimates the Capital Asset Pricing Model, the Fama and French model and the Carhart four
     factor model with the factor returns of Kenneth French's data library, for several regions. The factor

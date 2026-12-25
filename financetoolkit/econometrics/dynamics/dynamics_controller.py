@@ -88,10 +88,10 @@ class DynamicsEconometrics:
         the growth of GNP ($$p = 4$$). A shift of the regime moves the mean at once, while a shock fades with the
         autoregression.
 
-        A smoothed probability close to 1 means the model is confident that a date belongs to that regime, while
-        values near 1 divided by the number of regimes mean it cannot tell them apart. A longer Expected Duration
-        means a more persistent regime. Compare the mean and volatility of the regimes before naming one calm or
-        turbulent, and remember that the probabilities are fitted with hindsight over the whole sample.
+        A smoothed probability close to 1 means the model is confident that a date belongs to that regime, while values
+        near 1 divided by the number of regimes mean it cannot tell them apart. A longer Expected Duration means a more
+        persistent regime. Compare the mean and volatility of the regimes before naming one calm or turbulent, and
+        remember that the probabilities are fitted with hindsight over the whole sample.
 
         The regimes are ordered from the lowest to the highest volatility, so Regime 1 is the calmest. Without a
         switching variance all regimes share one volatility, and they are ordered from the lowest to the highest mean
@@ -731,6 +731,11 @@ class DynamicsEconometrics:
 
         A rolling window forgets the past at a fixed pace and an expanding one never does, while the Kalman filter
         estimates how fast the coefficients move. Every rolling and expanding estimate only uses the dates up to it.
+
+        Read a time-varying Beta as the slope the asset had at each date: a rising path means the asset has become more
+        sensitive to the benchmark, a falling one less so. Compare the Kalman path with the rolling one, since the
+        filter lets the Beta move at a fitted pace, while a window moves only as the old dates drop out. The first dates
+        rest on few observations, so read them with their standard error in mind.
 
         For more information, see the following book:
 

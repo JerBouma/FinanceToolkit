@@ -587,6 +587,12 @@ class ActivityEconomics:
 
         - Real Retail Sales = Retail Sales * CPI_Latest / CPI
 
+        The retail sales are a monthly level in millions of US dollars, seasonally adjusted, and the month to month and
+        year over year changes are the growth to read; the nominal series includes the price effect. The real series
+        divides out the consumer price index so that every month is in the money of the latest month, and its growth is
+        the change in volume, which is the figure to set against the change in consumer spending. The series covers
+        retail trade and food services only, so it leaves out most spending on services.
+
         For more information, see the following source:
 
         - Higgins, P. C. (2014). "GDPNow: A Model for GDP 'Nowcasting'." Federal Reserve Bank of Atlanta Working Paper
@@ -903,6 +909,11 @@ class ActivityEconomics:
         The formula of the Federal Reserve's rate is as follows:
 
         - Capacity Utilization = Industrial Production Index / Capacity Index
+
+        The capacity utilization is a decimal share of productive capacity in use, so 0.764 is 76.4%. A high share means
+        little slack, and firms are more likely to raise prices and invest, while a low share means slack and output
+        below potential. The United States and the euro area measure it differently, so read each country against its
+        own history rather than against the other's level.
 
         For more information, see the following sources:
 
@@ -1492,6 +1503,12 @@ class ActivityEconomics:
         is not a rate, so it is not a decimal fraction. The index peaked in December 2021 at more than four standard
         deviations, when the reopening after COVID-19 met congested ports.
 
+        The global supply chain pressure index is in standard deviations from its average, so zero is average pressure
+        and 1 is one standard deviation above it, and it is not a rate. Because demand is removed from it, a rise points
+        to strain on the supply side, such as slower deliveries and higher freight costs, rather than to stronger
+        demand. Read its level against its own history, since the components are survey and freight series that do not
+        all move together.
+
         For more information, see the following sources:
 
         - Benigno, G., di Giovanni, J., Groen, J. J. J., & Noble, A. I. (2022). The GSCPI: A New Barometer of Global
@@ -1727,6 +1744,12 @@ class ActivityEconomics:
         It is updated six or seven times a month after major releases, so the latest quarter changes until the BEA's
         advance estimate; for a quarter the BEA has published, the value is the final nowcast before that estimate. It is
         a model estimate, not an official forecast of the Atlanta Fed.
+
+        The GDP nowcast is the seasonally adjusted annualized growth rate of real GDP for the running quarter, as a
+        decimal, so 0.025 is 2.5% a year for that quarter and not the growth over the quarter. The value changes with
+        each update until the BEA's advance estimate, and after that the figure is the last nowcast before the estimate,
+        so compare it with the advance estimate only once that is published. It is a model estimate built from the data
+        released so far, not a forecast of the Atlanta Fed.
 
         For more information, see the following sources:
 
@@ -2058,6 +2081,12 @@ class ActivityEconomics:
         As time series, the releases give the actual value of every event by the period it covers, with the consensus
         estimate next to it. The series can be analysed further with the Econometrics class, for example how unusual the
         latest value is or how long it has been above or below zero.
+
+        The economic calendar lists each scheduled release with its previous value, its consensus estimate and, once
+        published, its actual value, so a surprise is the actual value measured against the consensus rather than
+        against the previous value. The impact column is the calendar's own rating of how much a release usually moves
+        markets, not a measured reaction. Releases quoted in percent are decimals in the data, so 4.1% is stored as
+        0.041, and the change is in the same unit, so compare values only within one unit.
 
         Also known as: economic calendar, macro calendar, economic releases.
 

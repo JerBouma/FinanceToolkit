@@ -1623,6 +1623,13 @@ class GovernmentEconomics:
         Data comes from the IMF's Quarterly Government Finance Statistics, further information
         can be found within https://data.imf.org/en/datasets/IMF.STA:QGFS
 
+        Government interest expenditure is the interest the general government owes, in millions of national currency,
+        so a level can be compared over time within one country but not across countries with different currencies,
+        where the growth rate is the comparable figure. A rise can come from more debt or from debt being refinanced at
+        higher rates, and because the interest is accrued rather than paid and is not netted against interest received,
+        it runs above the net interest in a national budget. For the size of the burden relative to the economy, read
+        the interest to GDP ratio rather than the level.
+
         Also known as: interest payments, debt service cost, interest outlays, cost of
         government debt.
 
@@ -1757,6 +1764,12 @@ class GovernmentEconomics:
 
         The ratio is a decimal fraction (0.0402 for 4.02% of GDP). On quarterly data the interest and the GDP are both
         summed over the last four quarters, an annual ratio without seasonal swings, and on yearly data over the year.
+
+        The interest to GDP ratio is the share of the economy's output that goes to interest on the general government's
+        debt, a decimal fraction where 0.0402 is 4.02% of GDP. It rises with the debt ratio and with the rate the debt
+        is refinanced at, so a rising ratio means the debt costs a larger share of output, and it is read alongside the
+        debt itself rather than alone. Both the interest and GDP are IMF figures on the same basis across countries, so
+        compare countries and years with each other, not against a fixed level.
 
         Also known as: interest to GDP, debt service to GDP.
 
@@ -1894,6 +1907,12 @@ class GovernmentEconomics:
         The ratio is a decimal fraction (0.1351 for 13.51% of revenue). On quarterly data the interest and the revenue
         are both summed over the last four quarters, an annual ratio without the seasonal swings of tax receipts, and on
         yearly data over the year.
+
+        The interest to revenue ratio is the share of the government's revenue committed to interest, a decimal fraction
+        where 0.1351 is 13.51% of revenue. A rising share means less of what the government collects is left for other
+        spending before creditors are paid, and it can rise with a fall in revenue in a downturn even when the interest
+        bill is unchanged. Summing four quarters removes the seasonal swings of tax receipts, so compare a quarter's
+        annual figure with the same quarter in other years rather than with the previous quarter.
 
         Also known as: interest to revenue, interest burden on revenue, debt affordability.
 
@@ -2179,6 +2198,12 @@ class GovernmentEconomics:
         - Government Expenditure by Function to GDP Ratio = Function Expenditure / Nominal GDP
 
         The ratio is a decimal fraction (0.0311 for 3.11% of GDP).
+
+        The expenditure by function to GDP ratio is one function's spending as a decimal share of GDP, where 0.0311 is
+        3.11% of output. Its meaning follows the COFOG definition of the function rather than a national budget line, so
+        defence excludes military pensions and differs from NATO's count, and comparisons are best made across countries
+        and years on the same definition. A change in the ratio can come from the spending or from GDP, so read the
+        spending in its own amount before attributing a move to the government.
 
         Also known as: defence spending to GDP, military spending to GDP, health spending to
         GDP, education spending to GDP, social spending to GDP, COFOG to GDP.

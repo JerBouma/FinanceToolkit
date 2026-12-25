@@ -2342,6 +2342,16 @@ class OutputEconomics:
         quarter's profits times four), in billions of dollars. Profits include those the rest of the world pays US
         corporations and exclude those US subsidiaries of foreign companies send abroad.
 
+        Corporate profits are the national accounts' measure of what US corporations earn from current production, in
+        billions of dollars at seasonally adjusted annual rates, so each quarter is comparable with the others. The
+        profit share is profits divided by gross domestic income, so a rise in profits with a flat share means income
+        grew with them, while a rising share means profits grew faster than the economy's income. The measure with the
+        inventory and capital consumption adjustments is the one used in the national accounts, and the before tax
+        figure without them follows company accounts more closely, so choose the one that fits the question.
+
+        Profits after tax are the same profits less the taxes on corporate income, so the gap between the two measures
+        is the tax on profits, and a change in the tax burden shows in that gap rather than in profits before tax.
+
         Also known as: corporate earnings, national accounts profits, profits with IVA and CCAdj, NIPA profits,
         profit share, profit margin of the economy.
 
@@ -2922,6 +2932,13 @@ class OutputEconomics:
 
         - Net International Investment Position = External Financial Assets - External Liabilities
 
+        The net international investment position is a stock: what the country's residents own abroad less what they owe
+        to the rest of the world, in millions of US dollars at each period's end. A positive value makes the country a
+        net creditor and a negative value a net debtor, and a country with years of current account deficits drifts
+        towards the negative side. The position also changes when exchange rates and asset prices move with no
+        transaction, so read a change against the current account, which is the flow that builds it, rather than as
+        saving or borrowing alone.
+
         For more information, see the following sources:
 
         - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
@@ -3058,6 +3075,13 @@ class OutputEconomics:
           * Exchange Rate / Nominal GDP
 
         The ratio is a decimal fraction (-0.35 for -35% of GDP).
+
+        The net international investment position to GDP ratio is the position as a decimal share of nominal GDP, so a
+        negative value means the country owes the rest of the world that share of its annual output. A large negative
+        ratio marks dependence on foreign financing, which leaves a country exposed when capital inflows stop, while a
+        large positive one means the country is owed income from abroad. Because the position and the GDP are converted
+        at the same end-of-period exchange rate, the ratio moves with the position and the economy, not with the gap
+        between end-of-period and average rates, so compare it across countries and years.
 
         For more information, see the following sources:
 
@@ -3196,6 +3220,12 @@ class OutputEconomics:
         the end-of-year stock in millions of current US dollars, yearly, with the euro area and the European Union as
         aggregates. A change therefore includes valuation effects (exchange rates, the gold price) as well as purchases
         and sales.
+
+        The foreign exchange reserves are the total reserve assets of a country's central bank at each year end, in
+        millions of US dollars, including gold. Reserves are read against what they may have to cover, such as the
+        import cover or the short-term external debt the reserve assets are expected to pay, rather than as a level on
+        its own. A change includes valuation effects from exchange rates and gold prices, so a rise in reserves is not
+        always a central bank purchase of foreign currency.
 
         For more information, see the following sources:
 

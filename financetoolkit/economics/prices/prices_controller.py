@@ -692,6 +692,16 @@ class PricesEconomics:
         - Monthly = I(t) / I(t - 1) - 1
         - Annualized = (I(t) / I(t - 1))^12 - 1
 
+        The median CPI and the 16% trimmed-mean CPI are the monthly price changes of the components that sit in the
+        middle of the distribution, so they move less than the headline CPI when a few large price changes drive it. A
+        trimmed mean below the headline CPI points to large increases, such as in energy or food, having lifted the
+        headline, and one above it points to large decreases having pulled it down. The annualized change compounds one
+        month's move over twelve months and is very sensitive to a single month, so read the year over year change for
+        the trend.
+
+        The monthly change is the move of one month, so it is more volatile than the year over year change and is read
+        beside it rather than alone.
+
         For more information, see the following sources:
 
         - Bryan, M. F., & Cecchetti, S. G. (1994). Measuring Core Inflation. In N. G. Mankiw (Ed.), Monetary Policy (pp.
@@ -825,6 +835,13 @@ class PricesEconomics:
 
         - Purchasing Power = 100 * CPI_Start / CPI
         - Purchasing Power of Cash = 100 * Overnight Rate Growth * CPI_Start / CPI
+
+        Purchasing power is what 100 units of a currency at the start of the date range buy in the prices of the later
+        period, so a value below 100 means the money has lost that share of its value, and the value of the cash version
+        shows what the overnight rate on the same money offsets. Reading the two together shows how much of the loss the
+        deposit rate recovered: the cash line stays above 100 only when the interest outpaced inflation. The series is a
+        ratio to the start, so compare it across dates within one range, since two ranges with different start dates are
+        not on the same base.
 
         Also known as: real value of money, value of money, real value of cash, real return
         on cash, inflation erosion.
@@ -1019,6 +1036,11 @@ class PricesEconomics:
         None of the indices is seasonally adjusted, so changes are best taken year over year (the growth over a lag of 12
         on monthly data), as decimals (0.057 for 5.7%). The base year differs per country, so compare growth rather than
         levels.
+
+        The producer price index measures the price changes that domestic producers receive for their output, so it
+        shows cost pressure upstream and reaches consumers only as far as producers pass it on. Set a producer rise
+        against the consumer index's change over the same months: a rise in producer prices that the consumer index has
+        not shown has either not been passed on yet or has not reached the shops.
 
         For more information, see the following source:
 
@@ -1512,6 +1534,12 @@ class PricesEconomics:
         the same base year, so the terms of trade are 100 in that year. They cover goods (for Eurostat industrial goods),
         not services.
 
+        The terms of trade are 100 in the base year, so a value above 100 means export prices have risen relative to
+        import prices since then and a unit of exports buys more imports. A fall below 100 costs real income even when
+        output is unchanged, and the terms of trade show in the current account and, for commodity exporters, in the
+        exchange rate. Each country's two indices share a base year, but bases differ across countries, so compare a
+        country's own history, and remember that the goods coverage leaves out services.
+
         For more information, see the following source:
 
         - International Monetary Fund (2009). Export and Import Price Index Manual: Theory and Practice. Chapter 18,
@@ -1678,6 +1706,13 @@ class PricesEconomics:
 
         - Price to Income Ratio = Nominal House Price Index / Income Index * 100
         - Price to Rent Ratio = Nominal House Price Index / Rent Price Index * 100
+
+        The house price index is 2015 = 100, so a value of 120 is 20% above the 2015 level, and its real version is the
+        same series divided by the consumer deflator. A nominal index that rises while the real one stays flat means
+        inflation accounts for the whole move. The price to income and price to rent ratios set the index against
+        disposable income per head and against rents, so a rising ratio means house prices have outrun the income or
+        rent that supports them, and it is read against the ratio's own history rather than against another country's
+        level.
 
         For more information, see the following source:
 
@@ -2015,6 +2050,12 @@ class PricesEconomics:
         as the NCREIF Property Index, which is not freely available anywhere. Appraisals lag and smooth market values
         (Geltner, 1993), so expect more volatility and less autocorrelation than an appraisal-based series would show.
 
+        The commercial real estate price growth is the change over a year, so a positive value means offices, retail,
+        industrial or apartment buildings cost more than a year earlier and a negative value the reverse. The prices are
+        transaction based, so they move more and smooth less than the appraisal indices of institutional benchmarks, and
+        the same market can look more volatile here. Read the growth against the same country's residential house price
+        growth only as a comparison of two different asset markets, not as one measure.
+
         For more information, see the following source:
 
         - Geltner, D. (1993). "Estimating Market Values from Appraised Values without Assuming an Efficient Market."
@@ -2170,6 +2211,15 @@ class PricesEconomics:
         Where the Exchange Rate is the average of the month in units of the currency per US
         dollar (e.g. 0.854 euro per US dollar, an EUR/USD rate of 1.171) and the Price is
         the price in US dollars, or in the currency when one is given.
+
+        Each commodity's price is in its own unit, so compare a commodity with its own history and never one commodity's
+        level with another's. The real price puts each month in the money of the latest consumer price index, so a high
+        real price today means the commodity is expensive in today's money, which is the comparison that makes 1980 and
+        today comparable. Futures-based prices start around 2000, so the Pink Sheet is the series to use for the earlier
+        booms and busts.
+
+        The price in currency converts the dollar price at the month's average rate of the currency per US dollar, so
+        the price in a local currency rises when that currency weakens even if the dollar price is unchanged.
 
         Also known as: Pink Sheet, commodity price history, long-run gold price, real gold
         price, real oil price, inflation-adjusted commodity prices, oil price in euros, gold

@@ -943,6 +943,12 @@ class JobsEconomics:
 
         - Job Vacancy Rate = Job Vacancies / (Occupied Posts + Job Vacancies)
 
+        The job vacancy rate is the share of posts, occupied or not, that employers are trying to fill, as a decimal, so
+        it measures unmet labour demand. Read it against the unemployment rate, since a high vacancy rate beside a low
+        unemployment rate points to a tight labour market and possible wage pressure, and a move along the Beveridge
+        curve reflects the cycle while a shift of the curve reflects how well vacancies and job seekers are matched. The
+        country series are seasonally adjusted but start at different dates, so compare the change over the same years.
+
         For more information, see the following sources:
 
         - Eurostat, Job vacancy statistics (jvs), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/jvs_esms.htm
@@ -1124,6 +1130,17 @@ class JobsEconomics:
         of real GDP (see the gross domestic product growth), yearly data from the Global Macro Database (the unemployment
         rate and real GDP).
 
+        The Okun's law coefficient is how much the unemployment rate moves in percentage points for each point of real
+        GDP growth, so a more negative coefficient means unemployment responds more to output, and a coefficient near
+        zero means it responds little. Growth above the potential growth estimate lowers unemployment and growth below
+        it raises unemployment, so compare the economy's growth with that estimate rather than with zero. The
+        coefficients differ by country with their labour market institutions, so compare a country with its own
+        coefficient over time.
+
+        The R squared is the share of the variation in the yearly unemployment changes that growth explains, so a low
+        value means growth says little about the unemployment changes in that sample and the coefficient should be read
+        with caution.
+
         For more information, see the following sources:
 
         - Okun, A. M. (1962). "Potential GNP: Its Measurement and Significance." Proceedings of the Business and
@@ -1301,6 +1318,13 @@ class JobsEconomics:
         the ratio is somewhat lower than the vacancies over the unemployed counted directly; for the United States the
         two differ by the gap between payroll and household survey employment, a few percent.
 
+        Labour market tightness is the number of vacancies per unemployed person, a ratio where one means as many open
+        posts as unemployed people, above one means more open posts than unemployed people, and below one the reverse.
+        The ratio is built from the job vacancy rate and the unemployment rate, so a change in either moves it, and it
+        is compared with its own history rather than with another country's level, since the countries count vacancies
+        differently. A high ratio with rising unemployment is a shift in how well the two match, not a change in demand
+        alone.
+
         For more information, see the following sources:
 
         - Beveridge, W. H. (1944). Full Employment in a Free Society. George Allen & Unwin.
@@ -1474,6 +1498,12 @@ class JobsEconomics:
 
         The inflation rate is the change of the consumer price index on a year earlier (the harmonised index for the
         countries of Eurostat). The result is a decimal (0.04 for 4%).
+
+        Wage growth is the percentage change in pay on the same period a year earlier, as a decimal, and the real
+        version deflates it by consumer price inflation so that it shows the change in purchasing power. The United
+        States series is the average hourly earnings of all employees, which moves with the mix of jobs as well as with
+        pay, while the euro area series is a labour cost index that keeps the mix of industries fixed. Compare pay
+        growth with productivity growth, since pay rising faster than productivity pushes up unit labour costs.
 
         For more information, see the following sources:
 
@@ -1694,6 +1724,12 @@ class JobsEconomics:
         - Labour Force Participation Rate = (Employed + Unemployed) / Population
         - Employment to Population Ratio = Employed / Population
 
+        The labour force participation rate is the share of the population aged 15 and over that works or looks for
+        work, as a decimal, and the employment-to-population ratio is the share that works. A fall in participation with
+        a steady unemployment rate means people left the labour force, not that jobs were lost, so read the two ratios
+        together with the unemployment rate. Because the series are the ILO's modelled estimates, compare countries and
+        years on the same definition, and expect the change over a short period to be small.
+
         For more information, see the following source:
 
         - International Labour Organization (2013). Resolution concerning statistics of work, employment and labour
@@ -1819,6 +1855,11 @@ class JobsEconomics:
 
         The data is the ILO's modelled estimates, yearly from 2004 for around 190 countries, with GDP at basic prices
         less taxes on production. The latest years are estimates the ILO revises.
+
+        The labour share is the part of GDP that goes to labour, as a decimal, so a fall means capital income took a
+        larger part of output and a rise means labour took more. The ILO's adjustment for the self-employed makes the
+        share comparable between countries with different amounts of self-employment, so compare a country with its own
+        history, and read the change in the share against the profit share and the wage growth it sits beside.
 
         For more information, see the following source:
 
@@ -3990,6 +4031,15 @@ class JobsEconomics:
 
         The average is the default.
 
+        Continued claims are the weekly count of people who keep receiving unemployment benefits, so the level is a
+        stock of insured unemployed rather than a flow of new ones. Rising continued claims with steady initial claims
+        means that people who lose their jobs take longer to find new ones. Each value is dated to the week of
+        unemployment it covers, which is a week before the week it is filed, so line it up with the initial claims by
+        that week rather than by the release date.
+
+        The highest monthly claims are the largest weekly figure in the period, which catches a spike that the average
+        smooths out, so read it beside the average when claims move in a short burst.
+
         Also known as: continuing claims, continued claims, insured unemployment, ongoing
         jobless claims.
 
@@ -4115,6 +4165,12 @@ class JobsEconomics:
         IURSA. On monthly, quarterly or yearly data the weeks are combined into that period as for the initial claims: by
         default their average, or the highest, lowest or last week.
 
+        The insured unemployment rate is the continued claims as a decimal share of covered employment, moving in steps
+        of 0.001, and it is narrower than the unemployment rate because it counts only people receiving state benefits.
+        A rise shows more people claiming benefits, not all unemployment, so compare it with the unemployment rate for
+        the wider picture. Covered employment is updated once a quarter, so the rate can move at a quarter's change even
+        when the claims are steady.
+
         Also known as: IUR, insured unemployment rate, covered unemployment rate.
 
         Data source:
@@ -4230,6 +4286,13 @@ class JobsEconomics:
 
         For countries outside Europe the UN World Population Prospects publish life tables for every country (bulk files
         at population.un.org/wpp), and the Human Mortality Database long national histories (with free registration).
+
+        The life table gives the mortality of a population at each single year of age, and its probabilities and rates
+        are fractions while the survivors and years are counts. The probability of dying within the year (qx) is read
+        against the number surviving out of 100,000 births (lx), so the steps in lx show the ages where deaths
+        concentrate, and life expectancy at an age (ex) is the average number of years still to live from it. Compare
+        life tables of the same country over time, and of different countries with the same age groups, since the source
+        and the year of the table differ by country.
 
         Also known as: mortality table, qx table, survival table, actuarial table.
 

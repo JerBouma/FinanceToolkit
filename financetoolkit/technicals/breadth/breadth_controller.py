@@ -3609,6 +3609,10 @@ class BreadthTechnicals:
         else 0. Here $$n_short$$ is the `short_window`, $$n_long$$ the `long_window`, $$n_extreme$$ the `extreme_window`
         and $$n_run$$ the `run_window`.
 
+        A Fast Average above the Slow Average means the volume flowing into the price has recently been stronger than in
+        the longer run, the crossover of a moving average system applied to OBV. Compare the two averages with each
+        other and read the flags rather than the level of OBV, which depends on the start date.
+
         For more information, see the following sources:
 
         - Granville, J.E. (1963). "Granville's New Key to Stock Market Profits." Prentice-Hall.
@@ -3905,6 +3909,12 @@ class BreadthTechnicals:
           lowest) close of the previous $$n - 1$$ periods, so the highest or lowest of the last n
           periods; a close that only equals the previous high is no new high. NaN until at
           least one ticker has a full window.
+
+        A rising index with a falling Advance-Decline Line is a negative divergence, a warning that breadth does not
+        confirm the index. An Advance-Decline Ratio above one means more tickers rose than fell, and a McClellan
+        Oscillator above zero means the recent net advances run above their longer average. Breadth is only as broad as
+        the tickers it is computed from, so read it over a long span rather than one date, and keep the survivorship
+        bias of past dates in mind.
 
         For more information, see the following book:
 

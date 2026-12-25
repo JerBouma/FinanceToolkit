@@ -1188,8 +1188,10 @@ class ForecastingEconometrics:
 
         - R_t = x_t - T_t - S_t
 
-        The seasonal pattern is the same in every year and the trend is missing for the first and last k dates. The
-        moving average makes the trend smooth but bends it around outliers, which also end up in the season.
+        The classical seasonal part repeats the same pattern every year, so a season that changes over time shows up in
+        the remainder rather than in the season. The trend is missing for the first and last k dates, and the moving
+        average bends around outliers, which then end up in the season. Read the seasonal part as an average pattern,
+        not as a forecast of this year's swing.
 
         For more information, see the following papers:
 
@@ -2412,10 +2414,14 @@ class ForecastingEconometrics:
 
         - RMSE = sqrt(sum(t=1..n, (a_t - b_t)^2) / n)
 
-        Where $$a_t$$ and $$b_t$$ are the values of the two series on the n dates where both have one. Squaring the
-        differences makes the Root Mean Squared Error dominated by a few large gaps. For a fund against its index it comes
-        close to the tracking error but is not the same: the tracking error is the standard deviation of the return
-        differences, which leaves out their average, while the Root Mean Squared Error includes it.
+        Where $$a_t$$ and $$b_t$$ are the values of the two series on the n dates where both have one. For a fund
+        against its index it comes close to the tracking error but is not the same: the tracking error is the standard
+        deviation of the return differences, which leaves out their average, while the Root Mean Squared Error includes
+        it.
+
+        A lower Root Mean Squared Error means the two series stayed closer together in the typical period, and zero
+        means they were identical over the dates. Because the differences are squared, a few large gaps can dominate
+        it: the RMSE is never smaller than the MAE, and a gap well above the MAE shows that.
 
         The Mean Absolute Error (MAE) is the average absolute difference between a series and its forecast, here a second
         ticker: every difference counts in proportion to its size.
@@ -2424,10 +2430,11 @@ class ForecastingEconometrics:
 
         - MAE = sum(t=1..n, abs(a_t - b_t)) / n
 
-        Where $$a_t$$ and $$b_t$$ are the values of the two series on the n dates where both have one. As it does not
-        square the differences, the Mean Absolute Error is less sensitive to occasional outliers than the Root Mean
-        Squared Error, and it is never larger than it: the gap between the Mean Absolute Error and the Root Mean Squared
-        Error shows how uneven the differences are.
+        Where $$a_t$$ and $$b_t$$ are the values of the two series on the n dates where both have one.
+
+        A lower Mean Absolute Error means the two series stayed closer together, as the average gap in the units of the
+        series, and it is less sensitive to occasional outliers than the RMSE. Read it as the typical gap between the
+        two series, and read the RMSE next to it, since the gap between the two shows how uneven the differences are.
 
         For more information, see the following paper:
 
@@ -3366,9 +3373,11 @@ class ForecastingEconometrics:
           with a constant mean and normal innovations (quasi-maximum likelihood), refitted at a fixed interval on a
           window of returns before t
 
-        The MCS P-Value of a model is the largest p-value of the steps up to its elimination (1 for the last model):
-        it says at which size the model would leave the set. Every model is compared on the dates all of them have a
-        forecast.
+        The MCS P-Value of a model is the largest p-value of the steps up to its elimination (1 for the last model): it
+        says at which size the model would leave the set. A high value means the model stays in the set at most sizes,
+        so the data cannot tell it apart from the best forecast, while a low one means it is eliminated early. The set
+        is the models the data cannot reject rather than a ranking, so several models can remain, and every model is
+        compared on the dates all of them have a forecast.
 
         For more information about the method, see the following papers:
 

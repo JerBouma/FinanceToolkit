@@ -321,8 +321,13 @@ class ValueAtRiskRisk:
 
         Where Mean and Std are the average and the sample standard deviation of the returns (with $$n - 1$$ in the
         denominator), z the standard normal quantile at $$alpha$$ and $$alpha$$ the tail probability (0.05 for the 95%
-        confidence level). It needs only the mean and the standard deviation, but for returns with fatter tails than
-        the normal distribution it understates the loss at small alphas.
+        confidence level). It needs only the mean and the standard deviation.
+
+        A more negative Gaussian VaR means a larger loss at the chosen confidence level, and a less negative one a
+        smaller loss. Compare it with the Historical VaR over the same window: when the historic figure is clearly
+        further below zero, the returns have fatter tails than the normal distribution, and the Gaussian VaR understates
+        the loss, more so at small alphas. The figure is the mean plus a multiple of the standard deviation, so from one
+        window to the next it moves mostly with the volatility.
 
         The Cornish-Fisher VaR, also called the modified VaR, corrects the Gaussian VaR for the skewness and excess
         kurtosis of the returns with the Cornish-Fisher expansion of the quantile.
@@ -349,9 +354,14 @@ class ValueAtRiskRisk:
         - Student-T VaR = Location + Scale * InverseStudentT(alpha, v)
 
         Where InverseStudentT is the quantile function of the standard Student-T distribution, $$alpha$$ the tail
-        probability (0.05 for the 95% confidence level), and the degrees of freedom v, Location and Scale are fitted
-        to the returns by maximum likelihood. The fewer the degrees of freedom, the fatter the tails and the worse the
-        VaR compared with the Gaussian VaR.
+        probability (0.05 for the 95% confidence level), and the degrees of freedom v, Location and Scale are fitted to
+        the returns by maximum likelihood.
+
+        A Student-T VaR further below zero than the Gaussian VaR at the same alpha means the fitted tails are fatter
+        than the normal ones, and the fewer the degrees of freedom, the larger that gap. Compare it with the Historical
+        VaR too: a Student-T figure close to the Historical VaR means the fitted tail matches the shape of the returns,
+        while a large difference points to a fit that misses the tail. A short window pins the degrees of freedom down
+        poorly, so the tail is then less certain.
 
         The EVT VaR uses Extreme Value Theory: it fits a Generalized Pareto Distribution to the losses beyond a high
         threshold only (peaks over threshold) and takes the VaR from that tail.
@@ -388,12 +398,14 @@ class ValueAtRiskRisk:
         - GARCH VaR = Mu + Volatility_{t+1} * InverseF(alpha)
 
         Where Mu is the constant mean and $$Volatility_{t+1}$$ the one-step volatility forecast of a GARCH-family model
-        fitted by maximum likelihood, InverseF the quantile function of its standardized innovations (normal, Student-t or
-        skewed) and $$alpha$$ the tail probability (0.05 for the 95% confidence level). Volatility clusters: a turbulent
-        day tends to follow a turbulent day. The GARCH VaR builds that in, so it responds to the latest volatility where a
-        VaR estimated from the returns of the period weighs every return equally: it rises quickly in a turbulent market
-        and falls back as the market calms. That makes it the VaR of tomorrow given today, rather than the VaR of an
-        average day of the period.
+        fitted by maximum likelihood, InverseF the quantile function of its standardized innovations (normal, Student-t
+        or skewed) and $$alpha$$ the tail probability (0.05 for the 95% confidence level).
+
+        A more negative GARCH VaR means the model expects larger losses in the next period than the returns of the whole
+        window suggest. Volatility clusters: a turbulent day tends to follow a turbulent day, and the GARCH VaR builds
+        that in. Compare it with the Gaussian or Historical VaR over the same window: a GARCH VaR well below them says
+        the latest volatility is high, while one close to them or less negative says the market has calmed. It is a
+        forecast for the next period from the latest returns, so it is not the VaR of an average day in the window.
 
         The Filtered Historical VaR, from filtered historical simulation (FHS), combines the GARCH VaR with the
         Historical VaR: it takes the empirical quantile of the standardized residuals of the GARCH fit instead of a
@@ -424,11 +436,15 @@ class ValueAtRiskRisk:
         - alpha * E(max(Return - Expectile VaR, 0)) = (1 - alpha) * E(max(Expectile VaR - Return, 0))
 
         Where E is the expected value over the returns and $$alpha$$ the tail probability (0.05 for the 95% confidence
-        level). It weighs how large the losses below it are, not only how often they occur, and for an alpha of at
-        most one half it is coherent and elicitable (Bellini, Klar, Müller and Rosazza Gianin, 2014), the only
-        law-invariant risk measure with both properties (Ziegel, 2016). It lies closer
-        to the mean than the quantile at the same alpha: for normal returns the 1% quantile matches about the 0.15%
-        expectile.
+        level). It weighs how large the losses below it are, not only how often they occur, and for an alpha of at most
+        one half it is coherent and elicitable (Bellini, Klar, Müller and Rosazza Gianin, 2014), the only law-invariant
+        risk measure with both properties (Ziegel, 2016).
+
+        A more negative Expectile VaR means the losses below it are larger on average, not only more frequent, because
+        the expectile weighs the size of each loss. It lies closer to the mean than the quantile at the same alpha: for
+        normal returns the 1% quantile matches about the 0.15% expectile. Compare it with the Historical VaR at the same
+        alpha: where the two differ, the size of the losses below the level, rather than how often they occur, is what
+        separates them.
 
         For more information, see the following sources:
 
@@ -774,10 +790,15 @@ class ValueAtRiskRisk:
 
         Where Mean and Std are the average and the sample standard deviation of the returns (with $$n - 1$$ in the
         denominator), z the standard normal quantile at alpha, NormalPDF the standard normal density and $$alpha$$ the
-        tail probability (0.05 for the 95% confidence level). At the 95% confidence level the Gaussian CVaR lies
-        about 2.06 standard deviations below the mean, against 1.645 for the Gaussian VaR. It needs only the mean and
-        the standard deviation, but for returns with fatter tails than the normal distribution it understates the
-        loss.
+        tail probability (0.05 for the 95% confidence level). At the 95% confidence level the Gaussian CVaR lies about
+        2.06 standard deviations below the mean, against 1.645 for the Gaussian VaR. It needs only the mean and the
+        standard deviation.
+
+        A more negative Gaussian CVaR means a larger average loss in the worst alpha share of periods, and it is always
+        further below zero than the Gaussian VaR at the same alpha. Compare it with the Historical CVaR over the same
+        window: when the historic figure is clearly further below zero, the tail is fatter than the normal distribution,
+        and the Gaussian CVaR understates the average loss, more so at small alphas. Because it is set by the mean and
+        the standard deviation alone, it changes only as those two move.
 
         The Cornish-Fisher CVaR, also called the modified CVaR or modified Expected Shortfall, corrects the Gaussian
         CVaR for the skewness and excess kurtosis of the returns. It averages the returns below the Cornish-Fisher
@@ -819,8 +840,13 @@ class ValueAtRiskRisk:
         - Student-T CVaR = Location - Scale * (v + t^2) / (v - 1) * StudentTPDF(t, v) / alpha
 
         Where v, Location and Scale are fitted to the returns by maximum likelihood. The tail only has a mean for more
-        than one degree of freedom. The fewer the degrees of freedom, the fatter the tails and the worse the CVaR
-        compared with the Gaussian CVaR.
+        than one degree of freedom.
+
+        A Student-T CVaR further below zero than the Gaussian CVaR at the same alpha means the fitted tail is fatter,
+        and the fewer the degrees of freedom, the larger the gap. Compare it with the Student-T VaR at the same alpha:
+        the difference between the two is the average loss beyond the level, which is what the CVaR adds to the VaR. The
+        fitted degrees of freedom decide how far that average loss reaches, so a window that changes them changes the
+        CVaR most.
 
         The Laplace CVaR assumes a Laplace (double exponential) distribution of the returns, whose tails decay
         exponentially and so are fatter than those of the normal distribution.
@@ -1494,9 +1520,14 @@ class ValueAtRiskRisk:
 
         - EVaR = Mean - Std * sqrt(-2 * ln(alpha))
 
-        Where Mean is the average return, Std the sample standard deviation (with $$n - 1$$ in the denominator) and alpha
-        the tail probability (0.05 for the 95% confidence level). It is an upper bound of the gaussian VaR and CVaR at the
-        same confidence level. Since it only uses the mean and the standard deviation of the returns, it does not reflect
+        Where Mean is the average return, Std the sample standard deviation (with $$n - 1$$ in the denominator) and
+        alpha the tail probability (0.05 for the 95% confidence level). It is an upper bound of the gaussian VaR and
+        CVaR at the same confidence level.
+
+        A more negative Gaussian EVaR means a larger loss at the chosen alpha, and it is the most conservative of the
+        three measures at that alpha, so it sits at or below the Gaussian CVaR and VaR. The gap to the Gaussian CVaR is
+        slack in the Chernoff bound rather than extra risk in the returns, so compare it with the Historic EVaR over the
+        same window as well. Since it uses only the mean and the standard deviation of the returns, it does not reflect
         their skewness or fat tails, and at high confidence levels it can be less severe than the historical CVaR of an
         asset with heavy tails.
 
@@ -1511,6 +1542,10 @@ class ValueAtRiskRisk:
         runs over the n returns. It always lies between the historical CVaR and the worst return: when the worst return
         holds a share of the returns of at least alpha (for instance fewer than 20 returns at an alpha of 0.05), the EVaR
         is that worst return.
+
+        A more negative Historic EVaR means a larger loss at the chosen alpha. It sits between the historic CVaR and the
+        worst return of the window, so it is further below zero than the historic CVaR. A figure equal to the worst
+        return says the window is too short to resolve the tail at that alpha.
 
         For more information about the method, see the following sources:
 
@@ -1921,9 +1956,8 @@ class ValueAtRiskRisk:
 
         The EQS is convex and rises with the losses, which makes it a portfolio objective that a linear program can
         minimize, but it is not a coherent risk measure: it is in squared returns, so doubling the position quadruples
-        it, and adding cash does not lower it by that amount. Its square root is the root mean square of the tail losses,
-        on the scale of the returns. The Coherent Second Moment of the Higher Moment Coherent Risk is a coherent measure
-        that weighs the tail by its second moment.
+        it, and adding cash does not lower it by that amount. The Coherent Second Moment of the Higher Moment Coherent
+        Risk is a coherent measure that weighs the tail by its second moment.
 
         The formula for the Expected Quadratic Shortfall is as follows:
 
@@ -1934,6 +1968,11 @@ class ValueAtRiskRisk:
         $$zeta$$. The minimum is the average of the $$n * alpha$$ largest squared losses, the squared loss at the boundary
         counted with the fraction of it inside the tail (the Conditional Value at Risk of Rockafellar and Uryasev (2002)
         applied to the squared losses).
+
+        A higher EQS means deeper losses in the tail, but it is in squared returns, so the number to read is its square
+        root: the size of a typical tail loss on the scale of the returns. Compare that root with the Conditional Value
+        at Risk of the same asset at the same alpha. The root equals the CVaR when the tail losses are of similar size
+        and sits above it when a few tail losses are much deeper than the rest, since squaring gives them more weight.
 
         For more information, see the following sources:
 
@@ -2122,6 +2161,12 @@ class ValueAtRiskRisk:
         - Gaussian Marginal VaR_i = Mean_i + z_alpha * cov(Return_i, Portfolio Return) / std(Portfolio Return)
 
         Where $$Mean_i$$ is the average return of asset i and $$z_alpha$$ the standard normal quantile at alpha.
+
+        A more negative Gaussian Marginal VaR for an asset means that adding a little weight to it moves the portfolio's
+        VaR further below zero, so the figure is the risk that holding adds at the margin. Weighted by the portfolio
+        weights, the marginal figures add up to the portfolio's Gaussian VaR, which makes each holding's share of that
+        total comparable across assets. A positive value means the asset helps: adding weight lifts the portfolio's VaR
+        toward zero.
 
         For more information about the method, see the following sources:
 

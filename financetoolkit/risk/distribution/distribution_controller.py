@@ -2227,6 +2227,12 @@ class DistributionRisk:
         (the upper side). With the mean of each sample as the MAR it gives the semi-moments around the mean (order 2:
         the semi-variance with n in the denominator).
 
+        A higher Lower Partial Moment means the shortfalls below the MAR are larger or more frequent, and the order
+        decides which of the two it is. Read order 0 as a share of periods below the MAR, and higher orders as giving
+        more weight to the largest losses, so that the worst few returns dominate the figure. Compare figures only at
+        the same order and MAR. The Upper Partial Moment is read the same way for gains: a higher one means larger or
+        more frequent returns above the MAR.
+
         For more information, see the following sources:
 
         - Bawa, V.S. (1975). "Optimal Rules for Ordering Uncertain Prospects." Journal of Financial
@@ -2670,6 +2676,11 @@ class DistributionRisk:
         average (OWA) of the returns sorted from low to high, with weight 2 * (2i - 1 - n) / (n * (n - 1))
         on the i-th lowest (Cajas 2021), and equals twice the second L-moment.
 
+        A higher Gini Mean Difference means the returns lie further apart on average, in the units of the returns. As a
+        mean of absolute differences it weighs every gap equally, while the standard deviation squares the deviations,
+        so a few extreme returns raise the standard deviation more than they raise this figure. A low ratio of the two
+        therefore points to such outliers. Compare the figure across assets over the same window.
+
         For more information, see the following sources:
 
         - Yitzhaki, S. (1982). "Stochastic Dominance, Mean Variance, and Gini's Mean Difference." The
@@ -2800,6 +2811,11 @@ class DistributionRisk:
         points) and $$CVaR(alpha_j)$$ is the average of the $$alpha_j$$ share of the lowest returns, the return at the
         boundary counting
         with its fraction (the ordered weighted average of Cajas 2021).
+
+        A more negative Tail Gini means a larger loss in the worst alpha share of the returns, weighted toward the very
+        worst of them. Compare it with the Conditional Value at Risk at the same alpha: because the Tail Gini puts more
+        weight on the worst returns, it is at or below the CVaR, and a figure close to the CVaR means the tail losses
+        are about evenly sized. A larger gap between the two means a few extreme returns carry most of the tail loss.
 
         For more information, see the following sources:
 
@@ -2948,6 +2964,12 @@ class DistributionRisk:
         the historic Value at Risk and Conditional Value at Risk. The Tail Gini is the Tail Gini of the losses and the
         EVaR the historic Entropic Value at Risk, each a return, negative for a loss, and measured on the negated returns
         for the gains.
+
+        A higher Range means the gain tail lies further from the loss tail, so the distribution is wider where it
+        matters. Each tail is measured with alpha and beta, so a figure is comparable only at the same alpha and beta.
+        The plain Range is the most sensitive to a single extreme return, so compare it with the VaR Range, which
+        ignores everything beyond the quantiles, and a Range much wider than the VaR Range points to extreme returns
+        doing the work.
 
         For more information, see the following sources:
 
@@ -3104,6 +3126,11 @@ class DistributionRisk:
         lowest of the n returns, k the order and C the binomial coefficient. These are Hosking's unbiased sample
         L-moments, written as an ordered weighted average as in Cajas (2021).
 
+        An L-moment of order 1 is the average return, in return units. A positive L-skewness means the returns have a
+        longer right tail of gains, and a negative one a longer left tail of losses, where a normal distribution has an
+        L-skewness of zero. A higher L-kurtosis means fatter tails than the normal distribution's, and the ratios are
+        unitless, so compare them across assets over the same window rather than the scale alone.
+
         For more information, see the following sources:
 
         - Hosking, J.R.M. (1990). "L-moments: Analysis and Estimation of Distributions using Linear
@@ -3250,6 +3277,11 @@ class DistributionRisk:
         the sum of its squared weights, and the constant relative risk aversion method sets each weight in proportion to a
         product that grows with the risk aversion of the investor, after which the ordered weights are made
         non-decreasing.
+
+        A higher L-moment Convex Risk Measure means more risk, in the units of the returns, and it is read at the same
+        order and maximum weight only. The order-2 term is the spread, while a negative skew adds risk through the
+        order-3 term, so two assets with the same spread can carry different risk when one has a longer left tail.
+        Compare the measure across assets computed with the same settings.
 
         For more information, see the following sources:
 

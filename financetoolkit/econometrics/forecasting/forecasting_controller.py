@@ -2577,16 +2577,16 @@ class ForecastingEconometrics:
         The errors are in the units of the series, and a lower value means a more accurate forecast.
 
         The Relative RMSE and Relative MAE say whether the model was worth using here: below 1 it was closer to the
-        holdout than the naive forecast, above 1 it was further away, and 1 means it did equally well. It is one test on
-        one holdout, forecast from a single date, so a ratio below 1 does not prove that the model forecasts better in
-        general: the first series of the example is a random walk, for which no forecast is better on average than its
-        last value, and its Relative MAE is still 0.54. The ratio is not the Mean Absolute Scaled Error (MASE), which
-        divides by the average one-step error of the naive forecast within the training sample.
+        holdout than the naive forecast, above 1 it was further away, and 1 means it did equally well. It is one test
+        on one holdout, forecast from a single date, so a ratio below 1 does not prove that the model forecasts better
+        in general: for a random walk no forecast is better on average than its last value, yet a single holdout can
+        still favour a model. The ratio is not the Mean Absolute Scaled Error (MASE), which divides by the average
+        one-step error of the naive forecast within the training sample.
 
         For a price the naive forecast says that the price stays as it is, the forecast of a random walk without a
-        drift. For returns (`column="Return"`) it repeats the last return of the training sample, which is mostly noise
-        and an easy forecast to beat: when returns are independent, its mean squared error is on average about twice that
-        of forecasting their average. A ratio below 1 on returns therefore says little.
+        drift. For returns it repeats the last return of the training sample, which is mostly noise and an easy
+        forecast to beat: when returns are independent, its mean squared error is on average about twice that of
+        forecasting their average. A ratio below 1 on returns therefore says little.
 
         Also known as: hold-out validation, train/test split validation.
 
@@ -2661,36 +2661,29 @@ class ForecastingEconometrics:
         As an example:
 
         ```python
-        import numpy as np
-        import pandas as pd
-        from financetoolkit import Econometrics
+        from financetoolkit import Toolkit
 
-        # Simulated prices: a random walk without a drift and one with a drift.
-        rng = np.random.default_rng(0)
-        dates = pd.bdate_range("2021-01-01", "2025-12-31")
-        prices = pd.DataFrame(
-            500 + rng.normal(0, 1, (len(dates), 2)).cumsum(axis=0),
-            index=dates,
-            columns=["Random Walk", "Trend"],
+        toolkit = Toolkit(
+            ["BTCUSD", "ETHUSD"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
         )
-        prices["Trend"] += 0.2 * np.arange(len(dates))
 
-        econometrics = Econometrics(data=prices)
-
-        econometrics.get_out_of_sample_validation(p=1, d=1, q=0)
+        toolkit.econometrics.get_out_of_sample_validation()
         ```
 
         Which returns:
 
-        |                      |   Random Walk |    Trend |
-        |:---------------------|--------------:|---------:|
-        | RMSE                 |        4.5683 |   6.5412 |
-        | MAE                  |        3.8155 |   5.7087 |
-        | Holdout Observations |      261      | 261      |
-        | Naive RMSE           |        8.4761 |  28.307  |
-        | Naive MAE            |        7.0545 |  25.0551 |
-        | Relative RMSE        |        0.539  |   0.2311 |
-        | Relative MAE         |        0.5409 |   0.2278 |
+        |                      |     BTCUSD |    ETHUSD |
+        |:---------------------|-----------:|----------:|
+        | RMSE                 | 11424.9    | 1003.11   |
+        | MAE                  |  9896.95   |  842.368  |
+        | Holdout Observations |   366      |  366      |
+        | Naive RMSE           | 14784.8    |  913.136  |
+        | Naive MAE            | 12430.4    |  777.438  |
+        | Relative RMSE        |     0.7727 |    1.0985 |
+        | Relative MAE         |     0.7962 |    1.0835 |
         """
         period = period if period else "daily"
         # Every series at its own observations: the ARIMA validation drops the missing

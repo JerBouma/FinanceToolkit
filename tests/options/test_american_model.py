@@ -303,6 +303,21 @@ def test_the_projected_dividends_repeat_the_latest_dividend():
     ).empty
 
 
+@pytest.mark.parametrize("period_index", [False, True])
+def test_projected_dividends_use_the_latest_ex_date_in_unsorted_history(period_index):
+    dates = pd.to_datetime(
+        ["2025-02-07", "2024-11-08", "2024-08-12", "2024-05-10", "2024-02-09"]
+    )
+    index = dates.to_period("D") if period_index else dates
+    dividends = pd.Series([9.0, 0.28, 0.26, 0.25, 0.24], index=index)
+
+    projected = options_model.get_projected_dividends(
+        dividends, pd.Timestamp("2024-12-31"), horizon_days=200
+    )
+
+    assert projected.to_dict() == {38: 0.28, 129: 0.28}
+
+
 # A put at r ≤ 0 with q < r is exercised between two boundaries. A Crank-Nicolson grid of
 # 4,000 by 4,000 points (finite_difference_model) gives these values; the European put is
 # 11.1716, 10.6424 and 13.8994, which the single boundary methods returned.

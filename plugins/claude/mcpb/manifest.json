@@ -123,7 +123,7 @@
     },
     {
       "name": "market_liquidity",
-      "description": "Market liquidity and idiosyncratic risk of tickers from their prices and volumes: Amihud (also over up or down days with method=), price impact (Kyle, Hasbrouck, Roll, Pastor-Stambaugh, Amivest and more), bid-ask spreads (Roll, EDGE, Corwin-Schultz, Abdi-Ranaldo, Fong-Holden-Trzcinka), turnover, zero-return and zero-volume days, Hou-Moskowitz price delay, VPIN (daily; limit=-1 for the latest), and idiosyncratic volatility and skewness against the Fama-French, CAPM or q-factor models (model=). period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, period='all' one value from the daily data of start_date to end_date, and rolling=N a rolling value over the full history."
+      "description": "Market liquidity and idiosyncratic risk of tickers from their prices and volumes: Amihud (also over up or down days with method=), price impact (Kyle, Hasbrouck, Roll, Pastor-Stambaugh, Amivest and more), bid-ask spreads (Roll, EDGE, Corwin-Schultz, Abdi-Ranaldo, Fong-Holden-Trzcinka), turnover, zero-return and zero-volume days, Hou-Moskowitz price delay, VPIN (daily; limit=-1 for the latest), the expected cost of trading an order (order_value=) through its own price impact and the Almgren-Chriss schedule to spread it over days, and idiosyncratic volatility and skewness against the Fama-French, CAPM or q-factor models (model=). period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, period='all' one value from the daily data of start_date to end_date, and rolling=N a rolling value over the full history."
     },
     {
       "name": "volatility_models",

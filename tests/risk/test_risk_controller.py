@@ -12,6 +12,7 @@ from financetoolkit.risk.helpers import (
     align_annualized_rate,
     compound_into_shared_dates,
 )
+from financetoolkit.risk.liquidity import execution_model
 from financetoolkit.risk.value_at_risk import var_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
@@ -2562,3 +2563,77 @@ def test_the_evt_backtests_take_the_threshold_percentile(risk_module):
     assert list(backtest.index).count("Breaches") == 1
     assert backtest.loc["Breaches"].notna().all()
     assert acerbi_szekely.loc["Acerbi-Szekely Statistic"].notna().all()
+
+
+def test_get_trading_cost(recorder, risk_module):
+    recorder.capture(risk_module.get_trading_cost())
+    recorder.capture(risk_module.get_trading_cost(method="square_root", horizon=0.5))
+
+    costs = risk_module.get_trading_cost(order_value=[1e6, 4e8], rounding=12)
+    volume = risk_module._get_prices("Volume").loc[: risk_module._end_date]
+    returns = risk_module._get_prices("Return").loc[: risk_module._end_date]
+    close = risk_module._get_prices("Close").loc[: risk_module._end_date]
+    shares = risk_module._daily_shares(volume).iloc[-1]
+    for ticker, value in (("AAPL", 1e6), ("MSFT", 4e8)):
+        average_volume = volume[ticker].tail(63).mean()
+        order = value / close[ticker].iloc[-1]
+        permanent, temporary, cost = execution_model.get_almgren_market_impact(
+            order, average_volume, returns[ticker].tail(63).std(), shares[ticker]
+        )
+        assert np.isclose(costs.loc[ticker, "Volume Share"], order / average_volume)
+        assert np.isclose(costs.loc[ticker, "Permanent Impact"], permanent)
+        assert np.isclose(costs.loc[ticker, "Temporary Impact"], temporary)
+        assert np.isclose(costs.loc[ticker, "Cost Value"], cost * value)
+
+
+def test_get_execution_schedule(recorder, risk_module):
+    recorder.capture(risk_module.get_execution_schedule(risk_aversion=1e-8))
+    recorder.capture(risk_module.get_execution_schedule(output="summary"))
+
+    # The even pace costs what the trading cost gives for the same horizon.
+    options = {"order_value": 1e8, "horizon": 3, "rounding": 12}
+    summary = risk_module.get_execution_schedule(
+        output="summary", intervals=6, risk_aversion=0, **options
+    )
+    costs = risk_module.get_trading_cost(**options)["Cost"]
+    np.testing.assert_allclose(summary["Even Cost"], costs)
+    np.testing.assert_allclose(summary["Cost"], costs)
+
+    # Aversion to risk pays more to lower the risk.
+    averse = risk_module.get_execution_schedule(
+        output="summary", intervals=6, risk_aversion=1e-8, **options
+    )
+    assert (averse["Cost"] > averse["Even Cost"]).all()
+    assert (averse["Timing Risk"] < averse["Even Timing Risk"]).all()
+
+
+def test_trading_cost_without_shares_or_history(risk_module, monkeypatch):
+    # A fund has no shares outstanding, and a new listing fewer days than the window.
+    shares, dates = risk_module._shares_outstanding_function()
+    monkeypatch.setattr(
+        risk_module,
+        "_shares_outstanding_function",
+        lambda: (shares.drop(index="MSFT"), dates),
+    )
+    costs = risk_module.get_trading_cost()
+    assert costs["Cost"].notna().to_dict() == {"AAPL": True, "MSFT": False}
+    assert risk_module.get_trading_cost(method="square_root")["Cost"].notna().all()
+    schedule = risk_module.get_execution_schedule()
+    summary = risk_module.get_execution_schedule(output="summary")
+    assert schedule["AAPL"].notna().all() and schedule["MSFT"].isna().all()
+    assert summary.loc["AAPL"].notna().all() and summary.loc["MSFT"].isna().all()
+
+    assert risk_module.get_trading_cost(window=100_000)["Cost"].isna().all()
+
+
+def test_trading_cost_invalid(risk_module):
+    with pytest.raises(InvalidArgumentError, match="one per ticker"):
+        risk_module.get_trading_cost(order_value=[1e6, 1e6, 1e6])
+    with pytest.raises(InvalidArgumentError, match="order_value must be positive"):
+        risk_module.get_trading_cost(order_value=0)
+    with pytest.raises(InvalidArgumentError, match="horizon must be positive"):
+        risk_module.get_execution_schedule(horizon=0)
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        risk_module.get_trading_cost(method="kyle")
+    with pytest.raises(InvalidArgumentError, match="output must be one of"):
+        risk_module.get_execution_schedule(output="costs")

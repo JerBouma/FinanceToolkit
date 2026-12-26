@@ -85,6 +85,13 @@ _MODULES = {
         "get_entropic_drawdown_at_risk",
         "get_maximum_drawdown",
     ],
+    "financetoolkit.risk.liquidity.execution_model": [
+        "get_almgren_market_impact",
+        "get_optimal_execution",
+        "get_schedule_cost",
+        "get_square_root_market_impact",
+        "get_timing_risk",
+    ],
     "financetoolkit.risk.liquidity.market_liquidity_model": [
         "get_abdi_ranaldo_spread",
         "get_amihud_illiquidity",
@@ -270,6 +277,7 @@ __all__ = [
     "get_absorption_ratio",
     "get_absorption_ratio_shift",
     "get_acerbi_szekely_test",
+    "get_almgren_market_impact",
     "get_amihud_illiquidity",
     "get_amihud_lambda",
     "get_amivest_liquidity",
@@ -404,6 +412,7 @@ __all__ = [
     "get_move_significance",
     "get_news_impact_curve",
     "get_number_of_exceedances",
+    "get_optimal_execution",
     "get_owa_cvar_weights",
     "get_owa_gmd_weights",
     "get_owa_l_moment_crm_weights",
@@ -425,9 +434,11 @@ __all__ = [
     "get_rogers_satchell_volatility",
     "get_roll_impact",
     "get_roll_spread",
+    "get_schedule_cost",
     "get_share_turnover",
     "get_skewness",
     "get_skewness_kurtosis_ratio",
+    "get_square_root_market_impact",
     "get_srisk",
     "get_srisk_share",
     "get_standardized_cdf",
@@ -446,6 +457,7 @@ __all__ = [
     "get_tail_ratio",
     "get_tail_share",
     "get_tick_loss",
+    "get_timing_risk",
     "get_turnover_variability",
     "get_ui",
     "get_var_cornish_fisher",
@@ -548,6 +560,13 @@ if TYPE_CHECKING:
         get_drawdown_troughs,
         get_entropic_drawdown_at_risk,
         get_maximum_drawdown,
+    )
+    from financetoolkit.risk.liquidity.execution_model import (
+        get_almgren_market_impact,
+        get_optimal_execution,
+        get_schedule_cost,
+        get_square_root_market_impact,
+        get_timing_risk,
     )
     from financetoolkit.risk.liquidity.market_liquidity_model import (
         get_abdi_ranaldo_spread,

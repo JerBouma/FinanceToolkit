@@ -1038,6 +1038,8 @@ class ForecastingEconometrics:
           years (the heuristic of Hyndman et al., 2008). The Theta Method deseasonalizes the series by a
           classical decomposition (multiplicative for positive data) when its autocorrelation at the season is
           significant at 10%.
+        - `get_out_of_sample_validation` with `model="exponential_smoothing"` measures how often the prediction interval
+          held on data the method was not fitted on.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
 
         As an example:
@@ -2471,8 +2473,9 @@ class ForecastingEconometrics:
 
         Notes:
         - The series $$a_t$$ and $$b_t$$ are the two tickers' `column` (Return by default).
-        - The tracking error is `Performance.get_tracking_error`. To evaluate a forecasting model (ARIMA or
-          VAR) rather than one asset as a naive forecast of another, use `get_out_of_sample_validation`.
+        - The tracking error is `Performance.get_tracking_error`. To evaluate a forecasting model (ARIMA,
+          VAR or exponential smoothing) rather than one asset as a naive forecast of another, use
+          `get_out_of_sample_validation`.
 
         As an example:
 
@@ -2542,13 +2545,17 @@ class ForecastingEconometrics:
         add_constant: bool = True,
         lags: int = 1,
         other_tickers: list[str] | None = None,
+        method: str = "simple",
+        seasonal_periods: int | None = None,
+        confidence: float = 0.95,
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculate the out-of-sample forecast error of an ARIMA or VAR forecast of every ticker:
-        its RMSE and MAE on a holdout the model was not fitted on, next to those of the naive forecast.
+        Calculate the out-of-sample forecast error of an ARIMA, VAR or exponential smoothing forecast of every
+        ticker: its RMSE and MAE on a holdout the model was not fitted on, next to those of the naive forecast,
+        and for exponential smoothing how often its prediction interval held.
 
         Out-of-sample validation measures how well a model forecasts data it was not fitted on. The model is fitted
         only on a training portion of the history and forecasts the held-out remainder, and the forecast is scored
@@ -2556,9 +2563,15 @@ class ForecastingEconometrics:
         The same holdout is also forecast with the naive forecast, the last value of the training sample for every
         step, and the errors of the model are divided by those of the naive forecast.
 
-        The model is either an ARIMA fitted on each ticker's own training series, or a VAR fitted on the training
+        The model is either an ARIMA fitted on each ticker's own training series, a VAR fitted on the training
         series of each ticker together with the other tickers, of which only the ticker's own forecast is scored
-        against its holdout.
+        against its holdout, or one of the exponential smoothing methods or the Theta method, fitted on each ticker's
+        own training series.
+
+        The exponential smoothing methods and the Theta method also give a prediction interval, which is meant to
+        contain the realized value with a given confidence. Two more rows say whether it did: the Coverage, the share
+        of the holdout within the interval, and the Interval Score, the average width of the interval plus a penalty
+        for every value outside it.
 
         The formula for the out-of-sample validation is as follows:
 
@@ -2569,10 +2582,15 @@ class ForecastingEconometrics:
         - Naive MAE = sum(abs(Y_t - Y_T)) / H
         - Relative RMSE = RMSE / Naive RMSE
         - Relative MAE = MAE / Naive MAE
+        - Miss_t = max(L_t - Y_t, Y_t - U_t, 0)
+        - Coverage = sum(1 - sign(Miss_t)) / H
+        - Interval Score = sum(U_t - L_t + 2 * Miss_t / (1 - c)) / H
 
         Where n is the number of observations, the training sample the first of them, $$Y_t$$ the level of the series,
         $$Y_T$$ its last value in the training sample and $$hat(Y_t)$$ the H-step forecast of the model fitted on the
-        training sample only, over the remaining H observations of the holdout, over which all sums run.
+        training sample only, over the remaining H observations of the holdout, over which all sums run. $$L_t$$ and
+        $$U_t$$ are the lower and upper bound of the prediction interval, $$Miss_t$$ is how far the level lies outside
+        them and c is the `confidence` of the interval.
 
         The errors are in the units of the series, and a lower value means a more accurate forecast.
 
@@ -2588,6 +2606,13 @@ class ForecastingEconometrics:
         forecast to beat: when returns are independent, its mean squared error is on average about twice that of
         forecasting their average. A ratio below 1 on returns therefore says little.
 
+        The Coverage is a fraction to hold against the `confidence`: well below it the interval was too narrow, so the
+        model was too sure of itself, and well above it the interval was wider than needed. A wide interval always
+        holds, which the Interval Score corrects for: it is in the units of the series and lower is better. A miss
+        weighs more the higher the confidence, so compare scores only at the same confidence. The steps of one
+        holdout are not independent, as a price that leaves the interval tends to stay outside it for a while, so the
+        Coverage of a single holdout can be far from the confidence by chance.
+
         Also known as: hold-out validation, train/test split validation.
 
         For more information, see the following papers:
@@ -2598,6 +2623,8 @@ class ForecastingEconometrics:
           International Journal of Forecasting, 22(4), 679-688.
         - Hyndman, R.J. and Athanasopoulos, G. (2021). "Forecasting: Principles and Practice." 3rd edition, OTexts.
           https://otexts.com/fpp3/toolbox.html
+        - Gneiting, T. and Raftery, A.E. (2007). "Strictly Proper Scoring Rules, Prediction, and Estimation."
+          Journal of the American Statistical Association, 102(477), 359-378.
 
         Referenced against:
         - statsmodels, VAR: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VAR.html
@@ -2610,7 +2637,8 @@ class ForecastingEconometrics:
             column (str, optional): The historical data column to validate. Defaults
             to "Adj Close".
             model (str, optional): The forecasting model. Options are: "arima" (ARIMA), "var"
-            (Vector Autoregression). Defaults to "arima".
+            (Vector Autoregression), "exponential_smoothing" (exponential smoothing or the
+            Theta method, see `method`). Defaults to "arima".
             train_fraction (float, optional): The fraction of observations used for
             training; the remainder is the holdout. Defaults to 0.8.
             p (int, optional): The ARIMA autoregressive order (`model="arima"` only).
@@ -2625,6 +2653,14 @@ class ForecastingEconometrics:
             other_tickers (list[str] | None, optional): The other assets to include in
             the VAR system alongside the ticker being validated (`model="var"` only).
             Defaults to None, meaning every other ticker in the Toolkit instance.
+            method (str, optional): The smoothing method (`model="exponential_smoothing"` only), as in
+            `get_exponential_smoothing_forecast`. Options are: "simple", "holt", "damped",
+            "holt_winters", "theta". Defaults to "simple".
+            seasonal_periods (int | None, optional): The periods in a season of the "holt_winters"
+            and "theta" methods (`model="exponential_smoothing"` only). Defaults to None, which
+            takes a year of observations from the spacing of the dates.
+            confidence (float, optional): The confidence of the prediction interval
+            (`model="exponential_smoothing"` only). Defaults to 0.95.
             include_benchmark (bool, optional): Whether to include "Benchmark" among
             the tickers validated (and, for `model="var"`, among the default
             `other_tickers`). Defaults to False.
@@ -2638,25 +2674,30 @@ class ForecastingEconometrics:
         Returns:
             pd.DataFrame: `RMSE`, `MAE`, `Holdout Observations`, `Naive RMSE`, `Naive MAE`,
             `Relative RMSE` and `Relative MAE`, one column per ticker. The relative errors
-            are NaN when the naive error is 0. With `model="arima"` each ticker uses its own
-            history and a ticker without enough data has an empty (NaN) column.
+            are NaN when the naive error is 0. With `model="exponential_smoothing"` the rows
+            `Coverage` and `Interval Score` follow. With that model and `model="arima"` each ticker
+            uses its own history and a ticker without enough data has an empty (NaN) column.
 
         Raises:
-            ValueError: If `model` is not "arima" or "var", or (for `model="var"`)
-            fewer than 2 tickers are available to form a VAR system.
+            ValueError: If `model` or `method` is not one of its options, `confidence` is not
+            between 0 and 1, or (for `model="var"`) fewer than 2 tickers are available to form
+            a VAR system.
 
         Notes:
-        - Requires statsmodels for the ARIMA model, the default; the VAR model does not
+        - Requires statsmodels for the ARIMA model, the default, and exponential smoothing; the VAR model does not
         (`pip install financetoolkit[econometrics]`).
         - The training sample is the first 80% by default of the column level (Adj Close by default). The ARIMA model
           (`time_series_model.get_arima_forecast`) is an ARIMA(1, 1, 1) by default, with p, d, q and `add_constant` as in
           `get_arima_forecast`. The VAR model (`time_series_model.get_var_forecast`) has the order lags and uses
-          `other_tickers`, by default every other ticker in the Toolkit instance.
+          `other_tickers`, by default every other ticker in the Toolkit instance. The exponential smoothing model
+          (`smoothing_model.get_exponential_smoothing_forecast`) uses `method`, `seasonal_periods` and `confidence`.
+        - The ARIMA and VAR forecasts come without a prediction interval, so they have no Coverage or Interval Score.
         - The model function `forecast_evaluation_model.get_out_of_sample_validation` is the general harness. It takes a
-          Python callable, which cannot pass through the MCP-facing tool layer, so the choice between the two models
+          Python callable, which cannot pass through the MCP-facing tool layer, so the choice between the models
           is fixed here.
         - With the VAR model the training sample, and so its last value, is taken from the dates all its series have.
-        - Related measures: `get_arima_forecast`, `get_var_forecast`, `get_forecast_error`.
+        - Related measures: `get_arima_forecast`, `get_var_forecast`, `get_exponential_smoothing_forecast`,
+          `get_forecast_error`.
 
         As an example:
 
@@ -2692,7 +2733,10 @@ class ForecastingEconometrics:
 
         tickers = self._get_tickers(include_benchmark=include_benchmark)
 
-        check_option("model", model, ("arima", "var"))
+        check_option("model", model, ("arima", "var", "exponential_smoothing"))
+        if model == "exponential_smoothing":
+            check_option("method", method, smoothing_model.SMOOTHING_METHODS)
+            validate_alpha(1 - confidence)
 
         columns = {}
         for ticker in tickers:
@@ -2715,6 +2759,31 @@ class ForecastingEconometrics:
                     raise
                 except ValueError as error:
                     logger.warning("No ARIMA validation for %s: %s", ticker, error)
+                continue
+
+            if model == "exponential_smoothing":
+                series = prices[ticker].dropna()
+                try:
+                    columns[ticker] = (
+                        forecast_evaluation_model.get_out_of_sample_validation(
+                            series,
+                            smoothing_model.get_exponential_smoothing_forecast,
+                            train_fraction=train_fraction,
+                            method=method,
+                            seasonal_periods=(
+                                get_seasonal_periods(series.index, seasonal_periods)
+                                if method in ["holt_winters", "theta"]
+                                else None
+                            ),
+                            confidence=confidence,
+                        )
+                    )
+                except InvalidArgumentError:
+                    raise
+                except ValueError as error:
+                    logger.warning(
+                        "No exponential smoothing validation for %s: %s", ticker, error
+                    )
                 continue
 
             ticker_other_tickers = (
@@ -2742,7 +2811,7 @@ class ForecastingEconometrics:
             )
 
         if not columns:
-            raise ValueError("None of the tickers has enough data for an ARIMA fit.")
+            raise ValueError("None of the tickers has enough data to fit the model.")
 
         result = pd.DataFrame(columns).reindex(columns=tickers)
 

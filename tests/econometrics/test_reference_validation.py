@@ -1034,6 +1034,29 @@ def test_volatility_forecast():
     )
 
 
+def test_interval_score():
+    generator = np.random.default_rng(12)
+    actual = pd.Series(generator.normal(0, 2, 500))
+    lower = pd.Series(generator.normal(-2, 1, 500))
+    upper = lower + generator.gamma(2, 1, 500)
+
+    # The interval score is 2 / alpha times the sum of the quantile losses of the two bounds, the
+    # quantiles alpha / 2 and 1 - alpha / 2 (Gneiting and Raftery, 2007, section 6).
+    def quantile_loss(quantile, bound):
+        error = actual - bound
+        return np.where(error >= 0, quantile * error, (quantile - 1) * error)
+
+    for alpha in (0.05, 0.2, 0.5):
+        losses = quantile_loss(alpha / 2, lower) + quantile_loss(1 - alpha / 2, upper)
+        np.testing.assert_allclose(
+            forecast_evaluation_model.get_interval_score(
+                actual, lower, upper, confidence=1 - alpha
+            ),
+            np.mean(2 / alpha * losses),
+            rtol=1e-9,
+        )
+
+
 def test_out_of_sample_validation():
     generator = np.random.default_rng(11)
     series = pd.Series(np.log(np.arange(1, 300) + 5.0) + generator.normal(0, 0.02, 299))

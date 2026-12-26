@@ -2548,11 +2548,13 @@ class ForecastingEconometrics:
     ) -> pd.DataFrame:
         """
         Calculate the out-of-sample forecast error of an ARIMA or VAR forecast of every ticker:
-        its RMSE and MAE on a holdout the model was not fitted on.
+        its RMSE and MAE on a holdout the model was not fitted on, next to those of the naive forecast.
 
         Out-of-sample validation measures how well a model forecasts data it was not fitted on. The model is fitted
         only on a training portion of the history and forecasts the held-out remainder, and the forecast is scored
         against what actually happened with the Root Mean Squared Error (RMSE) and the Mean Absolute Error (MAE).
+        The same holdout is also forecast with the naive forecast, the last value of the training sample for every
+        step, and the errors of the model are divided by those of the naive forecast.
 
         The model is either an ARIMA fitted on each ticker's own training series, or a VAR fitted on the training
         series of each ticker together with the other tickers, of which only the ticker's own forecast is scored
@@ -2563,12 +2565,28 @@ class ForecastingEconometrics:
         - Training Size = floor(`train_fraction` * n)
         - RMSE = sqrt(sum((Y_t - hat(Y_t))^2) / H)
         - MAE = sum(abs(Y_t - hat(Y_t))) / H
+        - Naive RMSE = sqrt(sum((Y_t - Y_T)^2) / H)
+        - Naive MAE = sum(abs(Y_t - Y_T)) / H
+        - Relative RMSE = RMSE / Naive RMSE
+        - Relative MAE = MAE / Naive MAE
 
-        Where n is the number of observations, the training sample the first of them, $$Y_t$$ the level of the series and
-        $$hat(Y_t)$$ the H-step forecast of the model fitted on the training sample only, over the remaining H
-        observations of the holdout, over which both sums run.
+        Where n is the number of observations, the training sample the first of them, $$Y_t$$ the level of the series,
+        $$Y_T$$ its last value in the training sample and $$hat(Y_t)$$ the H-step forecast of the model fitted on the
+        training sample only, over the remaining H observations of the holdout, over which all sums run.
 
-        Both errors are in the units of the series, and a lower value means a more accurate forecast.
+        The errors are in the units of the series, and a lower value means a more accurate forecast.
+
+        The Relative RMSE and Relative MAE say whether the model was worth using here: below 1 it was closer to the
+        holdout than the naive forecast, above 1 it was further away, and 1 means it did equally well. It is one test on
+        one holdout, forecast from a single date, so a ratio below 1 does not prove that the model forecasts better in
+        general: the first series of the example is a random walk, for which no forecast is better on average than its
+        last value, and its Relative MAE is still 0.54. The ratio is not the Mean Absolute Scaled Error (MASE), which
+        divides by the average one-step error of the naive forecast within the training sample.
+
+        For a price the naive forecast says that the price stays as it is, the forecast of a random walk without a
+        drift. For returns (`column="Return"`) it repeats the last return of the training sample, which is mostly noise
+        and an easy forecast to beat: when returns are independent, its mean squared error is on average about twice that
+        of forecasting their average. A ratio below 1 on returns therefore says little.
 
         Also known as: hold-out validation, train/test split validation.
 
@@ -2578,6 +2596,8 @@ class ForecastingEconometrics:
           International Journal of Forecasting, 16(4), 437-450.
         - Hyndman, R.J. and Koehler, A.B. (2006). "Another Look at Measures of Forecast Accuracy."
           International Journal of Forecasting, 22(4), 679-688.
+        - Hyndman, R.J. and Athanasopoulos, G. (2021). "Forecasting: Principles and Practice." 3rd edition, OTexts.
+          https://otexts.com/fpp3/toolbox.html
 
         Referenced against:
         - statsmodels, VAR: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VAR.html
@@ -2616,9 +2636,10 @@ class ForecastingEconometrics:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: `RMSE`, `MAE` and `Holdout Observations`, one column per
-            ticker. With `model="arima"` each ticker uses its own history and a ticker
-            without enough data has an empty (NaN) column.
+            pd.DataFrame: `RMSE`, `MAE`, `Holdout Observations`, `Naive RMSE`, `Naive MAE`,
+            `Relative RMSE` and `Relative MAE`, one column per ticker. The relative errors
+            are NaN when the naive error is 0. With `model="arima"` each ticker uses its own
+            history and a ticker without enough data has an empty (NaN) column.
 
         Raises:
             ValueError: If `model` is not "arima" or "var", or (for `model="var"`)
@@ -2634,30 +2655,42 @@ class ForecastingEconometrics:
         - The model function `forecast_evaluation_model.get_out_of_sample_validation` is the general harness. It takes a
           Python callable, which cannot pass through the MCP-facing tool layer, so the choice between the two models
           is fixed here.
+        - With the VAR model the training sample, and so its last value, is taken from the dates all its series have.
         - Related measures: `get_arima_forecast`, `get_var_forecast`, `get_forecast_error`.
 
         As an example:
 
         ```python
-        from financetoolkit import Toolkit
+        import numpy as np
+        import pandas as pd
+        from financetoolkit import Econometrics
 
-        toolkit = Toolkit(
-            ["BTCUSD", "ETHUSD"],
-            api_key="FINANCIAL_MODELING_PREP_KEY",
-            start_date="2021-01-01",
-            end_date="2025-12-31",
+        # Simulated prices: a random walk without a drift and one with a drift.
+        rng = np.random.default_rng(0)
+        dates = pd.bdate_range("2021-01-01", "2025-12-31")
+        prices = pd.DataFrame(
+            500 + rng.normal(0, 1, (len(dates), 2)).cumsum(axis=0),
+            index=dates,
+            columns=["Random Walk", "Trend"],
         )
+        prices["Trend"] += 0.2 * np.arange(len(dates))
 
-        toolkit.econometrics.get_out_of_sample_validation()
+        econometrics = Econometrics(data=prices)
+
+        econometrics.get_out_of_sample_validation(p=1, d=1, q=0)
         ```
 
         Which returns:
 
-        |                      |   BTCUSD |   ETHUSD |
-        |:---------------------|---------:|---------:|
-        | RMSE                 | 11424.9  | 1003.11  |
-        | MAE                  |  9896.95 |  842.368 |
-        | Holdout Observations |   366    |  366     |
+        |                      |   Random Walk |    Trend |
+        |:---------------------|--------------:|---------:|
+        | RMSE                 |        4.5683 |   6.5412 |
+        | MAE                  |        3.8155 |   5.7087 |
+        | Holdout Observations |      261      | 261      |
+        | Naive RMSE           |        8.4761 |  28.307  |
+        | Naive MAE            |        7.0545 |  25.0551 |
+        | Relative RMSE        |        0.539  |   0.2311 |
+        | Relative MAE         |        0.5409 |   0.2278 |
         """
         period = period if period else "daily"
         # Every series at its own observations: the ARIMA validation drops the missing
@@ -2707,24 +2740,12 @@ class ForecastingEconometrics:
                 )
 
             system = prices[[ticker, *ticker_other_tickers]].dropna()
-            split = int(len(system) * train_fraction)
-            train, holdout = system.iloc[:split], system.iloc[split:]
-
-            var_result = time_series_model.get_var_forecast(
-                train, lags=lags, forecast_steps=len(holdout)
-            )
-            forecast = pd.Series(
-                var_result["forecast"][ticker].to_numpy(), index=holdout.index
-            )
-
-            columns[ticker] = pd.Series(
-                {
-                    "RMSE": forecast_evaluation_model.get_rmse(
-                        holdout[ticker], forecast
-                    ),
-                    "MAE": forecast_evaluation_model.get_mae(holdout[ticker], forecast),
-                    "Holdout Observations": len(holdout),
-                }
+            columns[ticker] = forecast_evaluation_model.get_out_of_sample_validation(
+                system[ticker],
+                lambda train, forecast_steps: time_series_model.get_var_forecast(
+                    system.iloc[: len(train)], lags=lags, forecast_steps=forecast_steps
+                )["forecast"][ticker],
+                train_fraction=train_fraction,
             )
 
         if not columns:

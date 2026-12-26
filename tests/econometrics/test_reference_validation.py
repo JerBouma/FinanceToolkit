@@ -32,6 +32,7 @@ from statsmodels.stats.diagnostic import (
 )
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 from statsmodels.stats.stattools import durbin_watson, jarque_bera
+from statsmodels.tools.eval_measures import meanabs, rmse
 from statsmodels.tools.sm_exceptions import InterpolationWarning
 from statsmodels.tsa.api import VAR
 from statsmodels.tsa.arima.model import ARIMA
@@ -1057,3 +1058,14 @@ def test_out_of_sample_validation():
     np.testing.assert_allclose(
         result["MAE"], np.mean(np.abs(holdout.to_numpy() - forecast)), rtol=1e-9
     )
+
+    # The relative measures of Hyndman and Koehler (2006), from the errors of statsmodels.
+    naive = np.full(len(holdout), series.iloc[split - 1])
+    for name, measure in (("RMSE", rmse), ("MAE", meanabs)):
+        naive_error = measure(holdout.to_numpy(), naive)
+        np.testing.assert_allclose(result[f"Naive {name}"], naive_error, rtol=1e-9)
+        np.testing.assert_allclose(
+            result[f"Relative {name}"],
+            measure(holdout.to_numpy(), forecast) / naive_error,
+            rtol=1e-9,
+        )

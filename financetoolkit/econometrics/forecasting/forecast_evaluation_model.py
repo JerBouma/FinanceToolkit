@@ -476,7 +476,7 @@ def get_out_of_sample_validation(
 ) -> pd.Series:
     """
     Calculate the out-of-sample forecast error of a model: its RMSE and MAE on a holdout it
-    was not fitted on.
+    was not fitted on, next to those of the naive forecast.
 
     The series is split into a training and holdout portion, the holdout is forecast with
     `forecast_function` fit only on the training portion, and the result is scored with
@@ -499,6 +499,20 @@ def get_out_of_sample_validation(
        key, such as those two return, or a plain `pd.Series`/single-column
        `pd.DataFrame`/array-like of forecast values).
     3. Compare that forecast against the actual holdout values via `get_rmse`/`get_mae`.
+    4. Score the naive forecast, the last training value for every step, at the same
+       holdout points, and divide the errors of the model by its errors (the relative
+       measures of Hyndman and Koehler 2006). Below 1 the model was closer to this holdout
+       than the naive forecast, above 1 further away.
+
+    For prices the naive forecast says that the price stays as it is. For returns it repeats
+    the last return, which is mostly noise and easy to beat: compare those with the errors
+    of a forecast of the average training return, as another `forecast_function`.
+
+    References:
+    - Hyndman, R.J. & Koehler, A.B. (2006). "Another Look at Measures of Forecast Accuracy."
+      International Journal of Forecasting, 22(4), 679-688.
+    - Hyndman, R.J. & Athanasopoulos, G. "Forecasting: Principles and Practice" (3rd ed.),
+      naive method: https://otexts.com/fpp3/toolbox.html
 
     Args:
         series (pd.Series): The full series to validate against, chronologically
@@ -513,7 +527,10 @@ def get_out_of_sample_validation(
 
     Returns:
         pd.Series: `RMSE`, `MAE` and `Holdout Observations` (the number of holdout
-        points the forecast was scored against).
+        points the forecast was scored against), followed by `Naive RMSE` and `Naive MAE`
+        (the errors of the last training value carried forward) and `Relative RMSE` and
+        `Relative MAE` (the errors of the model divided by those). The relative errors are
+        NaN when the naive error is 0, as when the holdout stays at the last training value.
 
     Raises:
         TypeError: If `series` is not a `pd.Series`.
@@ -540,6 +557,19 @@ def get_out_of_sample_validation(
     forecast_evaluation_model.get_out_of_sample_validation(
         series, time_series_model.get_arima_forecast, train_fraction=0.9, p=1, d=0, q=0
     )
+    ```
+
+    Which returns:
+
+    ```
+    RMSE                     1.2622
+    MAE                      0.9964
+    Holdout Observations    20.0000
+    Naive RMSE               1.7593
+    Naive MAE                1.4969
+    Relative RMSE            0.7174
+    Relative MAE             0.6656
+    dtype: float64
     ```
     """
     if not isinstance(series, pd.Series):
@@ -586,12 +616,26 @@ def get_out_of_sample_validation(
         )
 
     aligned_forecast = pd.Series(forecast_array, index=holdout.index)
+    # Scored at the points the model has a forecast for, so both errors cover the same ones.
+    naive_forecast = pd.Series(float(train.iloc[-1]), index=holdout.index).where(
+        aligned_forecast.notna()
+    )
+
+    rmse, mae = get_rmse(holdout, aligned_forecast), get_mae(holdout, aligned_forecast)
+    naive_rmse, naive_mae = (
+        get_rmse(holdout, naive_forecast),
+        get_mae(holdout, naive_forecast),
+    )
 
     return pd.Series(
         {
-            "RMSE": get_rmse(holdout, aligned_forecast),
-            "MAE": get_mae(holdout, aligned_forecast),
+            "RMSE": rmse,
+            "MAE": mae,
             "Holdout Observations": len(holdout),
+            "Naive RMSE": naive_rmse,
+            "Naive MAE": naive_mae,
+            "Relative RMSE": rmse / naive_rmse if naive_rmse else np.nan,
+            "Relative MAE": mae / naive_mae if naive_mae else np.nan,
         }
     )
 

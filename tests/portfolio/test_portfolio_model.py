@@ -476,6 +476,9 @@ def test_a_price_of_zero_is_accepted():
         ("0,125", 0.125),
         ("4,5", 4.5),
         ("1.234", 1.234),
+        ("+1,5", 1.5),
+        ("+1,234.56", 1234.56),
+        ("+1.234,56", 1234.56),
     ],
 )
 def test_numbers_with_thousands_separators_are_read(text, number):
@@ -543,6 +546,8 @@ def test_duplicates_in_another_case_are_merged(tmp_path):
         (["2,500", "1.234"], [2.5, 1.234]),
         (["1,234.50", "1.234"], [1234.5, 1.234]),
         (["2,500", float("nan"), 3.0], [2.5, float("nan"), 3.0]),
+        (["+1,500", "1,234.50"], [1500.0, 1234.5]),
+        (["+12,5", "2.500"], [12.5, 2500.0]),
     ],
 )
 def test_a_column_reads_its_separators_once(column, numbers):

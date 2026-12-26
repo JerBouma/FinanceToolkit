@@ -1,8 +1,9 @@
 """Exotics Model Tests"""
 
+import numpy as np
 import pytest
 
-from financetoolkit.options.pricing import exotics_model
+from financetoolkit.options.pricing import black_scholes_model, exotics_model
 
 
 def test_barrier_option_once_the_barrier_is_breached():
@@ -129,3 +130,76 @@ def test_barrier_option_requires_a_positive_volatility():
             time_to_expiration=1,
             barrier_direction="up",
         )
+
+
+def test_barrier_option_with_a_negative_risk_free_rate():
+    """The root in the rebate of a knock-out option is then that of a negative number, which
+    made the price NaN, also without a rebate. The rebates are the integral of the discounted
+    density of the time at which the barrier is reached, in 40-digit arithmetic."""
+    for (
+        barrier,
+        direction,
+        risk_free_rate,
+        dividend_yield,
+        volatility,
+        time,
+        rebate,
+    ) in (
+        (95.0, "down", -0.0075, -0.005, 0.07, 1.0, 4.894092130051181),
+        (105.0, "up", -0.0075, -0.005, 0.07, 1.0, 4.633917404640914),
+        (110.0, "up", -0.02, -0.02, 0.10, 2.0, 4.843324218433483),
+        (80.0, "down", -0.02, -0.02, 0.10, 10.0, 5.813054143680185),
+    ):
+        for put_option in (False, True):
+            inputs = {
+                "stock_price": 100.0,
+                "strike_price": 100.0,
+                "barrier": barrier,
+                "risk_free_rate": risk_free_rate,
+                "volatility": volatility,
+                "time_to_expiration": time,
+                "dividend_yield": dividend_yield,
+                "put_option": put_option,
+                "barrier_direction": direction,
+            }
+            knock_out = exotics_model.get_barrier_option(**inputs)
+            knock_in = exotics_model.get_barrier_option(**inputs, knock_type="in")
+            vanilla = black_scholes_model.get_black_scholes(
+                100.0,
+                100.0,
+                risk_free_rate,
+                volatility,
+                time,
+                dividend_yield,
+                put_option,
+            )
+
+            assert knock_out + knock_in == pytest.approx(vanilla, abs=1e-10)
+            assert exotics_model.get_barrier_option(
+                **inputs, rebate=10.0
+            ) - knock_out == pytest.approx(rebate, abs=1e-10)
+
+
+def test_barrier_option_on_a_grid_with_negative_and_positive_rates():
+    inputs = {
+        "stock_price": 100.0,
+        "strike_price": 90.0,
+        "barrier": 80.0,
+        "volatility": 0.1,
+        "dividend_yield": -0.01,
+        "rebate": 3.0,
+    }
+    rates, times = np.meshgrid([-0.02, 0.0, 0.03], [0.0, 0.5, 5.0])
+    grid = exotics_model.get_barrier_option(
+        **inputs, risk_free_rate=rates, time_to_expiration=times
+    )
+    single = [
+        exotics_model.get_barrier_option(
+            **inputs, risk_free_rate=rate, time_to_expiration=time
+        )
+        for rate, time in zip(rates.ravel(), times.ravel())
+    ]
+
+    assert np.isfinite(grid).all()
+    np.testing.assert_allclose(grid.ravel(), single, rtol=1e-12)
+    np.testing.assert_allclose(grid[0], 10.0)

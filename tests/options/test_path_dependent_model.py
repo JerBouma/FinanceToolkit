@@ -368,6 +368,33 @@ def test_one_touch_and_no_touch_add_up_to_the_discounted_cash():
     assert double_one_touch + double_no_touch == pytest.approx(np.exp(-0.05))
 
 
+def test_one_touch_paid_at_the_hit_with_a_negative_risk_free_rate():
+    """The formula then takes the root of a negative number, which made the price NaN. The
+    values are the integral of the discounted density of the time at which the barrier is
+    reached, in 40-digit arithmetic."""
+    for barrier, risk_free_rate, dividend_yield, volatility, time, expected in (
+        (95.0, -0.0075, -0.005, 0.07, 1.0, 0.4894092130051181),
+        (105.0, -0.0075, -0.005, 0.07, 1.0, 0.4633917404640914),
+        (120.0, -0.05, -0.03, 0.15, 5.0, 0.4783712439534913),
+        (99.0, -0.03, -0.03, 0.02, 1.0, 0.62441007516712),
+        # The two terms of the formula coincide.
+        (95.0, -0.02, 0.0, 0.2, 1.0, 0.8395691224942512),
+    ):
+        inputs = {
+            "stock_price": 100.0,
+            "barrier": barrier,
+            "risk_free_rate": risk_free_rate,
+            "volatility": volatility,
+            "time_to_expiration": time,
+            "dividend_yield": dividend_yield,
+        }
+        at_hit = path_dependent_model.get_touch_option(**inputs, payment="hit")
+
+        assert at_hit == pytest.approx(expected, abs=1e-12)
+        # Being paid at the hit is paid sooner, so worth less at a negative rate.
+        assert at_hit < path_dependent_model.get_touch_option(**inputs)
+
+
 def test_the_discrete_monitoring_shift_moves_the_barrier_away():
     """Broadie-Glasserman-Kou: daily monitoring moves H by e^(±0.5826 σ √(1/252))."""
     shift = np.exp(0.5826 * 0.3 * np.sqrt(1 / 252))

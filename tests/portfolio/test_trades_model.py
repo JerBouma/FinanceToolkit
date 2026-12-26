@@ -214,3 +214,25 @@ def test_the_position_timing_by_hand():
     assert np.isnan(
         trades_model.get_average_holding_period(pd.Series(1.0, index=DATES))
     )
+
+
+def test_kelly_ignores_flat_trades():
+    """Two equal wins and one loss maximize (1 + f)**2 * (1 - f) at 1/3."""
+    for pnl in ([1, 1, -1], [1, 1, -1, 0, 0]):
+        n = len(pnl)
+        trades = pd.DataFrame(
+            {
+                "Status": "Closed",
+                "Direction": "Long",
+                "Entry Date": DATES[:n],
+                "Exit Date": DATES[1 : n + 1],
+                "Duration (Days)": 1,
+                "PnL": pnl,
+                "Gross PnL": pnl,
+                "Costs": 0,
+                "Return": np.array(pnl) / 100,
+            }
+        )
+        stats = trades_model.get_trade_statistics(trades, DATES)["All"]
+        assert stats["Win Rate"] == pytest.approx(2 / n)
+        assert stats["Kelly Criterion"] == pytest.approx(1 / 3)

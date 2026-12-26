@@ -4166,7 +4166,7 @@ class Portfolio:
         - Profit Factor = sum(i=1..N, max(PnL_i, 0)) / abs(sum(i=1..N, min(PnL_i, 0)))
         - Expectancy = Win Rate * Average Win - N_Loss / N * abs(Average Loss)
         - SQN = sqrt(N) * mean(PnL_i) / std(PnL_i)
-        - Kelly Criterion = Win Rate - (1 - Win Rate) / Payoff Ratio
+        - Kelly Criterion = W - (1 - W) / Payoff Ratio, where W = N_Win / (N_Win + N_Loss)
 
         Where $$PnL_i$$ is the PnL of each of the N closed trades, of which $$N_Win$$ made a profit and $$N_Loss$$ a loss.
         The Win Rate is $$N_Win$$ as a share of N, the Payoff Ratio the Average Win over the absolute Average Loss and the

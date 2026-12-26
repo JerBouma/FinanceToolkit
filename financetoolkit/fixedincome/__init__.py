@@ -209,7 +209,11 @@ _MODULES = {
         "get_asset_swap_spread",
         "get_i_spread",
         "get_swap_rate",
+        "get_traded_swap_rates",
         "get_swap_value",
+    ],
+    "financetoolkit.fixedincome.swaps.swap_trade_model": [
+        "get_traded_swap_rates",
     ],
 }
 
@@ -332,6 +336,7 @@ __all__ = [
     "get_spreads_at_maturities",
     "get_survival_probability",
     "get_swap_rate",
+    "get_traded_swap_rates",
     "get_swap_value",
     "get_swaption",
     "get_swaption_greeks",
@@ -564,6 +569,9 @@ if TYPE_CHECKING:
         get_i_spread,
         get_swap_rate,
         get_swap_value,
+    )
+    from financetoolkit.fixedincome.swaps.swap_trade_model import (
+        get_traded_swap_rates,
     )
 
 __getattr__, __dir__ = import_functions_when_used(__name__, _MODULES)

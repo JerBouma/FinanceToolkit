@@ -1158,6 +1158,19 @@ class Ratios:
             axis=0,
         )
 
+        # The names that already hold figures before any custom ratio is evaluated.
+        existing_names = {
+            name
+            for dataset in (
+                self._balance_sheet_statement,
+                self._income_statement,
+                self._cash_flow_statement,
+                self._all_ratios,
+            )
+            if not dataset.empty
+            for name in dataset.index.get_level_values(1)
+        }
+
         total_financials = total_financials[
             ~total_financials.index.duplicated(keep="first")
         ]
@@ -1194,8 +1207,9 @@ class Ratios:
         # ratio it builds on, however deep the chain and whatever order the
         # dictionary defines them in. A dependency is a whole formula
         # section, so a name that is merely a substring of a line item does
-        # not create one. A cycle, including a ratio that references
-        # itself, has no valid evaluation order, so it is refused instead
+        # not create one. A ratio named after an existing item reads that item,
+        # as in "Revenue": "Revenue * 2". Any other cycle, including a new name
+        # that references itself, has no valid evaluation order, so it is refused
         # of reading the not-yet-evaluated row, which is initialized to
         # zero, and silently returning order-dependent numbers.
         formula_dict = {}
@@ -1216,6 +1230,8 @@ class Ratios:
 
             visiting.append(name)
             for dependency in formula_sections(custom_ratios_dict[name]):
+                if dependency == name and name in existing_names:
+                    continue
                 if dependency in custom_ratios_dict:
                     visit(dependency)
             visiting.pop()

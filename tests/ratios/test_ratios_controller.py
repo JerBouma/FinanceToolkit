@@ -3513,3 +3513,17 @@ def test_custom_ratios_in_a_cycle_are_refused(ratios_module, custom_ratios_dict)
         copy.deepcopy(ratios_module).collect_custom_ratios(
             custom_ratios_dict=custom_ratios_dict
         )
+
+
+def test_custom_ratio_named_after_an_item_reads_that_item(ratios_module):
+    module = copy.deepcopy(ratios_module)
+    revenue = module._income_statement.xs("Revenue", level=1)
+    result = module.collect_custom_ratios(
+        custom_ratios_dict={"Double": "Revenue * 1", "Revenue": "Revenue * 2"}
+    )
+
+    for name in ("Revenue", "Double"):
+        np.testing.assert_allclose(
+            result.xs(name, level=1).to_numpy(dtype=float),
+            revenue[result.columns].to_numpy(dtype=float) * 2,
+        )

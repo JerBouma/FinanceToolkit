@@ -495,10 +495,10 @@ def get_interval_score(
     The formula is as follows:
 
     - Miss_t = max(L_t - Y_t, Y_t - U_t, 0)
-    - Interval Score = sum(U_t - L_t + 2 * Miss_t / (1 - c)) / H
+    - Interval Score = sum(U_t - L_t + 2 * Miss_t / (1 - c)) / H_b
 
     Where $$Y_t$$ is the realized value, $$L_t$$ and $$U_t$$ are the lower and upper bound, c is
-    the `confidence` and H the number of realized values.
+    the confidence of the interval and $$H_b$$ the number of realized values that have both bounds.
 
     The score is in the units of the series and lower is better. A miss weighs more the higher the
     confidence, so only compare scores of intervals with the same confidence.

@@ -392,7 +392,8 @@ def get_trade_statistics(
     - Expectancy = Win Rate * Average Win - N_Loss / N * abs(Average Loss)
     - Expectancy Ratio = Expectancy / abs(Average Loss)
     - SQN = sqrt(N) * mean(PnL_i) / std(PnL_i)
-    - Kelly Criterion = W - (1 - W) / Payoff Ratio, where W = N_Win / (N_Win + N_Loss)
+    - W = N_Win / (N_Win + N_Loss)
+    - Kelly Criterion = W - (1 - W) / Payoff Ratio
     - Coverage = N_Held / N_Dates
     - Overlap Coverage = N_Overlap / N_Held
 
@@ -419,7 +420,8 @@ def get_trade_statistics(
     the profit factor from the trade returns rather than the PnL and averages the trade
     returns geometrically. The Kelly fraction is Kelly's f* = W − (1 − W)/R for a bet won with
     probability W among wins and losses that wins R times what it loses (the payoff ratio).
-    The reported Win Rate continues to include all closed trades in its denominator.
+    A flat trade changes nothing at any stake, so it does not count in W, whereas the Win Rate is a share
+    of all closed trades.
 
     For more information, see the following sources:
 

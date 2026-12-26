@@ -4179,7 +4179,8 @@ class Portfolio:
         - Profit Factor = sum(i=1..N, max(PnL_i, 0)) / abs(sum(i=1..N, min(PnL_i, 0)))
         - Expectancy = Win Rate * Average Win - N_Loss / N * abs(Average Loss)
         - SQN = sqrt(N) * mean(PnL_i) / std(PnL_i)
-        - Kelly Criterion = W - (1 - W) / Payoff Ratio, where W = N_Win / (N_Win + N_Loss)
+        - W = N_Win / (N_Win + N_Loss)
+        - Kelly Criterion = W - (1 - W) / Payoff Ratio
 
         Where $$PnL_i$$ is the PnL of each of the N closed trades, of which $$N_Win$$ made a profit and $$N_Loss$$ a loss.
         The Win Rate is $$N_Win$$ as a share of N, the Payoff Ratio the Average Win over the absolute Average Loss and the
@@ -4195,8 +4196,8 @@ class Portfolio:
         A Profit Factor above one means the winning trades made more than the losing ones lost, and an Expectancy above
         zero means the average trade made money after costs. Read the SQN with the Expectancy: it scales the mean trade
         by the spread of the results, so a steady small profit scores higher than the same average from erratic results.
-        The Kelly Criterion is the share of the budget that the win rate and payoff would justify under Kelly's
-        assumptions, and a value at or below zero means no edge to bet on.
+        The Kelly Criterion is the share of the budget that the payoff and the win rate among the trades with a
+        profit or loss would justify under Kelly's assumptions, as a flat trade changes nothing at any stake, and a value at or below zero means no edge to bet on.
 
         For more information, see the following sources:
 

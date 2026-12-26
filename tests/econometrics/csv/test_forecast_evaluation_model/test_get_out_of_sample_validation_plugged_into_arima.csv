@@ -2,3 +2,7 @@
 RMSE,1.2622
 MAE,0.9964
 Holdout Observations,20.0
+Naive RMSE,1.7593
+Naive MAE,1.4969
+Relative RMSE,0.7174
+Relative MAE,0.6656

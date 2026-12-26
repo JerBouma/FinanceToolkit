@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit import Econometrics
+from financetoolkit.econometrics.forecasting import time_series_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
@@ -138,6 +139,82 @@ def test_standalone_arima_uses_every_series_at_its_own_observations():
         len(days) * 0.8
     )
     assert validation.loc["Holdout Observations", "CPI"] == 36 - int(36 * 0.8)
+
+
+@pytest.fixture(scope="module")
+def walks():
+    """Two random walks with gaps at different dates, the second flat from the 150th date on."""
+    rng = np.random.default_rng(5)
+    prices = pd.DataFrame(
+        100 + rng.normal(0, 1, (200, 2)).cumsum(axis=0),
+        index=pd.bdate_range("2024-01-01", periods=200),
+        columns=["Up", "Flat"],
+    )
+    prices.iloc[150:, 1] = prices.iloc[149, 1]
+    prices.iloc[:20, 0] = np.nan
+    prices.iloc[[158, 159, 160, 163], 0] = np.nan
+    prices.iloc[195:, 1] = np.nan
+    return prices
+
+
+def test_out_of_sample_validation_naive_forecast_of_every_series(walks):
+    validation = Econometrics(data=walks, rounding=None).get_out_of_sample_validation(
+        p=1, d=1, q=0
+    )
+    assert list(validation.columns) == ["Up", "Flat"]
+
+    # Each series is split at its own observations: 176 of "Up" and 195 of "Flat".
+    up = walks["Up"].dropna().to_numpy()
+    errors = np.abs(up[140:] - up[139])
+    assert validation.loc["Holdout Observations"].to_list() == [36, 39]
+    assert validation.loc["Naive MAE", "Up"] == pytest.approx(errors.mean())
+    assert validation.loc["Naive RMSE", "Up"] == pytest.approx(
+        np.sqrt((errors**2).mean())
+    )
+    assert validation.loc["Relative MAE", "Up"] == pytest.approx(
+        validation.loc["MAE", "Up"] / errors.mean()
+    )
+    # A price that no longer moves has no naive error, and does not affect the other.
+    assert validation.loc[["Naive RMSE", "Naive MAE"], "Flat"].to_list() == [0.0, 0.0]
+    assert validation.loc[["Relative RMSE", "Relative MAE"], "Flat"].isna().all()
+
+
+def test_out_of_sample_validation_naive_forecast_of_a_var(walks):
+    validation = Econometrics(data=walks, rounding=None).get_out_of_sample_validation(
+        model="var"
+    )
+    # The VAR is split at the 171 dates both series have: 136 to fit and 35 to forecast.
+    system = walks.dropna()
+    up = system["Up"].to_numpy()
+    errors = np.abs(up[136:] - up[135])
+    assert len(system) == 171
+    assert validation.loc["Holdout Observations"].to_list() == [35, 35]
+    assert validation.loc["Naive MAE", "Up"] == pytest.approx(errors.mean())
+    assert validation.loc[["Relative RMSE", "Relative MAE"], "Flat"].isna().all()
+
+    # The errors of the model itself, from the VAR forecast.
+    forecast = time_series_model.get_var_forecast(
+        system.iloc[:136], lags=1, forecast_steps=35
+    )["forecast"]
+    for name in ("Up", "Flat"):
+        error = system[name].to_numpy()[136:] - forecast[name].to_numpy()
+        assert validation.loc["MAE", name] == pytest.approx(np.abs(error).mean())
+        assert validation.loc["RMSE", name] == pytest.approx(np.sqrt((error**2).mean()))
+
+
+def test_out_of_sample_validation_naive_forecast_of_returns_is_the_last_return():
+    rng = np.random.default_rng(6)
+    returns = pd.Series(
+        rng.normal(0, 1, 100),
+        index=pd.bdate_range("2024-01-01", periods=100),
+        name="Asset",
+    )
+    validation = Econometrics(
+        data=returns, changes=None, rounding=None
+    ).get_out_of_sample_validation(column="Return", p=1, d=0, q=0)
+
+    errors = np.abs(returns.to_numpy()[80:] - returns.iloc[79])
+    assert validation.loc["Naive MAE", "Asset"] == pytest.approx(errors.mean())
 
 
 def test_level_significance_on_any_data(monthly_rates):

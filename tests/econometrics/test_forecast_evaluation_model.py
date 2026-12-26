@@ -204,6 +204,108 @@ def test_get_out_of_sample_validation_naive_forecaster_hand_computed():
     assert result["Holdout Observations"] == 4
 
 
+def _drift_forecast(train: pd.Series, forecast_steps: int) -> pd.Series:
+    """Continues the average change of the training sample."""
+    drift = (train.iloc[-1] - train.iloc[0]) / (len(train) - 1)
+    return pd.Series(train.iloc[-1] + drift * np.arange(1, forecast_steps + 1))
+
+
+def test_get_out_of_sample_validation_compares_with_the_naive_forecast():
+    # The forecast 110, 112, 114, 116 is off by 1, 5, 6, 6 and staying at 108 by 1, 1, 0, 2.
+    series = pd.Series([100.0, 102, 104, 106, 108, 109, 107, 108, 110])
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        series, _drift_forecast, train_fraction=0.6
+    )
+
+    # The first three rows are those of before the naive forecast was added.
+    assert list(result.index) == [
+        "RMSE",
+        "MAE",
+        "Holdout Observations",
+        "Naive RMSE",
+        "Naive MAE",
+        "Relative RMSE",
+        "Relative MAE",
+    ]
+    assert result.to_list() == pytest.approx(
+        [np.sqrt(24.5), 4.5, 4, np.sqrt(1.5), 1.0, np.sqrt(24.5 / 1.5), 4.5]
+    )
+
+
+def test_get_out_of_sample_validation_naive_forecast_is_the_last_training_value():
+    # Staying at 108 is off by 3, 1, 0, 2. The first holdout value (111) would be off by
+    # 0, 4, 3, 1 and the value of the day before by 3, 4, 1, 2.
+    series = pd.Series([100.0, 102, 104, 106, 108, 111, 107, 108, 110])
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        series, _drift_forecast, train_fraction=0.6
+    )
+    assert result["Naive MAE"] == pytest.approx(1.5)
+    assert result["Naive RMSE"] == pytest.approx(np.sqrt(3.5))
+
+
+def test_get_out_of_sample_validation_relative_errors_of_the_naive_and_perfect_forecast():
+    series = pd.Series([100.0, 102, 104, 106, 108, 109, 107, 108, 110])
+    rows = ["Relative RMSE", "Relative MAE"]
+
+    naive = forecast_evaluation_model.get_out_of_sample_validation(
+        series, _naive_last_value_forecast, train_fraction=0.6
+    )
+    assert naive[rows].to_list() == [1.0, 1.0]
+
+    perfect = forecast_evaluation_model.get_out_of_sample_validation(
+        series,
+        lambda train, forecast_steps: series.iloc[len(train) :],
+        train_fraction=0.6,
+    )
+    assert perfect[rows].to_list() == [0.0, 0.0]
+
+
+@pytest.mark.parametrize("error", [0.0, 1.0])
+def test_get_out_of_sample_validation_flat_holdout_has_no_relative_error(error):
+    # Nothing moves, so the naive forecast has no error to divide by.
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        pd.Series([5.0] * 10),
+        lambda train, forecast_steps: [train.iloc[-1] + error] * forecast_steps,
+    )
+    assert result.iloc[:5].to_list() == [error, error, 2, 0.0, 0.0]
+    assert result[["Relative RMSE", "Relative MAE"]].isna().all()
+
+
+def test_get_out_of_sample_validation_skips_missing_values():
+    # The gaps around the split leave 108 the last training value.
+    values = [100.0, 102, 104, np.nan, 106, 108, np.nan, 109, 107, np.nan, 108, 110]
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        pd.Series(values), _drift_forecast, train_fraction=0.6
+    )
+    assert result["Holdout Observations"] == 4
+    assert result["Naive MAE"] == pytest.approx(1.0)
+    assert result["Relative MAE"] == pytest.approx(4.5)
+
+
+def test_get_out_of_sample_validation_scores_both_forecasts_at_the_same_points():
+    # Without a forecast for the last step the model is off by 1, 5, 6 and 108 by 1, 1, 0.
+    series = pd.Series([100.0, 102, 104, 106, 108, 109, 107, 108, 110])
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        series,
+        lambda train, forecast_steps: [110.0, 112.0, 114.0, np.nan],
+        train_fraction=0.6,
+    )
+    assert result["MAE"] == pytest.approx(4.0)
+    assert result["Naive MAE"] == pytest.approx(2 / 3)
+    assert result["Relative MAE"] == pytest.approx(6.0)
+
+
+def test_get_out_of_sample_validation_single_holdout_observation():
+    # The holdout is 110 after a last training value of 108: 113 is off by 3, 108 by 2.
+    series = pd.Series([100.0, 102, 104, 106, 108, 109, 107, 108, 110])
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        series,
+        lambda train, forecast_steps: [113.0],
+        train_fraction=0.9,
+    )
+    assert result.to_list() == pytest.approx([3, 3, 1, 2, 2, 1.5, 1.5])
+
+
 def test_get_out_of_sample_validation_plugged_into_arima(recorder):
     # End-to-end wiring check against a real Part-1 forecasting function.
     from financetoolkit.econometrics.forecasting import time_series_model

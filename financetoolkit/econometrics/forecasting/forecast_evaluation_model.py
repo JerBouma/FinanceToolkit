@@ -556,7 +556,7 @@ def get_out_of_sample_validation(
 
     forecast_evaluation_model.get_out_of_sample_validation(
         series, time_series_model.get_arima_forecast, train_fraction=0.9, p=1, d=0, q=0
-    )
+    ).round(4)
     ```
 
     Which returns:

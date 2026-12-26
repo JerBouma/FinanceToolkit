@@ -18,7 +18,7 @@ from financetoolkit.fixedincome.helpers import (
 from financetoolkit.fixedincome.markets import bond_data_model
 from financetoolkit.fixedincome.markets.markets_controller import MarketsFixedIncome
 from financetoolkit.fixedincome.sources import eiopa_model
-from financetoolkit.fixedincome.swaps import forward_model, swap_model
+from financetoolkit.fixedincome.swaps import cms_model, forward_model, swap_model
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -39,6 +39,7 @@ logger = logger_model.get_logger()
 CURVES = ("eiopa", "government")
 
 DEFAULT_SWAP_MATURITIES = (1, 2, 3, 5, 7, 10, 15, 20, 30)
+DEFAULT_CMS_MATURITIES = (1, 2, 3, 5, 7, 10)
 DEFAULT_FRAS = ("1x4", "3x6", "6x9", "6x12", "9x12", "12x18", "12x24")
 DEFAULT_FX_COUNTRIES = (
     "Euro Area",
@@ -50,6 +51,10 @@ DEFAULT_FX_COUNTRIES = (
 )
 DEFAULT_FX_TENORS = ("1M", "3M", "6M", "1Y", "2Y", "5Y", "10Y")
 
+# The trading days of a year, and the fewest daily changes a volatility is estimated from.
+TRADING_DAYS = 252
+MINIMUM_CHANGES = 20
+
 # The bonds of get_bond_universe pay coupons twice a year and are priced per 100 of par.
 BOND_COUPON_FREQUENCY = 2
 
@@ -58,7 +63,7 @@ BOND_COUPON_FREQUENCY = 2
 @track_sources
 class SwapsFixedIncome(MarketsFixedIncome):
     """
-    Swaps and forwards on a single curve: par swap rates and annuities, forward rate agreements, the asset swap and I-spreads of corporate bonds and FX forward rates by covered interest parity.
+    Swaps and forwards on a single curve: par swap rates and annuities, constant maturity swaps, forward rate agreements, the asset swap and I-spreads of corporate bonds and FX forward rates by covered interest parity.
     """
 
     def _swap_zero_curve(
@@ -267,6 +272,214 @@ class SwapsFixedIncome(MarketsFixedIncome):
 
         return apply_rounding(
             swap_rates, rounding if rounding is not None else self._rounding
+        )
+
+    def _historical_rate_volatility(
+        self, country: str, years: float, date: str | None = None
+    ) -> float:
+        """
+        The annualized normal volatility of a government bond yield: the standard deviation
+        of its daily changes from the start date to a day, times the square root of 252.
+
+        Args:
+            country (str): The country, as the government bond yield curve names it.
+            years (float): The maturity of the yield, interpolated between those quoted.
+            date (str | None): The last day (YYYY-MM-DD). Defaults to None, the end date.
+
+        Returns:
+            float: The volatility as a decimal (0.01 for 100 basis points a year).
+        """
+        curves = self._yield_curves(country, "daily")[country]
+        if date is not None:
+            curves = curves.loc[: pd.Period(date, "D")]
+        maturities = np.array([maturity_in_years(label) for label in curves.columns])
+        order = np.argsort(maturities)
+        yields = []
+        for curve in curves.to_numpy(dtype=float)[:, order]:
+            quoted = ~np.isnan(curve)
+            if quoted.any() and maturities[order][quoted][-1] >= years:
+                yields.append(
+                    np.interp(years, maturities[order][quoted], curve[quoted])
+                )
+        if len(yields) <= MINIMUM_CHANGES:
+            raise InvalidArgumentError(
+                f"The volatility of the {maturity_label(years)} rate can't be estimated from "
+                f"{len(yields)} daily {country} yields; choose an earlier start_date or give "
+                "the volatility."
+            )
+
+        return float(np.std(np.diff(yields), ddof=1) * np.sqrt(TRADING_DAYS))
+
+    @handle_errors
+    def get_constant_maturity_swap(
+        self,
+        maturities: float | str | list | None = None,
+        swap_tenor: float | str = 10,
+        volatility: float | None = None,
+        volatility_type: str = "normal",
+        shift: float = 0.0,
+        country: str = "United States",
+        curve: str = "eiopa",
+        payment_frequency: int = 4,
+        fixed_frequency: int = 1,
+        date: str | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the fair terms of constant maturity swaps (CMS), whose floating leg pays a
+        long swap rate such as the 10-year rate on every payment date: the average rate that
+        leg pays, the convexity adjustment in it and its spread over the normal floating rate.
+
+        The floating leg of an ordinary swap pays the short rate of each period. The CMS leg pays
+        the par swap rate of a fixed tenor instead, as it stands at the start of the period. As
+        the tenor never ages, it keeps a steady exposure to long rates, which is why insurers and
+        structured notes use it.
+
+        The expected payment is above the forward swap rate. The swap rate is an average over the
+        life of a swap, whereas the CMS pays it at once, and a payment is worth more in units of
+        the swap's annuity when rates have risen. This convexity adjustment is calculated with the
+        replication of Hagan (2003), which values the payment with swaptions of every strike.
+
+        The formula is as follows:
+
+        - Annuity = sum(i=1..N, tau_i * P(t_i))
+        - Unadjusted Rate = sum(i=1..N, tau_i * P(t_i) * S(t_{i-1})) / Annuity
+        - CMS Rate = sum(i=1..N, tau_i * P(t_i) * CMS(t_{i-1})) / Annuity
+        - Convexity Adjustment = CMS Rate - Unadjusted Rate
+        - Floating Spread = CMS Rate - (1 - P(t_N)) / Annuity
+        - CMS(t) = S(t) + E((S - S(t)) * (G(S) / G(S(t)) - 1))
+
+        Where P(t) is the discount factor of the curve, $$t_1$$ to $$t_N$$ the payment dates, $$tau_i$$ the
+        accrual of a period, S(t) the forward swap rate of the tenor from t, E the expectation over
+        the swap rate S on its fixing date in the annuity measure and G(S) the value of the payment
+        per unit of annuity when both are discounted at the swap rate (Hagan's standard model).
+
+        Read the CMS Rate as the fixed rate to exchange for the CMS leg, and the Floating Spread as
+        the margin the receiver of the CMS leg adds to the floating rate they pay. The spread is
+        positive on a rising curve, as long rates are above short ones, and negative on an inverted
+        one. The Convexity Adjustment grows with the maturity of the CMS, the tenor of its rate and
+        the square of the volatility; leaving it out undervalues the CMS leg.
+
+        For more information, see the following sources:
+
+        - Hagan, P.S. (2003). "Convexity Conundrums: Pricing CMS Swaps, Caps, and Floors."
+          Wilmott Magazine, March 2003, 38-44.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 34.
+
+        Referenced against:
+        - QuantLib, NumericHaganPricer: https://www.quantlib.org/reference/class_quant_lib_1_1_numeric_hagan_pricer.html
+        - QuantLib, CmsLeg: https://www.quantlib.org/reference/class_quant_lib_1_1_cms_leg.html
+
+        Also known as: CMS, CMS rate, CMS spread, CMS convexity adjustment, constant maturity
+        swap rate.
+
+        Args:
+            maturities (float | str | list | None, optional): The lengths of the constant
+                maturity swaps, in years or as labels such as '5Y'. Defaults to None, 1, 2, 3, 5,
+                7 and 10 years.
+            swap_tenor (float | str, optional): The tenor of the swap rate the CMS leg pays, in
+                years or as a label such as '10Y'. Defaults to 10.
+            volatility (float | None, optional): The annualized volatility of the swap rate, on
+                the basis of `volatility_type`. Defaults to None, the historical normal volatility
+                of the government bond yield of the same tenor between the start date and the date.
+            volatility_type (str, optional): The kind of volatility. Options are: "normal" (an absolute volatility,
+                0.01 is 100 basis points a year), "lognormal" (relative to the rate, 0.25 is 25%). Defaults to
+                "normal".
+            shift (float, optional): The displacement added to the rates of a lognormal volatility,
+                for rates near or below zero. Defaults to 0.
+            country (str, optional): The country or currency area of the curve, as EIOPA
+                (for the EIOPA curve) or the government bond yield curve (for the government
+                curve) names it. Defaults to "United States".
+            curve (str, optional): The discount curve. Options are: "eiopa" (EIOPA's risk-free rate term structure of
+                the last month end on or before the date), "government" (the zero-coupon curve of the government bond
+                yield curve of the date, see the zero coupon curve). Defaults to "eiopa".
+            payment_frequency (int, optional): The number of CMS payments per year. Defaults to
+                4 (quarterly).
+            fixed_frequency (int, optional): The number of fixed payments per year of the swap
+                whose rate is paid. Defaults to 1 (annual).
+            date (str | None, optional): The day of the curve (YYYY-MM-DD). Defaults to None,
+                the end date.
+            rounding (int | None, optional): The number of decimals to round the results
+                to. Defaults to None, which uses the rounding of the class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Unadjusted Rate, Convexity Adjustment, CMS Rate, Floating Spread
+            and the Volatility used (decimals), by maturity in years.
+
+        Notes:
+        - One volatility is used for every fixing and strike, whereas swaption markets quote one
+          per expiry, tenor and strike. The historical default says what rates did, not what
+          swaptions cost; give the quoted volatility to match a market price.
+        - The historical volatility is that of a government bond yield, as the EIOPA curve is
+          published once a month only.
+        - The first payment is fixed today and has no convexity adjustment.
+        - On a single curve the floating rate is that of the curve itself, without a basis
+          between the overnight and the term rates.
+        - EIOPA's curves converge to the ultimate forward rate beyond their last liquid point (20
+          years for the euro), which forward rates of a long tenor reach.
+        - For a volatility smile, a single payment or a cap or floor on the CMS rate, use
+          `cms_model.get_cms_rate` and `cms_model.get_cms_cap_floor`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome(start_date='2025-11-20', end_date='2026-11-20')
+
+        fixedincome.get_constant_maturity_swap(swap_tenor='10Y')
+        ```
+
+        Which returns:
+
+        |   Maturity |   Unadjusted Rate |   Convexity Adjustment |   CMS Rate |   Floating Spread |   Volatility |
+        |-----------:|------------------:|-----------------------:|-----------:|------------------:|-------------:|
+        |          1 |            0.0456 |                 0.0001 |     0.0457 |            0.0027 |       0.0072 |
+        |          2 |            0.0458 |                 0.0002 |     0.0461 |            0.0023 |       0.0072 |
+        |          3 |            0.0461 |                 0.0003 |     0.0464 |            0.0026 |       0.0072 |
+        |          5 |            0.0466 |                 0.0006 |     0.0472 |            0.0035 |       0.0072 |
+        |          7 |            0.0472 |                 0.0008 |     0.048  |            0.004  |       0.0072 |
+        |         10 |            0.0479 |                 0.0011 |     0.049  |            0.0043 |       0.0072 |
+        """
+        check_option("volatility_type", volatility_type, cms_model.VOLATILITY_TYPES)
+        if volatility is None and volatility_type != "normal":
+            raise InvalidArgumentError(
+                "The historical volatility is a normal one; give the volatility to use a "
+                f"{volatility_type} one."
+            )
+        tenor = maturity_in_years(swap_tenor)
+        zero_curve = self._swap_zero_curve(curve, country, date)
+        if volatility is None:
+            volatility = self._historical_rate_volatility(country, tenor, date)
+
+        constant_maturity_swaps = pd.DataFrame(
+            {
+                maturity: {
+                    **cms_model.get_constant_maturity_swap(
+                        zero_curve,
+                        volatility,
+                        maturity,
+                        tenor=tenor,
+                        payment_frequency=payment_frequency,
+                        fixed_frequency=fixed_frequency,
+                        volatility_type=volatility_type,
+                        shift=shift,
+                    ),
+                    "Volatility": volatility,
+                }
+                for maturity in parse_maturities(maturities, DEFAULT_CMS_MATURITIES)
+            }
+        ).T
+        constant_maturity_swaps.index.name = "Maturity"
+
+        return apply_rounding(
+            constant_maturity_swaps,
+            rounding if rounding is not None else self._rounding,
         )
 
     @handle_errors

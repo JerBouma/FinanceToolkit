@@ -224,6 +224,34 @@ def test_yield_to_maturity_from_a_guess_of_zero():
     ) == pytest.approx(0.06, abs=1e-6)
 
 
+@pytest.mark.parametrize("years_to_maturity", [30, 50, 97, 100])
+@pytest.mark.parametrize("yield_to_maturity", [-0.005, 0, 0.0088, 0.02, 0.05, 0.12])
+@pytest.mark.parametrize("coupon_rate", [0, 0.0085, 0.05])
+def test_yields_and_spreads_of_long_bonds(
+    coupon_rate, yield_to_maturity, years_to_maturity
+):
+    """
+    The price of a long bond is nearly flat at the guess and steep near a low yield, as for
+    the 100-year bond of Austria from 2020: a coupon of 0.85% and a yield of 0.88%.
+    """
+    price = bond_model.get_bond_price(
+        100, coupon_rate, years_to_maturity, yield_to_maturity, 1
+    )
+    spot_rates = pd.Series(
+        yield_to_maturity - 0.01, index=range(1, years_to_maturity + 1)
+    )
+
+    assert bond_model.get_yield_to_maturity(
+        100, coupon_rate, years_to_maturity, price, 1
+    ) == pytest.approx(yield_to_maturity, abs=1e-4)
+    assert bond_model.get_yield_to_call(
+        100, coupon_rate, years_to_maturity, years_to_maturity, 100, price, 1
+    ) == pytest.approx(yield_to_maturity, abs=1e-4)
+    assert bond_model.get_z_spread(
+        100, coupon_rate, years_to_maturity, price, spot_rates, 1
+    ) == pytest.approx(0.01, abs=1e-4)
+
+
 def test_macaulay_duration_matches_the_price_periods():
     """The principal is weighted at the same moment the price discounts it to."""
     # Duration is a sensitivity of the full price, the clean price plus accrued interest.

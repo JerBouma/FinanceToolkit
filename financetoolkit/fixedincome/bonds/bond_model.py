@@ -11,6 +11,10 @@ from financetoolkit.utilities.error_model import InvalidArgumentError
 # as a share of that price (0.1%).
 RESIDUAL_PRICE_TOLERANCE = 0.001
 
+# A price far above the cash flows of a bond, such as ten times par, only has a yield that is
+# too negative to be realistic.
+LOWEST_REALISTIC_RATE = -0.1
+
 
 def get_number_of_periods(years_to_maturity: float, frequency: int) -> int:
     """
@@ -151,7 +155,8 @@ def _get_dirty_bond_price(
         redemption_period = periods[-1]
         accrued_at_redemption = 0.0
     else:
-        redemption_period = years_to_redemption * frequency
+        # A NumPy float gives inf or NaN, not an error, at a rate without a price.
+        redemption_period = np.float64(years_to_redemption * frequency)
         # The coupons paid up to the redemption date, one on that date included (floating point noise aside).  # noqa: E501
         periods = periods[periods <= redemption_period + 1e-9]
         accrued_at_redemption = coupon_payment * get_accrued_fraction(
@@ -201,6 +206,8 @@ def get_accrued_interest(
     return par_value * coupon_rate / frequency * accrued_fraction
 
 
+# A step can end at a rate without a price, or with an infinite one.
+@np.errstate(over="ignore", divide="ignore", invalid="ignore")
 def solve_with_secant_method(
     function,
     guess: float,
@@ -209,7 +216,9 @@ def solve_with_secant_method(
     residual_tolerance: float = np.inf,
 ) -> float:
     """
-    Find the rate at which a function is zero with the secant method.
+    Find the rate at which a function is zero with the secant method, starting from the
+    guess and, when that does not converge, from 0. A rate found from 0 is only returned when
+    it is above -10%.
 
     Args:
         function (Callable): The function of the rate to find the root of.
@@ -225,26 +234,32 @@ def solve_with_secant_method(
     Returns:
         float: The rate, or NaN when it does not converge to a root.
     """
-    # The second starting point differs from the first even for a guess of 0.
-    previous_rate = guess
-    rate = guess + max(abs(guess) * 0.1, 1e-4)
+    # The price of a long bond is nearly flat at the guess and steep near a low yield, which
+    # throws the steps far off. From 0 they approach such a yield from its steep side.
+    for start in (guess, 0.0):
+        # The second starting point differs from the first even for a guess of 0.
+        previous_rate = start
+        rate = start + max(abs(start) * 0.1, 1e-4)
 
-    for _ in range(max_iterations):
-        value, previous_value = function(rate), function(previous_rate)
+        for _ in range(max_iterations):
+            value, previous_value = function(rate), function(previous_rate)
 
-        if value == previous_value:
-            # A flat step cannot be extrapolated; the rate is only accepted as the root
-            # when the function is already zero there.
-            return rate if value == 0 else np.nan
+            if value == previous_value:
+                # A flat step cannot be extrapolated; the rate is only accepted as the root
+                # when the function is already zero there.
+                if value == 0:
+                    return rate
+                break
 
-        next_rate = rate - value * (rate - previous_rate) / (value - previous_value)
+            next_rate = rate - value * (rate - previous_rate) / (value - previous_value)
 
-        if abs(next_rate - rate) < tolerance:
-            return (
-                next_rate if abs(function(next_rate)) <= residual_tolerance else np.nan
-            )
+            if abs(next_rate - rate) < tolerance:
+                is_root = abs(function(next_rate)) <= residual_tolerance
+                if is_root and (start == guess or next_rate > LOWEST_REALISTIC_RATE):
+                    return next_rate
+                break
 
-        previous_rate, rate = rate, next_rate
+            previous_rate, rate = rate, next_rate
 
     return np.nan
 

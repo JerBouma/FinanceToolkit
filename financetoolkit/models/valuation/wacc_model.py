@@ -139,6 +139,14 @@ def get_corporate_tax_rate(
     return corporate_tax_rate
 
 
+def _broadcast_scalar(
+    value: float, reference: pd.Series | pd.DataFrame
+) -> pd.Series | pd.DataFrame:
+    if isinstance(reference, pd.DataFrame):
+        return pd.DataFrame(value, index=reference.index, columns=reference.columns)
+    return pd.Series(value, index=reference.index)
+
+
 def get_weighted_average_cost_of_capital(
     share_price: float | pd.Series,
     total_shares_outstanding: float | pd.Series,
@@ -230,8 +238,20 @@ def get_weighted_average_cost_of_capital(
         share_price, total_shares_outstanding
     )
 
-    # Calculate the Market Value of Debt
+    cost_of_equity = get_cost_of_equity(risk_free_rate, beta, benchmark_returns).T
     market_value_debt = total_debt if market_value_debt is None else market_value_debt
+
+    if np.isscalar(market_value_equity):
+        # A constant equity value follows the debt balance or the cost of equity.
+        reference = (
+            market_value_debt
+            if isinstance(market_value_debt, pd.Series | pd.DataFrame)
+            else cost_of_equity
+        )
+        market_value_equity = _broadcast_scalar(market_value_equity, reference)
+
+    if np.isscalar(market_value_debt):
+        market_value_debt = _broadcast_scalar(market_value_debt, market_value_equity)
 
     # Calculate the Total Market Value
     market_value_total = market_value_equity + market_value_debt
@@ -240,15 +260,11 @@ def get_weighted_average_cost_of_capital(
     equity_weight = market_value_equity / market_value_total
     debt_weight = market_value_debt / market_value_total
 
-    # Calculate the Cost of Equity
-    cost_of_equity = get_cost_of_equity(risk_free_rate, beta, benchmark_returns).T
-
     # Calculate the Cost of Debt
-    cost_of_debt = (
-        get_cost_of_debt(interest_expense, total_debt)
-        if cost_of_debt is None
-        else cost_of_debt
-    )
+    if cost_of_debt is None:
+        cost_of_debt = get_cost_of_debt(interest_expense, total_debt)
+    elif np.isscalar(cost_of_debt):
+        cost_of_debt = _broadcast_scalar(cost_of_debt, market_value_total)
 
     # If the cost of debt is infinite, change it to 0; note that a negative infinity is just as possible as a positive one (a net interest income against zero debt) and must be caught too, which a membership test against np.inf alone would miss  # noqa: E501
     if np.isinf(cost_of_debt.to_numpy()).any():

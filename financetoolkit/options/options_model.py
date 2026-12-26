@@ -785,7 +785,7 @@ def get_projected_dividends(
     dates = index.to_timestamp() if isinstance(index, pd.PeriodIndex) else index
     paid = pd.Series(dividends.to_numpy(dtype=float), index=dates)
     pricing_date = pd.Timestamp(pricing_date)
-    paid = paid[(paid > 0) & (paid.index <= pricing_date)]
+    paid = paid[(paid > 0) & (paid.index <= pricing_date)].sort_index()
 
     if paid.empty:
         return pd.Series(dtype=float, name="Dividend")

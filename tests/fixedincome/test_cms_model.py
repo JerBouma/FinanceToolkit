@@ -253,3 +253,13 @@ def test_invalid_inputs():
         cms_model.get_cms_cap_floor(0.03, 0, 0.2, 5, 10, volatility_type="lognormal")
     with pytest.raises(InvalidArgumentError, match="must be positive"):
         cms_model.get_constant_maturity_swap(FLAT_CURVE, 0.01, 0)
+
+
+@pytest.mark.parametrize("volatility, years_to_fixing", [(-0.01, 5), (0.01, -1)])
+def test_cms_refuses_a_negative_volatility_or_time_to_fixing(
+    volatility, years_to_fixing
+):
+    with pytest.raises(InvalidArgumentError, match="negative"):
+        cms_model.get_cms_rate(0.03, volatility, years_to_fixing, 10)
+    with pytest.raises(InvalidArgumentError, match="negative"):
+        cms_model.get_cms_cap_floor(0.03, 0.02, volatility, years_to_fixing, 10)

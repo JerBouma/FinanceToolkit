@@ -1038,7 +1038,7 @@ class ForecastingEconometrics:
           years (the heuristic of Hyndman et al., 2008). The Theta Method deseasonalizes the series by a
           classical decomposition (multiplicative for positive data) when its autocorrelation at the season is
           significant at 10%.
-        - `get_out_of_sample_validation` with `model="exponential_smoothing"` measures how often the prediction interval
+        - The exponential smoothing model of `get_out_of_sample_validation` measures how often the prediction interval
           held on data the method was not fitted on.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
 
@@ -2583,14 +2583,15 @@ class ForecastingEconometrics:
         - Relative RMSE = RMSE / Naive RMSE
         - Relative MAE = MAE / Naive MAE
         - Miss_t = max(L_t - Y_t, Y_t - U_t, 0)
-        - Coverage = sum(1 - sign(Miss_t)) / H
-        - Interval Score = sum(U_t - L_t + 2 * Miss_t / (1 - c)) / H
+        - Coverage = sum(1 - sign(Miss_t)) / H_b
+        - Interval Score = sum(U_t - L_t + 2 * Miss_t / (1 - c)) / H_b
 
         Where n is the number of observations, the training sample the first of them, $$Y_t$$ the level of the series,
         $$Y_T$$ its last value in the training sample and $$hat(Y_t)$$ the H-step forecast of the model fitted on the
         training sample only, over the remaining H observations of the holdout, over which all sums run. $$L_t$$ and
         $$U_t$$ are the lower and upper bound of the prediction interval, $$Miss_t$$ is how far the level lies outside
-        them and c is the `confidence` of the interval.
+        them and c is the confidence of the interval. The Coverage
+        and Interval Score run over the $$H_b$$ observations of the holdout that have both bounds.
 
         The errors are in the units of the series, and a lower value means a more accurate forecast.
 
@@ -2606,7 +2607,7 @@ class ForecastingEconometrics:
         forecast to beat: when returns are independent, its mean squared error is on average about twice that of
         forecasting their average. A ratio below 1 on returns therefore says little.
 
-        The Coverage is a fraction to hold against the `confidence`: well below it the interval was too narrow, so the
+        The Coverage is a fraction to hold against the confidence of the interval: well below it the interval was too narrow, so the
         model was too sure of itself, and well above it the interval was wider than needed. A wide interval always
         holds, which the Interval Score corrects for: it is in the units of the series and lower is better. A miss
         weighs more the higher the confidence, so compare scores only at the same confidence. The steps of one

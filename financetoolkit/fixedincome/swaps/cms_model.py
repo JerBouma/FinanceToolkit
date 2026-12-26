@@ -92,6 +92,8 @@ def _check_cms(
     shift: float,
     tenor: float,
     fixed_frequency: int,
+    volatility: float | Callable[[np.ndarray], np.ndarray],
+    years_to_fixing: float,
 ) -> None:
     """
     Raise a clear error for a swap or model the replication is not defined for.
@@ -102,7 +104,17 @@ def _check_cms(
         shift (float): The displacement of the lognormal model.
         tenor (float): The tenor of the swap in years.
         fixed_frequency (int): The fixed payments per year of the swap.
+        volatility (float | Callable): The volatility, or a function of the strikes.
+        years_to_fixing (float): The years until the swap rate is fixed.
     """
+    if not callable(volatility) and volatility < 0:
+        raise InvalidArgumentError(
+            f"The volatility can't be negative, not {volatility}."
+        )
+    if years_to_fixing < 0:
+        raise InvalidArgumentError(
+            f"The years to the fixing can't be negative, not {years_to_fixing}."
+        )
     check_option("volatility_type", volatility_type, VOLATILITY_TYPES)
     periods = tenor * fixed_frequency
     if periods < 1 or not math.isclose(periods, round(periods), abs_tol=1e-9):
@@ -237,7 +249,7 @@ def get_cms_rate(
     For more information, see the following sources:
 
     - Hagan, P.S. (2003). "Convexity Conundrums: Pricing CMS Swaps, Caps, and Floors."
-      Wilmott Magazine, March 2003, 38-44.
+      Wilmott Magazine, March 2003, 38-45.
     - Andersen, L.B.G. and Piterbarg, V.V. (2010). "Interest Rate Modeling." Atlantic
       Financial Press, volume 3, chapter 16.
 
@@ -270,7 +282,15 @@ def get_cms_rate(
             volatility type is unknown or a lognormal volatility is given for a forward swap
             rate that is not positive after the shift.
     """
-    _check_cms(forward_swap_rate, volatility_type, shift, tenor, fixed_frequency)
+    _check_cms(
+        forward_swap_rate,
+        volatility_type,
+        shift,
+        tenor,
+        fixed_frequency,
+        volatility,
+        years_to_fixing,
+    )
     if years_to_fixing <= 0:
         return float(forward_swap_rate), 0.0
 
@@ -342,7 +362,7 @@ def get_cms_cap_floor(
     For more information, see the following source:
 
     - Hagan, P.S. (2003). "Convexity Conundrums: Pricing CMS Swaps, Caps, and Floors."
-      Wilmott Magazine, March 2003, 38-44.
+      Wilmott Magazine, March 2003, 38-45.
 
     Referenced against:
     - QuantLib, NumericHaganPricer: https://www.quantlib.org/reference/class_quant_lib_1_1_numeric_hagan_pricer.html
@@ -373,7 +393,15 @@ def get_cms_cap_floor(
     Raises:
         InvalidArgumentError: If the inputs of the rate are invalid, see `get_cms_rate`.
     """
-    _check_cms(forward_swap_rate, volatility_type, shift, tenor, fixed_frequency)
+    _check_cms(
+        forward_swap_rate,
+        volatility_type,
+        shift,
+        tenor,
+        fixed_frequency,
+        volatility,
+        years_to_fixing,
+    )
     model = MODELS_BY_VOLATILITY[volatility_type]
     _check_method(model, forward_swap_rate, strike_rate, shift)
     sign = 1 if is_cap else -1
@@ -453,7 +481,7 @@ def get_constant_maturity_swap(
     For more information, see the following sources:
 
     - Hagan, P.S. (2003). "Convexity Conundrums: Pricing CMS Swaps, Caps, and Floors."
-      Wilmott Magazine, March 2003, 38-44.
+      Wilmott Magazine, March 2003, 38-45.
     - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition,
       chapter 34.
 

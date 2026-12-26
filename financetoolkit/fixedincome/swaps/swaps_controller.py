@@ -293,6 +293,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         if date is not None:
             curves = curves.loc[: pd.Period(date, "D")]
         maturities = np.array([maturity_in_years(label) for label in curves.columns])
+        if years > maturities.max():
+            raise InvalidArgumentError(
+                f"The {country} yields reach {maturity_label(maturities.max())}, so the volatility of "
+                f"the {maturity_label(years)} rate can't be estimated from them; choose a shorter "
+                "swap_tenor or give the volatility."
+            )
         order = np.argsort(maturities)
         yields = []
         for curve in curves.to_numpy(dtype=float)[:, order]:
@@ -364,7 +370,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
         For more information, see the following sources:
 
         - Hagan, P.S. (2003). "Convexity Conundrums: Pricing CMS Swaps, Caps, and Floors."
-          Wilmott Magazine, March 2003, 38-44.
+          Wilmott Magazine, March 2003, 38-45.
         - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 34.
 
         Referenced against:
@@ -418,6 +424,8 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The historical volatility is that of a government bond yield, as the EIOPA curve is
           published once a month only.
         - The first payment is fixed today and has no convexity adjustment.
+        - The curve has to reach the length of the swap plus the tenor of its rate; beyond its last maturity the
+          last zero rate is held flat.
         - On a single curve the floating rate is that of the curve itself, without a basis
           between the overnight and the term rates.
         - EIOPA's curves converge to the ultimate forward rate beyond their last liquid point (20

@@ -2416,7 +2416,7 @@ class LiquidityRisk:
         outstanding and T the horizon in trading days.
 
         The square root law is the empirical regularity that the impact grows with the square root of the size, in which
-        the pace of trading does not matter (Tóth et al., 2011). The formula for the square root law is as follows:
+        the pace of trading hardly matters (Tóth et al., 2011). The formula for the square root law is as follows:
 
         - Impact = sigma * sqrt(X / V)
         - Cost = 2 / 3 * Impact
@@ -2471,8 +2471,8 @@ class LiquidityRisk:
         have changed since, and small or foreign stocks can differ, so use the cost to compare orders and as an order
         of magnitude.
         - 4 decimals is 1 basis point, more than a small order in a liquid stock costs, so raise the rounding for those.
-        - The model of Almgren et al. needs the shares outstanding of the financial statements, which funds and
-        currencies do not have. The square root law does without.
+        - The shares outstanding are the Weighted Average Shares of the income statement, which funds and currencies do
+        not have. The square root law does without.
         - The benchmark is left out, as an index is not traded itself.
         - The schedule that balances the cost against the timing risk is that of the execution schedule.
 
@@ -2618,8 +2618,8 @@ class LiquidityRisk:
         - The Timing Risk counts the shares left after each interval, as the paper does, so the risk within an interval
         is left out and it is lower than that of the trading cost. More intervals bring the two together.
         - The expected price does not drift: a view on the direction of the price is not part of the schedule.
-        - The model of Almgren et al. (2005) needs the shares outstanding of the financial statements, which funds and
-        currencies do not have.
+        - The shares outstanding the impact needs are the Weighted Average Shares of the income statement, which funds
+        and currencies do not have.
         - The benchmark is left out, as an index is not traded itself.
         - For your own estimates of the impact, use `execution_model.get_optimal_execution` and
         `execution_model.get_schedule_cost`.

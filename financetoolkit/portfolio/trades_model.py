@@ -283,6 +283,9 @@ def _trade_statistics(trades: pd.DataFrame, trading_dates: pd.Index) -> pd.Serie
         return float(np.mean(values)) if values.size else np.nan
 
     win_rate = wins.sum() / count if count else np.nan
+    # A flat trade contributes log(1) at every stake, so it cannot change the optimum.
+    decisive = wins.sum() + losses.sum()
+    kelly_win_rate = wins.sum() / decisive if decisive else np.nan
     average_win, average_loss = mean(pnl[wins]), mean(pnl[losses])
     gross_profit, gross_loss = pnl[wins].sum(), -pnl[losses].sum()
     standard_deviation = np.std(pnl, ddof=1) if count > 1 else np.nan
@@ -349,7 +352,7 @@ def _trade_statistics(trades: pd.DataFrame, trading_dates: pd.Index) -> pd.Serie
                 else np.nan
             ),
             "Kelly Criterion": (
-                win_rate - (1 - win_rate) / (average_win / -average_loss)
+                kelly_win_rate - (1 - kelly_win_rate) / (average_win / -average_loss)
                 if wins.any() and losses.any()
                 else np.nan
             ),
@@ -389,7 +392,7 @@ def get_trade_statistics(
     - Expectancy = Win Rate * Average Win - N_Loss / N * abs(Average Loss)
     - Expectancy Ratio = Expectancy / abs(Average Loss)
     - SQN = sqrt(N) * mean(PnL_i) / std(PnL_i)
-    - Kelly Criterion = Win Rate - (1 - Win Rate) / Payoff Ratio
+    - Kelly Criterion = W - (1 - W) / Payoff Ratio, where W = N_Win / (N_Win + N_Loss)
     - Coverage = N_Held / N_Dates
     - Overlap Coverage = N_Overlap / N_Held
 
@@ -415,8 +418,8 @@ def get_trade_statistics(
     "Expectancy [%]" is the mean trade return, here the "Average Trade". backtesting.py takes
     the profit factor from the trade returns rather than the PnL and averages the trade
     returns geometrically. The Kelly fraction is Kelly's f* = W − (1 − W)/R for a bet won with
-    probability W (the win rate) that wins R times what it loses (the payoff ratio), as
-    backtesting.py calculates it from the PnL of the trades.
+    probability W among wins and losses that wins R times what it loses (the payoff ratio).
+    The reported Win Rate continues to include all closed trades in its denominator.
 
     For more information, see the following sources:
 

@@ -368,6 +368,33 @@ def test_one_touch_and_no_touch_add_up_to_the_discounted_cash():
     assert double_one_touch + double_no_touch == pytest.approx(np.exp(-0.05))
 
 
+def test_one_touch_paid_at_the_hit_with_a_negative_risk_free_rate():
+    """The formula then takes the root of a negative number, which made the price NaN. The
+    values are the integral of the discounted density of the time at which the barrier is
+    reached, in 40-digit arithmetic."""
+    for barrier, risk_free_rate, dividend_yield, volatility, time, expected in (
+        (95.0, -0.0075, -0.005, 0.07, 1.0, 0.4894092130051181),
+        (105.0, -0.0075, -0.005, 0.07, 1.0, 0.4633917404640914),
+        (120.0, -0.05, -0.03, 0.15, 5.0, 0.4783712439534913),
+        (99.0, -0.03, -0.03, 0.02, 1.0, 0.62441007516712),
+        # The two terms of the formula coincide.
+        (95.0, -0.02, 0.0, 0.2, 1.0, 0.8395691224942512),
+    ):
+        inputs = {
+            "stock_price": 100.0,
+            "barrier": barrier,
+            "risk_free_rate": risk_free_rate,
+            "volatility": volatility,
+            "time_to_expiration": time,
+            "dividend_yield": dividend_yield,
+        }
+        at_hit = path_dependent_model.get_touch_option(**inputs, payment="hit")
+
+        assert at_hit == pytest.approx(expected, abs=1e-12)
+        # Being paid at the hit is paid sooner, so worth less at a negative rate.
+        assert at_hit < path_dependent_model.get_touch_option(**inputs)
+
+
 def test_the_discrete_monitoring_shift_moves_the_barrier_away():
     """Broadie-Glasserman-Kou: daily monitoring moves H by e^(±0.5826 σ √(1/252))."""
     shift = np.exp(0.5826 * 0.3 * np.sqrt(1 / 252))
@@ -766,3 +793,131 @@ def test_the_soft_barrier_is_the_average_hard_barrier_over_the_band(
         put_option=put_option,
         barrier_direction=direction,
     ) == pytest.approx(expected, abs=1e-9)
+
+
+# Partial-time knock-outs for S = 100, K = 100, r = 4%, q = 1%, sigma = 30% and T = 400/365, watched on the
+# first 160 days (start) or on the last 240 days (end). The start values integrate the killed lognormal
+# density at t1 = 160 days against the vanilla price; the end values average the continuous knock-out on
+# [t1, T] over the lognormal stock at t1, where a stock already beyond the barrier at t1 is knocked out.
+PARTIAL_TIME_QUADRATURE = [
+    ("down", "start", False, 9.250432),
+    ("down", "start", True, 1.756995),
+    ("up", "start", False, 3.199067),
+    ("up", "start", True, 8.194147),
+    ("down", "end", False, 12.720882),
+    ("down", "end", True, 0.092389),
+    ("up", "end", False, 0.233826),
+    ("up", "end", True, 9.957454),
+]
+
+
+@pytest.mark.parametrize(
+    ("direction", "window", "put_option", "expected"), PARTIAL_TIME_QUADRATURE
+)
+def test_partial_time_barrier_matches_quadrature(
+    direction, window, put_option, expected
+):
+    barrier = 90.0 if direction == "down" else 115.0
+    value = path_dependent_model.get_partial_time_barrier_option(
+        stock_price=100.0,
+        strike_price=100.0,
+        barrier=barrier,
+        risk_free_rate=0.04,
+        volatility=0.3,
+        time_to_expiration=400 / 365,
+        dividend_yield=0.01,
+        put_option=put_option,
+        barrier_direction=direction,
+        knock_type="out",
+        barrier_window=window,
+        window_share=0.4,
+    )
+    # The start values agree to 1e-13 with the quadrature; the end values to its grid error of about 1e-6.
+    tolerance = 2e-6 if window == "start" else 2e-5
+    assert value == pytest.approx(expected, abs=tolerance)
+
+
+def test_barrier_option_value_dispatches_to_each_barrier_type():
+    common = {
+        "stock_price": 100.0,
+        "risk_free_rate": 0.03,
+        "volatility": 0.25,
+        "dividend_yield": 0.01,
+        "time_to_expiration": 0.8,
+    }
+    single = path_dependent_model.get_barrier_option_value(
+        strike_price=100.0,
+        put_option=False,
+        knock_type="out",
+        barrier_direction="down",
+        barrier=90.0,
+        upper_barrier=0.0,
+        **common,
+    )
+    expected_single = exotics_model.get_barrier_option(
+        stock_price=100.0,
+        strike_price=100.0,
+        barrier=90.0,
+        risk_free_rate=0.03,
+        volatility=0.25,
+        time_to_expiration=0.8,
+        dividend_yield=0.01,
+        put_option=False,
+        barrier_direction="down",
+        knock_type="out",
+    )
+    assert single == pytest.approx(expected_single, rel=1e-12)
+
+    double = path_dependent_model.get_barrier_option_value(
+        strike_price=100.0,
+        put_option=False,
+        knock_type="out",
+        barrier_direction="double",
+        barrier=85.0,
+        upper_barrier=120.0,
+        **common,
+    )
+    assert double == pytest.approx(
+        path_dependent_model.get_double_barrier_option(
+            stock_price=100.0,
+            strike_price=100.0,
+            lower_barrier=85.0,
+            upper_barrier=120.0,
+            risk_free_rate=0.03,
+            volatility=0.25,
+            time_to_expiration=0.8,
+            dividend_yield=0.01,
+            put_option=False,
+            knock_type="out",
+        ),
+        rel=1e-12,
+    )
+
+    partial = path_dependent_model.get_barrier_option_value(
+        strike_price=100.0,
+        put_option=True,
+        knock_type="in",
+        barrier_direction="up",
+        barrier=110.0,
+        upper_barrier=0.0,
+        barrier_window="start",
+        window_share=0.5,
+        **common,
+    )
+    assert partial == pytest.approx(
+        path_dependent_model.get_partial_time_barrier_option(
+            stock_price=100.0,
+            strike_price=100.0,
+            barrier=110.0,
+            risk_free_rate=0.03,
+            volatility=0.25,
+            time_to_expiration=0.8,
+            dividend_yield=0.01,
+            put_option=True,
+            barrier_direction="up",
+            knock_type="in",
+            barrier_window="start",
+            window_share=0.5,
+        ),
+        rel=1e-12,
+    )

@@ -434,3 +434,24 @@ def test_a_simple_chooser_on_a_grid_equals_the_price_per_option(choice_share):
     ).reshape(strikes.shape)
 
     np.testing.assert_allclose(grid, per_option, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("extension_fee", "expected"),
+    [
+        # Adaptive quadrature (scipy.integrate.quad) of the holder's choice at t1 of the larger of
+        # exercising (S - K1)^+ and extending for the fee, the Black-Scholes call with K2 less
+        # the fee, over the standard normal variable of S(t1) with S = 100, K1 = 95, K2 = 110,
+        # r = 5%, sigma = 20%, q = 2%, t1 = 0.5 and T2 = 1.
+        (0.0, 9.359362),
+        (2.0, 9.159040),
+    ],
+)
+def test_the_holder_extendible_option_matches_the_holders_choice_at_the_first_expiration(
+    extension_fee, expected
+):
+    value = compound_model.get_extendible_option(
+        100.0, 95.0, 110.0, 0.05, 0.2, 0.5, 1.0, 0.02, False, "holder", extension_fee
+    )
+
+    assert value == pytest.approx(expected, rel=1e-6)

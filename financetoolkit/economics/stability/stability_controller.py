@@ -607,6 +607,10 @@ class StabilityEconomics:
         is disposable income plus interest paid for households, and gross operating surplus plus interest paid for
         corporations.
 
+        The ratio is a decimal share of income, so 0.15 means 15% of income goes to interest and repayments. Repayments
+        count with interest, so a longer average maturity lowers the ratio at a given debt, and a fall can reflect a
+        longer maturity rather than a lighter debt load.
+
         For more information, see the following sources:
 
         - Drehmann, M. and Juselius, M. (2012). "Do debt service costs affect macroeconomic and financial stability?"
@@ -865,6 +869,10 @@ class StabilityEconomics:
         the credit to GDP ratio) in national currency, adjusted for breaks, from all lenders, quarterly for around 45
         economies.
 
+        The impulse is a decimal share of GDP, so 0.02 means new credit was two percentage points of GDP higher than a
+        year before. Each value needs the same quarter of the year before, so the first values come a year after the
+        credit series starts.
+
         For more information, see the following source:
 
         - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
@@ -1022,6 +1030,10 @@ class StabilityEconomics:
 
         The volatility is a decimal fraction per annum (0.155 for a VIX of 15.5), and the MOVE a decimal yield change per
         annum (0.0105 for a MOVE of 105 basis points). The Cboe SKEW index is not included since it is not a volatility.
+
+        The volatility is read across the maturities as a curve, where a rising curve means options price more
+        volatility further out than now. Each index measures a different market, such as bonds or oil, so a level is
+        comparable only with the same index's history.
 
         For more information, see the following paper:
 
@@ -1245,6 +1257,10 @@ class StabilityEconomics:
 
         Growth rates, inflation, interest rates, spreads and the VIX are decimal fractions (0.054 for 5.4%); price index
         levels, the stock market index and exchange rates are as published.
+
+        A scenario is an assumed path, so a result under it shows how a bank or insurer would fare on that path and not
+        how likely the path is. Read the adverse path against the baseline to judge how severe the stress is, since the
+        two authorities define their variables differently.
 
         Also known as: supervisory scenarios, CCAR, DFAST, EBA stress test, adverse
         scenario, severely adverse scenario.
@@ -1504,6 +1520,11 @@ class StabilityEconomics:
         institutions can fund their activities (Funding), the valuations of assets considered stores of value (Safe
         Assets), and implied and realized volatility in equity, credit, currency and commodity markets (Volatility).
 
+        A positive value is stress above the index's average and a negative one stress below it, so the level is read
+        against zero and the change shows whether stress is building. The category contributions show what drives a
+        move, and because the index is built from market prices, it tracks how markets price risk rather than the state
+        of the real economy.
+
         For more information, see the following sources:
 
         - Monin, P. J. (2017). The OFR Financial Stress Index. Office of Financial Research Working Paper 17-04.
@@ -1753,10 +1774,10 @@ class StabilityEconomics:
     ) -> pd.DataFrame:
         """
         Get the Economic Policy Uncertainty index of Baker, Bloom and Davis: how much newspapers write about
-        uncertainty over economic policy, monthly for 21 countries and the world.
+        uncertainty over economic policy, monthly for 20 countries and the world.
 
         The Economic Policy Uncertainty index of Baker, Bloom and Davis measures how much newspapers write about
-        uncertainty over economic policy, monthly for 21 countries and the world. It counts the newspaper articles that
+        uncertainty over economic policy, monthly for 20 countries and the world. It counts the newspaper articles that
         contain terms about the economy, about policy (such as legislation, deficit, regulation or central bank) and
         about uncertainty.
 

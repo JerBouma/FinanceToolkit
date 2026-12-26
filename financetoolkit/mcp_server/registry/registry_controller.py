@@ -107,6 +107,11 @@ from financetoolkit.utilities.logger_model import get_logger, redact
 from financetoolkit.utilities.sources_model import collect_sources, readable_sources
 from financetoolkit.utilities.statistics_model import normalize_country_name
 
+# What the Toolkit logs for a method that needs a benchmark (utilities/error_model.py).
+NEEDS_BENCHMARK_MESSAGE = (
+    "Please set a benchmark_ticker in the Toolkit class to calculate"
+)
+
 logger = get_logger()
 
 # Types that are not representable in JSON Schema — dropped during normalization.
@@ -432,7 +437,9 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "start_date": "YYYY-MM-DD; empty for the default range (often five years).",
     "end_date": "YYYY-MM-DD; empty for today.",
     "quarterly": "true for quarterly instead of annual data.",
-    "benchmark_ticker": "SPY by default; 'None' for no benchmark.",
+    "benchmark_ticker": (
+        "SPY by default; 'None' for no benchmark (the WACC and the DCF need one for the beta)."
+    ),
     "risk_free_rate": "The Treasury yield used as the risk-free rate.",
     "basket": "true adds the tickers together as one company, 'Total'.",
     "point_in_time": "true for what was public on each day.",
@@ -441,6 +448,8 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "cumulative": "Compound the values over time, starting at 1.",
     "rolling": "A rolling value over this many periods instead of one per period.",
     "trailing": "Sum over the trailing N periods (4 quarters for a TTM figure).",
+    "ttm": "true returns only the trailing twelve months, one column.",
+    "calendar_years": "true builds January to December years from the quarters (paid FMP plan).",
     "common_size": "true gives each line as a share of revenue (total assets for the balance sheet).",
     "threshold_percentile": "With method='evt', the loss percentile of the fit.",
     "minimum_acceptable_return": "The return below which returns count as downside.",
@@ -472,6 +481,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "usd": "true gives levels in millions of US dollars.",
     "functions": "Functions of government (COFOG), e.g. 'Defence,Health'.",
     "government.level": "'consolidated', 'general' or 'central' government.",
+    "jobs.level": "The education level: 'primary', 'lower_secondary' or 'upper_secondary'.",
     "series": (
         "Indicators of other tools instead of prices: tool:indicator:tickers, ';'-separated."
     ),
@@ -3831,6 +3841,7 @@ class ToolRegistry:
             # benchmark that is not one of the tickers takes its place. A benchmark the
             # caller chose is kept (see resolve_benchmark_ticker).
             benchmark_swap_note = None
+            benchmark_retry_note = None
             if (
                 not benchmark_given
                 and benchmark_ticker
@@ -4258,6 +4269,40 @@ class ToolRegistry:
             else:
                 dispatch_module, dispatch_category = module_name, category
 
+            # A look-through with include_benchmark puts the benchmark in the portfolio as a
+            # fund, so it is the one the caller set, never one that took its place.
+            if method_name == "get_look_through_exposure" and method_kwargs.get(
+                "include_benchmark"
+            ):
+                kept, kept_note = resolve_benchmark_ticker(
+                    tickers or [], benchmark_ticker
+                )
+                replaced_note = benchmark_swap_note or (
+                    kept_note if kept != benchmark_ticker else None
+                )
+                if replaced_note:
+                    # The benchmark that was replaced: the server's default, or the caller's.
+                    replaced = (
+                        inspector.benchmark_ticker
+                        if benchmark_swap_note
+                        else benchmark_ticker
+                    ).upper()
+                    record_outcome("invalid", tool_name, method_name)
+                    raise ToolError(
+                        f"Invalid input for `{tool_name}` (`{method_name}`): "
+                        "`include_benchmark` adds the benchmark to the portfolio, which is "
+                        f"refused for a benchmark the server replaced. {replaced_note}"
+                        + (
+                            # As the only ticker it is replaced whoever set it.
+                            f" Leave out `include_benchmark` and give any weight under "
+                            f"{replaced} itself."
+                            if len(set(tickers or [])) == 1
+                            else f" To include {replaced}, set `benchmark_ticker` to "
+                            f"{replaced}, or leave out `include_benchmark` and give its "
+                            f"weight under {replaced}."
+                        )
+                    )
+
             try:
                 call_started = time.perf_counter()
                 # The warnings and errors logged during the call explain an empty result,
@@ -4313,6 +4358,47 @@ class ToolRegistry:
                             toolkit_currency=toolkit_currency,
                             **method_kwargs,
                         )
+                        # A model that needs a benchmark (the beta of the cost of capital and the
+                        # DCF) cannot be calculated without one, which is the Toolkit's setting
+                        # for a script and no answer for a client that wrote 'None'. It is asked
+                        # again with the server's benchmark, and the answer says so.
+                        upper_request_tickers = {
+                            ticker.upper() for ticker in tickers or []
+                        }
+                        if (
+                            benchmark_ticker is None
+                            and benchmark_given
+                            and any(
+                                NEEDS_BENCHMARK_MESSAGE in message
+                                for message in call_messages
+                            )
+                        ):
+                            retry_benchmark = inspector.benchmark_ticker
+
+                            if retry_benchmark.upper() in upper_request_tickers:
+                                retry_benchmark = (
+                                    substitute_benchmark(tickers or [])[0]
+                                    or retry_benchmark
+                                )
+                            call_messages[:] = [
+                                message
+                                for message in call_messages
+                                if NEEDS_BENCHMARK_MESSAGE not in message
+                            ]
+                            benchmark_ticker = retry_benchmark
+                            benchmark_retry_note = (
+                                f"{method_name} is calculated against {retry_benchmark}: the "
+                                "beta in its cost of capital needs a market index. "
+                                "Set benchmark_ticker to choose another."
+                            )
+                            result = provider.call_method(
+                                **call_arguments,
+                                benchmark_ticker=benchmark_ticker,
+                                toolkit_risk_free_rate=toolkit_risk_free_rate,
+                                toolkit_basket=toolkit_basket,
+                                toolkit_currency=toolkit_currency,
+                                **method_kwargs,
+                            )
                         upper_tickers = {ticker.upper() for ticker in tickers or []}
                         # The Toolkit leaves out a ticker that is also the benchmark and reports it as "Benchmark"; a Toolkit method without a benchmark (a quote, a profile) would lose that ticker altogether, so it is asked again without one. Sub-module methods (a beta) need the benchmark and keep it.  # noqa: E501
                         if (
@@ -4508,6 +4594,8 @@ class ToolRegistry:
                 )
                 if benchmark_swap_note:
                     notes.append(benchmark_swap_note)
+                if benchmark_retry_note:
+                    notes.append(benchmark_retry_note)
                 if default_limit_note:
                     notes.append(default_limit_note)
                 notes.extend(server_default_notes)
@@ -5231,7 +5319,41 @@ class ToolRegistry:
                         tickers or [], benchmark_ticker
                     )
                     notes = [note for note in notes if note != reported_note]
-                    notes.append(validation_model.benchmark_left_out(benchmark_ticker))
+                    # With include_benchmark it is an asset of the portfolio after all,
+                    # which a look-through says in its own words below.
+                    if dispatch_module == "portfolio" and method_kwargs.get(
+                        "include_benchmark"
+                    ):
+                        if method_name != "get_look_through_exposure":
+                            notes.append(
+                                f"{benchmark_ticker.upper()} is available as a portfolio asset under 'Benchmark'."
+                            )
+                    else:
+                        notes.append(
+                            validation_model.benchmark_left_out(benchmark_ticker)
+                        )
+                # The rows of a look-through are sectors, countries or holdings, which do
+                # not show whether the benchmark is one of the assets: it is with a weight,
+                # which weights that leave it out do not give it.
+                if (
+                    method_name == "get_look_through_exposure"
+                    and method_kwargs.get("include_benchmark")
+                    and benchmark_ticker
+                    and isinstance(result, pd.DataFrame)
+                    and not result.empty
+                ):
+                    included = benchmark_ticker.strip().upper()
+                    given = method_kwargs.get("weights")
+                    notes.append(
+                        f"{included} is the benchmark and "
+                        + (
+                            "also has a weight in the portfolio."
+                            if not isinstance(given, dict)
+                            or given.get("Benchmark")
+                            or given.get(included)
+                            else "has no weight in the portfolio."
+                        )
+                    )
                 reason = summarize_reasons(call_messages, qualifiers)
                 answer_outcome: list[str] = []
                 formatted = format_result(

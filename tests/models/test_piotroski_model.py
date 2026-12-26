@@ -152,9 +152,9 @@ def test_get_number_of_shares_criteria(sample_financial_data):
 
     assert isinstance(result, pd.Series)
     assert len(result) == 5
-    # Shares issued early and bought back later, so 0 for positive and 1 for negative.
+    # Shares issued in the early years, none in 2021 and zero or negative proceeds later: 0 for positive, 1 otherwise.
     expected = pd.Series(
-        [False, False, True, False, False],
+        [False, False, True, True, True],
         index=["2019", "2020", "2021", "2022", "2023"],
     )
     pd.testing.assert_series_equal(result, expected)
@@ -172,6 +172,28 @@ def test_get_number_of_shares_criteria_all_positive():
 
     # All positive (shares issued), so all criteria should be 0
     assert all(result == 0)
+
+
+def test_get_number_of_shares_criteria_net_repurchase_is_no_issuance():
+    """A zero or negative common stock issuance is no issuance, so the criterion is True.
+
+    Piotroski (2000) scores EQ_OFFER as 1 when the firm did not issue common equity in the year.
+    A negative value is not an amount of shares issued, so it reads as no issuance.
+    """
+    common_stock_issued = pd.Series(
+        [0.0, -2337.0, -3208.0, 1.0, np.nan],
+        index=["2017", "2018", "2019", "2020", "2021"],
+    )
+
+    result = piotroski_model.get_number_of_shares_criteria(
+        common_stock_issued=common_stock_issued
+    )
+
+    expected = pd.Series(
+        [True, True, True, False, False],
+        index=["2017", "2018", "2019", "2020", "2021"],
+    )
+    pd.testing.assert_series_equal(result, expected)
 
 
 def test_get_piotroski_score():
@@ -320,6 +342,39 @@ def test_piotroski_change_criteria_take_a_lag():
     assert piotroski_model.get_change_in_return_on_asset_criteria(
         _row(10, 12, 11), _row(100, 100, 100), lag=2
     ).loc["A"].tolist() == [False, False, True]
+
+
+def test_piotroski_change_criteria_need_the_year_before():
+    """A change over two years, as 2020 is not reported, does not score as one over a year."""
+    years = pd.PeriodIndex(["2018", "2019", "2021"], freq="Y")
+
+    def reported(*values):
+        return pd.DataFrame([values], index=["A"], columns=years, dtype=float)
+
+    # Every measure improves from each reported year to the next.
+    rising, falling = reported(10, 20, 40), reported(40, 20, 10)
+    steady = reported(100, 100, 100)
+    criteria = [
+        piotroski_model.get_change_in_return_on_asset_criteria(rising, steady),
+        piotroski_model.get_change_in_leverage_criteria(falling, steady),
+        piotroski_model.get_change_in_current_ratio_criteria(rising, steady),
+        piotroski_model.get_gross_margin_criteria(steady, falling),
+        piotroski_model.get_asset_turnover_ratio_criteria(rising, steady),
+    ]
+    for criterion in criteria:
+        assert criterion.loc["A"].tolist() == [False, True, False]
+
+    # So the score is left out for 2021, and a criterion of the year itself is not.
+    results = pd.DataFrame(
+        1.0,
+        index=pd.MultiIndex.from_product(
+            [["A"], ["Operating Cashflow Criteria", "Piotroski Score"]]
+        ),
+        columns=years,
+    )
+    mask = piotroski_model.get_reported_mask(steady.notna(), 1, results)
+    assert mask.loc[("A", "Piotroski Score")].tolist() == [False, True, False]
+    assert mask.loc[("A", "Operating Cashflow Criteria")].all()
 
 
 def test_accruals_criteria_with_statements_of_different_periods():

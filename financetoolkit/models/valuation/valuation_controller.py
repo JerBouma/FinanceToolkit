@@ -18,6 +18,7 @@ from financetoolkit.helpers import (
     get_reporting_spans,
     leading_sum,
     require_input,
+    slice_periods,
     trailing_mean,
     trailing_sum,
 )
@@ -52,6 +53,7 @@ from financetoolkit.utilities.statistics_model import (
     calculate_growth,
     calculate_standardization,
     finalize_dataset,
+    shift_periods,
     warn_about_short_histories,
 )
 from financetoolkit.utilities.transform_model import (
@@ -131,6 +133,13 @@ class ValuationModels:
             - Market Capitalization = Share Price * Weighted Average Shares Diluted
             - Enterprise Value = Market Capitalization + Total Debt + Preferred Equity + Minority Interest -
               Cash and Cash Equivalents - Short Term Investments
+
+        A higher enterprise value than market capitalization means the company carries more debt, preferred equity and
+        minority interest than the cash and marketable securities it holds, so the value of its operations is above the
+        value of its shares. A lower one means net cash. Compare enterprise value with market capitalization to see how
+        much debt, preferred equity and minority interest add to the price of the company, since an enterprise value
+        multiple counts those claims as well. The value can turn negative when the cash and investments exceed the
+        market value of the shares plus the debt, preferred equity and minority interest.
 
         Also known as: EV breakdown, enterprise value components, EV bridge.
 
@@ -254,9 +263,9 @@ class ValuationModels:
 
         if standardize:
             enterprise_value_breakdown = calculate_standardization(
-                dataset=enterprise_value_breakdown.loc[
-                    :, self._start_date : self._end_date
-                ],
+                dataset=slice_periods(
+                    enterprise_value_breakdown, self._start_date, self._end_date
+                ),
                 rounding=rounding if rounding is not None else self._rounding,
                 axis="columns",
             )
@@ -264,7 +273,9 @@ class ValuationModels:
         if len(self._tickers) == 1:
             enterprise_value_breakdown = enterprise_value_breakdown.droplevel(level=0)
 
-        return enterprise_value_breakdown.loc[:, self._start_date : self._end_date]
+        return slice_periods(
+            enterprise_value_breakdown, self._start_date, self._end_date
+        )
 
     @handle_errors
     def get_tobins_q_ratio(
@@ -688,22 +699,24 @@ class ValuationModels:
         price of the debt instruments. The total market value of capital (V) is their sum ($$V = E + D$$), the total
         value of the company's financing through equity and debt.
 
-        The WACC is the discount rate for the free cash flow to the firm and the hurdle rate for new
-        investments, so analysts usually build it from forward-looking inputs: a long-term government bond
-        yield, an equity risk premium of a few percent, a beta measured over several years and the yield on
-        the company's debt. Small changes matter: in a DCF with 2.5% perpetual growth, moving the WACC from
-        8% to 9% lowers the terminal value by about 15%.
-
-        Most debt is not traded, so by default the book value of the debt stands in for its market value and
-        the Cost of Debt is the Interest Expense over the Total Debt. With the value of the debt set to its
-        market value, the debt is instead valued as Damodaran (2012, chapter 8) does: as one coupon bond, with
-        the interest expense as its coupon, the book debt as its face value and the average maturity of the
-        debt as its life (five years unless set otherwise), discounted at the pre-tax cost of debt of the
-        company's synthetic rating. Debt taken on when rates were lower is then worth less than its book value,
-        and the Cost of Debt is the rate the company would pay today:
+        Most debt is not traded, so by default the book value of the debt stands in for its market value and the
+        Cost of Debt is the Interest Expense over the Total Debt. With the value of the debt set to its market
+        value, the debt is instead valued as Damodaran (2012, chapter 8) does: as one coupon bond, with the interest
+        expense as its coupon, the book debt as its face value and the average maturity of the debt as its life
+        (five years unless set otherwise), discounted at the pre-tax cost of debt of the company's synthetic rating.
+        Debt taken on when rates were lower is then worth less than its book value, and the Cost of Debt is the rate
+        the company would pay today:
 
             - Market Value of Debt = Interest Expense * (1 - (1 + k_d)^-T) / k_d + Total Debt / (1 + k_d)^T
             - Cost of Debt = k_d = Risk Free Rate + Default Spread of the synthetic rating
+
+        A higher WACC means investors require more to fund the company, so its future cash flows are worth less
+        today. It is read as the hurdle rate for new investments and the discount rate for the free cash flow to the
+        firm: compare it with the Return on Invested Capital, as a return above the WACC creates value and a return
+        below it destroys value (Damodaran, 2012). Analysts usually build it from forward-looking inputs: a
+        long-term government bond yield, an equity risk premium, a beta measured over several years and the yield on
+        the company's debt. Small changes matter: in a DCF with 2.5% perpetual growth, moving the WACC from 8% to 9%
+        lowers the terminal value by about 15%, so test a range.
 
         For more information, see the following book:
 
@@ -843,9 +856,9 @@ class ValuationModels:
 
         if standardize:
             weighted_average_cost_of_capital = calculate_standardization(
-                dataset=weighted_average_cost_of_capital.loc[
-                    :, self._start_date : self._end_date
-                ],
+                dataset=slice_periods(
+                    weighted_average_cost_of_capital, self._start_date, self._end_date
+                ),
                 rounding=rounding if rounding is not None else self._rounding,
                 axis="columns",
             )
@@ -859,9 +872,9 @@ class ValuationModels:
                 weighted_average_cost_of_capital.droplevel(level=0)
             )
 
-        return weighted_average_cost_of_capital.loc[
-            :, self._start_date : self._end_date
-        ]
+        return slice_periods(
+            weighted_average_cost_of_capital, self._start_date, self._end_date
+        )
 
     @handle_errors
     def get_optimal_capital_structure(
@@ -895,6 +908,13 @@ class ValuationModels:
         - Cost of Equity = Risk Free Rate + Beta * Equity Risk Premium
         - Effective Tax Rate = Tax Rate * min(1, max(EBIT, 0) / Interest Expense)
         - WACC = Equity / Value * Cost of Equity + Debt / Value * Pre Tax Cost of Debt * (1 - Effective Tax Rate)
+
+        The optimal debt ratio is the one with the lowest WACC in the table, and it is a target only if the business and
+        its rating would really carry that debt. The table stops at 90% debt, so a lowest WACC at either end is the edge
+        of the table and not an optimum. The WACC falls as debt replaces equity while the interest is covered, and rises
+        once the rating falls and the cost of debt and the beta climb, so read the rows on either side of the minimum
+        together. The beta and the cost of equity at each ratio show what the leverage costs, which is what stops the
+        WACC from falling without limit.
 
         For more information, see the following books and data:
 
@@ -1269,6 +1289,12 @@ class ValuationModels:
 
         It needs five years of estimates, so it is the model most often without a rate.
 
+        A higher Claus-Thomas rate means the price is lower relative to the book value and the abnormal earnings
+        forecast, so the market requires a higher return on the same forecast. The growth in perpetuity is set at the
+        10-year risk-free rate less three percentage points, which stands in for inflation, so a change in the risk-free
+        rate moves the growth of the perpetuity as well as the discount rate. Read it with the Average Implied Cost of
+        Capital rather than alone.
+
         The Ohlson-Juettner-Nauroth Model of Ohlson and Juettner-Nauroth (2005) values a share by its expected
         earnings and their abnormal growth, without book values: the growth from the first to the second forecast
         year decays towards a perpetual growth rate. Gode and Mohanram (2003) derived the closed form for the cost
@@ -1313,6 +1339,11 @@ class ValuationModels:
 
         A model without a rate for a period, because an estimate is missing or no rate solves its equation, is
         left out of the mean, so the averages of different periods can rest on different models.
+
+        A higher average means the five models together require a higher return for the share's price and forecasts.
+        Averages are comparable across companies or periods only when the same models are in them, which the models
+        left out for lack of a rate does not guarantee. Where one model sits far from the others, its assumptions
+        about the years after the forecast are usually the cause, not the market.
 
         For more information, see the following papers:
 
@@ -1741,9 +1772,7 @@ class ValuationModels:
 
         The implied equity duration of Dechow, Sloan and Soliman (2004) is the weighted average time, in years,
         at which the shareholders receive the cash flows that make up the market value of the shares. Like a
-        bond's duration, it measures how sensitive the value of the shares is to the discount rate. Growth
-        companies, whose value lies in cash flows far ahead, have a long duration and value companies a short
-        one; Weber (2018) finds that short-duration shares earn higher returns.
+        bond's duration, it measures how sensitive the value of the shares is to the discount rate.
 
         The cash flows to equity of the forecast years follow from a return on equity and a sales growth that
         revert to their long-run levels, with the book value growing at the sales growth. The part of the market
@@ -1765,6 +1794,12 @@ class ValuationModels:
         Preferred Stock, P the market value of equity (the share price times the diluted
         shares) and r the cost of equity, a yearly rate, annually compounded. The
         autoregressive coefficients 0.57 and 0.24 are those Dechow, Sloan and Soliman estimate.
+
+        A longer duration means the value of the shares rests on cash flows further in the future, so the shares are
+        more sensitive to a change in the cost of equity. Growth companies sit at the long end and value companies at
+        the short end, and Weber (2018) finds that the short-duration shares earned the higher returns, so the figure
+        is a risk measure as well as a description of growth. Read the duration in years, and compare it only with
+        companies at a similar cost of equity.
 
         For more information, see the following papers:
 
@@ -1915,6 +1950,12 @@ class ValuationModels:
         furthest year whose consensus enough analysts cover and Y the years between FY1 and FYn. Short Term
         Growth is the growth over the next fiscal year and Long Term Growth the compound growth per year from FY1
         to FYn.
+
+        A higher Long Term Growth means the analysts expect earnings per share to grow faster per year over the later
+        years. A positive Growth Disparity means the long-term figure is above the short-term one, which Da and
+        Warachka link to lower returns. Both are forecasts of the consensus and not of the company, and the long-term
+        growth weights the furthest year with enough estimates, so compare it with the company's own growth history
+        before using it.
 
         For more information, see the following papers:
 
@@ -2716,17 +2757,17 @@ class ValuationModels:
         span = years * periods_per_year
 
         nopat = self._net_operating_profit_after_taxes(trailing).reindex(self._tickers)
-        invested_capital = (
-            self._rows(self._balance_sheet_statement, "Total Equity")
-            + self._rows(self._balance_sheet_statement, "Total Debt")
-        ).shift(periods_per_year, axis=1)
+        closing_capital = self._rows(
+            self._balance_sheet_statement, "Total Equity"
+        ) + self._rows(self._balance_sheet_statement, "Total Debt")
+        invested_capital = shift_periods(closing_capital, periods_per_year)
 
         components = {}
         components["Net Operating Profit After Taxes"] = nopat
-        components["Change in NOPAT"] = nopat - nopat.shift(span, axis=1)
+        components["Change in NOPAT"] = nopat - shift_periods(nopat, span)
         components["Invested Capital"] = invested_capital
-        components["Change in Invested Capital"] = invested_capital - (
-            invested_capital.shift(span, axis=1)
+        components["Change in Invested Capital"] = invested_capital - shift_periods(
+            closing_capital, periods_per_year + span
         )
         components["Return on Incremental Invested Capital"] = (
             eva_model.get_return_on_incremental_invested_capital(
@@ -2783,6 +2824,13 @@ class ValuationModels:
 
             - Maintenance Capital Expenditure = max(Capital Expenditure - PPE(t-1) / Revenue(t-1) *
               max(Change in Revenue, 0), 0)
+
+        A higher owner earnings figure means more cash could be paid out without shrinking the business, so it is the
+        figure to set against the price. The Total and Greenwald estimates bracket it: Total gives the lower figure,
+        and Greenwald the same or a higher one, since it takes the growth capital expenditure out of the capital
+        expenditure. The gap between the two is the growth spending the Greenwald estimate assumes, so a company that
+        invests heavily in growth looks much better on Greenwald than on Total, and the Greenwald figure depends on
+        that assumption.
 
         For more information, see the following sources:
 
@@ -2871,16 +2919,17 @@ class ValuationModels:
             window = trailing or 1
             yearly_revenue = trailing_sum(revenue, periods_per_year)
             change_in_revenue = (
-                (yearly_revenue - yearly_revenue.shift(periods_per_year, axis=1))
+                (yearly_revenue - shift_periods(yearly_revenue, periods_per_year))
                 * window
                 / periods_per_year
             )
-            ppe_to_revenue = (
+            ppe_to_revenue = shift_periods(
                 self._rows(
                     self._balance_sheet_statement, "Property, Plant and Equipment"
                 )
-                / yearly_revenue.where(yearly_revenue > 0)
-            ).shift(periods_per_year, axis=1)
+                / yearly_revenue.where(yearly_revenue > 0),
+                periods_per_year,
+            )
             maintenance_capital_expenditure = (
                 intrinsic_model.get_greenwald_maintenance_capital_expenditure(
                     capital_expenditure=capital_expenditure,
@@ -2963,6 +3012,12 @@ class ValuationModels:
 
         - Normalized Operating Income = mean(Operating Income)
         - Normalized Net Income = mean(Net Income)
+
+        A higher normalized figure means the company earns more in a typical year of its cycle than its latest reported
+        earnings show. A normalized figure above the reported one means the latest year is below the cycle average, a
+        trough, and one below it means a peak, so compare the two with the company's own cycle. The average-earnings
+        method suits a company that did not grow over the cycle, while the margin and return methods keep its growth,
+        and each is only as good as the years it averages over.
 
         For more information, see the following sources:
 
@@ -3131,13 +3186,7 @@ class ValuationModels:
         the earnings, but move the dividend only part of the way to that target each year, so that they rarely
         have to cut it again. Lintner (1956) found this pattern when he interviewed the managers of 28
         companies. Regressing the yearly change in the dividends on the earnings and the dividends of the year
-        before estimates both parts:
-
-        - The Speed of Adjustment: the share of the gap to the target dividend closed in a year. Close
-          to 1, the dividend follows the earnings each year; close to 0, the dividend is smooth and
-          hardly reacts to the earnings. Lintner's companies had a speed of about 0.3.
-        - The Target Payout Ratio: the share of the earnings the company pays out in the long run,
-          about 0.5 for Lintner's companies.
+        before estimates both parts.
 
         Fama and Babiak (1968) confirmed the model on 392 companies, and Brav, Graham, Harvey and
         Michaely (2005) found that managers still smooth dividends this way, while share buybacks
@@ -3148,6 +3197,12 @@ class ValuationModels:
             - Dividends_t - Dividends(t-1) = a + b * Net Income_t - c * Dividends(t-1) + e_t
             - Speed of Adjustment = c
             - Target Payout Ratio = b / c
+
+        A speed of adjustment close to 1 means the dividend follows the earnings each year, and one close to 0 means
+        the dividend is smooth and hardly reacts to them. The target payout ratio is the long-run share of earnings
+        the company aims for, so a payout that sits below it is one the dividend has yet to close the gap on over the
+        years. Lintner's companies had a speed of about 0.3 and a target of about 0.5, so read the estimates against
+        the company's own history and not against these figures.
 
         For more information, see the following sources:
 
@@ -3497,7 +3552,7 @@ class ValuationModels:
         result = pd.concat([result, regression]).dropna(axis=1, how="all")
 
         return apply_rounding(
-            result.loc[:, self._start_date : self._end_date],
+            slice_periods(result, self._start_date, self._end_date),
             rounding if rounding is not None else self._rounding,
         )
 
@@ -3738,6 +3793,12 @@ class ValuationModels:
         Where the Industry Unlevered Beta is Damodaran's unlevered beta of the industry, corrected for cash: the
         average regression beta unlevered at the industry's debt to equity, divided by one minus the industry's
         cash over firm value.
+
+        A higher bottom-up beta means the business is more sensitive to the market, given the industry's unlevered
+        beta and the company's own debt. Compare it with the company's regression beta: a large difference points to a
+        mix of businesses or leverage that differs from the industry, which the bottom-up figure is designed to set
+        aside. The figure changes with the debt, the tax rate and the industry's annual update, not with the company's
+        recent returns.
 
         For more information, see the following sources:
 
@@ -3992,6 +4053,12 @@ class ValuationModels:
 
         The cost of equity is a yearly rate.
 
+        A higher cost of equity means the company's exposure to the size and value factors, times their premiums,
+        requires a higher return than its market beta alone. A company with a positive value loading gets a higher
+        rate than the CAPM gives when the value premium is positive over the sample, and a large growth company with
+        negative loadings gets a lower one. The premiums come from the same history as the loadings, so compare the
+        rate with the CAPM rate of the same company rather than reading it as an absolute number.
+
         For more information, see the following papers:
 
         - Fama, E. F. and French, K. R. (1993). Common Risk Factors in the Returns on Stocks and
@@ -4192,6 +4259,12 @@ class ValuationModels:
         The expense of the current year is not amortized yet, and that of n years ago is written
         off in full this year, as in Damodaran's R&D converter.
 
+        The adjusted return differs from the reported one only through the research spending: where R&D is growing,
+        the adjusted operating income is above the reported one, since the spending is larger than its amortization,
+        and the invested capital rises as well, so the two effects partly offset. Compare the adjusted and reported
+        returns of the same company over time, because the gap moves with the growth of research spending rather than
+        with the return itself.
+
         For more information, see the following sources:
 
         - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 9.
@@ -4322,8 +4395,8 @@ class ValuationModels:
             income_tax_expense=flow(self._income_statement, "Income Tax Expense"),
             income_before_tax=flow(self._income_statement, "Income Before Tax"),
         )
-        beginning_capital = components["Adjusted Invested Capital"].shift(
-            periods_per_year, axis=1
+        beginning_capital = shift_periods(
+            components["Adjusted Invested Capital"], periods_per_year
         )
         components["Adjusted Return on Invested Capital"] = (
             components["Adjusted Operating Income"]
@@ -4649,7 +4722,7 @@ class ValuationModels:
         def average(row: str) -> pd.DataFrame:
             # The opening and closing balance of the year.
             values = self._rows(balance, row)
-            return (values + values.shift(periods_per_year, axis=1)) / 2
+            return (values + shift_periods(values, periods_per_year)) / 2
 
         depreciation = flow(self._income_statement, "Depreciation and Amortization")
         gross_property = average("Gross Property, Plant and Equipment")
@@ -4710,8 +4783,7 @@ class ValuationModels:
         The intrinsic value of a share is what it is worth independent of its market price. A Discounted Cash Flow
         (DCF) valuation estimates it from the cash flows the business is expected to generate: those cash flows are
         projected for a number of periods and discounted to the present to account for the time value of money,
-        and a terminal value captures everything after them. Comparing the intrinsic value with the share price
-        shows whether the market prices the share above or below it.
+        and a terminal value captures everything after them.
 
         The formula for the Discounted Cash Flow valuation is as follows:
 
@@ -4731,6 +4803,13 @@ class ValuationModels:
         flow is by default the Free Cash Flow to the Firm, the cash flow available to both debt and equity
         holders. That is the cash flow the Weighted Average Cost of Capital discounts into an Enterprise Value,
         from which the debt is then subtracted.
+
+        Compare the intrinsic value with the share price: a value above the price means the market prices the share
+        below what its projected cash flows are worth on these assumptions. In a five-year DCF the discounted terminal
+        value can make up most of the enterprise value, so the result is driven mostly by the gap between the WACC and
+        the perpetual growth rate. The intrinsic value is therefore better read as a range over several WACC and
+        growth assumptions than as a single number, with the perpetual growth rate at or below long-run nominal GDP
+        growth (Koller, Goedhart and Wessels, 2020).
 
         The terminal value can also come from the value driver formula of McKinsey or from an exit
         multiple. The growing perpetuity assumes the cash flow keeps growing with the reinvestment of
@@ -4761,11 +4840,6 @@ class ValuationModels:
             - Enterprise Value = Invested Capital + Present Value of Economic Profits + Present Value of
             Continuing Value
 
-        In a five-year DCF the discounted terminal value can make up most of the enterprise value, so the result
-        is driven mostly by the gap between the WACC and the perpetual growth rate. The intrinsic value is
-        therefore better read as a range over several WACC and growth assumptions than as a single number, with
-        the perpetual growth rate at or below long-run nominal GDP growth (Koller, Goedhart and Wessels, 2020).
-
         The Free Cash Flow to Equity Valuation discounts the Free Cash Flow to Equity, the cash flow left for the
         shareholders after the debt holders are paid, at the Cost of Equity, which gives the Equity Value directly
         (Damodaran, Investment Valuation, chapter 14).
@@ -4779,6 +4853,11 @@ class ValuationModels:
 
         Where the FCFE Projections are the projected Free Cash Flows to Equity, discounted at the Cost of Equity, and
         N is the number of projection periods.
+
+        The Free Cash Flow to Equity valuation gives the equity value directly, so its value per share sits beside the
+        share price without subtracting the debt again. Because the free cash flow to equity counts the net borrowing,
+        a company that raises debt to fund its projections shows a higher value, so check the leverage assumption
+        before comparing it with the firm-level value.
 
         For more information, see the following book:
 
@@ -5091,9 +5170,9 @@ class ValuationModels:
             )
             if cash_flow_series.empty:
                 logger.warning(
-                    "%s has no %s periods in a row with a %s, so its intrinsic value is not calculated.",
+                    "%s has no %s with a %s, so its intrinsic value is not calculated.",
                     ticker,
-                    trailing,
+                    f"{trailing} periods in a row" if trailing else "period",
                     cash_flow_type,
                 )
                 continue
@@ -5422,7 +5501,7 @@ class ValuationModels:
             intrinsic_values.dropna(axis=1, how="all"),
             rounding if rounding is not None else self._rounding,
         )
-        return intrinsic_values.loc[:, self._start_date : self._end_date]
+        return slice_periods(intrinsic_values, self._start_date, self._end_date)
 
     @handle_errors
     def get_free_cash_flow_to_firm(
@@ -5553,7 +5632,8 @@ class ValuationModels:
             self._income_statement.loc[:, "Income Before Tax", :], trailing
         )
         depreciation_and_amortization = trailing_sum(
-            self._income_statement.loc[:, "Depreciation and Amortization", :], trailing
+            self._cash_flow_statement.loc[:, "Depreciation and Amortization", :],
+            trailing,
         )
         capital_expenditure = -1 * (
             trailing_sum(
@@ -5720,7 +5800,8 @@ class ValuationModels:
             self._income_statement.loc[:, "Net Income", :], trailing
         )
         depreciation_and_amortization = trailing_sum(
-            self._income_statement.loc[:, "Depreciation and Amortization", :], trailing
+            self._cash_flow_statement.loc[:, "Depreciation and Amortization", :],
+            trailing,
         )
         capital_expenditure = -1 * (
             trailing_sum(
@@ -6179,6 +6260,12 @@ class ValuationModels:
         transition period k (of n), dividends grow at High Growth Rate - (High Growth Rate -
         Stable Growth Rate) * k / (n + 1), and the Terminal Value is taken at the end of the
         transition phase.
+
+        The intrinsic value is the present value of the dividends of the high-growth phase plus the terminal value, so
+        the terminal value carries most of the result when the stable growth is close to the rate of return: a small
+        change in the gap between the two moves the value a lot. Read the result as a range over the rate of return
+        and the stable growth, and compare it with the share price. The model values dividends, so a company that pays
+        none gets a value that says little about its cash flows.
 
         Also known as: two-stage DDM, two-stage dividend discount model, three-stage DDM,
         three-stage dividend discount model.
@@ -6737,6 +6824,12 @@ class ValuationModels:
                 columns=return_on_equity.columns,
             )
 
+        # The return on equity starts a period later than the payout ratio where the statements
+        # cover different periods, so the growth is put on the periods of the payout ratio.
+        growth = pd.DataFrame(growth).reindex(
+            index=payout_ratio.index, columns=payout_ratio.columns
+        )
+
         net_income = self._rows(self._income_statement, "Net Income")
         net_income = trailing_sum(net_income, trailing)
         revenue = trailing_sum(self._rows(self._income_statement, "Revenue"), trailing)
@@ -6906,10 +6999,11 @@ class ValuationModels:
             self._income_statement.loc[:, "Net Income", :], trailing
         )
         # The capital charge applies to the book value the shareholders had invested at the start of the period (Ohlson, 1995): the closing balance of the previous period, or of `trailing` periods back for a trailing sum of Net Income.  # noqa: E501
-        beginning_book_value_of_equity = (
+        beginning_book_value_of_equity = shift_periods(
             self._balance_sheet_statement.loc[:, "Total Shareholder Equity", :]
-            - self._balance_sheet_statement.loc[:, "Preferred Stock", :]
-        ).shift(trailing or 1, axis=1)
+            - self._balance_sheet_statement.loc[:, "Preferred Stock", :],
+            trailing or 1,
+        )
 
         years = self._balance_sheet_statement.columns
         begin, end = str(years[0]), str(years[-1])
@@ -8008,6 +8102,10 @@ class ValuationModels:
         the perpetual growth rate after them, with the company. The rates are yearly rates, annually
         compounded.
 
+        The APV and the WACC valuation differ because the APV keeps the debt at its current level while the WACC keeps
+        the debt ratio fixed. Compare them under the same assumptions and read the gap as the effect of that debt
+        policy on the value, not as an error in either.
+
         For more information, see the following sources:
 
         - Myers, S. C. (1974). "Interactions of Corporate Financing and Investment Decisions:
@@ -8221,9 +8319,7 @@ class ValuationModels:
 
         A reverse Discounted Cash Flow (DCF) turns the usual valuation around. Instead of estimating growth to
         arrive at a value, it takes the current share price as given and solves for the yearly cash flow growth
-        over the projection periods at which the DCF value per share equals that price. The answer is the
-        market's expectation, which can then be compared with the company's history: an implied growth far
-        above what the company has achieved signals optimism.
+        over the projection periods at which the DCF value per share equals that price.
 
         The DCF is the same as that of the intrinsic valuation, by default on the Free Cash Flow to the Firm.
 
@@ -8256,6 +8352,16 @@ class ValuationModels:
 
         The Competitive Advantage Period is the T at which the value per share equals the Share Price, interpolated
         within the year in which the value reaches the share price.
+
+        The implied growth is the market's expectation for the cash flows, so set it against the growth the company
+        has achieved: an implied growth far above that history means the price assumes more than the company has
+        delivered. The implied growth depends on the WACC and the perpetual growth rate as much as on the cash flows,
+        so test it across a range of those inputs before comparing it with the company's record.
+
+        The competitive advantage period is the number of years of returns above the cost of capital that the price
+        already counts on. Read it beside the return on new invested capital that the formula uses: the value a year
+        adds is proportional to the gap between that return and the WACC, so a small gap makes a long period matter
+        little.
 
         For more information, see the following book:
 
@@ -8902,6 +9008,11 @@ class ValuationModels:
         values, the average of multiples Baker and Ruback (1999) favour: the arithmetic mean is dominated by
         peers with earnings (or book value, or sales) close to zero, and a negative multiple
         says nothing about the price paid. The other metrics use the arithmetic mean.
+
+        A percentile above 50 means the company is above the median of its peers on that metric. For a valuation
+        multiple a higher percentile means it is more expensive than most of them, while for a margin or a return a
+        higher one means it is better run. Read the company against the median rather than the mean, since a single
+        extreme peer moves the mean, and keep in mind that a small peer group makes every percentile coarse.
 
         For more information, see the following papers:
 

@@ -113,6 +113,20 @@ def test_statistics_of_a_ticker_that_times_out_are_empty(monkeypatch):
     assert error_model.get_request_failures() == failures + 1
 
 
+def test_a_statement_of_an_invalid_ticker_is_empty_rather_than_an_error(monkeypatch):
+    # NOSUCHTKR123 has the shape of an ISIN, which yfinance rejects when the ticker is created (it
+    # raises ValueError before any price or statement request). The statement documents an empty
+    # frame for an invalid ticker, as the other requests of this module give.
+    def invalid_ticker(symbol):
+        raise ValueError(f"Invalid ISIN number: {symbol}")
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", invalid_ticker)
+    failures = error_model.get_request_failures()
+
+    assert yfinance_model.get_financial_statement("NOSUCHTKR123", "income").empty
+    assert error_model.get_request_failures() == failures + 1
+
+
 def test_statistics_keep_their_labels_and_types(monkeypatch):
     # The metadata of AAPL as Yahoo Finance reports it, with fields the statistics leave out.
     meta = {
@@ -1124,3 +1138,196 @@ def test_share_counts_in_other_units_than_the_traded_shares_stay_empty(
 
     assert "BasicAverageShares" not in filled.index
     assert "does not match the traded shares" in caplog.text
+
+
+def test_fill_absent_items_reports_none_as_zero_in_the_reported_periods():
+    """Preferred stock and minority interest Yahoo Finance leaves out are 0 where the balance sheet is reported."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30", "2025-09-30"])
+    statement = pd.DataFrame(
+        [[1.0, 2.0, np.nan], [5.0, 6.0, 7.0]],
+        index=["TotalAssets", "TotalDebt"],
+        columns=columns,
+    )
+
+    filled = yfinance_model.fill_absent_items(statement, "balance")
+
+    assert filled.loc["PreferredStock"].tolist()[:2] == [0.0, 0.0]
+    assert np.isnan(filled.loc["PreferredStock"].iloc[2])
+    assert filled.loc["MinorityInterest"].tolist()[:2] == [0.0, 0.0]
+    assert "PreferredStock" not in statement.index
+
+
+def test_fill_absent_items_keeps_the_gaps_of_a_company_that_reports_the_item():
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame(
+        [[1.0, 2.0], [np.nan, 10.0], [3.0, 4.0]],
+        index=["TotalAssets", "MinorityInterest", "PreferredStock"],
+        columns=columns,
+    )
+
+    filled = yfinance_model.fill_absent_items(statement, "balance")
+
+    assert np.isnan(filled.loc["MinorityInterest"].iloc[0])
+    assert filled.loc["PreferredStock"].tolist() == [3.0, 4.0]
+
+
+def test_fill_absent_items_fills_the_preferred_dividends_of_the_cash_flow_statement():
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame([[1.0, 2.0]], index=["OperatingCashFlow"], columns=columns)
+
+    filled = yfinance_model.fill_absent_items(statement, "cashflow")
+
+    assert filled.loc["PreferredStockDividendPaid"].tolist() == [0.0, 0.0]
+    assert yfinance_model.fill_absent_items(statement, "income").equals(statement)
+
+
+def test_fill_absent_items_leaves_an_item_empty_when_the_company_has_it_under_another_name():
+    """A bank with preferred equity reported as another line keeps the item empty."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    balance = pd.DataFrame(
+        [[1.0, 2.0], [5.0, 6.0]],
+        index=["TotalAssets", "PreferredStockEquity"],
+        columns=columns,
+    )
+    cash = pd.DataFrame(
+        [[1.0, 2.0], [-5.0, -6.0]],
+        index=["OperatingCashFlow", "PreferredStockPayments"],
+        columns=columns,
+    )
+
+    assert (
+        "PreferredStock"
+        not in yfinance_model.fill_absent_items(balance, "balance").index
+    )
+    assert (
+        "MinorityInterest" in yfinance_model.fill_absent_items(balance, "balance").index
+    )
+    assert (
+        "PreferredStockDividendPaid"
+        not in yfinance_model.fill_absent_items(cash, "cashflow").index
+    )
+
+
+def test_fill_absent_items_leaves_a_statement_with_duplicate_lines_as_it_is():
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame(
+        [[1.0, 2.0], [3.0, 4.0]], index=["TotalAssets", "TotalAssets"], columns=columns
+    )
+
+    assert yfinance_model.fill_absent_items(statement, "balance").equals(statement)
+
+
+def test_fill_absent_items_does_not_take_an_item_it_filled_as_a_sign_of_another():
+    """The preferred dividends filled with 0 do not make the preferred issuance count as reported."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame([[1.0, 2.0]], index=["OperatingCashFlow"], columns=columns)
+
+    filled = yfinance_model.fill_absent_items(statement, "cashflow")
+
+    assert filled.loc["PreferredStockDividendPaid"].tolist() == [0.0, 0.0]
+    assert filled.loc["NetPreferredStockIssuance"].tolist() == [0.0, 0.0]
+    assert filled.loc["NetBusinessPurchaseAndSale"].tolist() == [0.0, 0.0]
+    assert filled.loc["CommonStockIssuance"].tolist() == [0.0, 0.0]
+    assert filled.loc["NetShortTermDebtIssuance"].tolist() == [0.0, 0.0]
+
+
+def test_fill_absent_items_reports_the_research_and_the_working_capital_lines_a_company_does_not_have_as_0():
+    """A company without research spending or prepaid assets gets 0 for them, as the other source reports."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    income = pd.DataFrame([[10.0, 12.0]], index=["TotalRevenue"], columns=columns)
+    balance = pd.DataFrame([[5.0, 6.0]], index=["TotalAssets"], columns=columns)
+
+    assert yfinance_model.fill_absent_items(income, "income").loc[
+        "ResearchAndDevelopment"
+    ].tolist() == [0.0, 0.0]
+
+    filled = yfinance_model.fill_absent_items(balance, "balance")
+
+    assert filled.loc["PrepaidAssets"].tolist() == [0.0, 0.0]
+    assert filled.loc["Goodwill"].tolist() == [0.0, 0.0]
+
+
+def test_fill_absent_items_keeps_the_goodwill_of_a_company_that_reports_it_combined_with_intangibles():
+    columns = pd.to_datetime(["2023-09-30"])
+    balance = pd.DataFrame(
+        [[5.0], [2.0]],
+        index=["TotalAssets", "GoodwillAndOtherIntangibleAssets"],
+        columns=columns,
+    )
+
+    assert "Goodwill" not in yfinance_model.fill_absent_items(balance, "balance").index
+
+
+def test_company_rows_take_the_first_field_that_holds_a_value_and_make_the_change_a_decimal(
+    monkeypatch,
+):
+    information = {
+        "AAPL": {
+            "symbol": "AAPL",
+            "longName": "Apple Inc.",
+            "regularMarketPrice": 340.5,
+            "regularMarketChangePercent": 1.25,
+            "quoteType": "EQUITY",
+        }
+    }
+    monkeypatch.setattr(
+        yfinance_model, "get_info_of_ticker", lambda ticker: information.get(ticker, {})
+    )
+
+    quote, without_data = yfinance_model.get_company_rows(
+        ["AAPL", "NOPE"], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert without_data == ["NOPE"]
+    assert list(quote.columns) == ["AAPL"]
+    assert quote.loc["Price", "AAPL"] == 340.5
+    assert quote.loc["Change %", "AAPL"] == 0.0125
+    assert pd.isna(quote.loc["Year High", "AAPL"])
+    assert list(quote.index) == [row for row, _ in yfinance_model.QUOTE_FIELDS]
+
+
+def test_company_rows_mark_a_fund_so_the_portfolio_can_tell_it_from_a_stock(
+    monkeypatch,
+):
+    information = {
+        "SPY": {"symbol": "SPY", "longName": "SPDR S&P 500", "quoteType": "ETF"}
+    }
+    monkeypatch.setattr(
+        yfinance_model, "get_info_of_ticker", lambda ticker: information.get(ticker, {})
+    )
+
+    profile, _ = yfinance_model.get_company_rows(["SPY"], yfinance_model.PROFILE_FIELDS)
+
+    assert bool(profile.loc["isEtf", "SPY"]) is True
+    assert bool(profile.loc["isFund", "SPY"]) is False
+
+
+def test_company_rows_without_any_ticker_known_are_empty(monkeypatch):
+    monkeypatch.setattr(yfinance_model, "get_info_of_ticker", lambda ticker: {})
+
+    quote, without_data = yfinance_model.get_company_rows(
+        ["NOPE"], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert quote.empty
+    assert without_data == ["NOPE"]
+
+
+def test_company_rows_leave_a_ticker_that_could_not_be_reached_out_of_the_unknown_ones(
+    monkeypatch,
+):
+    results = {
+        "AAPL": {"symbol": "AAPL", "longName": "Apple"},
+        "FAILED": None,
+        "NOPE": {},
+    }
+    monkeypatch.setattr(
+        yfinance_model, "get_info_of_ticker", lambda ticker: results[ticker]
+    )
+
+    quote, without_data = yfinance_model.get_company_rows(
+        ["AAPL", "FAILED", "NOPE"], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert list(quote.columns) == ["AAPL"]
+    assert without_data == ["NOPE"]

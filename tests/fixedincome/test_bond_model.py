@@ -95,6 +95,21 @@ def test_get_bond_equivalent_yield_type_error():
         )
 
 
+@pytest.mark.parametrize("days_to_maturity", [183, 364, 730])
+def test_get_bond_equivalent_yield_beyond_half_a_year_solves_the_semiannual_price(
+    days_to_maturity,
+):
+    # Treasury convention: a bill over half a year is priced as if its yield were compounded
+    # semiannually, so 1 / price = 1 + 2 a x + (2 a - 1) x^2 with x = yield / 2 and a = days / 365.
+    discount_yield = 0.05
+    bey = bond_model.get_bond_equivalent_yield(discount_yield, days_to_maturity)
+    price = 1 - discount_yield * days_to_maturity / 360
+    a = days_to_maturity / 365
+    x = bey / 2
+
+    assert 1 / price == pytest.approx(1 + 2 * a * x + (2 * a - 1) * x * x, rel=1e-12)
+
+
 def test_get_key_rate_duration(recorder):
     spot_rates = pd.Series({1: 0.03, 2: 0.035, 3: 0.04, 5: 0.045, 7: 0.048, 10: 0.05})
     recorder.capture(
@@ -207,6 +222,34 @@ def test_yield_to_maturity_from_a_guess_of_zero():
     assert bond_model.get_yield_to_maturity(
         1000, 0.05, 10, price, 2, guess=0
     ) == pytest.approx(0.06, abs=1e-6)
+
+
+@pytest.mark.parametrize("years_to_maturity", [30, 50, 97, 100])
+@pytest.mark.parametrize("yield_to_maturity", [-0.005, 0, 0.0088, 0.02, 0.05, 0.12])
+@pytest.mark.parametrize("coupon_rate", [0, 0.0085, 0.05])
+def test_yields_and_spreads_of_long_bonds(
+    coupon_rate, yield_to_maturity, years_to_maturity
+):
+    """
+    The price of a long bond is nearly flat at the guess and steep near a low yield, as for
+    the 100-year bond of Austria from 2020: a coupon of 0.85% and a yield of 0.88%.
+    """
+    price = bond_model.get_bond_price(
+        100, coupon_rate, years_to_maturity, yield_to_maturity, 1
+    )
+    spot_rates = pd.Series(
+        yield_to_maturity - 0.01, index=range(1, years_to_maturity + 1)
+    )
+
+    assert bond_model.get_yield_to_maturity(
+        100, coupon_rate, years_to_maturity, price, 1
+    ) == pytest.approx(yield_to_maturity, abs=1e-4)
+    assert bond_model.get_yield_to_call(
+        100, coupon_rate, years_to_maturity, years_to_maturity, 100, price, 1
+    ) == pytest.approx(yield_to_maturity, abs=1e-4)
+    assert bond_model.get_z_spread(
+        100, coupon_rate, years_to_maturity, price, spot_rates, 1
+    ) == pytest.approx(0.01, abs=1e-4)
 
 
 def test_macaulay_duration_matches_the_price_periods():

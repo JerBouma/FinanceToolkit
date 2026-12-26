@@ -682,7 +682,9 @@ def test_get_out_of_sample_validation_var_missing_other_tickers(econometrics_mod
 
 
 def test_get_out_of_sample_validation_invalid_model(econometrics_module):
-    with pytest.raises(InvalidArgumentError, match="'arima' or 'var'"):
+    with pytest.raises(
+        InvalidArgumentError, match="'arima', 'var' or 'exponential_smoothing'"
+    ):
         econometrics_module.get_out_of_sample_validation(period="weekly", model="bad")
 
 

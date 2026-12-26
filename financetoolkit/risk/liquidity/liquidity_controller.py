@@ -1158,6 +1158,13 @@ class LiquidityRisk:
         (continuously compounded) over one day. The mean over the days within the period is scaled to the period by the
         square root of the trading days per period, as the Parkinson Volatility is.
 
+        A higher Bekker-Parkinson Volatility means wider daily ranges once the spread is removed, so it is the
+        volatility the High/Low range would show without the bid-ask spread. It is read in the same units as the
+        Parkinson Volatility and sits below it where the spread is wide, so compare the two over the same period: the
+        gap is the part of the range that the spread explains. A value of zero means the two-day ranges were narrow
+        relative to the single-day ranges, so the spread accounts for the whole range, which says nothing about how calm
+        the asset was.
+
         For more information about the method, see the following sources:
 
         - Corwin, S. A., & Schultz, P. (2012). "A Simple Way to Estimate Bid-Ask Spreads from Daily High and Low
@@ -1298,9 +1305,6 @@ class LiquidityRisk:
         Where the sum runs over the n days within the period, $$Volume_t$$ is the number of shares traded on day t and
         $$Weighted Average Shares_t$$ the number of shares of the last fiscal period that ended on or before day t.
 
-        A turnover of 0.1 means that 10% of the shares outstanding changed hands; a value above 1 means more shares
-        were traded than there are outstanding.
-
         Chordia, Subrahmanyam and Anshuman (2001) find that stocks whose trading activity varies more earn lower
         returns. The formula for the variability of the turnover is as follows:
 
@@ -1309,6 +1313,13 @@ class LiquidityRisk:
 
         Where StdDev and SMA are the sample standard deviation (with $$n - 1$$ in the denominator) and the average over
         the last window periods.
+
+        A turnover of 0.1 means that 10% of the shares outstanding changed hands in the period, and a value above 1
+        means more shares were traded than there are outstanding. A higher Share Turnover means the stock is traded more
+        actively, and in the Datar, Naik and Radcliffe reading the less liquid stocks, the ones with low turnover,
+        earned higher returns. Turnover is relative to the shares outstanding, so it compares across companies of
+        different size, but it says nothing about how far a trade moves the price. A high Turnover Coefficient of
+        Variation means trading activity is erratic from period to period.
 
         For more information about the method, see the following papers:
 
@@ -1533,6 +1544,12 @@ class LiquidityRisk:
         t. The regression runs on the daily returns within the period, and std is the sample standard deviation (with
         $$n - 1$$ in the denominator) of the residuals, scaled to the period by the trading days per period.
 
+        A higher Idiosyncratic Volatility means the stock moves more on its own, beyond what the factors explain, and a
+        lower one means the factors account for more of its moves. In the same window, one minus the squared ratio of
+        the idiosyncratic to the total volatility is roughly the share of variance the factors explain, so a stock with
+        a high total volatility can still have a low idiosyncratic one. The figure depends on the factor model, so
+        compare stocks only on the same model and window.
+
         For more information about the method, see the following papers:
 
         - Ang, A., Hodrick, R. J., Xing, Y., & Zhang, X. (2006). "The Cross-Section of
@@ -1696,6 +1713,11 @@ class LiquidityRisk:
         regression runs on the daily returns within the period, n is the number of days and std the sample standard
         deviation (with $$n - 1$$ in the denominator) of the residuals. The formula is the bias-adjusted sample skewness
         (G1), which the skewness of the Risk module also uses.
+
+        A positive Idiosyncratic Skewness means the part of the returns the factors do not explain has a long right
+        tail, a few large gains that the stock's usual moves do not produce, and a negative one a long left tail with
+        occasional large losses. Being standardized, it compares across stocks with different volatility, but a few
+        large residuals move it strongly, so compare stocks over the same long window and factor model.
 
         For more information about the method, see the following sources:
 
@@ -2169,10 +2191,14 @@ class LiquidityRisk:
         R-squared, $$r_t$$ the weekly return of the asset, $$r_{m,t}$$ that of the benchmark, $$delta_n$$ the coefficient
         of the benchmark return n weeks before and SE the standard error of a coefficient.
 
-        $$D_1$$ is the share of the explained variation that only the lags explain, from 0 (no delay) to 1; $$D_2$$ weighs
-        the lagged coefficients by how late they are, and $$D_3$$ does so with the coefficients scaled by their precision.
-        Hou and Moskowitz find that the most delayed firms are small, followed by few analysts and institutions, and earn
-        a large premium that the size, value and liquidity premia do not explain.
+        $$D_2$$ weighs the lagged coefficients by how late they are, and $$D_3$$ does so with the coefficients scaled by
+        their precision. Hou and Moskowitz find that the most delayed firms are small, followed by few analysts and
+        institutions, and earn a large premium that the size, value and liquidity premia do not explain.
+
+        D1 runs from 0, when all of the market sensitivity comes in the same week, to 1, when none of it does, so a
+        higher D1 means a more delayed price. D2 and D3 weigh the lagged coefficients by how late they are, and a higher
+        value means the response comes later. The lags are measured against the benchmark, so compare stocks over the
+        same benchmark and weeks rather than across different markets.
 
         For more information about the method, see the following paper:
 

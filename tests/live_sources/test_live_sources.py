@@ -74,6 +74,7 @@ from financetoolkit.economics.sources import (
     shiller_model,
     stoxx_model,
     treasury_model,
+    un_sdg_model,
     uncertainty_model,
     world_bank_model,
 )
@@ -969,6 +970,93 @@ for _symbol in CBOE_VOLATILITY_INDICES:
 # expected column, whose latest value must lie in the given range; their age is not
 # checked. Each source: a request, the column to check and the range.
 STATIC_SOURCES = {
+    # Eurostat's yearly environment and energy statistics, which publish once a year.
+    "Eurostat greenhouse gas emissions": (
+        lambda: eurostat_model.get_greenhouse_gas_emissions(YEARLY_START, END),
+        "Germany",
+        (300, 1000),
+    ),
+    "Eurostat municipal waste": (
+        lambda: eurostat_model.get_municipal_waste(YEARLY_START, END),
+        "Germany",
+        (400, 800),
+    ),
+    "Eurostat municipal recycling rate": (
+        lambda: eurostat_model.get_municipal_recycling_rate(YEARLY_START, END),
+        "Germany",
+        (0.3, 0.9),
+    ),
+    "Eurostat circular material use rate": (
+        lambda: eurostat_model.get_circular_material_use_rate(YEARLY_START, END),
+        "Germany",
+        (0.05, 0.3),
+    ),
+    "Eurostat environmental taxes": (
+        lambda: eurostat_model.get_environmental_taxes(YEARLY_START, END),
+        "Germany",
+        (0.005, 0.05),
+    ),
+    "Eurostat energy intensity": (
+        lambda: eurostat_model.get_energy_intensity(YEARLY_START, END),
+        "Germany",
+        (30, 150),
+    ),
+    "Eurostat energy import dependency": (
+        lambda: eurostat_model.get_energy_import_dependency(YEARLY_START, END),
+        "Germany",
+        (0.4, 0.9),
+    ),
+    # The Global SDG Indicators Database of the United Nations, requested for one country.
+    "United Nations under-five mortality rate": (
+        lambda: un_sdg_model.get_under_five_mortality_rate(["Germany"]),
+        "Germany",
+        (1, 10),
+    ),
+    "United Nations maternal mortality ratio": (
+        lambda: un_sdg_model.get_maternal_mortality_ratio(["Germany"]),
+        "Germany",
+        (1, 15),
+    ),
+    "United Nations women in parliament": (
+        lambda: un_sdg_model.get_women_in_parliament(["Germany"]),
+        "Germany",
+        (0.1, 0.6),
+    ),
+    "United Nations internet usage": (
+        lambda: un_sdg_model.get_internet_usage(["Germany"]),
+        "Germany",
+        (0.5, 1.0),
+    ),
+    "United Nations homicide rate": (
+        lambda: un_sdg_model.get_homicide_rate(["Germany"]),
+        "Germany",
+        (0.1, 3),
+    ),
+    "United Nations education completion rate": (
+        lambda: un_sdg_model.get_education_completion_rate(["United States"]),
+        "United States",
+        (0.5, 1.0),
+    ),
+    "United Nations electricity access": (
+        lambda: un_sdg_model.get_electricity_access(["Germany"]),
+        "Germany",
+        (0.99, 1.0),
+    ),
+    "United Nations safe drinking water": (
+        lambda: un_sdg_model.get_safe_drinking_water(["Germany"]),
+        "Germany",
+        (0.9, 1.0),
+    ),
+    "United Nations air pollution": (
+        lambda: un_sdg_model.get_air_pollution(["Germany"]),
+        "Germany",
+        (3, 20),
+    ),
+    "United Nations water stress": (
+        lambda: un_sdg_model.get_water_stress(["Germany"]),
+        "Germany",
+        (0.05, 0.8),
+    ),
     # Aswath Damodaran's industry averages and rating table, updated every January.
     "Damodaran industry statistics": (
         lambda: damodaran_model.get_industry_statistics(

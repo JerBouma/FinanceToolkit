@@ -6,6 +6,7 @@ import pandas as pd
 
 from financetoolkit.cache import policy_model
 from financetoolkit.economics.helpers import collect_cached_data
+from financetoolkit.utilities.error_model import check_option
 from financetoolkit.utilities.requests_model import HEADERS, SESSION, get_request
 from financetoolkit.utilities.sources_model import record_url
 
@@ -300,7 +301,8 @@ def get_nigem_scenario(
 def get_carbon_price(scenario: str, model: str) -> pd.DataFrame:
     """
     Retrieves the carbon price an integrated assessment model projects in an NGFS
-    scenario, for the world and the model's regions, every five years to 2100.
+    scenario, for the world and the model's regions, every five years to 2100 (every ten years after 2060
+    for some models).
 
     Args:
         scenario (str): The scenario, e.g. "Net Zero 2050".
@@ -310,6 +312,7 @@ def get_carbon_price(scenario: str, model: str) -> pd.DataFrame:
         pd.DataFrame: The price in US dollars of 2010 per tonne of CO2, indexed by year with
         a column per region.
     """
+    check_option("model", model, MODELS)
     runs = get_runs()
 
     if runs.empty:

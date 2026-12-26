@@ -192,6 +192,11 @@ arbitrage:
     Where C and P are the call and put prices, S the stock price, K the strike price, r the continuously compounded
     risk-free rate, q the continuous dividend yield and t the time to expiration in years.
 
+    Read a gap from put-call parity as a data problem before it is a trading opportunity. The trade needs both legs at
+    the same moment and pays trading and borrowing costs that the formula leaves out, so a gap inside the bid-ask spread
+    or the cost of borrowing is no arbitrage. The forward rates in the example show the same principle for currencies,
+    where each forward differs from the spot rate by the gap between the two currencies' interest rates.
+
     Covered interest parity applies the same rule to currencies: exchanging today and depositing abroad must give
     what depositing at home and exchanging forward gives. The Finance Toolkit uses no-arbitrage pricing in the
     put-call parity gap, the FX forward rates, the implied forward rates of the yield curve and the Treasury futures
@@ -388,6 +393,11 @@ moneyness:
     dividend yield and t the time to expiration in years. It is negative for a strike below the forward, zero at
     the money forward and positive above.
 
+    Moneyness is measured against the forward price, not the stock price: a log-forward moneyness above zero means the
+    strike sits above the forward, so a call is out of the money even when the stock is close to the strike. Compare
+    options across expiries by moneyness rather than by strike, since the forward moves with the rate and the dividend
+    yield. The value nearest zero is the strike closest to the forward, where time value is largest.
+
     The delta of an option is a second measure of moneyness: about 0.5 at the money and closer to 1 or 0 deeper in
     or further out of the money, so skew can be compared at the 25-delta and 10-delta options. In the Finance
     Toolkit the option chains mark which options are in the money, the theoretical prices and Greeks are laid out
@@ -456,6 +466,11 @@ term_structure_of_interest_rates:
     Where r_1 and r_2 are the annually compounded zero-coupon rates of the near and far maturity and t_1 and t_2
     those maturities in years.
 
+    The curve is read at the maturity a decision needs, and its slope is the long rate less the short rate, so a
+    positive slope is the usual upward curve. A forward rate is the rate the curve implies for a later loan. It is not a
+    forecast of that rate unless the expectations theory holds, since the term premium moves it away from the expected
+    rate.
+
     The Finance Toolkit has the US Treasury par yield curve, government bond yield curves per country, zero-coupon
     curves bootstrapped from them, the Federal Reserve's fitted zero-coupon curve of Gürkaynak, Sack and Wright,
     Nelson-Siegel-Svensson fits (Nelson and Siegel, 1987), forward rates, the yield curve slope and the term
@@ -514,6 +529,11 @@ compounding:
 
     Where r is the yearly rate, m the number of compounding periods per year and t the time in years. The last line
     restates a rate compounded m times a year as the continuously compounded rate that grows the same.
+
+    The compounding of a quoted rate changes its size: for the same growth, the quoted figure is lower the more often it
+    compounds, so 5% compounded monthly is a continuously compounded rate of about 4.99%. The option models here take
+    continuous rates, while the zero curves are annually compounded, so a rate quoted annually or semi-annually is
+    converted before it is set beside an input.
 
     Markets quote rates on their own conventions. US Treasury notes and bonds, and the yields to maturity of US
     corporate bonds, are bond-equivalent yields compounded twice a year. Treasury bills are quoted as a discount
@@ -585,6 +605,9 @@ time_value_of_money:
     of the principal and pays the interest on what is still owed, so the present value of the payments at the loan
     rate equals the amount borrowed.
 
+    The present value of a future amount falls as the rate rises and as the wait lengthens. The discount rate carries
+    the whole comparison, so a present value is only as good as the rate chosen.
+
     The Finance Toolkit applies it throughout: the present value and yield to maturity of bonds, the zero-coupon
     curves that discount each maturity, the loan payment and amortization schedule of a mortgage, and the
     discounted cash flow and dividend discount models of the valuation module.
@@ -634,6 +657,11 @@ real_and_nominal_interest_rates:
     the real yield of the same maturity is the breakeven inflation rate, the inflation the bond market prices in
     (Gürkaynak, Sack and Wright, 2010). A real rate above the natural rate of interest restrains the economy and one
     below it stimulates it (Laubach and Williams, 2003), which is how central banks read the stance of their policy.
+
+    A borrower and a lender agree the nominal rate on the inflation they expect, so the real rate they bargain for is the
+    expected one. When inflation turns out higher than expected, the realised real rate falls and the borrower gains at
+    the lender's expense, although the nominal rate in the contract has not moved. A nominal rate that looks unchanged
+    can therefore hide a large change in what the loan is worth.
 
     The Finance Toolkit has the real interest rate per country as the nominal long-term, short-term or policy rate
     minus inflation, the real yield curves of inflation-linked government bonds, the breakeven inflation rates and
@@ -694,6 +722,11 @@ risk_free_rate:
     - Daily Risk-Free Rate = (1 + Annual Risk-Free Rate)^(1 / 252) - 1
 
     Where the Annual Risk-Free Rate is the Treasury yield of the day and 252 the number of trading days in a year.
+
+    A higher risk-free rate means an asset has to earn more before it beats cash, so for the same return the excess
+    return and the ratios built on it fall as rates rise. Read an excess return with the rate the Toolkit used, since a
+    long Treasury yield is not riskless over a short holding period: it moves with interest rates in a way a three-month
+    bill largely does not.
 
     The Finance Toolkit uses a US Treasury yield as its risk-free rate: the 10-year yield unless the Toolkit is set
     to the 13-week, 5-year or 30-year one. The performance, risk and models modules take it per day, or as the
@@ -1275,6 +1308,11 @@ market_efficiency:
     returns with the Ljung-Box test and the BDS test, which also picks up nonlinear dependence. The alpha of a
     ticker against the Capital Asset Pricing Model or a factor model measures whether it earned more than its risk
     explains.
+
+    A test that does not reject a random walk is not proof of efficiency: it only shows that the pattern the test looks
+    for is absent, and the joint hypothesis problem means a rejection can come from the return model rather than from
+    the market. Read the runs test next to the variance ratio test: a positive Z means returns alternate, a negative one
+    that they stay on one side, and both are evidence about the weak form only.
   example: |
     ```python
     from financetoolkit import Toolkit
@@ -1574,6 +1612,11 @@ factor_models:
     market and the other terms the returns of the long-short factor portfolios. The alpha is the return the factors
     do not explain and the R-squared the share of the variance they do.
 
+    A large loading on one of the factors means the asset's return moves with that factor, which can explain a return
+    that looked like skill. The alpha is what the factors leave, and a positive alpha is only a sign of skill if it
+    stays after every factor is in the model, so compare it with the R-squared before concluding anything: a low
+    R-squared leaves most of the return to the asset itself.
+
     The Finance Toolkit estimates the Capital Asset Pricing Model, the Fama and French model and the Carhart four
     factor model with the factor returns of Kenneth French's data library, for several regions. The factor
     loadings, the factor risk contributions and the factor attribution of a portfolio split its risk and return by
@@ -1754,6 +1797,11 @@ look_ahead_bias:
     from the day its figures were filed with the SEC, as FinancialModelingPrep reports, the statements leave out
     the periods filed after the end date and the US economic series of FRED are taken as first published. Tickers
     without filing dates are then left out, and the figures are those reported today, so later restatements remain.
+    To see how much of a result depends on look-ahead, run it twice, once with point in time switched on and once without:
+    the part of the result that disappears when the filing dates are applied came from figures that were not yet published
+    when the decision would have been made. A result that holds in both runs is free of that timing problem, though
+    restated figures still bias it.
+
   example: |
     ```python
     from financetoolkit import Toolkit

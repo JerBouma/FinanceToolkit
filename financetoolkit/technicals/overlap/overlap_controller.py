@@ -531,10 +531,15 @@ class OverlapTechnicals:
 
         - SMA = sum(i=0..n-1, Close(t-i)) / n
 
-        Where Close(t-i) is the closing price i periods ago and n the number of periods. A close above the SMA reads as
-        an uptrend and a close below it as a downtrend, and the crossing of a shorter SMA above a longer one as a buy
-        signal (Murphy, 1999). Because every price weighs the same, the SMA lags the price by about half its window
-        and moves twice for one price: when it enters the window and when it drops out of it.
+        Where Close(t-i) is the closing price i periods ago and n the number of periods. Because every price weighs
+        the same, the SMA lags the price by about half its window and moves twice for one price: when it enters the
+        window and when it drops out of it.
+
+        A close above the Simple Moving Average means the price is above its average over the window, and a rising
+        average means the prices of the window are climbing. Set a shorter SMA against a longer one: the shorter above
+        the longer means the recent prices run above the older ones, the crossing that Murphy (1999) reads as a buy
+        signal. The trap is a sideways market, where the price keeps crossing the average and the crossings give false
+        signals.
 
         The Exponential Moving Average (EMA) weights the prices with exponentially decaying weights, so the latest
         price weighs the most and older prices fade without ever dropping out abruptly.
@@ -548,9 +553,12 @@ class OverlapTechnicals:
 
         - EMA = alpha * Close + (1 - alpha) * EMA(t-1)
 
-        Where EMA(t-1) is the EMA of the period before. The EMA follows the price more closely than an SMA of the same
-        length and turns earlier, at the cost of more false turns in a sideways market. It is read like the SMA: the
-        direction of the average and the price above or below it give the trend.
+        Where EMA(t-1) is the EMA of the period before. The EMA follows the price more closely than an SMA of the
+        same length and turns earlier, at the cost of more false turns in a sideways market.
+
+        A rising Exponential Moving Average with the price above it is read as an uptrend, a falling one with the
+        price below it as a downtrend. Compare it with a longer EMA: a shorter one above it means recent prices run
+        above the older ones.
 
         The Double Exponential Moving Average (DEMA) of Patrick Mulloy (1994) reduces the lag of the EMA by
         subtracting the EMA of the EMA, which lags twice as much, from twice the EMA.
@@ -569,6 +577,11 @@ class OverlapTechnicals:
         is not a double smoothing: it stays close to the price and turns earlier than the EMA, but it overshoots the price
         after a sharp move.
 
+        The DEMA sits closer to the price than the EMA of the same length, because the subtraction removes part of the
+        EMA's lag, so its turns come earlier and so do the false ones. The trap is the overshoot after a sharp move,
+        where the DEMA runs past the price before the trend has really turned. A rising DEMA with the price above it is
+        read as an uptrend.
+
         The Triple Exponential Moving Average (TEMA) of Patrick Mulloy (1994) takes the lag reduction of the DEMA one
         step further with a third EMA.
 
@@ -586,6 +599,9 @@ class OverlapTechnicals:
         follows the price even more closely than the DEMA and overshoots it further after a sharp move; it suits
         short-term signals rather than smoothing.
 
+        The Triple Exponential Moving Average changes direction on small moves, so compare it with a slower average
+        before acting. The price above a rising TEMA is read as an uptrend.
+
         The Zero Lag Exponential Moving Average (ZLEMA) of John Ehlers and Ric Way (2010) removes the lag of the EMA by
         feeding it the price extrapolated by the lag the EMA would otherwise have.
 
@@ -602,6 +618,11 @@ class OverlapTechnicals:
         periods, with $$alpha = 2 / (n + 1)$$. The ZLEMA turns with the price, almost without lag, but the extrapolation
         makes it noisier than the EMA.
 
+        Against the EMA of the same length, which lags by about half the window, the ZLEMA's turns come with the price,
+        and so do its false turns. The extrapolation amplifies every change in the price, so a single large move can
+        swing it hard, and its turns should be checked against the price before acting. A price above a rising ZLEMA is
+        read as an uptrend.
+
         The Wilder Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
         average J. Welles Wilder (1978) built his Relative Strength Index, Average True Range and Average Directional
         Index on: an EMA with a smoothing factor of $$1 / n$$ rather than $$2 / (n + 1)$$.
@@ -613,6 +634,9 @@ class OverlapTechnicals:
         Where RMA(t-1) is the average of the period before and n the number of periods. Each period moves the
         average $$1 / n$$ of the way to the close, so it reacts more slowly than an EMA of the same n: a Wilder's average
         of n periods equals an EMA of $$2 * n - 1$$ periods. Wilder used 14 periods.
+
+        The Wilder Moving Average turns later than an SMA or an EMA of the same length, so a turn in the price shows in
+        it late, and a rise in it means the closes have been above it on balance.
 
         The Triangular Moving Average (TMA) is a simple moving average of a simple moving average, which gives the
         prices in the middle of the window the largest weight and the oldest and latest prices the smallest.
@@ -626,6 +650,10 @@ class OverlapTechnicals:
         fall linearly, 1, 2, ..., 2, 1, so the TMA is also called the symmetric weighted moving average. It is smoother
         than an SMA of the same length, at the cost of more lag.
 
+        The Triangular Moving Average is an SMA of an SMA, so a turn in it confirms a turn in the price rather than
+        leading it, and it turns about as late as an SMA of the same length. Use it to see the underlying direction,
+        while a shorter average is the better tool for timing. A price above a rising TMA is read as an uptrend.
+
         The Weighted Moving Average (WMA), also called the linearly weighted moving average, gives each price a weight
         that rises linearly from the oldest to the latest price of the window.
 
@@ -636,6 +664,9 @@ class OverlapTechnicals:
         Where $$Close_i$$ is the i-th closing price of the window of n periods, from $$i = 1$$ for the oldest to $$i = n$$
         for the latest. The latest price weighs n times as much as the oldest, so the WMA follows the price more closely
         than the SMA of the same length, and unlike the EMA it forgets a price completely once it leaves the window.
+
+        A Weighted Moving Average above the SMA of the same length means the latest prices are the higher ones. The
+        price above a rising WMA is read as an uptrend.
 
         The Hull Moving Average (HMA) of Alan Hull (2005) combines weighted moving averages of different lengths to
         remove almost all lag while staying smooth.
@@ -649,9 +680,12 @@ class OverlapTechnicals:
 
         - HMA = WMA(Raw HMA, floor(sqrt(n)))
 
-        Where $$WMA(x, k)$$ is the weighted moving average of x over k periods. Hull reads the direction of the HMA as the
-        trend: a rising HMA an uptrend, a falling HMA a downtrend, with a turn of the HMA as the signal. Like the DEMA
-        it overshoots the price after a sharp move.
+        Where $$WMA(x, k)$$ is the weighted moving average of x over k periods. Like the DEMA it overshoots the
+        price after a sharp move.
+
+        The Hull Moving Average's small lag makes its turns come close to those of the price, and a turn of the HMA
+        itself is the signal that Hull (2005) describes. The overshoot after a sharp move can produce a false turn, so
+        check the price before acting on one, and set its turns against the EMA of the same length, which turns later.
 
         The Sine Weighted Moving Average (SINWMA) weights the prices of the window with the first half of a sine wave,
         so the prices in the middle of the window weigh the most.
@@ -668,6 +702,10 @@ class OverlapTechnicals:
         Its weights rise and fall smoothly instead of linearly, so it is a smoother version of the Triangular Moving
         Average, with a similar lag of about half the window.
 
+        The Sine Weighted Moving Average puts its weight in the middle of the window, so it lags by about half the
+        window, as the Triangular Moving Average does, and its turns come after those of the price. Compare it with the
+        Triangular Moving Average of the same length, since the two differ only in the shape of their weights.
+
         The Fibonacci Weighted Moving Average (FWMA) weights the prices of the window with the Fibonacci numbers, which
         grow by about 1.618 a period, so the latest prices weigh by far the most.
 
@@ -678,6 +716,10 @@ class OverlapTechnicals:
         Where $$Close_i$$ is the i-th closing price of the window of n periods, from $$i = 1$$ for the oldest to $$i = n$$
         for the latest, and $$F_i$$ the i-th Fibonacci number: 1, 1, 2, 3, 5, 8, and so on. Since the weights grow
         geometrically, it behaves much like an EMA, with the latest few prices making up most of the average.
+
+        The direction of the Fibonacci Weighted Moving Average is set by the last few periods, since the latest prices
+        carry most of its weight, so one large move can turn it quickly. Compare it with an EMA of a similar speed,
+        which weights the recent prices in the same way. A rising average with the price above it is read as an uptrend.
 
         The Pascal Weighted Moving Average (PWMA) weights the prices of the window with a row of Pascal's triangle,
         the binomial coefficients, which form a bell curve that peaks in the middle of the window.
@@ -690,6 +732,10 @@ class OverlapTechnicals:
         $$i = n - 1$$ for the latest, and $$B_i$$ the binomial coefficient "$$n - 1$$ choose i", the i-th number of row
         $$n - 1$$ of Pascal's triangle. The bell-shaped weights make it the smoothest of the symmetric averages, with the
         lag of half the window, and close to a Gaussian smoothing for a long window.
+
+        The Pascal Weighted Moving Average puts the most weight on the middle of the window, so it lags by about half
+        the window and confirms a turn of the price late. Its smoothness is what it gives up for that lag, so compare it
+        with a shorter average when the timing of turns matters.
 
         The Kaufman Adaptive Moving Average (KAMA) of Perry Kaufman changes its speed with the efficiency of the price
         move: it follows the price closely in a clean trend and barely moves in a choppy, sideways market.
@@ -713,9 +759,12 @@ class OverlapTechnicals:
 
         - KAMA = KAMA(t-1) + SC * (Close - KAMA(t-1))
 
-        Where $$Close_{t-i}$$ is the close i periods ago. The ER runs from 0, a price that went nowhere, to 1, a price
-        that moved in a straight line. Kaufman's settings are $$n = 10$$, $$f = 2$$ and $$s = 30$$. A KAMA that turns
-        signals a trend; one that flattens, a market without direction.
+        Where $$Close_{t-i}$$ is the close i periods ago. The ER runs from 0, a price that went nowhere, to 1, a
+        price that moved in a straight line. Kaufman's settings are $$n = 10$$, $$f = 2$$ and $$s = 30$$.
+
+        A rising Kaufman Adaptive Moving Average is read as an uptrend and a falling one as a downtrend, while a
+        flat one means a market without direction. A turn of the KAMA is the signal; check that the price confirms
+        it.
 
         The Tillson T3 Moving Average (T3) of Tim Tillson (1998) applies a generalized DEMA three times, for an average
         that is both smooth and quick.
@@ -742,6 +791,10 @@ class OverlapTechnicals:
         runs from 2 to 6. A volume factor of 0 makes it the EMA applied three times, 1 the DEMA applied three times;
         Tillson uses 0.7. The T3 is smoother than the DEMA and TEMA and overshoots the price less after a sharp move.
 
+        The volume factor sets the trade-off of the Tillson T3 Moving Average: a higher factor gives quicker turns and
+        more overshoot, a lower one a calmer line that lags more. The factor is a setting rather than a fitted value, so
+        compare T3 averages only at the same factor and period. A price above a rising T3 is read as an uptrend.
+
         The Arnaud Legoux Moving Average (ALMA) of Arnaud Legoux and Dimitris Kouzis-Loukas (2009) weights the prices of
         the window with a Gaussian curve whose peak can be moved towards the latest price, which balances smoothness
         against lag.
@@ -763,6 +816,10 @@ class OverlapTechnicals:
         the latest prices and makes the ALMA quick; close to 0, it puts it on the oldest and makes the ALMA smooth. A
         larger $$sigma$$ narrows the curve. The authors' settings are $$n = 9$$, $$o = 0.85$$ and $$sigma = 6$$.
 
+        The offset places the peak of the Arnaud Legoux weights in the window: an offset near 1 makes the average quick
+        and one near 0 makes it smooth. Because the offset and sigma are settings, compare averages only with the same
+        ones, and read a price above a rising ALMA as an uptrend.
+
         The Volume Weighted Moving Average (VWMA) weights each close with the volume traded in its period, so the
         prices at which most shares changed hands count the most.
 
@@ -770,9 +827,11 @@ class OverlapTechnicals:
 
         - VWMA = sum(i=0..n-1, Close(t-i) * Volume(t-i)) / sum(i=0..n-1, Volume(t-i))
 
-        Where Close(t-i) and Volume(t-i) are the close and the volume i periods ago and n the number of periods. It is
-        read like the SMA, and the gap between the two says where the volume was: a VWMA above the SMA of the same
-        length shows that the higher closes of the window came with the heavier volume, below it the lower closes.
+        Where Close(t-i) and Volume(t-i) are the close and the volume i periods ago and n the number of periods.
+
+        A Volume Weighted Moving Average above the SMA of the same length means the higher closes of the window came
+        with the heavier volume, below it the lower closes. The price above or below the VWMA is read as the
+        direction of the trend.
 
         The McGinley Dynamic (MD) of John McGinley (1997) is a moving average that adjusts its speed to the market: it
         speeds up when the price falls away below it and slows down when the price rises above it, so it hugs the
@@ -785,6 +844,11 @@ class OverlapTechnicals:
         Where MD(t-1) is the Dynamic of the period before, n the number of periods and k a constant that scales the
         speed. The fourth power of the ratio of the close to the Dynamic makes it move faster as the price moves
         away from it, more so downwards than upwards. McGinley suggested $$k = 0.6$$ to follow the price more closely.
+
+        The McGinley Dynamic slows down when the price moves above it and speeds up when the price falls below it, so it
+        follows falls more closely than rises. Read it against the price itself rather than as a crossover of two
+        averages, since it has one speed setting and no second length to cross. A price above a rising Dynamic is read
+        as an uptrend.
 
         The Variable Index Dynamic Average (VIDYA) of Tushar Chande (1992) is an EMA whose smoothing factor grows with
         the strength of the price move, measured by the absolute Chande Momentum Oscillator.
@@ -805,6 +869,10 @@ class OverlapTechnicals:
         Where $$Close_{t-i}$$ is the close i periods ago and VIDYA(t-1) the average of the period before. In a strong
         trend, where the price moves mostly one way, the CMO is close to 1 and the VIDYA follows the price like an EMA;
         in a sideways market the CMO is close to 0 and the VIDYA barely moves.
+
+        A rising Variable Index Dynamic Average is read as an uptrend and a falling one as a downtrend, and a flat
+        one as a sideways market. Compare it with the price: a long flat stretch means the momentum behind the moves
+        is weak.
 
         The Fractal Adaptive Moving Average (FRAMA) of John Ehlers (2005) adapts its speed to the fractal dimension of
         the price: quick when the price trends, slow when it moves back and forth.
@@ -836,6 +904,11 @@ class OverlapTechnicals:
         straight line, to 2, a price that fills the plane as it moves back and forth, and $$alpha$$ from 1 to 0.01 with it
         (Ehlers, 2005): the FRAMA follows a trend closely and flattens in a sideways market.
 
+        The fractal dimension sets the speed of the Fractal Adaptive Moving Average: a trend gives a dimension near 1
+        and a quick average, a sideways market one near 2 and a slow average, so it reacts most to a move when the price
+        is trending. A flat FRAMA means the price moves back and forth without direction, and a rising one with the
+        price above it a trend.
+
         The Holt-Winters Moving Average (HWMA) applies the exponential smoothing of Holt (1957) and Winters (1960),
         which smooths the level and the trend of a series separately, to the price, with the acceleration of the price
         as a third part, and adds the three up into a forecast of the next price.
@@ -859,6 +932,11 @@ class OverlapTechnicals:
         closely. Because it projects the trend forward, the HWMA has little lag in a steady trend, but it overshoots the
         price when the trend turns.
 
+        The direction of the Holt-Winters Moving Average is read as the trend, and a price well above it as the trend
+        speeding up. Because it is the level projected one step ahead, it sits a little above the price in an uptrend
+        and a little below it in a downtrend. Its three smoothing factors set how far the forecast leads the price, so
+        compare averages only at the same factors.
+
         The Elastic Volume Weighted Moving Average (EVWMA) of Christian Fries (2001) moves the average towards each
         close by the share of the volume that traded in that period, so a period of heavy trading moves it much more
         than a quiet one.
@@ -877,6 +955,11 @@ class OverlapTechnicals:
         those shares paid on average; the volume over n periods stands in for it. The EVWMA does not move in a period
         without volume, however far the price moves.
 
+        A price above the Elastic Volume Weighted Moving Average means the price is above the volume weighted average of
+        the recent closes, and below it the opposite. The average moves only in periods with volume, and a heavy period
+        moves it much more than a quiet one, so a flat stretch means little volume relative to the window rather than a
+        stable price.
+
         The Volume Adjusted Moving Average (VAMA) weights each close with its traded value relative to the average
         volume, so the closes of the busiest periods count the most.
 
@@ -892,6 +975,10 @@ class OverlapTechnicals:
         Where Close(t-i) and Weight(t-i) are the close and the weight i periods ago. Like the VWMA, it leans towards
         the prices at which most trading took place, and since the weight includes the close, also somewhat towards
         the higher prices of the window.
+
+        The Volume Adjusted Moving Average includes the price in its weights, so it sits above an SMA of the same
+        length even when the volume is flat; compare it with the Volume Weighted Moving Average, which weights by
+        volume alone. The price above a rising VAMA is read as an uptrend.
 
         The SuperSmoother of John Ehlers is a low-pass filter that removes the cycles shorter than its critical period
         n with far less lag than a moving average of the same length.
@@ -922,6 +1009,9 @@ class OverlapTechnicals:
         the two-period cycle completely; the three-pole filter is smoother at the cost of more lag. The SuperSmoother
         shows the trend and the longer cycles, and Ehlers uses it as the smoothing step of most of his later
         indicators. Angles are in degrees.
+
+        A rising SuperSmoother is read as an uptrend or the rising half of a cycle and a falling one the opposite.
+        Compare it with the price: the distance between the two is mostly the short swings the filter removes.
 
         The Hilbert Transform Instantaneous Trendline of John Ehlers (2001) averages the price over its dominant cycle,
         measured with the Hilbert transform, so that the average removes exactly that cycle and leaves the trend.
@@ -966,10 +1056,12 @@ class OverlapTechnicals:
         - Average = sum(i=0..N-1, Price(t-i)) / N
         - Trendline = (4 * Average + 3 * Average(t-1) + 2 * Average(t-2) + Average(t-3)) / 10
 
-        Where Price is the close and $$x(t-k)$$ the value of x k periods ago. Because it averages over exactly one cycle,
-        the trendline follows the trend without the swings of the cycle. Ehlers compares it with the smoothed price to
-        tell a trend from a cycle: the further the price stays from the trendline, the more the market trends. Angles are
-        in degrees.
+        Where Price is the close and $$x(t-k)$$ the value of x k periods ago. Because it averages over exactly one
+        cycle, the trendline follows the trend without the swings of the cycle. Angles are in degrees.
+
+        The price is compared with the Hilbert Transform Instantaneous Trendline to tell a trend from a cycle: the
+        further the price stays from it, the more the market trends, while crossings back and forth are read as a
+        cycle (Ehlers, 2001).
 
         For more information, see the following sources:
 
@@ -1590,8 +1682,11 @@ class OverlapTechnicals:
 
         - Typical Price = (High + Low + Close) / 3
 
-        Where High, Low and Close are the highest, lowest and closing price of the period. It counts the close as one
-        of three prices, so it lies between the middle of the range and the close.
+        Where High, Low and Close are the highest, lowest and closing price of the period.
+
+        A Typical Price above the close means the period closed in the lower half of its range, and one below the
+        close that it closed in the upper half. It counts the close as one of three prices, so it lies between the
+        middle of the range and the close.
 
         The Average Price is the average of the open, high, low and close of a period: the four prices of a bar
         weighted equally.
@@ -1603,6 +1698,10 @@ class OverlapTechnicals:
         Where Open, High, Low and Close are the opening, highest, lowest and closing price of the period. It is the
         only one of the four transforms that includes the open, so it also reflects a gap between the close of the
         period before and the open.
+
+        The Average Price above the close means the close finished below the average of the four prices of its bar, and
+        one below it means the close finished above them. Because the open is in the average, a gap at the open moves
+        it, where the Typical Price and the Weighted Close Price would not move at all.
 
         The Median Price is the middle of the high and the low of a period, the centre of its range. The Awesome
         Oscillator and the Fractal Adaptive Moving Average are built on it.
@@ -1623,6 +1722,11 @@ class OverlapTechnicals:
 
         Where High, Low and Close are the highest, lowest and closing price of the period. It weights the close more
         than the Typical Price does, so it lies closer to the close while still reflecting the range.
+
+        A Weighted Close Price above the Typical Price means the close sits in the upper half of the period's range, and
+        below it means the lower half, since the close counts twice while the high and low count once. The two are equal
+        only when the close is at the middle of the high and low, so the gap between them measures how far the close
+        pulls the price away from that middle.
 
         For more information, see the following sources:
 
@@ -2119,6 +2223,11 @@ class OverlapTechnicals:
         HiLo Activator is the Low Average while the Trend is 1 and the High Average while it is -1. Here $$n_high$$ is the
         `high_window` and $$n_low$$ the `low_window`.
 
+        A close above the activator means the trend is up and the line is the stop beneath the price, and a close below
+        it means the trend is down and the line is the stop above it. The line flips only when the close breaks out of
+        the band between the two averages, so the distance between the price and the activator is how far the close can
+        move against the trend before it flips.
+
         For more information, see the following sources:
 
         - Krausz, R. (1998). "The New Gann Swing Chartist." Technical Analysis of Stocks &
@@ -2268,7 +2377,12 @@ class OverlapTechnicals:
         Where Extreme is the extreme price of the current leg. In a rising leg the trend turns down when the Low falls
         to the Down Threshold or below, and otherwise the Extreme follows the highs; in a falling leg the trend turns
         up when the High rises to the Up Threshold or above, and otherwise the Extreme follows the lows. A leg only
-        turns once a minimum number of periods has passed since its extreme. Here Sensitivity is is the `sensitivity`.
+        turns once a minimum number of periods has passed since its extreme. Here Sensitivity is the `sensitivity`.
+
+        The Trend Direction shows whether the current leg is rising from its last low (1) or falling from its last high
+        (-1), and the Periods Since Pivot shows how long ago that extreme was set. A long run of periods since the pivot
+        means the leg has not reversed by the sensitivity. The Zig Zag value is the extreme of the current leg, so it
+        moves while the leg runs and is replaced when the trend turns.
 
         For more information, see the following sources:
 
@@ -2420,9 +2534,13 @@ class OverlapTechnicals:
         - VWAP = Sum(Typical Price * Volume, n) / Sum(Volume, n)
         - Anchored VWAP = Cumulative Sum(Typical Price * Volume) / Cumulative Sum(Volume)
 
-        Where $$Sum(x, n)$$ is the sum of x over the last n periods and the cumulative sums run from the anchor on. A
-        price above the VWAP trades above the average price paid over the window, a price below it beneath it. Here $$n$$
-        is the `window`.
+        Where $$Sum(x, n)$$ is the sum of x over the last n periods and the cumulative sums run from the anchor on.
+        Here $$n$$ is the `window`.
+
+        A price above the VWAP means it trades above the volume-weighted typical price since the window or anchor began,
+        and a price below it means the opposite. The distance between the two is how far the price has moved from the
+        average price traded. Because the VWAP is built from past volume, a long window or an anchor set far back makes
+        it slow to move, so it reads as a reference for the price paid rather than a forecast.
 
         For more information, see the following sources:
 
@@ -2588,6 +2706,11 @@ class OverlapTechnicals:
         acceleration factor, starts at a set value and rises by a fixed step with every new extreme point, up to a
         maximum (Wilder's 0.02, 0.02 and 0.2). On a reversal the SAR is the extreme point of the trade that ends.
         A close through the SAR flips the trend, and the SAR then serves as the stop of the new position.
+
+        A Parabolic SAR below the price is an uptrend and one above it a downtrend, and the SAR value is the level of
+        the trailing stop. The SAR closes in on the price the longer a trend runs, so a narrowing gap between the two
+        means a long trend with the stop close to the price. In a sideways market the SAR flips often, so a flip is a
+        weak signal there.
 
         For more information, see the following sources:
 
@@ -3034,6 +3157,11 @@ class OverlapTechnicals:
         the sensitivity of an Existing Level merges into it, otherwise it starts a new Level. $$Resistance(t)$$ is the
         most recent level from the peaks published up to t, and $$Support(t)$$ the same for the valleys, with each level
         published n periods after its peak or valley, when it is confirmed. Here Sensitivity is the `sensitivity`.
+
+        Read a Resistance level above the price as a ceiling and a Support level below it as a floor: the nearer the
+        price sits to a level, the more it is testing it. The value changes only when a new peak or valley is confirmed,
+        and then only if that extreme starts a new level or merges into the current one. A higher sensitivity merges
+        more peaks and valleys into one level, so it gives fewer levels.
 
         For more information, see the following sources:
 
@@ -3531,6 +3659,9 @@ class OverlapTechnicals:
         Where SMMA is Wilder's smoothed moving average, and the Jaw, Teeth and Lips are then each shifted forward by their
         own number of periods. Here $$n_jaw$$ is the `jaw_window`, $$n_teeth$$ the `teeth_window` and $$n_lips$$ the
         `lips_window`.
+
+        Read the lines as a whole rather than as crossover signals, since each one is an average shifted forward and so
+        reflects the prices some periods back.
 
         For more information, see the following sources:
 

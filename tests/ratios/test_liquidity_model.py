@@ -98,3 +98,71 @@ def test_cash_to_assets_and_asset_liquidity():
         )
         < 1e-12
     )
+
+
+def test_simple_liquidity_ratios_hand_computed():
+    # Hard-coded from the textbook definitions (Gitman, Principles of Managerial Finance), not from the code:
+    # cash 100, marketable securities 30, receivables 20, current liabilities 200, current assets 400,
+    # operating cash flow 60, revenue 300, short-term debt 20, daily operating expenses 2.
+    cash, securities, receivables = (
+        pd.Series([100.0]),
+        pd.Series([30.0]),
+        pd.Series([20.0]),
+    )
+    liabilities, assets = pd.Series([200.0]), pd.Series([400.0])
+    cash_flow, revenue, short_debt, daily = (
+        pd.Series([60.0]),
+        pd.Series([300.0]),
+        pd.Series([20.0]),
+        pd.Series([2.0]),
+    )
+    assert liquidity_model.get_current_ratio(assets, liabilities).iloc[0] == 2.0
+    assert (
+        liquidity_model.get_quick_ratio(
+            cash, securities, receivables, liabilities
+        ).iloc[0]
+        == 0.75
+    )
+    assert liquidity_model.get_cash_ratio(cash, securities, liabilities).iloc[0] == 0.65
+    assert (
+        liquidity_model.get_defensive_interval_ratio(
+            cash, securities, receivables, daily
+        ).iloc[0]
+        == 75.0
+    )
+    assert liquidity_model.get_working_capital(assets, liabilities).iloc[0] == 200.0
+    assert (
+        liquidity_model.get_operating_cash_flow_ratio(cash_flow, liabilities).iloc[0]
+        == 0.3
+    )
+    assert (
+        liquidity_model.get_operating_cash_flow_sales_ratio(cash_flow, revenue).iloc[0]
+        == 0.2
+    )
+    assert (
+        liquidity_model.get_short_term_coverage_ratio(cash_flow, short_debt).iloc[0]
+        == 3.0
+    )
+
+
+def test_an_unknown_asset_liquidity_method_is_an_invalid_argument():
+    import pytest
+
+    from financetoolkit.utilities.error_model import InvalidArgumentError
+
+    args = {
+        name: pd.Series([100.0])
+        for name in (
+            "cash_and_short_term_investments",
+            "receivables",
+            "inventory",
+            "property_plant_and_equipment",
+            "total_current_assets",
+            "goodwill_and_intangible_assets",
+            "total_assets",
+            "scale",
+        )
+    }
+
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        liquidity_model.get_asset_liquidity(**args, method="liquidty")

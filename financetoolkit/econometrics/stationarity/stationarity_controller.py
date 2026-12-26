@@ -336,7 +336,7 @@ class StationarityEconometrics:
         427-431.
         - Augmented Dickey-Fuller Test: Said, S.E. and Dickey, D.A. (1984). "Testing for Unit Roots in
         Autoregressive-Moving Average Models of Unknown Order." Biometrika, 71(3), 599-607.
-        - Augmented Dickey-Fuller Test, Phillips-Perron Test, DF-GLS Test: MacKinnon, J.G. (1994). "Approximate
+        - Augmented Dickey-Fuller Test, Phillips-Perron Test: MacKinnon, J.G. (1994). "Approximate
         Asymptotic Distribution Functions for Unit-Root and Cointegration Tests." Journal of Business & Economic
         Statistics, 12(2), 167-176.
         - Augmented Dickey-Fuller Test, Phillips-Perron Test: Schwert, G.W. (1989). "Tests for Unit Roots: A Monte
@@ -436,6 +436,10 @@ class StationarityEconometrics:
         finite-sample MacKinnon (2010) ones.
         - The DF-GLS lag search follows the ADF test (the AIC on the sample of the largest lag), so
         its lag can differ from arch's DFGLS search; with the same lag the statistics are equal.
+        - The DF-GLS critical values and p-value with a constant come from our own simulation of random walks
+        with no lagged differences (1,000,000 per sample size, from 10 to 2,000 observations), fitted in $$1 / T$$.
+        They agree with arch's DFGLS critical values within about 0.01 at 200 observations; the lag search can
+        change the sample size, so the lagged cases use the same distribution as the simulation.
         - The point-optimal critical values are interpolated linearly in $$1 / T$$ between the sample
         sizes of Table I of Elliott, Rothenberg and Stock (1996) (50, 100, 200, 500 and infinity).
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
@@ -749,12 +753,17 @@ class StationarityEconometrics:
 
         Where $$A_t$$ and $$B_t$$ are the two prices, $$z_t$$ the pair of both, $$z_{d,t}$$ the pair demeaned, T the
         number of observations and $$n = T - 1$$, $$s_l^2$$ the Newey-West long-run variance of $$k_t$$ with truncation
-        lag l (its sums divided by T, as $$s_k^2$$), $$hat(omega_{i,j})$$ the elements of $$hat(Omega)$$, $$omega_c$$ the long-run variance of the dependent
-        price given the independent one, c and Pi the coefficients of the vector autoregression and Tr the trace. $$Z_t$$
-        takes the MacKinnon p-value and critical values of the Engle-Granger Test. $$Z_alpha$$ rejects no cointegration
-        below, $$P_u$$ and $$P_z$$ above the asymptotic critical values of Phillips and Ouliaris (1990) for one regressor
-        with a constant. The statistics are robust to general autocorrelation of the spread, but like the Phillips-Perron
-        test they are sensitive to strongly negative autocorrelation and to the choice of the truncation lag.
+        lag l (its sums divided by T, as $$s_k^2$$), $$hat(omega_{i,j})$$ the elements of $$hat(Omega)$$, $$omega_c$$
+        the long-run variance of the dependent price given the independent one, c and Pi the coefficients of the vector
+        autoregression and Tr the trace. $$Z_t$$ takes the MacKinnon p-value and critical values of the Engle-Granger
+        Test. $$Z_alpha$$ rejects no cointegration below, $$P_u$$ and $$P_z$$ above the asymptotic critical values of
+        Phillips and Ouliaris (1990) for one regressor with a constant.
+
+        A $$Z_t$$ or $$Z_alpha$$ below its critical value, or a $$P_u$$ or $$P_z$$ above its own, rejects the null of no
+        cointegration, so the two prices share a long-run relation. $$P_z$$ does not depend on which ticker is the
+        dependent one, so it is the statistic to read when the order of the pair is arbitrary. Like the Phillips-Perron
+        test, the statistics are robust to general autocorrelation of the spread but sensitive to strongly negative
+        autocorrelation and to the choice of the truncation lag.
 
         The Gregory-Hansen Test is the residual-based test of Gregory and Hansen (1996) that allows the long-run relation
         to shift once at an unknown date. A pair whose level or hedge ratio changed, through a merger, a change in index
@@ -1746,6 +1755,12 @@ class StationarityEconometrics:
         $$d = 0$$ returns the log prices and $$d = 1$$ the log returns; in between, the smaller d, the more memory the
         series keeps.
 
+        A fractional difference close to $$d = 0$$ stays close to the log prices and keeps most of their memory, while
+        one close to $$d = 1$$ is the return: stationary, but no longer a sign of where the price stands. The threshold
+        of the fixed-width window trades memory against length, as a lower threshold keeps more lags, so each value uses
+        more of the history and the first values need a longer history. Check that the chosen $$d$$ gives a stationary
+        series before modelling, as the memory it keeps is a choice, not a guarantee.
+
         For more information, see the following sources:
 
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, chapter 5
@@ -2248,6 +2263,12 @@ class StationarityEconometrics:
         An episode is a run of bubble dates of at least the minimum duration, by default the rounded $$ln(T)$$ (delta *
         log(T) with $$delta = 1$$ in PSY, 2015).
 
+        Read the episodes as dates, not as a single flag. An episode is only listed once its run of dates reaches the
+        minimum duration, and its start is known in real time, as the statistic only uses data up to each date, while
+        its end is only known once the statistic has fallen back. A bubble still running at the end of the sample ends
+        on the last date, which says nothing about a collapse, and the critical values come from simulated random walks,
+        so a different number of simulations or confidence level can move the episodes at the margin.
+
         For more information, see the following papers:
 
         - Phillips, P.C.B., Shi, S. and Yu, J. (2015). "Testing for Multiple Bubbles: Historical
@@ -2434,8 +2455,11 @@ class StationarityEconometrics:
         break dates (Andrews, 1993), over $$tau$$ from $$floor(s * T)$$ to $$T - 1 - floor(s * T)$$, with s the share of
         the sample trimmed at each end.
 
-        The largest statistic (SDFC) is compared with critical values simulated under a random walk, and its date is
-        the most likely start of the explosive regime.
+        A value of SDFC above its simulated critical value rejects a random walk throughout in favour of an explosive
+        regime from the break date that maximizes the statistic. That date is the most likely start of the explosion,
+        but the statistic is searched over many dates, so the critical values matter more than the raw number. The test
+        assumes one switch that lasts to the end of the sample, so it describes a single break rather than a sequence of
+        bubbles.
 
         For more information, see the following sources:
 

@@ -6,9 +6,16 @@ from typing import Literal
 
 import pandas as pd
 
-from financetoolkit.helpers import check_trailing, trailing_mean, trailing_sum
+from financetoolkit.helpers import (
+    calendar_periods,
+    check_trailing,
+    slice_periods,
+    trailing_mean,
+    trailing_sum,
+)
 from financetoolkit.models.profitability import dupont_model, growth_model
 from financetoolkit.ratios import profitability_model, valuation_model
+from financetoolkit.ratios.helpers import unreported_as_missing
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -22,6 +29,7 @@ from financetoolkit.utilities.statistics_model import (
     calculate_standardization,
     drop_non_finite,
     finalize_dataset,
+    shift_periods,
 )
 from financetoolkit.utilities.transform_model import (
     transform_result,
@@ -248,7 +256,9 @@ class ProfitabilityModels:
 
         if standardize:
             dupont_analysis = calculate_standardization(
-                dataset=dupont_analysis.loc[:, self._start_date : self._end_date],
+                dataset=slice_periods(
+                    dupont_analysis, self._start_date, self._end_date
+                ),
                 rounding=rounding if rounding is not None else self._rounding,
                 axis="columns",
             )
@@ -256,7 +266,7 @@ class ProfitabilityModels:
         if len(self._tickers) == 1:
             dupont_analysis = dupont_analysis.droplevel(level=0)
 
-        return dupont_analysis.loc[:, self._start_date : self._end_date]
+        return slice_periods(dupont_analysis, self._start_date, self._end_date)
 
     @handle_errors
     def get_nissim_penman_decomposition(
@@ -327,6 +337,12 @@ class ProfitabilityModels:
             - Operating: everything else, so the net operating assets are the net financial
             obligations plus the common equity (the operating assets minus the operating
             liabilities and the minority interest).
+
+        A positive leverage effect means the borrowing added to the return on common equity, which holds only while the
+        RNOA stays above the net borrowing cost. A negative FLEV, from net financial assets, makes the leverage effect a
+        drag whenever the RNOA is above that cost, that is, whenever those assets earn less than the operations. The
+        margin and turnover split shows which part of the RNOA moved: the margin shows what the operations keep from
+        each unit of revenue, and the turnover how much revenue each unit of net operating assets generates.
 
         Also known as: Nissim-Penman decomposition, ROCE decomposition, advanced DuPont analysis.
 
@@ -496,9 +512,9 @@ class ProfitabilityModels:
 
         if standardize:
             nissim_penman_decomposition = calculate_standardization(
-                dataset=nissim_penman_decomposition.loc[
-                    :, self._start_date : self._end_date
-                ],
+                dataset=slice_periods(
+                    nissim_penman_decomposition, self._start_date, self._end_date
+                ),
                 rounding=rounding if rounding is not None else self._rounding,
                 axis="columns",
             )
@@ -506,7 +522,9 @@ class ProfitabilityModels:
         if len(self._tickers) == 1:
             nissim_penman_decomposition = nissim_penman_decomposition.droplevel(level=0)
 
-        return nissim_penman_decomposition.loc[:, self._start_date : self._end_date]
+        return slice_periods(
+            nissim_penman_decomposition, self._start_date, self._end_date
+        )
 
     @handle_errors
     @transform_result
@@ -527,10 +545,6 @@ class ProfitabilityModels:
         The return decomposition separates the two sources of a share's price return over a window: the growth
         of its Earnings per Share and the change of the multiple investors pay for those earnings, the
         Price-to-Earnings ratio. Adding the dividends paid over the window gives the total return.
-
-        It shows whether a share rose because the company earned more or because investors paid more for the
-        same earnings, e.g. a share whose earnings beat expectations but whose price fell because its multiple
-        contracted.
 
         Since the share price equals the Earnings per Share times the P/E ratio, the price
         relative over a window is the product of the earnings relative and the multiple
@@ -554,6 +568,12 @@ class ProfitabilityModels:
         The formula for the logarithmic form is as follows:
 
             - ln(1 + Total Return) = ln(1 + EPS Growth) + ln(1 + PE Change) + ln(1 + Window Dividends / Price)
+
+        A share can rise because the company earned more or because investors paid more for the same earnings: a share
+        whose earnings beat expectations but whose price fell because its multiple contracted is the case the split is
+        for. Read the EPS growth and the P/E change together, since the price return is their product and a large gain
+        in one can be cancelled by a fall in the other. The dividend return is added on top, so the total return can
+        be positive when the price return is slightly negative.
 
         Also known as: earnings and multiple decomposition, P/E expansion and contraction,
         multiple expansion, return attribution by earnings growth and re-rating.
@@ -696,7 +716,7 @@ class ProfitabilityModels:
         )
 
         decomposition = apply_rounding(
-            decomposition.loc[:, self._start_date : self._end_date],
+            slice_periods(decomposition, self._start_date, self._end_date),
             rounding if rounding is not None else self._rounding,
         ).dropna(how="all", axis=1)
 
@@ -1147,11 +1167,12 @@ class ProfitabilityModels:
             ],
         )
         # Damodaran's invested capital (book equity and debt net of cash) at the beginning of the period.  # noqa: E501
-        invested_capital = (
+        invested_capital = shift_periods(
             self._rows(balance, "Total Equity")
             + self._rows(balance, "Total Debt")
-            - self._rows(balance, "Cash and Short Term Investments")
-        ).shift(span, axis=1)
+            - self._rows(balance, "Cash and Short Term Investments"),
+            span,
+        )
         components["Invested Capital"] = invested_capital
         components["Return on Invested Capital"] = components[
             "Net Operating Profit After Taxes"
@@ -1302,7 +1323,7 @@ class ProfitabilityModels:
         trailing, periods_per_year = self._annual_trailing(trailing)
 
         revenue = trailing_sum(self._rows(self._income_statement, "Revenue"), trailing)
-        previous_revenue = revenue.shift(periods_per_year, axis=1)
+        previous_revenue = shift_periods(revenue, periods_per_year)
         if margin == "free_cash_flow":
             name = "Free Cash Flow Margin"
             profit = trailing_sum(
@@ -1322,6 +1343,324 @@ class ProfitabilityModels:
         components["Rule of 40 Score"] = growth_model.get_rule_of_40(
             revenue_growth=components["Revenue Growth"],
             profit_margin=components[name],
+        )
+
+        return self._finalize_components(
+            components, rounding, growth, lag, standardize, transform=transform
+        )
+
+    @handle_errors
+    def get_sales_efficiency(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the sales efficiency of a listed company: the magic number and the payback period
+        of its selling and marketing expenses.
+
+        The magic number is the revenue a company adds, as an amount per year, for every unit it spent on
+        selling and marketing in the period before. The payback period turns it around and takes the cost of
+        delivering that revenue into account: the number of months the gross profit on the added revenue needs to
+        earn the spending back. Together they answer whether a company that spends heavily to grow gets the growth
+        it pays for, which the selling and marketing to revenue ratio does not show.
+
+        Both come from the analysis of software companies. O'Driscoll (2010) describes the magic number with
+        subscription revenue and chose it because it needs nothing but reported figures, so it can be compared
+        between listed companies. A subscription starts to show in the revenue after it is sold, which is why the
+        spending is that of the period before.
+
+        These are proxies for listed companies. They use the total reported revenue, not the annual
+        recurring revenue or the revenue of new customers, which the financial statements do not hold. The
+        revenue added is therefore net of churn and includes expansion, price increases, one-off sales,
+        acquisitions and currency effects, and the gross margin is that of the whole company,
+        services included. The payback period is not the customer acquisition cost payback a
+        company reports itself, which uses the recurring revenue of new customers and is usually shorter.
+
+        The formula for the Sales Efficiency is as follows:
+
+        - New Revenue = (Revenue - Revenue(t-1)) * Periods per Year
+        - Gross Margin = (Revenue - Cost of Goods Sold) / Revenue
+        - Magic Number = New Revenue / Selling and Marketing Expenses(t-1)
+        - Payback Period = 12 * Selling and Marketing Expenses(t-1) / (New Revenue * Gross Margin)
+
+        Where Revenue, Cost of Goods Sold and Selling and Marketing Expenses are those of the income statement over
+        one period, a year by default (the trailing four quarters on quarterly data), (t-1) is the period before,
+        without overlap, and Periods per Year is 1 for a year and 4 for a quarter. The Payback Period is in months.
+
+        O'Driscoll (2010) reads a magic number above 1 as a compelling investment and one below 0.5 as a business
+        model that does not work yet. These are rules of thumb of a venture capital investor for subscription
+        companies, not estimated thresholds. Outside such companies, where revenue does not recur and depends less
+        on selling and marketing, neither measure has a basis.
+
+        The published magic number compares two consecutive quarters, which a window of one period gives on quarterly data. It
+        reacts sooner, but four times the change of one quarter also repeats the season: a company with a strong
+        fourth quarter looks efficient in that quarter and wasteful in the next. The default compares
+        whole years, which leaves the season out and, at the end of a fiscal year, equals the figure on yearly data.
+        Published benchmarks are mostly on the quarterly form, with the spending of one quarter before and not
+        that of one year before, so compare those with the figures over a single quarter.
+
+        For more information, see the following sources:
+
+        - O'Driscoll, R. (2010). "Magic Number Math." Scale Venture Partners
+          (https://www.scalevp.com/blog/magic-number-math).
+        - Ball, J. "Clouded Judgement", which publishes the gross margin adjusted payback of listed software
+          companies on the quarterly change of revenue (https://cloudedjudgement.substack.com).
+
+        Also known as: SaaS magic number, sales and marketing efficiency, CAC payback, customer acquisition cost
+        payback, S&M payback.
+
+        Args:
+            rounding (int, optional): The number of decimals to round the results to. Defaults to None.
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int | None, optional): The number of periods to sum the revenue and expenses over,
+                each sum compared with the one of as many periods before it. The window counts calendar
+                periods, so a period without a report makes it NaN. Defaults to None, which is 4 on
+                quarterly data (a trailing twelve months against the twelve months before) and single
+                years on yearly data. Use 1 on quarterly data for the change between two quarters.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Gross Margin as a decimal, the Magic Number and the Payback
+            Period in months.
+
+        Notes:
+        - Not every company reports Selling and Marketing Expenses separately from General and
+        Administrative Expenses. The data then gives 0, which is read as not reported: both measures are
+        NaN, with a warning naming the ticker.
+        - The Magic Number is negative when the revenue shrinks. The Payback Period is NaN when the revenue
+        does not grow or the Gross Margin is not positive, as the expenses are then never earned back, and
+        it becomes very long when the revenue hardly grows.
+        - The first value needs two windows of data: two years, or eight quarters on quarterly data unless
+        `trailing` is shorter.
+        - Related measures: the selling and marketing to revenue ratio
+        (`Toolkit.ratios.get_selling_and_marketing_ratio`) and the Rule of 40
+        (`Toolkit.models.get_rule_of_40`).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["CRM", "DDOG", "HUBS"],
+            start_date="2022-01-01",
+            end_date="2025-12-31",
+            enforce_source="YahooFinance",
+        )
+
+        toolkit.models.get_sales_efficiency()
+        ```
+
+        Which returns:
+
+        |      |                |   2022 |    2023 |    2024 |    2025 |
+        |:-----|:---------------|-------:|--------:|--------:|--------:|
+        | CRM  | Gross Margin   | 0.7334 |   0.755 |  0.7719 |         |
+        | CRM  | Magic Number   |        |  0.2591 |  0.2535 |         |
+        | CRM  | Payback Period |        | 61.3384 |  61.333 |         |
+        | DDOG | Gross Margin   |  0.793 |  0.8074 |  0.8079 |  0.7996 |
+        | DDOG | Magic Number   |        |  0.9151 |  0.9124 |  0.9819 |
+        | DDOG | Payback Period |        | 16.2405 | 16.2781 | 15.2856 |
+        | HUBS | Gross Margin   | 0.8221 |  0.8441 |  0.8503 |  0.8376 |
+        | HUBS | Magic Number   |        |  0.4957 |   0.428 |  0.4133 |
+        | HUBS | Payback Period |        | 28.6773 | 32.9746 | 34.6654 |
+        """
+        trailing, periods_per_year = self._annual_trailing(trailing)
+        window = trailing or 1
+
+        # On every calendar period, so that the shift is to the window right before this one.
+        income = calendar_periods(self._income_statement)
+        revenue = trailing_sum(self._rows(income, "Revenue"), trailing)
+        cost_of_goods_sold = trailing_sum(
+            self._rows(income, "Cost of Goods Sold"), trailing
+        )
+        previous_expenses = trailing_sum(
+            unreported_as_missing(
+                self._rows(income, "Selling and Marketing Expenses"),
+                "selling and marketing expenses",
+                "sales efficiency",
+                start_date=self._start_date,
+                end_date=self._end_date,
+            ),
+            trailing,
+        ).shift(window, axis=1)
+        new_revenue = (
+            (revenue - revenue.shift(window, axis=1)) * periods_per_year / window
+        )
+
+        components = {}
+        components["Gross Margin"] = profitability_model.get_gross_margin(
+            revenue=revenue.where(revenue > 0),
+            cost_of_goods_sold=cost_of_goods_sold,
+        )
+        components["Magic Number"] = growth_model.get_magic_number(
+            new_revenue=new_revenue,
+            selling_and_marketing_expenses=previous_expenses,
+        )
+        components["Payback Period"] = (
+            growth_model.get_selling_and_marketing_payback_period(
+                new_revenue=new_revenue,
+                gross_margin=components["Gross Margin"],
+                selling_and_marketing_expenses=previous_expenses,
+            )
+        )
+
+        return self._finalize_components(
+            components, rounding, growth, lag, standardize, transform=transform
+        )
+
+    @handle_errors
+    def get_calculated_billings(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the calculated billings of a company, its revenue plus the change in its deferred revenue: an
+        estimate of what it invoiced its customers.
+
+        A company that is paid in advance, such as for a yearly subscription, invoices the full amount at once but
+        recognizes it as revenue over the time it delivers. Until then the amount is deferred revenue, a liability on
+        the balance sheet. The revenue of a period therefore mostly reflects contracts sold earlier, while the
+        billings also hold what was invoiced now for later periods. So they can show that sales speed up or slow
+        down before the revenue does.
+
+        The formula for the Calculated Billings is as follows:
+
+        - Calculated Billings = Revenue + Deferred Revenue - Deferred Revenue(t-1)
+
+        Where Revenue is that of the income statement over one period, a year by default (the trailing four quarters
+        on quarterly data), Deferred Revenue is the current and the non-current deferred revenue of the balance sheet
+        at the end of that period and (t-1) is the end of the period before, so the start of this one.
+
+        Billings above the revenue mean that the deferred revenue grew: more was invoiced than recognized. Billings
+        below it mean that the deferred revenue shrank: part of the revenue was drawn from earlier invoices without
+        new ones to replace them. Their growth rates can be shown next to each other.
+
+        The measure is not part of US GAAP or IFRS and companies define it differently. Smartsheet (2024) uses the
+        formula above, while others also deduct the change in unbilled receivables or leave out the deferred revenue
+        that came with an acquisition, neither of which the statements here hold. So the result can differ from the
+        billings a company publishes. It also moves with the timing and the length of the invoices: a customer that
+        goes from paying per year to paying per month lowers the billings without buying less.
+
+        For more information, see the following source:
+
+        - Smartsheet Inc. (2024). Annual report on Form 10-K for the fiscal year ended January 31, 2024, "Calculated
+          billings" (https://www.sec.gov/Archives/edgar/data/1366561/000136656124000062/smar-20240131.htm).
+
+        Also known as: billings, implied billings.
+
+        Args:
+            rounding (int, optional): The number of decimals to round the results to. Defaults to None.
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1. Use 4 on
+                quarterly data for the growth over a year.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int | None, optional): The number of periods the billings cover: the revenue is summed
+                over them and the deferred revenue compared with that of as many periods before. The window
+                counts calendar periods, so a period without a report makes it NaN. Defaults to None, which
+                is 4 on quarterly data (a trailing twelve months) and single years on yearly data. Use 1 on
+                quarterly data for the billings of each quarter, which follow the season of the renewals.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Revenue, the Deferred Revenue at the end of the period (current and
+            non-current) and the Calculated Billings.
+
+        Notes:
+        - Without any deferred revenue the data gives 0, which is read as not reported: the Deferred Revenue and
+        the Calculated Billings are NaN, with a warning naming the ticker, and not equal to the revenue.
+        - Only a total of 0 is read as not reported. When a company states its current deferred revenue in some
+        periods only, next to a non-current part in all of them, the billings of the first period with both include
+        the whole current part.
+        - Deferred revenue that a company only states within its other liabilities is not in the data. For
+        Apple, for example, only the current part is.
+        - When the statements are converted to another currency, the balances are converted at the rate at the end
+        of the period and the revenue at the average rate, so the billings then include the effect of
+        the exchange rate on the deferred revenue.
+        - Related measures: the deferred revenue ratio (`Toolkit.ratios.get_deferred_revenue_ratio`) and the sales
+        efficiency (`Toolkit.models.get_sales_efficiency`).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2023-12-31",
+        )
+
+        toolkit.models.get_calculated_billings()
+        ```
+
+        Which returns:
+
+        |      |                     |        2021 |        2022 |        2023 |
+        |:-----|:--------------------|------------:|------------:|------------:|
+        | AAPL | Revenue             | 3.65817e+11 | 3.94328e+11 | 3.83285e+11 |
+        | AAPL | Deferred Revenue    |   7.612e+09 |   7.912e+09 |   8.061e+09 |
+        | AAPL | Calculated Billings | 3.66786e+11 | 3.94628e+11 | 3.83434e+11 |
+        | MSFT | Revenue             | 1.68088e+11 |  1.9827e+11 | 2.11915e+11 |
+        | MSFT | Deferred Revenue    |  4.4141e+10 |  4.8408e+10 |  5.3813e+10 |
+        | MSFT | Calculated Billings | 1.73049e+11 | 2.02537e+11 |  2.1732e+11 |
+        """
+        trailing, _ = self._annual_trailing(trailing)
+
+        # A total of 0 is unknown rather than nothing: the billings would silently equal the revenue.
+        deferred_revenue = unreported_as_missing(
+            self._rows(self._balance_sheet_statement, "Deferred Revenue")
+            + self._rows(self._balance_sheet_statement, "Deferred Revenue Non Current"),
+            "deferred revenue",
+            "calculated billings",
+            start_date=self._start_date,
+            end_date=self._end_date,
+        )
+
+        components = {}
+        components["Revenue"] = trailing_sum(
+            self._rows(self._income_statement, "Revenue"), trailing
+        )
+        components["Deferred Revenue"] = deferred_revenue
+        components["Calculated Billings"] = growth_model.get_calculated_billings(
+            revenue=components["Revenue"],
+            deferred_revenue=deferred_revenue,
+            beginning_deferred_revenue=shift_periods(deferred_revenue, trailing or 1),
         )
 
         return self._finalize_components(

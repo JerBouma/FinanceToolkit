@@ -46,6 +46,8 @@ EIOPA = "EIOPA"
 INTERNATIONAL_MONETARY_FUND = "IMF"
 SHILLER = "Shiller"
 WORLD_BANK = "WorldBank"
+# Named in the sources of the Global SDG Indicators Database of the United Nations Statistics Division.
+UNITED_NATIONS = "UnitedNations"
 INTERNATIONAL_LABOUR_ORGANIZATION = "ILO"
 IMF_PORTWATCH = "IMFPortWatch"
 CBOE = "Cboe"
@@ -251,6 +253,9 @@ POLICIES: dict[str, CachePolicy] = {
     # A rerun only asks for the revision window: a year of monthly releases for Eurostat,
     # a month of daily rates for the central banks.
     f"{EUROSTAT}.dataset": CachePolicy(ttl_seconds=DAY, revision_days=365),
+    # A yearly dataset is first published one to two years after its year and revised
+    # back as long, so its window is that of the OECD's yearly figures.
+    f"{EUROSTAT}.yearly_dataset": CachePolicy(ttl_seconds=DAY, revision_days=1095),
     f"{BANK_FOR_INTERNATIONAL_SETTLEMENTS}.dataset": CachePolicy(
         ttl_seconds=DAY, revision_days=31
     ),
@@ -335,6 +340,9 @@ POLICIES: dict[str, CachePolicy] = {
     # of economies and aggregates rarely changes.
     f"{WORLD_BANK}.indicator": CachePolicy(ttl_seconds=7 * DAY),
     f"{WORLD_BANK}.economies": CachePolicy(ttl_seconds=30 * DAY),
+    # The Global SDG Indicators Database is released a few times a year, each series whole.
+    f"{UNITED_NATIONS}.series": CachePolicy(ttl_seconds=7 * DAY),
+    f"{UNITED_NATIONS}.areas": CachePolicy(ttl_seconds=30 * DAY),
     # The ILO modelled estimates are yearly, re-estimated a few times a year.
     f"{INTERNATIONAL_LABOUR_ORGANIZATION}.indicator": CachePolicy(ttl_seconds=7 * DAY),
     # PortWatch adds the latest days once a week, on Tuesdays, and the chokepoints rarely.

@@ -364,6 +364,11 @@ def get_bill_measures(years_to_maturity: float, yield_to_maturity: float) -> dic
     where the modified duration is -dP/dy / P, $$DV_01$$ is the DV01, P is `get_bill_price`, y the bond-equivalent yield
     and t the days to maturity divided by 365.
 
+    The units follow the bond functions of `bond_model`: P is the price per 100 of face value, so the
+    Dollar Duration is the change in that price, per 100 of face value, for a one percentage point change
+    in the yield (as in `bond_model.get_dollar_duration`), and the DV01 is the change for one basis point,
+    which is the Dollar Duration over 100.
+
     Referenced against:
     - QuantLib, ZeroCouponBond: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_coupon_bond.html
 

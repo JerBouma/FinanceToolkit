@@ -589,3 +589,41 @@ def test_get_moving_average_envelope():
     assert (result["Upper Band"] - middle * 1.025).abs().max() < 1e-9
     assert (result["Lower Band"] - middle * 0.975).abs().max() < 1e-9
     assert list(result.columns) == ["Upper Band", "Middle Band", "Lower Band", "Close"]
+
+
+def test_get_price_distance_matches_pandas_ta_classic_pdist():
+    # Hand computed: PDIST = 2 * (High - Low) - |Close - Open| + |Open - Close(t-1)| (ProRealCode definition, as in
+    # pandas-ta-classic's pdist). Bar 2: 2 * (13 - 10.5) - |12.5 - 11| + |11 - 11| = 3.5; bar 1 has no previous close.
+    open_ = pd.Series([10.0, 11.0])
+    high = pd.Series([12.0, 13.0])
+    low = pd.Series([9.0, 10.5])
+    close = pd.Series([11.0, 12.5])
+    result = volatility_model.get_price_distance(open_, high, low, close)
+    assert np.isnan(result.iloc[0])
+    assert result.iloc[1] == pytest.approx(3.5)
+
+
+def test_get_price_bands_matches_ttr_pbands():
+    # Hand computed with TTR's PBands: the width is the population standard deviation (ddof 0) over the window of
+    # middle band minus the fast average. Prices 1, 2, 4, 3, 6 with window 3 and fast window 2: the last value has
+    # middle band 13/3 and width sqrt(7/162).
+    prices = pd.Series([1.0, 2.0, 4.0, 3.0, 6.0])
+    result = volatility_model.get_price_bands(
+        prices, window=3, num_std_dev=2, short_window=2
+    )
+    width = np.sqrt(7 / 162)
+    assert result["Middle Band"].iloc[-1] == pytest.approx(13 / 3)
+    assert result["Upper Band"].iloc[-1] == pytest.approx(13 / 3 + 2 * width)
+    assert result["Lower Band"].iloc[-1] == pytest.approx(13 / 3 - 2 * width)
+
+
+def test_get_standard_deviation_channel_uses_sample_deviation_of_prices():
+    # Hand computed with thinkorswim's StDevAll (pandas-ta-classic tos_stdevall): the line through 1, 2, 4 is
+    # 5/6 + 3/2 * x, and the bands are the line +/- k times the sample standard deviation of the prices, sqrt(7/3).
+    prices = pd.Series([1.0, 2.0, 4.0])
+    result = volatility_model.get_standard_deviation_channel(prices, num_std_dev=1)
+    deviation = np.sqrt(7 / 3)
+    assert result["Linear Regression"].iloc[0] == pytest.approx(5 / 6)
+    assert result["Linear Regression"].iloc[-1] == pytest.approx(23 / 6)
+    assert result["Upper Band 1"].iloc[0] == pytest.approx(5 / 6 + deviation)
+    assert result["Lower Band 1"].iloc[-1] == pytest.approx(23 / 6 - deviation)

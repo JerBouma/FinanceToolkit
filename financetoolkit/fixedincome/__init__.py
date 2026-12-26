@@ -194,6 +194,11 @@ _MODULES = {
         "price_callable_bond",
         "swap_payment_times",
     ],
+    "financetoolkit.fixedincome.swaps.cms_model": [
+        "get_cms_cap_floor",
+        "get_cms_rate",
+        "get_constant_maturity_swap",
+    ],
     "financetoolkit.fixedincome.swaps.forward_model": [
         "get_equity_forward",
         "get_forward_rate_agreement",
@@ -250,6 +255,9 @@ __all__ = [
     "get_cds_implied_hazard_rates",
     "get_cds_option",
     "get_cir_plus_plus_shift",
+    "get_cms_cap_floor",
+    "get_cms_rate",
+    "get_constant_maturity_swap",
     "get_conversion_factor",
     "get_convertible_bond_value",
     "get_convexity",
@@ -539,6 +547,11 @@ if TYPE_CHECKING:
         price_bermudan_swaption,
         price_callable_bond,
         swap_payment_times,
+    )
+    from financetoolkit.fixedincome.swaps.cms_model import (
+        get_cms_cap_floor,
+        get_cms_rate,
+        get_constant_maturity_swap,
     )
     from financetoolkit.fixedincome.swaps.forward_model import (
         get_equity_forward,

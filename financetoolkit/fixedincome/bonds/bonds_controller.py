@@ -848,12 +848,20 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         - Macaulay Duration = sum(t * PV_t) / Dirty Price
 
-        Where the cash flows $$CF_t$$ are the coupons, 100 times the annual coupon rate divided by 2 per half year, and
-        the principal of 100 repaid with the last coupon, on the bond's actual coupon dates. It is measured in years and
-        never exceeds the maturity: a zero-coupon bond's Macaulay Duration equals its maturity, and the higher the coupon,
-        the shorter the duration. It is also the holding period over which a parallel shift in yields leaves the bond's
-        return about unchanged, as the price change and the reinvestment of the coupons offset each other, which is why it
-        is the target of immunisation.
+        Where the cash flows $$CF_t$$ are the coupons, 100 times the annual coupon rate divided by 2 per half year,
+        and the principal of 100 repaid with the last coupon, on the bond's actual coupon dates. It is measured in
+        years and never exceeds the maturity: a zero-coupon bond's Macaulay Duration equals its maturity, and the
+        higher the coupon, the shorter the duration.
+
+        A higher Macaulay Duration means the bond's value arrives later, so its price is more sensitive to a change
+        in yield; the Modified Duration gives that sensitivity. It is also read as the holding period over which a
+        parallel shift in yields leaves the bond's return about unchanged, as the price change and the reinvestment
+        of the coupons offset each other, which is why it is the target of immunisation.
+
+        The Macaulay Duration is the average time to the cash flows in years, weighted by their share of the price, so a
+        value of 8 means the cash flows arrive on average 8 years out and it can never exceed the maturity. Compare
+        bonds on duration rather than on coupon alone, since a higher coupon pulls the cash flows forward and shortens
+        the duration below that of a zero-coupon bond of the same maturity.
 
         The Modified Duration is the percentage change in the bond's price for a change in its yield. Hicks (1939)
         showed that the elasticity of the price with respect to one plus the yield equals the Macaulay Duration;
@@ -2080,6 +2088,11 @@ class BondsFixedIncome(MarketsFixedIncome):
         Applying the simple formula to a 52-week bill instead overstates its yield, by about 4 to 7 basis points at
         discount yields of 4 to 5% (4.2265% instead of 4.1829% at a 4% discount yield).
 
+        The bond-equivalent yield is the figure to set against a coupon yield or a Treasury note, since it puts a bill
+        on the same basis. It is above the discount yield quoted for the bill, and the gap grows with the days to
+        maturity, with the semi-annual solution taking over beyond half a year. A value below the discount yield would
+        point to a price or day-count problem in the input.
+
         Also known as: BEY, coupon-equivalent yield, investment rate, T-bill yield.
 
         For more information, see the following book:
@@ -2225,6 +2238,11 @@ class BondsFixedIncome(MarketsFixedIncome):
         coupon schedule runs back from maturity, the next coupon is paid after the remaining part of the period and the
         Accrued Interest is the coupon earned over the part that has passed. Given a price, the yield to maturity is the
         YTM at which the first two lines give that price, solved with the secant method.
+
+        The duration columns are sensitivities to the yield, in years, so a modified duration of 8 means a price change
+        of about 8% for a one-point change in yield. Convexity adds the curvature that the duration leaves out, and the
+        Price Change row combines the two for the yield change given, so it is an estimate for that move and not an
+        exact price for a large one.
 
         For more information, see the following sources:
 

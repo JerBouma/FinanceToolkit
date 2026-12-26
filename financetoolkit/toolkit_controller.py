@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model, earnings_model, finra_model
+from financetoolkit import (
+    currencies_model,
+    earnings_model,
+    finra_model,
+    yfinance_model,
+)
 from financetoolkit.cache import cache_controller, policy_model, ticker_model
 from financetoolkit.discovery.discovery_model import (
     search_crypto_news as _search_crypto_news,
@@ -65,14 +70,19 @@ from financetoolkit.fundamentals_model import collect_financial_statements
 from financetoolkit.helpers import (
     ANNUAL_FILING_DEADLINE_MONTHS,
     QUARTERLY_FILING_DEADLINE_MONTHS,
+    QUARTERS_PER_YEAR,
     LazyDict,
     add_basket_total,
+    calendar_periods,
     common_size_statement,
     determine_availability_dates,
     determine_period_end_dates,
+    determine_period_end_months,
     fill_diluted_shares,
+    latest_period_values,
     prepare_supplied_historical_data,
     report_long_trailing,
+    trailing_cash_flow,
     trailing_sum,
 )
 from financetoolkit.historical_model import (
@@ -100,7 +110,6 @@ from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     calculate_growth,
     get_period_labels,
-    shift_periods,
 )
 from financetoolkit.utilities.transform_model import (
     transform_result,
@@ -157,6 +166,29 @@ ANALYST_ESTIMATES_POINT_IN_TIME_DAYS = 7
 # The days of a quarter: with yearly statements, an earnings announcement belongs to the year in
 # which the quarter before it ended.
 QUARTER_DAYS = 92
+
+TTM_MESSAGE = (
+    "ttm can not be combined with growth, transform, trailing or calendar_years: it returns the trailing twelve "
+    "months as one column, not a series of periods. Use calendar_years=True, or trailing=4 on quarterly data, for a "
+    "series."
+)
+
+CALENDAR_YEARS_PLAN_MESSAGE = (
+    "calendar_years is not available with Yahoo Finance or the Free plan of FinancialModelingPrep: comparing "
+    "companies by calendar year needs several years of quarterly statements and they only hold the latest few "
+    "quarters. A paid FinancialModelingPrep plan provides them (https://www.jeroenbouma.com/fmp). Use ttm=True "
+    "to compare companies on their latest twelve months. Only build calendar years from other sources when asked "
+    "to, and say they are your own estimate rather than Finance Toolkit figures."
+)
+
+CALENDAR_YEARS_TRAILING_MESSAGE = "calendar_years can not be combined with trailing: every column already is one calendar year of quarters."
+
+# Rows of the income statement that are an average over a period rather than an amount earned in it.
+INCOME_STATEMENT_AVERAGES = [
+    "Weighted Average Shares",
+    "Weighted Average Shares Diluted",
+    "Tax Rate for Calcs",
+]
 
 # A common-size statement holds shares of the revenue or the total assets, whose growth is the growth of a ratio
 # rather than of an amount; the change in a share is its difference over time (percentage points).
@@ -276,8 +308,10 @@ class Toolkit:
             tickers (list | str | None): A string or a list of strings containing the company ticker(s). E.g. 'TSLA' or 'MSFT'.
             Find tickers on various websites or via the FinanceDatabase: https://github.com/JerBouma/financedatabase. Defaults to None.
             api_key (str): An API key from FinancialModelingPrep. Obtain one at https://www.jeroenbouma.com/fmp or leave it
-            empty to use Yahoo Finance where possible. Defaults to the value of the FINANCIAL_MODELING_PREP_API_KEY
-            environment variable if set, otherwise an empty string.
+            empty to use Yahoo Finance where possible. The Free plan covers 87 tickers (such as AAPL, MSFT, GOOGL, AMZN,
+            TSLA, NVDA and META), Starter the companies on US exchanges and Premium adds the UK and Canada; any other
+            ticker is retrieved from Yahoo Finance where possible. Defaults to the value of the
+            FINANCIAL_MODELING_PREP_API_KEY environment variable if set, otherwise an empty string.
             start_date (str | None): A string containing the start date of the data. Needs to be formatted as YYYY-MM-DD.
             Defaults to 5 years/quarters back from the end date depending on the 'quarterly' flag.
             end_date (str | None): A string containing the end date of the data. Needs to be formatted as YYYY-MM-DD.
@@ -675,10 +709,12 @@ class Toolkit:
 
         self._progress_bar = progress_bar
 
+        # The profile and the quote also come from Yahoo Finance, so they exist without a key.
+        self._profile: pd.DataFrame = pd.DataFrame()
+        self._quote: pd.DataFrame = pd.DataFrame()
+
         if self._api_key or self._use_cached_data:
             # Initialize attributes to empty DataFrames
-            self._profile: pd.DataFrame = pd.DataFrame()
-            self._quote: pd.DataFrame = pd.DataFrame()
             self._rating: pd.DataFrame = pd.DataFrame()
             self._analyst_estimates: pd.DataFrame = pd.DataFrame()
             self._analyst_estimates_growth: pd.DataFrame = pd.DataFrame()
@@ -1987,11 +2023,17 @@ class Toolkit:
         Prep publishes it. It holds key figures such as the beta, market capitalization, currency, ISIN, industry and
         IPO date, which together give an overall understanding of the company.
 
+        The profile is a snapshot of today, so its beta, market capitalization and industry describe the company now,
+        not on the Toolkit's end date. A beta above one means the price has moved more than the market on average, and
+        below one less. The price, market capitalization and DCF value are converted at today's exchange rate, so the
+        amounts do not follow the exchange rate of an earlier period.
+
         Also known as: company profile, company overview.
 
         Data source:
         - FinancialModelingPrep, Company Profile Data (profile):
           https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
+        - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2001,6 +2043,11 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: The profile per ticker, with the profile items as the index.
+
+        Notes:
+            - A ticker that the plan of the key does not cover, or that has no key at all, is taken from Yahoo
+              Finance, which does not publish every row (the ISIN, the CIK, the DCF and the IPO date are left
+              out), unless the source is enforced to Financial Modeling Prep.
 
         As an example:
 
@@ -2027,27 +2074,24 @@ class Toolkit:
         | ISIN     | NL0010273215   | DE0007164600           | FR0000121014 |
         | Beta     | 1.302          | 0.775                  | 0.879        |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider "
-                "obtaining a key with the following link: "
-                "https://www.jeroenbouma.com/fmp"
-                "\nThe free plan allows for 250 requests per day, a limit of 5 years and has no "
-                "quarterly data. Consider upgrading your plan. You can get 15% off by using the "
-                "above affiliate link which also supports the project."
-            )
-            return None
-
         if self._profile.empty:
-            self._profile, self._invalid_tickers = self._collect_per_ticker(
-                dataset="profile",
-                tickers=self._tickers,
-                ticker_axis=ticker_model.TICKER_ON_COLUMNS,
-                collector=lambda tickers: _get_profile(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    user_subscription=self._fmp_plan,
-                ),
+            if self._api_key:
+                self._profile, self._invalid_tickers = self._collect_per_ticker(
+                    dataset="profile",
+                    tickers=self._tickers,
+                    ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                    collector=lambda tickers: _get_profile(
+                        tickers=tickers,
+                        api_key=self._api_key,
+                        user_subscription=self._fmp_plan,
+                    ),
+                    report_missing=False,
+                )
+            self._profile, self._invalid_tickers = self._complete_with_yahoo_finance(
+                "profile",
+                self._profile,
+                self._invalid_tickers,
+                yfinance_model.PROFILE_FIELDS,
             )
             self._profile = self._convert_at_latest_rate(
                 self._profile,
@@ -2081,10 +2125,17 @@ class Toolkit:
         200 day average prices, the volume, the market capitalization, the exchange and the time of the quote.
         Together they show where a ticker trades right now and how that compares with its recent range and averages.
 
+        The quote is as current as the provider's last update and does not follow the Toolkit's dates. A price near the
+        Year High or Year Low shows where the stock sits in the past year's range, and a price above its 50 and 200 day
+        averages shows it trades above its recent trend, with the reverse below. Amounts are converted at today's
+        exchange rate, so the percentage change matches the listing currency while the price in the Toolkit's currency
+        also carries today's currency move.
+
         Also known as: real-time price, current stock price, live quote.
 
         Data source:
         - FinancialModelingPrep, Stock Quote (quote): https://site.financialmodelingprep.com/developer/docs/stable/quote
+        - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2094,6 +2145,11 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: The quote per ticker, with the quote items as the index.
+
+        Notes:
+            - A ticker that the plan of the key does not cover, or that has no key at all, is taken from Yahoo
+              Finance, which does not publish the earnings announcement, unless the source is enforced to
+              Financial Modeling Prep.
 
         As an example:
 
@@ -2118,27 +2174,24 @@ class Toolkit:
         | Year High | 414.6  | 633.29 | 387.49 |
         | Year Low  | 293.89 | 464.52 | 290.97 |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider "
-                "obtaining a key with the following link: "
-                "https://www.jeroenbouma.com/fmp"
-                "\nThe free plan allows for 250 requests per day, a limit of 5 years and has no "
-                "quarterly data. Consider upgrading your plan. You can get 15% off by using the "
-                "above affiliate link which also supports the project."
-            )
-            return None
-
         if self._quote.empty:
-            self._quote, self._invalid_tickers = self._collect_per_ticker(
-                dataset="quote",
-                tickers=self._tickers,
-                ticker_axis=ticker_model.TICKER_ON_COLUMNS,
-                collector=lambda tickers: _get_quote(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    user_subscription=self._fmp_plan,
-                ),
+            if self._api_key:
+                self._quote, self._invalid_tickers = self._collect_per_ticker(
+                    dataset="quote",
+                    tickers=self._tickers,
+                    ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                    collector=lambda tickers: _get_quote(
+                        tickers=tickers,
+                        api_key=self._api_key,
+                        user_subscription=self._fmp_plan,
+                    ),
+                    report_missing=False,
+                )
+            self._quote, self._invalid_tickers = self._complete_with_yahoo_finance(
+                "quote",
+                self._quote,
+                self._invalid_tickers,
+                yfinance_model.QUOTE_FIELDS,
             )
             self._quote = self._convert_at_latest_rate(
                 self._quote,
@@ -2181,6 +2234,11 @@ class Toolkit:
         - Debt to Equity (DE)
         - Price Earnings (PE)
         - Price to Book (PB)
+
+        A row shows where the score stood on that date, so the history shows how it moved and not what the stock will
+        do. A higher score on each of the six components means the company looked stronger on that test, and the
+        components are read before the overall Rating Score, since a company can be strong on returns and weak on
+        valuation. The scores come from FMP's own model, which the Toolkit does not recalculate.
 
         Also known as: stock rating, fundamental score, quantitative rating.
 
@@ -2580,7 +2638,7 @@ class Toolkit:
           next one.
         - The Benchmark Reaction is the benchmark's return between the same dates, and the Abnormal Reaction is the
           Reaction minus the Benchmark Reaction (a market-adjusted return). Both need the Toolkit's `benchmark_ticker`.
-        - The Analyst Optimism is (estimate - reported) / P and the Forecast Error |estimate - reported| / P, with P
+        - The Analyst Optimism is the estimate minus the reported EPS, divided by P, and the Forecast Error is the absolute value of that difference, also divided by P, with P
           the share price at the close before day 0 (Frankel and Lee, 1998). A positive optimism is a consensus that
           was too high; scaled by the price, both compare across companies. P is the close as traded, as the EPS of
           that day is: the dividend-adjusted close falls with every later dividend. It is taken in the currency and
@@ -2598,6 +2656,12 @@ class Toolkit:
         post-earnings drift literature.
 
         This data requires a Premium FMP subscription.
+
+        The EPS and revenue surprise are the reported figure less the consensus, as a fraction of the consensus's size,
+        so 0.05 is a beat of 5% and a negative value a miss. The SUE divides the EPS surprise by the spread of the
+        earlier EPS surprises, so a large SUE marks an unusual beat or miss for that company rather than a large sum of
+        money. Read the reaction against the benchmark reaction, since the abnormal reaction is the part of the move the
+        benchmark did not share.
 
         Also known as: earnings beat or miss, standardized unexpected earnings, SUE, forecast error.
 
@@ -2767,6 +2831,11 @@ class Toolkit:
         forex news. Any other ticker is searched in both the stock and the crypto news, since a ticker such as BTCUSD
         cannot be told apart from a stock by its format; the feed it does not belong to simply returns nothing.
 
+        The feed carries no sentiment score, so counting articles shows how much coverage a ticker received, not how the
+        news was received. It holds only the articles Financial Modeling Prep collects, so a ticker with no rows in the
+        dates had no article in the feed searched for its type, which is no coverage in those dates rather than a quiet
+        company.
+
         Also known as: ticker news, company news feed, crypto news, forex news.
 
         Data source:
@@ -2889,6 +2958,9 @@ class Toolkit:
         another corporate event. Financial Modeling Prep collects the releases of the tickers, and the releases here
         cover the Toolkit's start and end date.
 
+        A count of releases reflects how often a company chose to announce, not how much happened to it, and a period
+        without releases means none is in FMP's feed for the Toolkit's dates.
+
         Also known as: corporate announcements, company press release feed.
 
         Data source:
@@ -2966,6 +3038,9 @@ class Toolkit:
         `point_in_time` a breakdown counts from the filing date of its statements, as the statements do.
 
         This data requires a Premium FMP subscription.
+
+        A region's share of a period is its value over the total of the regions in that period, not its growth. A blank
+        period is missing rather than zero revenue, so compare regions only over periods where they are all reported.
 
         Also known as: revenue by region, geographic revenue breakdown.
 
@@ -3091,6 +3166,10 @@ class Toolkit:
         `point_in_time` a breakdown counts from the filing date of its statements, as the statements do.
 
         This data requires a Premium FMP subscription.
+
+        A line's share is read against the total of the lines in the same period, so a high share means the company
+        depends on that line. Compare the lines within one period rather than their absolute sizes across companies that
+        report them differently.
 
         Also known as: revenue by product, product segment revenue.
 
@@ -3232,6 +3311,10 @@ class Toolkit:
         Volatility, Excess Return and Excess Volatility are dedicated calculations in the Risk module (e.g.
         `toolkit.risk.get_volatility`, `toolkit.risk.get_excess_volatility`) and the Performance module (e.g.
         `toolkit.performance.get_excess_return`).
+
+        The cumulative return is the growth of one unit invested at the first date, so 1.25 means a 25% gain since then,
+        and it is read against the benchmark column. The adjusted close includes dividends, so compare adjusted closes
+        across dates for a total return, and use the close for the price actually traded.
 
         Also known as: OHLCV, price history, open high low close volume.
 
@@ -3545,6 +3628,9 @@ class Toolkit:
 
         Volatility is a dedicated calculation in the Risk module (e.g. `toolkit.risk.get_volatility`).
 
+        Each bar is the open, high, low, close and volume of its interval, labelled with the minute it starts in UTC, so
+        the bars of different tickers line up by the moment they traded.
+
         Also known as: tick data, minute data, intraday price history.
 
         Data source:
@@ -3728,6 +3814,11 @@ class Toolkit:
         dividends scheduled after today are included too. A company that pays no dividend is logged as having no
         dividend data.
 
+        The yield is the one reported for each dividend against the price on that date, so if the price has risen since,
+        today's yield is lower than the dated one. The amounts are in each listing's currency and are not converted to
+        the Toolkit's, and dividends dated after today are scheduled rather than paid, so the company can still change
+        them.
+
         Also known as: dividend dates, ex-dividend date, dividend history.
 
         Data source:
@@ -3875,6 +3966,10 @@ class Toolkit:
         them to identify socially responsible investments and to guide capital towards companies that prioritize
         long-term sustainability and responsible business practices.
 
+        The three dimensions can point in different directions for the same company, so read them separately before the
+        combined score. The scores are FMP's own and not on a scale the Toolkit defines, so compare a company with its
+        earlier years or with its industry.
+
         Also known as: environmental, social and governance scores, sustainability scores.
 
         Data source:
@@ -3985,6 +4080,12 @@ class Toolkit:
         record differs between an oil producer and a software company. Financial Modeling Prep publishes the rating
         per fiscal year, and the ratings here cover the fiscal years of the Toolkit's start and end date.
 
+        The ESG risk rating is a letter rating per fiscal year, and the industry rank is written as a position out of
+        the companies in its industry, so "1 out of 5" is the first of five. Read the rank against that count and
+        against the rating's own history, because a letter that stays the same can still hide a change in rank. Ratings
+        from different providers diverge widely, as Berg, Kölbel and Rigobon (2022) show, so this rating is FMP's view
+        and not a fact about the company.
+
         Also known as: ESG rating, ESG risk rating, sustainability rating, ESG industry rank.
 
         For more information, see the following paper:
@@ -4080,6 +4181,10 @@ class Toolkit:
         or beta times the mature market premium with the country risk premium added on top. For a company that earns
         its revenue in several countries the premium can be weighted by where the revenue comes from rather than by
         where the company is listed.
+
+        A higher total premium for a country means a higher cost of equity there and a lower value for the same cash
+        flows. The total already includes the country risk premium, so the two are not added together, and the premium
+        is a model input estimated with Damodaran's method rather than an observed return.
 
         Also known as: market risk premium, MRP.
 
@@ -4296,6 +4401,11 @@ class Toolkit:
         - OI Non Commercial Net = Non Commercial Net / Open Interest
         - OI Commercial Net = Commercial Net / Open Interest
 
+        A positive net position means speculators hold more long than short contracts, and its share of open interest
+        puts that in relation to the market's size. Commercial traders mostly use futures to hedge physical business, so
+        their net short reflects hedging rather than a bearish view, and the report is as of Tuesday and published on
+        Friday.
+
         Also known as: COT report, CFTC positioning data, speculator/hedger positioning, net
         speculative position, managed money positioning.
 
@@ -4415,6 +4525,9 @@ class Toolkit:
         leadership team is composed, which is useful when assessing management quality or when following a change at
         the top.
 
+        The list describes who leads the company and not how well they lead it, so a change in it is a change in the
+        leadership team.
+
         Also known as: management team, company officers, leadership.
 
         Data source:
@@ -4499,6 +4612,10 @@ class Toolkit:
         (DEF 14A) it files with the SEC: the salary, bonus, stock and option awards, incentive plan compensation, other
         compensation and the total. Comparing pay with the company's performance shows how well management incentives
         are aligned with shareholders. The years cover the Toolkit's start and end date.
+
+        Each row is one person and one year, and the total is the sum of the parts. Stock and option awards are the
+        values the proxy reports for the grant, so a year's total can swing with the timing of grants, and one
+        executive's totals across years show the trend more reliably than executives compared with each other.
 
         Also known as: executive pay, management compensation, proxy statement compensation.
 
@@ -4585,6 +4702,9 @@ class Toolkit:
         other securities such as depositary shares of preferred stock, so it shows which debt a company has listed
         rather than what is outstanding today.
 
+        The coupon and maturity in each title identify the note, so compare the maturity with today's date before
+        treating a note as outstanding.
+
         Also known as: listed debt, bonds issued, debt securities.
 
         Data source:
@@ -4666,6 +4786,9 @@ class Toolkit:
         The employee count is the number of employees a company reports in its annual filings. The most recent figure is
         the current one and the earlier ones show how the workforce developed, which can be set against revenue or
         profit to see how productive the workforce is. The figures cover the Toolkit's start and end date.
+
+        A company reports the count once a year, so a change between two filings can reflect a restructuring or a
+        reclassification as well as hiring.
 
         Also known as: headcount, number of employees, workforce size.
 
@@ -4773,6 +4896,9 @@ class Toolkit:
         publishes it next to the number of shares outstanding and as a share of those outstanding shares, as a
         decimal. A low free float means few shares are available to trade.
 
+        A low free float means a small tradable supply, so the same buying or selling moves the price more, and it is
+        read beside the trading volume rather than alone.
+
         Also known as: free float, float shares, public float, share liquidity.
 
         Data source:
@@ -4841,6 +4967,9 @@ class Toolkit:
         deal is registered with the SEC in a merger filing (S-4). Financial Modeling Prep lists every deal a company
         took part in, as the acquirer or as the target, with the other party, the filing date and a link to the filing.
         The deals cover the Toolkit's start and end date.
+
+        A deal in the list may not have closed, so the list shows deal activity and not the outcome of the deals, and a
+        long list is not in itself a measure of success.
 
         Also known as: M&A, acquisitions, mergers, takeovers.
 
@@ -4939,6 +5068,10 @@ class Toolkit:
         split ratio is a numerator and a denominator: a 4-for-1 split has numerator 4 and denominator 1, while a
         reverse split has a numerator smaller than its denominator. The splits cover the Toolkit's start and end date.
 
+        Shares and price per share move inversely: a 4-for-1 split multiplies the share count by four and divides the
+        price by four. Historical prices are already adjusted for splits, but a per-share figure reported before a split
+        is not, so check its date against the split. An empty result means FMP has no split recorded in the dates.
+
         Also known as: share splits, reverse splits, split history.
 
         Data source:
@@ -5030,6 +5163,9 @@ class Toolkit:
         Purchases by insiders have been followed by higher returns, while their sales say less about the future
         (Lakonishok and Lee, 2001). Many disposals are routine, such as sales to cover taxes on vested stock awards.
         The statistics cover the Toolkit's start and end date.
+
+        A value above one means insiders acquired more than they disposed of in the quarter, and the open market
+        purchases and sales are the discretionary trades, so they say more than the totals do.
 
         Also known as: insider trading statistics, Form 4 statistics.
 
@@ -5414,6 +5550,10 @@ class Toolkit:
 
         The filings cover the Toolkit's start and end date, by the filing date.
 
+        A 13D is filed by an investor with an active intent and a 13G by a passive holder such as an index fund, so the
+        form shows what kind of holder it is. The percentage is the stake on the filing date, which can be months old,
+        so check the date before reading it as current.
+
         Also known as: 13D filings, 13G filings, major holders, 5% holders, blockholders, activist stakes.
 
         For more information, see the following paper:
@@ -5514,6 +5654,10 @@ class Toolkit:
 
         The holders are those of each fund's latest disclosure, whatever the Toolkit's dates, so the date of the
         positions differs between funds.
+
+        The change in shares since the previous report shows whether a fund is buying or selling, and the weight is the
+        company's share of the fund, so a large weight means the fund is concentrated in the company and not that it
+        owns much of the company.
 
         Also known as: fund holders, mutual fund ownership, N-PORT holdings.
 
@@ -5616,6 +5760,11 @@ class Toolkit:
         through api.finra.org. Market makers also sell short to fill buy orders, so short
         volume is part of ordinary trading. Heavy short selling predicts lower returns in the following weeks
         (Boehmer, Jones and Zhang, 2008; Diether, Lee and Werner, 2009).
+
+        The short volume ratio is the share of the day's volume sold short, as a decimal, so 0.4 is 40%. Its z-score
+        compares the day with the ratio over the earlier days, so it marks an unusual day for that company and is not
+        comparable across companies. Short volume is not short interest, the positions still open, which is read from
+        the short interest data.
 
         Also known as: short sale volume, short volume ratio, daily short volume, Reg SHO
         short volume.
@@ -5781,6 +5930,9 @@ class Toolkit:
         - Days to Cover = Short Interest / Average Daily Volume
         - Short Interest to Float = Short Interest / Float Shares
 
+        The data is published twice a month for each settlement date and only after a delay, so read a change between
+        settlement dates rather than the latest figure as the current position.
+
         For more information, see the following papers:
 
         - Dechow, P. M., Hutton, A. P., Meulbroek, L., and Sloan, R. G. (2001). "Short-Sellers,
@@ -5931,6 +6083,9 @@ class Toolkit:
         the grade was upgraded, downgraded or maintained. Following how the grades change over time shows how sentiment
         among analysts develops. The grades cover the Toolkit's start and end date.
 
+        The grades are each firm's own labels, so read the direction in the Action column rather than comparing labels
+        across firms. A period without rows means no grade was published in it, not that the view stayed the same.
+
         Also known as: analyst ratings, upgrades and downgrades, analyst grades.
 
         Data source:
@@ -6049,6 +6204,12 @@ class Toolkit:
 
         The targets are today's, whatever the Toolkit's dates. The targets as they were published over time come from
         the price target history.
+
+        Upside is the consensus target over today's price, minus one, so a positive value means analysts expect a gain
+        from today's quote. Dispersion is the range of targets over the consensus, where a wide range means the analysts
+        disagree, and Revision Momentum compares the last quarter's average target with the last year's, so a positive
+        value means targets have been raised. The Latest Target Date shows how old the consensus is, since it can rest
+        on targets that are months old.
 
         Also known as: analyst price target, consensus price target, target upside, stale
         price targets.
@@ -6192,6 +6353,13 @@ class Toolkit:
         The targets cover the Toolkit's start and end date; the previous targets are looked up over the year before
         the start date as well.
 
+        The price target history lists every target an analyst published, with the share price on that date and the
+        upside it implied then, so each row is a revision as it happened. A positive target change means the analyst
+        raised its target over its own previous one, and a missing previous target means new coverage rather than an
+        unchanged view, so count those rows separately. Upside is measured against the share price on the publication
+        date, not today's quote, so compare a target with the price it was set against rather than with the current
+        price.
+
         Also known as: price target changes, analyst target revisions, price target news.
 
         Data source:
@@ -6314,6 +6482,11 @@ class Toolkit:
         more positive; changes in consensus recommendations predict returns (Jegadeesh, Kim, Krische and Lee, 2004).
 
         The counts cover the Toolkit's start and end date.
+
+        A falling Mean Recommendation means the average view has become more positive, and the Buy Share is the fraction
+        of analysts rating buy or strong buy. Read a move in the mean against the number of analysts behind it, because
+        a month with few analysts can shift the mean on one rating, and the Buy Share is blank in a month without
+        analysts.
 
         Also known as: buy/hold/sell ratings, recommendation trends.
 
@@ -6440,6 +6613,10 @@ class Toolkit:
         - Analysts = Strong Buy + Buy + Hold + Sell + Strong Sell
         - Buy Share = (Strong Buy + Buy) / Analysts
         - Mean Recommendation = (1 * Strong Buy + 2 * Buy + 3 * Hold + 4 * Sell + 5 * Strong Sell) / Analysts
+
+        The consensus label is FMP's summary of the same counts and not a second, independent opinion, so read it with
+        the counts behind it. Because it is a single snapshot, read it against the monthly counts in the analyst
+        recommendations to see whether the view has moved.
 
         Also known as: consensus rating, street consensus.
 
@@ -6595,6 +6772,9 @@ class Toolkit:
         By default only the most recent transcript is retrieved. With a fiscal period (e.g. 2025Q4) it is the call of
         that fiscal quarter, and beyond the latest it is every transcript between the Toolkit's start and end date.
 
+        A transcript is the full text of a call as management and the analysts said it, so it is a record of what was
+        said, not a figure, and a word or theme count is only meaningful against the same company's earlier calls.
+
         Also known as: earnings call, conference call transcript, earnings transcript.
 
         Data source:
@@ -6696,6 +6876,12 @@ class Toolkit:
         is listed on and its time zone, the type of instrument and the date it was first traded. They help to
         compare tickers listed on different exchanges and in different currencies.
 
+        The historical statistics are listing facts about a ticker, such as its currency, exchange, time zone,
+        instrument type and first trading date, and not measurements of its prices. The currency is the one the prices
+        are quoted in, so it is what the currency conversions of the other data use. Read the first trading date before
+        using a long history, because a ticker that began trading recently has a short record whatever the Toolkit's
+        start date.
+
         Also known as: listing details, instrument information, exchange and currency.
 
         Data source:
@@ -6782,6 +6968,11 @@ class Toolkit:
         The risk free rate the Performance, Risk and Models modules use for such a period is instead the average of
         the daily yields within it, which approximates what a holder earned over the period rather than where the
         yield happened to close at its end.
+
+        A higher yield means new buyers of the debt earn more and that discounting at this rate is higher, and a yield's
+        change is read against the same maturity's earlier values. The periodic rows hold the open, high, low and close
+        yield of each week, month, quarter or year, and the risk free rate the models use is the average of the daily
+        yields in the period, not its close.
 
         Also known as: US Treasury yields, Treasury rates.
 
@@ -6914,6 +7105,7 @@ class Toolkit:
                 divide_ohlc_by=divide_ohlc_by,
                 rounding=None,
                 show_errors=show_errors,
+                fallback_subject="the Treasury yields",
                 fill_nan=fill_nan,
                 sleep_timer=self._sleep_timer,
                 log_message="Obtaining treasury data",
@@ -6942,13 +7134,22 @@ class Toolkit:
                         )
                     )
 
-            if self._daily_treasury_data.empty:
-                logger.debug(
-                    "No treasury data could be retrieved. This is usually due to an invalid API key, "
-                    "reaching the API limit, or unavailability within Yahoo Finance. Consider "
-                    "obtaining a key with the following link or upgrading you plan: https://www.jeroenbouma.com/fmp"
-                    "\nYou can get 15% off by using the above affiliate link which also supports the project."
+            no_rate = self._daily_treasury_data.empty or (
+                risk_free_rate is not None
+                and (
+                    self._daily_risk_free_rate.empty
+                    or self._daily_risk_free_rate["Adj Close"].isna().all()
                 )
+            )
+            if no_rate:
+                logger.warning(
+                    "No Treasury yield could be retrieved from Financial Modeling Prep or Yahoo Finance, so "
+                    "the risk free rate (%s) is missing and the calculations that need it return no data.",
+                    self._risk_free_rate,
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+
+            if self._daily_treasury_data.empty:
                 return pd.DataFrame()
 
         if period == "daily":
@@ -7015,6 +7216,12 @@ class Toolkit:
         With an API key in the Toolkit, the data comes from Financial Modeling Prep, a more stable source that uses
         the subscription. Yahoo Finance can be enforced as the source instead, and is used automatically when the
         collection from Financial Modeling Prep fails.
+
+        The rate is the price of one unit of the statements' currency in the market data's currency, so a value of 1.1
+        for statements in EUR and market data in USD means one euro buys 1.1 dollars, and the statement amounts are
+        multiplied by it. A rise means the statements' currency has strengthened against the market data's currency.
+        Compare a ratio built from the two currencies at one rate per period, since mixing rates from different dates
+        puts a currency move into the ratio.
 
         Also known as: currency exchange, FX rates, foreign exchange rates.
 
@@ -7325,6 +7532,415 @@ class Toolkit:
             "Please choose from daily, weekly, monthly, quarterly or yearly as period."
         )
 
+    def _get_quarterly_statement(
+        self,
+        method: str,
+        enforce_source: str | None = None,
+        overwrite: bool = False,
+        common_size: bool = False,
+        trailing: int | None = None,
+        only_source: str | None = None,
+    ) -> tuple[pd.DataFrame, "Toolkit | None"]:
+        """
+        Collect a statement by quarter, for the trailing twelve months and the calendar years.
+
+        A Toolkit with annual data collects the quarterly statements with a second Toolkit, which
+        starts at the first day of the start year or three years before the end date, whichever is
+        earlier.
+
+        Args:
+            method (str): The name of the method that returns the statement.
+            enforce_source (str | None, optional): The source of the call. Defaults to None.
+            overwrite (bool, optional): Whether to collect the statement again. Defaults to False.
+            common_size (bool, optional): Whether to return a common-size statement. Defaults to False.
+            trailing (int | None, optional): The number of quarters to sum over. Defaults to None.
+            only_source (str | None, optional): The only source to collect from, without falling back
+                to another one. Defaults to None.
+
+        Returns:
+            tuple[pd.DataFrame, Toolkit | None]: The quarterly statement with the tickers and line items
+            as index, and the Toolkit that collected it, or an empty frame and None without one.
+        """
+        custom_statements = any(self._custom_statements.values())
+
+        # A call limited to one source can not use statements that may come from another one.
+        if self._quarterly and (
+            custom_statements or only_source in (None, self._enforce_source)
+        ):
+            source = self
+        elif custom_statements:
+            logger.warning(
+                "Quarterly statements can not be collected next to the statements that were supplied.",
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+            return pd.DataFrame(), None
+        else:
+            attribute = f"_quarterly_toolkit_{only_source}"
+            source = getattr(self, attribute, None)
+
+            if source is None:
+                first_day = min(
+                    datetime.strptime(self._start_date, "%Y-%m-%d").replace(
+                        month=1, day=1
+                    ),
+                    datetime.strptime(self._end_date, "%Y-%m-%d")
+                    - timedelta(days=3 * 365),
+                )
+                source = Toolkit(
+                    tickers=[
+                        ticker for ticker in self._tickers if ticker != "Portfolio"
+                    ],
+                    api_key=self._api_key,
+                    start_date=first_day.strftime("%Y-%m-%d"),
+                    end_date=self._end_date,
+                    quarterly=True,
+                    use_cached_data=self._cache,
+                    enforce_source=only_source or self._enforce_source,
+                    convert_currency=self._convert_currency,
+                    benchmark_ticker=None,
+                    rounding=None,
+                    sleep_timer=self._sleep_timer,
+                    progress_bar=False,
+                    point_in_time=self._point_in_time,
+                    basket=self._basket,
+                    currency=self._currency,
+                )
+                setattr(self, attribute, source)
+
+        options = {"trailing": trailing} if trailing else {}
+        quarters = getattr(source, method)(
+            enforce_source=only_source or enforce_source,
+            overwrite=overwrite,
+            rounding=12,
+            common_size=common_size,
+            **options,
+        )
+
+        if quarters is None or quarters.empty:
+            logger.warning(
+                "No quarterly statements could be retrieved.",
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+            return pd.DataFrame(), None
+
+        if not isinstance(quarters.index, pd.MultiIndex):
+            quarters = pd.concat({source._tickers[0]: quarters})
+
+        return quarters, source
+
+    def _select_single_ticker(self, statement: pd.DataFrame) -> pd.DataFrame:
+        """
+        Return the statement of the only ticker without the ticker level, as the statements do.
+
+        Args:
+            statement (pd.DataFrame): The statement with the tickers and line items as index.
+
+        Returns:
+            pd.DataFrame: The statement.
+        """
+        if (
+            len(self._tickers) == 1
+            and not statement.empty
+            and self._tickers[0] in statement.index.get_level_values(0)
+        ):
+            return statement.loc[self._tickers[0]]
+
+        return statement
+
+    def _warn_about_missing_tickers(self, statement: pd.DataFrame, what: str) -> None:
+        """
+        Name the tickers that are absent from a statement built from quarters.
+
+        Args:
+            statement (pd.DataFrame): The statement with the tickers and line items as index.
+            what (str): What was built, as named in the warning.
+        """
+        missing = [
+            ticker
+            for ticker in self._tickers
+            if ticker != "Portfolio"
+            and ticker not in statement.index.get_level_values(0)
+        ]
+
+        if missing:
+            logger.warning(
+                "There are no quarterly statements for %s, so there is no %s.",
+                ", ".join(missing),
+                what,
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+
+    def _report_fiscal_year_ends(self) -> None:
+        """
+        Warn when the annual statements compare companies whose fiscal years end in different months.
+        """
+        statistics = self._statistics_statement
+
+        if (
+            self._quarterly
+            or statistics.empty
+            or "Period End Date" not in statistics.index.get_level_values(1)
+        ):
+            return
+
+        months = {}
+
+        for ticker, reported in statistics.xs("Period End Date", level=1).iterrows():
+            dates = pd.to_datetime(reported.dropna(), errors="coerce").dropna()
+
+            if ticker in self._tickers and ticker != "Portfolio" and not dates.empty:
+                latest = pd.DatetimeIndex([dates.max()])
+                months[ticker] = determine_period_end_months(latest)[0].strftime("%B")
+
+        if len(set(months.values())) < 2:  # noqa: PLR2004
+            return
+
+        remedy = (
+            ", which needs a paid FinancialModelingPrep plan. ttm=True compares their latest twelve months"
+            if self._fmp_plan == "Free" or self._enforce_source == "YahooFinance"
+            else ""
+        )
+
+        logger.warning(
+            "The fiscal years of these companies end in different months (%s), so the same year covers "
+            "different months. calendar_years=True on the balance sheet, income and cash flow statements "
+            "is required to align them%s.",
+            ", ".join(f"{ticker} {month}" for ticker, month in months.items()),
+            remedy,
+            extra=logger_model.QUALIFIES_ANSWER,
+        )
+
+    def _get_ttm_statement(
+        self,
+        method: str,
+        enforce_source: str | None,
+        overwrite: bool,
+        rounding: int | None,
+        common_size: bool,
+    ) -> pd.DataFrame:
+        """
+        The trailing twelve months of a statement: the latest four quarters summed for an income or
+        cash flow statement and the latest quarter for a balance sheet, each ticker taking the latest
+        quarter it has reported.
+
+        Args:
+            method (str): The name of the method that returns the statement.
+            enforce_source (str | None): The source of the call.
+            overwrite (bool): Whether to collect the statement again.
+            rounding (int | None): The number of decimals to round to.
+            common_size (bool): Whether to return a common-size statement.
+
+        Returns:
+            pd.DataFrame: One column, "TTM", or an empty frame without quarterly figures.
+        """
+        quarters, _ = self._get_quarterly_statement(
+            method,
+            enforce_source,
+            overwrite,
+            common_size,
+            trailing=(
+                None if method == "get_balance_sheet_statement" else QUARTERS_PER_YEAR
+            ),
+        )
+
+        if quarters.empty:
+            return quarters
+
+        ttm, latest = latest_period_values(quarters)
+
+        if ttm.shape[1] == 0:
+            logger.warning(
+                "The quarterly statements hold no figures, so there is no TTM."
+            )
+            return pd.DataFrame()
+
+        ttm.columns = ["TTM"]
+
+        if len(set(latest.values())) > 1:
+            logger.warning(
+                "The TTM of the tickers ends in different quarters: %s.",
+                ", ".join(f"{ticker} {period}" for ticker, period in latest.items()),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+
+        self._warn_about_missing_tickers(ttm, "TTM")
+
+        ttm = apply_rounding(ttm, rounding if rounding is not None else self._rounding)
+
+        return self._select_single_ticker(ttm)
+
+    def _get_calendar_year_statement(
+        self,
+        method: str,
+        enforce_source: str | None,
+        overwrite: bool,
+        rounding: int | None,
+        common_size: bool,
+        growth: bool,
+        lag: int | list[int],
+        compound: bool,
+        transform: str | list[str] | None,
+    ) -> pd.DataFrame:
+        """
+        A statement by calendar year, built from the quarters: the four quarters summed for an income
+        or cash flow statement and the fourth quarter for a balance sheet. A year without all of them
+        is left empty.
+
+        Args:
+            method (str): The name of the method that returns the statement.
+            enforce_source (str | None): The source of the call.
+            overwrite (bool): Whether to collect the statement again.
+            rounding (int | None): The number of decimals to round to.
+            common_size (bool): Whether to return a common-size statement.
+            growth (bool): Whether to return the growth.
+            lag (int | list[int]): The number of years to lag the growth with.
+            compound (bool): Whether to return the compound annual growth.
+            transform (str | list[str] | None): Time series steps to apply over the years.
+
+        Returns:
+            pd.DataFrame: The statement with the calendar years as columns.
+        """
+        only_source = None
+
+        # Calendar years need the long quarterly history of a paid FinancialModelingPrep plan.
+        if not any(self._custom_statements.values()):
+            # A per-call enforce_source overrides the one the Toolkit was initialised with.
+            chosen = enforce_source or self._enforce_source
+
+            if self._fmp_plan == "Free" or chosen == "YahooFinance":
+                raise InvalidArgumentError(CALENDAR_YEARS_PLAN_MESSAGE)
+
+            only_source = "FinancialModelingPrep"
+
+        quarters, source = self._get_quarterly_statement(
+            method, enforce_source, overwrite, only_source=only_source
+        )
+
+        if source is None:
+            return quarters
+
+        # Every collected quarter, so that the year before the start date can be summed too.
+        if method == "get_balance_sheet_statement":
+            years = source._balance_sheet_statement
+        elif method == "get_cash_flow_statement":
+            years = trailing_cash_flow(source._cash_flow_statement, QUARTERS_PER_YEAR)
+        else:
+            raw = source._income_statement
+            years = trailing_sum(raw, QUARTERS_PER_YEAR)
+
+            # Share counts and the tax rate are averaged over the four quarters instead of summed.
+            averages = raw.index.get_level_values(1).isin(INCOME_STATEMENT_AVERAGES)
+            years.loc[averages] = years.loc[averages] / QUARTERS_PER_YEAR
+
+        years = years.loc[:, years.columns.quarter == QUARTERS_PER_YEAR]
+        years.columns = years.columns.asfreq("Y")
+        filled = years.columns[years.notna().any(axis=0)]
+
+        if filled.empty:
+            logger.warning(
+                "No ticker has all the quarters of a calendar year, so there are no calendar years.",
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+            return pd.DataFrame()
+
+        # Every year between the first and last, so a lag counts years.
+        years = calendar_periods(years.loc[:, filled[0] : filled[-1]])
+
+        self._warn_about_missing_tickers(years, "calendar year")
+        self._warn_about_missing_years(years)
+
+        if common_size:
+            if method == "get_balance_sheet_statement":
+                base_statement, base_item = years, "Total Assets"
+                not_amounts = [
+                    "Share Issued",
+                    "Ordinary Shares Number",
+                    "Treasury Shares Number",
+                ]
+            elif method == "get_income_statement":
+                base_statement, base_item = years, "Revenue"
+                not_amounts = INCOME_STATEMENT_NOT_AMOUNTS
+            else:
+                self._get_quarterly_statement(
+                    "get_income_statement",
+                    enforce_source,
+                    overwrite,
+                    only_source=only_source,
+                )
+                income = trailing_sum(source._income_statement, QUARTERS_PER_YEAR)
+
+                if not income.empty:
+                    income = income.loc[:, income.columns.quarter == QUARTERS_PER_YEAR]
+                    income.columns = income.columns.asfreq("Y")
+
+                base_statement, base_item = income, "Revenue"
+                not_amounts = []
+
+            if base_statement.empty:
+                logger.warning(
+                    "The common-size statement needs the revenue of the income statement, which could "
+                    "not be retrieved, so it is left empty."
+                )
+                base = pd.DataFrame(columns=years.columns, dtype=float)
+            else:
+                base = base_statement.loc[
+                    base_statement.index.get_level_values(1) == base_item
+                ].droplevel(1)
+
+            years = common_size_statement(years, base, not_amounts=not_amounts)
+
+        if transform:
+            years = transform_time_series(years, transform)
+
+        if growth:
+            years = calculate_growth(
+                years,
+                lag=lag,
+                compound=compound,
+                rounding=rounding if rounding is not None else self._rounding,
+                axis="columns",
+            )
+        else:
+            years = apply_rounding(
+                years, rounding if rounding is not None else self._rounding
+            )
+
+        years = years.truncate(before=self._start_date, axis=1)
+
+        return self._select_single_ticker(years)
+
+    def _warn_about_missing_years(self, years: pd.DataFrame) -> None:
+        """
+        Name the calendar years within the date range that a ticker has no complete quarters for.
+
+        Args:
+            years (pd.DataFrame): The statement by calendar year.
+        """
+        end = pd.Timestamp(self._end_date)
+        last_year = end.year if (end.month, end.day) == (12, 31) else end.year - 1
+        expected = range(pd.Timestamp(self._start_date).year, last_year + 1)
+        incomplete = []
+
+        for ticker, rows in years.groupby(level=0, sort=False):
+            complete = {
+                period.year for period in rows.columns[rows.notna().any(axis=0)]
+            }
+            missing = [year for year in expected if year not in complete]
+
+            if missing:
+                incomplete.append(
+                    f"{ticker} {missing[0]}"
+                    if len(missing) == 1
+                    else f"{ticker} {missing[0]}-{missing[-1]}"
+                )
+
+        if incomplete:
+            logger.warning(
+                "The quarterly statements do not cover these calendar years, so they are empty: %s.",
+                ", ".join(incomplete),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+
     def get_balance_sheet_statement(
         self,
         enforce_source: str | None = None,
@@ -7336,6 +7952,8 @@ class Toolkit:
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
         common_size: bool = False,
+        ttm: bool = False,
+        calendar_years: bool = False,
     ):
         """
         Get the balance sheet statements of the tickers: their assets, liabilities and equity.
@@ -7365,6 +7983,10 @@ class Toolkit:
         The formula for the common-size balance sheet is as follows:
 
         - Common-Size Line = Line / Total Assets
+
+        The balance sheet is a snapshot at each period end, so its amounts are stocks to compare across dates, not flows
+        to add up over a year. With currency conversion each period is translated at its closing rate, so a currency
+        move between two period ends shows in the converted amounts as well as in the business.
 
         Also known as: assets, liabilities, shareholders equity, financial position, common-size balance sheet,
         vertical analysis.
@@ -7415,6 +8037,15 @@ class Toolkit:
             common_size (bool): Defines whether to return the common-size balance sheet: every line as a decimal
             share of the total assets at the end of the same period. Can not be combined with growth.
             Defaults to False.
+            ttm (bool): Defines whether to return only the trailing twelve months (TTM), as one column: the balance
+            sheet of the latest quarter each ticker has reported. Toolkits with annual data collect the quarterly
+            statements for it. Can not be combined with growth, transform or calendar_years. Defaults to False.
+            calendar_years (bool): Defines whether to build calendar years from the quarterly statements, so that
+            companies whose fiscal years end in different months cover the same months. Each year is the balance sheet
+            of its fourth calendar quarter. A quarter counts toward the calendar quarter that holds most of it, so a
+            year can differ from the calendar by a month. A year without all of its quarters is left empty. Not
+            available with Yahoo Finance or the FinancialModelingPrep Free plan, which only hold the latest few
+            quarters; statements you supply yourself work with any plan. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved balance sheet statement data.
@@ -7448,6 +8079,9 @@ class Toolkit:
         if common_size and growth:
             raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
 
+        if ttm and (growth or transform or calendar_years):
+            raise InvalidArgumentError(TTM_MESSAGE)
+
         convert_currency = bool(
             self._convert_currency
             and (self._balance_sheet_statement.empty or overwrite)
@@ -7480,6 +8114,28 @@ class Toolkit:
                 "above affiliate link which also supports the project."
             )
             return None
+
+        if ttm:
+            return self._get_ttm_statement(
+                "get_balance_sheet_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+            )
+
+        if calendar_years:
+            return self._get_calendar_year_statement(
+                "get_balance_sheet_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+                growth,
+                lag,
+                compound,
+                transform,
+            )
 
         # Correct for the case where a Portfolio ticker exists
         ticker_list = [ticker for ticker in self._tickers if ticker != "Portfolio"]
@@ -7547,6 +8203,8 @@ class Toolkit:
                 if ticker not in self._invalid_tickers
             ]
 
+        self._report_fiscal_year_ends()
+
         balance_sheet_statement = self._balance_sheet_statement
 
         if common_size and not balance_sheet_statement.empty:
@@ -7613,6 +8271,8 @@ class Toolkit:
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
         common_size: bool = False,
+        ttm: bool = False,
+        calendar_years: bool = False,
     ):
         """
         Get the income statements of the tickers: their revenue, expenses and profit.
@@ -7645,6 +8305,10 @@ class Toolkit:
         The formula for the common-size income statement is as follows:
 
         - Common-Size Line = Line / Revenue
+
+        The income statement covers a period, so its amounts are flows and a trailing window adds them across periods.
+        Operating Income changes its basis at the boundary between the sources, so a jump at that boundary can reflect
+        the source rather than the business.
 
         Also known as: profit and loss statement, P&L statement, statement of operations, common-size income
         statement, vertical analysis.
@@ -7697,6 +8361,18 @@ class Toolkit:
             common_size (bool): Defines whether to return the common-size income statement: every line as a decimal
             share of the revenue of the same period, or of the trailing revenue with a trailing window. Can not be
             combined with growth. Defaults to False.
+            ttm (bool): Defines whether to return only the trailing twelve months (TTM), as one column: the latest four
+            quarters each ticker has reported summed, without a gap, with the share counts and the tax rate at their
+            latest value. Toolkits with annual data collect the quarterly statements for it. When the tickers' latest
+            quarters differ, the quarter of each is reported. Can not be combined with growth, transform, calendar_years
+            or trailing. Defaults to False.
+            calendar_years (bool): Defines whether to build calendar years from the quarterly statements, so that
+            companies whose fiscal years end in different months cover the same months. Each year is its four calendar
+            quarters summed, with the share counts and the tax rate averaged over them. A quarter counts toward the
+            calendar quarter that holds most of it, so a year can differ from the calendar by a month. A year without
+            all of its quarters is left empty. Not available with Yahoo Finance or the FinancialModelingPrep Free plan,
+            which only hold the latest few quarters; statements you supply yourself work with any plan. Can not be
+            combined with trailing. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved income statement data.
@@ -7708,6 +8384,9 @@ class Toolkit:
         Notes:
             - A trailing result keeps the value of the latest period for the Weighted Average Shares, Weighted Average
               Shares Diluted and Tax Rate for Calcs rows instead of summing them.
+            - On quarterly data a trailing window of four periods read at the fourth quarter of a year is that calendar
+              year: January to December for a company whose quarters end in March, June, September and December, and
+              within a month of it for the others.
 
         As an example:
 
@@ -7735,6 +8414,12 @@ class Toolkit:
 
         if common_size and growth:
             raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
+
+        if ttm and (growth or transform or calendar_years or trailing):
+            raise InvalidArgumentError(TTM_MESSAGE)
+
+        if calendar_years and trailing:
+            raise InvalidArgumentError(CALENDAR_YEARS_TRAILING_MESSAGE)
 
         convert_currency = bool(
             self._convert_currency
@@ -7768,6 +8453,24 @@ class Toolkit:
                 "above affiliate link which also supports the project."
             )
             return None
+
+        if ttm:
+            return self._get_ttm_statement(
+                "get_income_statement", enforce_source, overwrite, rounding, common_size
+            )
+
+        if calendar_years:
+            return self._get_calendar_year_statement(
+                "get_income_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+                growth,
+                lag,
+                compound,
+                transform,
+            )
 
         # Correct for the case where a Portfolio ticker exists
         ticker_list = [ticker for ticker in self._tickers if ticker != "Portfolio"]
@@ -7835,6 +8538,8 @@ class Toolkit:
                 for ticker in self._tickers
                 if ticker not in self._invalid_tickers
             ]
+
+        self._report_fiscal_year_ends()
 
         income_statement = self._income_statement
 
@@ -7909,6 +8614,8 @@ class Toolkit:
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
         common_size: bool = False,
+        ttm: bool = False,
+        calendar_years: bool = False,
     ):
         """
         Get the cash flow statements of the tickers: their cash flows from operations, investing and financing.
@@ -7937,6 +8644,10 @@ class Toolkit:
         The formula for the common-size cash flow statement is as follows:
 
         - Common-Size Line = Line / Revenue
+
+        The cash flow statement covers a period, so its lines are flows and trailing results add them up. Forex Changes
+        on Cash is the currency effect on the cash balance and not an operating result, so leave it out when judging the
+        cash a business generates.
 
         Also known as: operating cash flow, investing activities, financing activities, common-size cash flow
         statement, vertical analysis.
@@ -7990,6 +8701,18 @@ class Toolkit:
             common_size (bool): Defines whether to return the common-size cash flow statement: every line as a
             decimal share of the revenue of the same period from the income statement, or of the trailing revenue
             with a trailing window. Can not be combined with growth. Defaults to False.
+            ttm (bool): Defines whether to return only the trailing twelve months (TTM), as one column: the latest four
+            quarters each ticker has reported summed, without a gap, with the cash at the beginning of the first and the
+            end of the last of them. Toolkits with annual data collect the quarterly statements for it. When the
+            tickers' latest quarters differ, the quarter of each is reported. Can not be combined with growth,
+            transform, calendar_years or trailing. Defaults to False.
+            calendar_years (bool): Defines whether to build calendar years from the quarterly statements, so that
+            companies whose fiscal years end in different months cover the same months. Each year is its four calendar
+            quarters summed, with the cash at the beginning of the first and the end of the last of them. A quarter
+            counts toward the calendar quarter that holds most of it, so a year can differ from the calendar by a month.
+            A year without all of its quarters is left empty. Not available with Yahoo Finance or the
+            FinancialModelingPrep Free plan, which only hold the latest few quarters; statements you supply yourself
+            work with any plan. Can not be combined with trailing. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved cash flow statement data.
@@ -8001,6 +8724,9 @@ class Toolkit:
         Notes:
             - In a trailing result, Cash Beginning of Period is the cash at the beginning of the first period of the
               window and Cash End of Period the cash at the end of the last one.
+            - On quarterly data a trailing window of four periods read at the fourth quarter of a year is that calendar
+              year: January to December for a company whose quarters end in March, June, September and December, and
+              within a month of it for the others.
 
         As an example:
 
@@ -8032,6 +8758,12 @@ class Toolkit:
 
         if common_size and growth:
             raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
+
+        if ttm and (growth or transform or calendar_years or trailing):
+            raise InvalidArgumentError(TTM_MESSAGE)
+
+        if calendar_years and trailing:
+            raise InvalidArgumentError(CALENDAR_YEARS_TRAILING_MESSAGE)
 
         convert_currency = bool(
             self._convert_currency
@@ -8065,6 +8797,28 @@ class Toolkit:
                 "above affiliate link which also supports the project."
             )
             return None
+
+        if ttm:
+            return self._get_ttm_statement(
+                "get_cash_flow_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+            )
+
+        if calendar_years:
+            return self._get_calendar_year_statement(
+                "get_cash_flow_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+                growth,
+                lag,
+                compound,
+                transform,
+            )
 
         # Correct for the case where a Portfolio ticker exists
         ticker_list = [ticker for ticker in self._tickers if ticker != "Portfolio"]
@@ -8139,22 +8893,14 @@ class Toolkit:
                 if ticker not in self._invalid_tickers
             ]
 
+        self._report_fiscal_year_ends()
+
         cash_flow_statement = self._cash_flow_statement
 
         if trailing:
-            cash_flow_statement = trailing_sum(self._cash_flow_statement, trailing)
-
-            # Cash held is a balance, not a flow: the window starts with the cash at the
-            # beginning of its first period and ends with the cash at the end of its last one.
-            items = cash_flow_statement.index.get_level_values(1)
-            cash_end = items == "Cash End of Period"
-            cash_beginning = items == "Cash Beginning of Period"
-            cash_flow_statement.loc[cash_end] = self._cash_flow_statement.loc[
-                cash_end
-            ].where(cash_flow_statement.loc[cash_end].notna())
-            cash_flow_statement.loc[cash_beginning] = shift_periods(
-                self._cash_flow_statement.loc[cash_beginning], trailing - 1
-            ).where(cash_flow_statement.loc[cash_beginning].notna())
+            cash_flow_statement = trailing_cash_flow(
+                self._cash_flow_statement, trailing
+            )
             report_long_trailing(
                 trailing, len(self._cash_flow_statement.columns), cash_flow_statement
             )
@@ -8229,6 +8975,11 @@ class Toolkit:
         a filing: the reported currency, the company's CIK, the filing and acceptance dates, the fiscal period and the
         links to the filing. With currency conversion, the Toolkit uses the reported currency to convert the financial
         statements to the currency of the historical data.
+
+        The filing details are metadata for each period rather than financial results: they say which filing a figure
+        comes from, when it was filed and the currency it was reported in. The filing date is the date a point-in-time
+        analysis uses, so a figure filed later was not known earlier. Before comparing amounts across companies, check
+        the reported currency, since the statements are converted from it.
 
         Also known as: filing details, reporting metadata, reported currency.
 
@@ -8413,11 +9164,6 @@ class Toolkit:
                     f"from FinancialModelingPrep and are left out, so the {module} class has no financial "
                     "statements to calculate this from."
                 )
-            if not self._api_key and module == "Models":
-                raise ValueError(
-                    "The models class requires an API key from FinancialModelPrep. "
-                    "Get an API key here: https://www.jeroenbouma.com/fmp"
-                )
             if not self._api_key and self._enforce_source == "FinancialModelingPrep":
                 raise ValueError(
                     "The ratios class requires an API key from FinancialModelPrep if you wish to enforce the usage. "
@@ -8426,6 +9172,8 @@ class Toolkit:
 
             logger.info("Obtaining financial statements")
             getattr(self, f"get_{statement}")()
+        else:
+            self._report_fiscal_year_ends()
 
         if getattr(self, f"_{statement}").empty:
             statements = [
@@ -10066,6 +10814,103 @@ class Toolkit:
 
         return treasury_data
 
+    @staticmethod
+    def _country_names_to_codes(profile: pd.DataFrame) -> pd.DataFrame:
+        """
+        The countries of a profile from Yahoo Finance as the ISO codes the other source gives, which the
+        country equity risk premiums are looked up by.
+
+        Args:
+            profile (pd.DataFrame): The profile with a Country row.
+
+        Returns:
+            pd.DataFrame: The profile with the country names that have a code replaced by it.
+        """
+        from financetoolkit.economics.helpers import COUNTRY_CODES  # noqa: PLC0415
+
+        codes = {name.upper(): code for code, name in COUNTRY_CODES.items()}
+        profile = profile.copy()
+        profile.loc["Country"] = [
+            codes.get(str(country).upper(), country)
+            for country in profile.loc["Country"]
+        ]
+
+        return profile
+
+    def _complete_with_yahoo_finance(
+        self,
+        dataset: str,
+        frame: pd.DataFrame,
+        invalid_tickers: list[str],
+        fields: tuple[tuple[str, tuple[str, ...]], ...],
+    ) -> tuple[pd.DataFrame, list[str]]:
+        """
+        Add the tickers the main source holds nothing for (a key without a plan for them, a daily
+        limit that is reached, no key at all) from Yahoo Finance, so a quote or profile does not stop
+        where the statements and the prices carry on.
+
+        Args:
+            dataset (str): The name of the dataset for the warning, such as "quote".
+            frame (pd.DataFrame): The rows with the tickers that were found as columns.
+            invalid_tickers (list[str]): The tickers the main source reported without data.
+            fields (tuple): The rows to take from Yahoo Finance, see `yfinance_model.QUOTE_FIELDS`.
+
+        Returns:
+            tuple[pd.DataFrame, list[str]]: The rows with the tickers Yahoo Finance gave added, and the
+            tickers that remain without data.
+        """
+        missing = [
+            ticker
+            for ticker in self._tickers
+            if frame.empty or ticker not in frame.columns
+        ]
+
+        # A Toolkit that is set to Financial Modeling Prep is not switched to Yahoo Finance.
+        if not missing or self._enforce_source == "FinancialModelingPrep":
+            if missing and not self._api_key:
+                logger.error(
+                    "The requested data requires the api_key parameter to be set, consider "
+                    "obtaining a key with the following link: https://www.jeroenbouma.com/fmp"
+                )
+            elif missing:
+                logger.warning(
+                    "No %s data is available for %s.", dataset, ", ".join(missing)
+                )
+
+            return frame, invalid_tickers if self._api_key else []
+
+        extra, without_data = yfinance_model.get_company_rows(missing, fields)
+        unreachable = [
+            ticker
+            for ticker in missing
+            if ticker not in without_data and ticker not in extra.columns
+        ]
+
+        if without_data:
+            logger.warning(
+                "No %s data is available for %s.", dataset, ", ".join(without_data)
+            )
+
+        if unreachable:
+            logger.warning(
+                "Yahoo Finance could not be reached for the %s of %s.",
+                dataset,
+                ", ".join(unreachable),
+            )
+
+        if extra.empty:
+            return frame, without_data
+
+        if "Country" in extra.index:
+            extra = self._country_names_to_codes(extra)
+
+        combined = extra if frame.empty else pd.concat([frame, extra], axis=1)
+        combined = combined[
+            [ticker for ticker in self._tickers if ticker in combined.columns]
+        ]
+
+        return combined, without_data
+
     def _collect_per_ticker(
         self,
         dataset: str,
@@ -10073,6 +10918,7 @@ class Toolkit:
         ticker_axis: str,
         collector: Callable[[list[str]], Any],
         parameters: dict | None = None,
+        report_missing: bool = True,
     ) -> tuple[pd.DataFrame, list[str]]:
         """
         Retrieve a per-ticker dataset, requesting only the tickers not already cached.
@@ -10091,6 +10937,8 @@ class Toolkit:
                 cached. May return a frame, or a (frame, invalid_tickers) tuple.
             parameters (dict | None): Parameters that change the returned data, such as
                 the period or date range the endpoint was queried for.
+            report_missing (bool): Whether a ticker without data is said in a warning.
+                Defaults to True.
 
         Returns:
             tuple[pd.DataFrame, list[str]]: The combined frame and the tickers the
@@ -10104,6 +10952,7 @@ class Toolkit:
             ticker_axis=ticker_axis,
             collector=collector,
             parameters=parameters,
+            report_missing=report_missing,
         )
 
     def get_cache_contents(

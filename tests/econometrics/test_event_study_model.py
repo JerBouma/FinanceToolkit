@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from financetoolkit.econometrics.causal import event_study_model
 
@@ -123,3 +124,54 @@ def test_get_event_study_reads_a_plain_date_in_the_time_zone_of_the_returns():
     )
 
     assert aware["cumulative_abnormal_return"] == plain["cumulative_abnormal_return"]
+
+
+def test_get_event_study_leaves_out_missing_returns_in_the_estimation_window():
+    # Reference values from an independent market-model fit on the 195 complete pairs of the
+    # estimation window (the returns of 200 to 204 are missing): alpha 0.000854172768,
+    # beta 1.229130394 and CAR -0.025443345821.
+    returns, market = _synthetic_returns()
+    gapped = returns.copy()
+    gapped.iloc[200:205] = np.nan
+
+    result = event_study_model.get_event_study(
+        returns=gapped,
+        market_returns=market,
+        event_date=returns.index[280],
+        estimation_window=200,
+        gap_days=20,
+        pre_event_days=5,
+        post_event_days=5,
+    )
+
+    assert result["estimation_window_observations"] == 195
+    assert result["alpha"] == pytest.approx(0.000854172768, rel=1e-6)
+    assert result["beta"] == pytest.approx(1.229130394, rel=1e-6)
+    assert result["cumulative_abnormal_return"] == pytest.approx(
+        -0.025443345821, rel=1e-6
+    )
+
+
+def test_get_event_study_t_statistic_includes_the_estimation_error_of_the_market_model():
+    # The CAR variance is sigma^2 * (L2 + s'(X'X)^-1 s) with s = (L2, sum of the event-window market returns),
+    # MacKinlay (1997): the forecast error of each day carries the estimated alpha and beta, and their
+    # covariance across the days of the event window. Reference from statsmodels OLS on the 200
+    # estimation-window days: CAR -0.024458108582, residual variance 2.293667600397e-05, variance of the CAR
+    # 2.661958890379e-04, t-statistic -1.499070979025 (p-value 0.135447912502).
+    returns, market = _synthetic_returns()
+
+    result = event_study_model.get_event_study(
+        returns=returns,
+        market_returns=market,
+        event_date=returns.index[280],
+        estimation_window=200,
+        gap_days=20,
+        pre_event_days=5,
+        post_event_days=5,
+    )
+
+    assert result["cumulative_abnormal_return"] == pytest.approx(
+        -0.024458108582, rel=1e-6
+    )
+    assert result["car_t_statistic"] == pytest.approx(-1.499070979025, rel=1e-6)
+    assert result["car_p_value"] == pytest.approx(0.135447912502, rel=1e-6)

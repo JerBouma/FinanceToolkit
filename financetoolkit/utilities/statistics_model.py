@@ -186,6 +186,7 @@ def get_period_labels(index: pd.Index, period: str) -> pd.PeriodIndex:
     Returns:
         pd.PeriodIndex: The period of every date, with the name of the index.
     """
+    validate_period(period)
     dates = to_period_index(index)
 
     if period != WHOLE_RANGE_PERIOD:
@@ -674,6 +675,7 @@ def finalize_dataset(
     trailing: int | None = None,
     dropna: bool = False,
     countries: list[str] | str | None = None,
+    keep_significant: bool = False,
     indicator_name: str = "",
     transform: str | list[str] | None = None,
 ) -> pd.Series | pd.DataFrame:
@@ -900,7 +902,7 @@ def finalize_dataset(
             dataset=dataset, rounding=rounding, axis=axis
         )
     elif not growth:
-        dataset = apply_rounding(dataset, rounding)
+        dataset = apply_rounding(dataset, rounding, keep_significant)
 
     if countries is not None and not isinstance(countries, str | list | tuple):
         raise TypeError(
@@ -1160,18 +1162,37 @@ def by_own_trading_days(
                 index
             )
 
-        # A Series on the same dates (the benchmark, the risk free rate) is needed on
-        # every date the column is calculated on.
+        # A Series on the same dates (the benchmark, the risk free rate), or the column of
+        # the same name of a DataFrame (a benchmark per column), is needed on every date the
+        # column is calculated on.
+        # Other DataFrames are results per asset (e.g. rolling betas), which may have gaps.
+        arguments = signature.bind_partial(returns, *args, **kwargs).arguments
+        benchmarks = [
+            arguments[name]
+            for name in ("benchmark_returns", "benchmark_excess_returns")
+            if name in arguments
+        ]
         partners = [
             value
             for value in values
-            if isinstance(value, pd.Series) and on_index(value)
+            if on_index(value)
+            and (
+                isinstance(value, pd.Series)
+                or any(value is benchmark for benchmark in benchmarks)
+            )
         ]
+
+        # Without a gap every column keeps every row, so there is nothing to look up per column.
+        if not any(value.isna().to_numpy().any() for value in (frame, *partners)):
+            return function(returns, *args, **kwargs)
 
         def own_rows(column) -> tuple[np.ndarray, np.ndarray]:
             has_value = frame[column].notna()
             for partner in partners:
-                has_value &= partner.notna()
+                if isinstance(partner, pd.Series):
+                    has_value &= partner.notna()
+                elif column in partner.columns:
+                    has_value &= partner[column].notna()
             started = has_value.cummax()
             ended = has_value[::-1].cummax()[::-1]
             # Rows before the first and after the last value stay, as without other tickers.
@@ -1255,8 +1276,8 @@ def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
     next date all of them traded, so that no move is lost: $$R_u = prod(t=s+1..u, 1 + r_t) - 1$$
     for a shared date u, with s the previous shared one. Pairing each one's own daily return instead would compare,
     after a weekend, a coin's move since Sunday with a stock's move since Friday. The first
-    shared date keeps its own return, as the dates before it lie outside the common sample,
-    and the dates after the last shared date are left out.
+    shared date has no previous shared date to span from, so it is left out, as are the dates
+    before it and the dates after the last shared date.
 
     Args:
         returns (pd.DataFrame): The returns, one column per series, NaN on the dates a series
@@ -1280,11 +1301,23 @@ def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
     carries.loc[shared.idxmax()] = False
     between = compounded.where(carries, returns)
 
-    return between[shared]
+    # The first shared date's own returns span from each column's previous return, which can lie
+    # before the shared sample; it is kept only when every column's span starts on the same date.
+    first = shared.idxmax()
+    starts = {
+        column: returns.loc[:first].iloc[:-1][column].last_valid_index()
+        for column in returns
+    }
+    keep_first = len({str(start) for start in starts.values()}) == 1
+    paired = shared & ((shared.cumsum() > 1) | keep_first)
+
+    return between[paired]
 
 
 def apply_rounding(
-    dataset: pd.Series | pd.DataFrame, rounding: int | None
+    dataset: pd.Series | pd.DataFrame,
+    rounding: int | None,
+    keep_significant: bool = False,
 ) -> pd.Series | pd.DataFrame:
     """
     Rounds a dataset to the given number of decimals, leaving it untouched when no
@@ -1294,12 +1327,42 @@ def apply_rounding(
     Args:
         dataset (pd.Series | pd.DataFrame): the dataset to round.
         rounding (int | None): the number of decimals to round to, or None to skip rounding.
+        keep_significant (bool, optional): whether a number that is not zero but would round to zero
+            keeps its first `rounding` significant digits instead. Defaults to False, so such a number
+            rounds to zero.
 
     Returns:
         pd.Series | pd.DataFrame: the rounded dataset, or the dataset as-is when rounding is None.
     """
     if rounding is None:
         return dataset
+
+    if keep_significant and rounding > 0:
+        rounded = apply_rounding(dataset, rounding)
+
+        def restore_digits(original: pd.Series, result: pd.Series) -> pd.Series:
+            if not pd.api.types.is_numeric_dtype(
+                original
+            ) or pd.api.types.is_bool_dtype(original):
+                return result
+            values = original.astype(float)
+            tiny = result.eq(0) & values.ne(0) & np.isfinite(values)
+            if not tiny.any():
+                return result
+            restored = result.astype(float).copy()
+            restored[tiny] = values[tiny].map(
+                lambda value: float(f"{value:.{rounding}g}")
+            )
+            return restored
+
+        if isinstance(dataset, pd.Series):
+            return restore_digits(dataset, rounded)
+        for position in range(dataset.shape[1]):
+            rounded.isetitem(
+                position,
+                restore_digits(dataset.iloc[:, position], rounded.iloc[:, position]),
+            )
+        return rounded
 
     # A small negative number rounds to -0.0, which prints as "-0"; adding 0.0 turns it
     # into 0.0 and leaves every other number as it is. Numeric columns round as pandas

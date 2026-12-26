@@ -93,6 +93,9 @@ _MODULES = {
         "get_ohlson_o_score",
         "get_total_liabilities_to_total_assets_ratio",
     ],
+    "financetoolkit.models.distress.runway_model": [
+        "get_cash_runway",
+    ],
     "financetoolkit.models.distress.shumway_model": [
         "get_excess_return",
         "get_monthly_returns",
@@ -123,13 +126,16 @@ _MODULES = {
     ],
     "financetoolkit.models.profitability.growth_model": [
         "get_analyst_growth_forecast",
+        "get_calculated_billings",
         "get_fundamental_growth_rate",
         "get_internal_growth_rate",
+        "get_magic_number",
         "get_present_value_of_growth_opportunities",
         "get_reinvestment_rate",
         "get_return_decomposition",
         "get_rule_of_40",
         "get_sales_to_capital_ratio",
+        "get_selling_and_marketing_payback_period",
         "get_sustainable_growth_rate",
     ],
     "financetoolkit.models.quality.beneish_model": [
@@ -285,10 +291,12 @@ __all__ = [
     "get_benford_statistics",
     "get_black_cox_default_probability",
     "get_book_value_of_equity_to_book_value_of_total_liabilities_ratio",
+    "get_calculated_billings",
     "get_cash_flow_return_on_investment",
     "get_cash_flow_to_capital",
     "get_cash_flow_to_total_assets",
     "get_cash_flow_to_total_liabilities_ratio",
+    "get_cash_runway",
     "get_cash_to_capital",
     "get_change_in_current_ratio_criteria",
     "get_change_in_leverage_criteria",
@@ -382,6 +390,7 @@ __all__ = [
     "get_log_price",
     "get_long_term_debt_to_total_assets",
     "get_magic_formula",
+    "get_magic_number",
     "get_market_total_assets",
     "get_market_value_added",
     "get_market_value_of_debt",
@@ -436,6 +445,7 @@ __all__ = [
     "get_sales_growth_index",
     "get_sales_to_capital_ratio",
     "get_sales_to_total_assets_ratio",
+    "get_selling_and_marketing_payback_period",
     "get_selling_general_and_administrative_expenses_index",
     "get_shumway_bankruptcy_probability",
     "get_shumway_score",
@@ -553,6 +563,9 @@ if TYPE_CHECKING:
         get_ohlson_o_score,
         get_total_liabilities_to_total_assets_ratio,
     )
+    from financetoolkit.models.distress.runway_model import (
+        get_cash_runway,
+    )
     from financetoolkit.models.distress.shumway_model import (
         get_excess_return,
         get_monthly_returns,
@@ -583,13 +596,16 @@ if TYPE_CHECKING:
     )
     from financetoolkit.models.profitability.growth_model import (
         get_analyst_growth_forecast,
+        get_calculated_billings,
         get_fundamental_growth_rate,
         get_internal_growth_rate,
+        get_magic_number,
         get_present_value_of_growth_opportunities,
         get_reinvestment_rate,
         get_return_decomposition,
         get_rule_of_40,
         get_sales_to_capital_ratio,
+        get_selling_and_marketing_payback_period,
         get_sustainable_growth_rate,
     )
     from financetoolkit.models.quality.beneish_model import (

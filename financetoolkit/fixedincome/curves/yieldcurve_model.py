@@ -400,20 +400,24 @@ def get_breakeven_inflation_rate(
 ) -> float | pd.Series:
     """
     Calculate the breakeven inflation rate implied by a nominal and a real
-    (inflation-protected) yield: the average inflation at which the two bonds return the
-    same, the inflation the market expects.
+    (inflation-protected) yield: the inflation rate the market's prices imply, the inflation the
+    market expects.
 
-    The breakeven inflation rate is the rate of inflation that would make an investor
-    indifferent between holding a nominal bond and an inflation-protected bond (e.g. a
-    U.S. Treasury Inflation-Protected Security, or TIPS) of the same maturity. It is
-    widely used as a market-implied measure of expected inflation over the relevant
-    horizon.
+    The breakeven inflation rate is the rate of inflation at which an investor would be roughly
+    indifferent between holding a nominal bond and an inflation-protected bond (e.g. a U.S.
+    Treasury Inflation-Protected Security, or TIPS) of the same maturity. It is widely used as a
+    market-implied measure of expected inflation over the relevant horizon.
 
     Also known as: TIPS breakeven spread, inflation breakeven.
 
     The formula is as follows:
 
         Breakeven Inflation Rate = Nominal Yield - Real Yield
+
+    This simple difference is the market's convention, the one FRED publishes as T5YIE and T10YIE, and
+    it is an approximation of the exact equal-return rate. For yields compounded the same way, that rate
+    is the Fisher relation (1 + Nominal Yield) / (1 + Real Yield) - 1, and the simple difference equals it
+    times (1 + Real Yield), so the two differ by the exact rate times the real yield.
 
     For more information, see:
 

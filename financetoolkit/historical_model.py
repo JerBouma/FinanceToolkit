@@ -3,6 +3,7 @@
 __docformat__ = "google"
 
 import contextlib
+import logging
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -244,6 +245,7 @@ def get_historical_data(
     sleep_timer: bool = True,
     show_ticker_separation: bool = True,
     show_errors: bool = False,
+    fallback_subject: str | None = None,
     log_message: str = "Obtaining historical data",
     user_subscription: str = "Free",
     cache: Cache | None = None,
@@ -285,6 +287,9 @@ def get_historical_data(
         show_ticker_separation (bool, optional): A boolean representing whether to show which tickers
         acquired data from FinancialModelingPrep and which tickers acquired data from YahooFinance.
         show_errors (bool, optional): A boolean representing whether to show errors. Defaults to False.
+        fallback_subject (str, optional): What the data is, such as "the Treasury yields", for a note that
+        says it came from Yahoo Finance when FinancialModelingPrep gave none, also when errors are not
+        shown. Defaults to None, which leaves that note to the errors.
         log_message (str, optional): A string representing the message to show in the log output.
         user_subscription (str, optional): The FinancialModelingPrep plan, which governs the retry
         behaviour and the available history. Defaults to "Free".
@@ -783,7 +788,26 @@ def get_historical_data(
         )
 
     # FinancialModelingPrep was asked first (a key, no source enforced) but Yahoo Finance
-    # answered for every ticker.
+    # answered for every ticker. The Free plan never holds these series, so there it is expected
+    # and does not qualify the answer.
+    if (
+        yf_tickers
+        and not fmp_tickers
+        and api_key
+        and enforce_source is None
+        and fallback_subject
+        and not show_errors
+    ):
+        free_plan = fmp_model.is_free_plan_key(api_key)
+        logger.log(
+            logging.INFO if free_plan else logging.WARNING,
+            "%s (%s) came from Yahoo Finance, as Financial Modeling Prep gave none, usually due to "
+            "its API limits or the Free plan.",
+            fallback_subject[0].upper() + fallback_subject[1:],
+            ", ".join(yf_tickers),
+            extra={} if free_plan else QUALIFIES_ANSWER,
+        )
+
     if (
         yf_tickers
         and not fmp_tickers

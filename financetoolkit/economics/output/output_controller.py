@@ -200,6 +200,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -655,6 +656,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -952,6 +954,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -1252,6 +1255,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -1542,6 +1546,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -1837,6 +1842,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -2136,6 +2142,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -2334,6 +2341,11 @@ class OutputEconomics:
         The Bureau of Economic Analysis publishes the profits quarterly from 1947, seasonally adjusted at annual rates (a
         quarter's profits times four), in billions of dollars. Profits include those the rest of the world pays US
         corporations and exclude those US subsidiaries of foreign companies send abroad.
+
+        A rising profit share means corporations took a larger part of the income the economy earned, and the labour
+        income share in the Jobs module shows the other side of that split, so read the two together. Profits after tax
+        are the before tax figure less the tax on corporate income, so a change in the tax rate moves the gap between
+        the two measures and not the profits before tax.
 
         Also known as: corporate earnings, national accounts profits, profits with IVA and CCAdj, NIPA profits,
         profit share, profit margin of the economy.
@@ -2719,6 +2731,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -2914,6 +2927,13 @@ class OutputEconomics:
 
         - Net International Investment Position = External Financial Assets - External Liabilities
 
+        The net international investment position is a stock: what the country's residents own abroad less what they owe
+        to the rest of the world, in millions of US dollars at each period's end. A positive value makes the country a
+        net creditor and a negative value a net debtor, and a country with years of current account deficits drifts
+        towards the negative side. The position also changes when exchange rates and asset prices move with no
+        transaction, so read a change against the current account, which is the flow that builds it, rather than as
+        saving or borrowing alone.
+
         For more information, see the following sources:
 
         - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
@@ -3050,6 +3070,11 @@ class OutputEconomics:
           * Exchange Rate / Nominal GDP
 
         The ratio is a decimal fraction (-0.35 for -35% of GDP).
+
+        The position is turned into national currency with the end-of-period rate and divided by GDP in national
+        currency, so a change in the ratio comes from the position or the economy and not from the gap between the end-
+        of-period and the average exchange rate. A negative ratio marks dependence on foreign financing, which leaves a
+        country exposed when capital inflows stop, while a positive one means the country is owed income from abroad.
 
         For more information, see the following sources:
 
@@ -3188,6 +3213,10 @@ class OutputEconomics:
         the end-of-year stock in millions of current US dollars, yearly, with the euro area and the European Union as
         aggregates. A change therefore includes valuation effects (exchange rates, the gold price) as well as purchases
         and sales.
+
+        Reserves are read against the claims they may have to meet, and by the balance of payments identity a fall in
+        them alongside a current account deficit means the deficit is being paid from the buffer rather than covered by
+        new foreign lending.
 
         For more information, see the following sources:
 

@@ -10,6 +10,7 @@ from financetoolkit.ratios import (
     profitability_model,
     solvency_model,
 )
+from financetoolkit.utilities.statistics_model import shift_periods
 
 
 def get_return_on_assets_criteria(
@@ -119,8 +120,8 @@ def get_change_in_return_on_asset_criteria(
         net_income=net_income, average_total_assets=beginning_total_assets
     )
 
-    change_in_return_on_assets_criteria = return_on_assets > return_on_assets.shift(
-        lag, axis=1
+    change_in_return_on_assets_criteria = return_on_assets > shift_periods(
+        return_on_assets, lag
     )
 
     return change_in_return_on_assets_criteria
@@ -221,7 +222,7 @@ def get_change_in_leverage_criteria(
         total_debt=long_term_debt, total_assets=average_total_assets
     )
 
-    debt_ratio_criteria = debt_ratio < debt_ratio.shift(lag, axis=1)
+    debt_ratio_criteria = debt_ratio < shift_periods(debt_ratio, lag)
 
     return debt_ratio_criteria
 
@@ -265,7 +266,7 @@ def get_change_in_current_ratio_criteria(
         current_assets=current_assets, current_liabilities=current_liabilities
     )
 
-    current_ratio_criteria = current_ratio > current_ratio.shift(lag, axis=1)
+    current_ratio_criteria = current_ratio > shift_periods(current_ratio, lag)
 
     return current_ratio_criteria
 
@@ -286,15 +287,15 @@ def get_number_of_shares_criteria(
 
     The formula is as follows:
 
-        - Number of Shares Criteria = 1 if Common Stock Issued = 0
+        - Number of Shares Criteria = 1 if Common Stock Issued <= 0
 
     Args:
         common_stock_issued (pd.DataFrame): The proceeds from common stock issued by
-        the company during the period, as a time-series.
+        the company during the period, as a time-series. Zero or negative values count as no issuance.
 
     Returns:
         pd.DataFrame: A boolean criteria that is True when the company issued no
-        common stock during the period (the favourable case, scoring 1) and False when it did
+        common stock during the period (the favourable case, scoring 1), and False when it did
         issue common stock (scoring 0).
 
     Notes:
@@ -304,7 +305,7 @@ def get_number_of_shares_criteria(
     (e.g. through stock-based compensation programmes), so this signal is only meaningful when
     comparing companies within the same sector.
     """
-    number_of_shares_criteria = common_stock_issued == 0
+    number_of_shares_criteria = common_stock_issued <= 0
 
     return number_of_shares_criteria
 
@@ -346,7 +347,7 @@ def get_gross_margin_criteria(
         revenue=revenue, cost_of_goods_sold=cost_of_goods_sold
     )
 
-    gross_margin_criteria = gross_margin > gross_margin.shift(lag, axis=1)
+    gross_margin_criteria = gross_margin > shift_periods(gross_margin, lag)
 
     return gross_margin_criteria
 
@@ -392,8 +393,8 @@ def get_asset_turnover_ratio_criteria(
         sales=sales, average_total_assets=beginning_total_assets
     )
 
-    asset_turnover_ratio_criteria = asset_turnover_ratio > asset_turnover_ratio.shift(
-        lag, axis=1
+    asset_turnover_ratio_criteria = asset_turnover_ratio > shift_periods(
+        asset_turnover_ratio, lag
     )
 
     return asset_turnover_ratio_criteria
@@ -549,7 +550,7 @@ def get_reported_mask(
             .set_axis(piotroski_results.index)
         )
 
-    reported_previous_period = broadcast(reported.shift(comparison_lag, axis=1))
+    reported_previous_period = broadcast(shift_periods(reported, comparison_lag))
     reported = broadcast(reported)
 
     needs_previous_period = piotroski_results.index.get_level_values(1).isin(

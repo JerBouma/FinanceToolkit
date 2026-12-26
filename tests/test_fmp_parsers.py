@@ -386,3 +386,138 @@ def test_statements_of_quarters_of_different_lengths_keep_every_quarter(
     ]
     assert statement.loc["revenue"].tolist() == [1.0, 2.0, 3.0, 4.0, 5.0]
     assert "in one calendar period" not in caplog.text
+
+
+def test_a_window_without_a_payment_has_zero_dividends_not_missing(monkeypatch):
+    """A window with no ex-dividend date reads 0 on each day, as a window with one does.
+
+    The dividend history covers the whole listing, so only the payments in the window are
+    matched to its days; the days without one are 0 (AAPL paid on 2024-02-09 in 0.24 per
+    share, the window of 2024-01-02 to 2024-01-10 has none).
+    """
+    prices = [
+        {
+            "date": f"2024-01-{day:02d}",
+            "open": 10.0,
+            "high": 11.0,
+            "low": 9.0,
+            "close": 10.5,
+            "volume": 100,
+        }
+        for day in (2, 3, 4, 5, 8, 9, 10)
+    ]
+    adjusted = [
+        {
+            "date": row["date"],
+            "adjClose": 10.5,
+            "adjOpen": 10.0,
+            "adjHigh": 11.0,
+            "adjLow": 9.0,
+            "volume": 100,
+        }
+        for row in prices
+    ]
+    dividends = [
+        {"date": "2024-02-09", "adjDividend": 0.24, "dividend": 0.24},
+        {"date": "2023-11-10", "adjDividend": 0.24, "dividend": 0.24},
+    ]
+
+    def fake(
+        url, sleep_timer=False, raw=False, user_subscription="Free"
+    ):  # noqa: ARG001
+        if "dividend-adjusted" in url:
+            return adjusted
+        if "/dividends" in url:
+            return dividends
+        return prices
+
+    monkeypatch.setattr(fmp_model, "get_financial_data", fake)
+
+    data = fmp_model.get_historical_data(
+        "AAPL",
+        api_key="KEY",
+        start="2024-01-02",
+        end="2024-01-10",
+        user_subscription="Starter",
+        sleep_timer=False,
+    )
+
+    assert data["Dividends"].notna().all()
+    assert (data["Dividends"] == 0).all()
+
+
+def test_the_historical_statistics_name_the_ipo_date_as_first_trade_date(monkeypatch):
+    profile = pd.DataFrame(
+        {"AAPL": ["AAPL", "NASDAQ", "USD", "1980-12-12"]},
+        index=["Symbol", "Exchange", "Currency", "IPO Date"],
+    )
+    monkeypatch.setattr(fmp_model, "get_profile", lambda **kwargs: (profile, []))
+
+    statistics = fmp_model.get_historical_statistics("AAPL", api_key="KEY")
+
+    assert statistics["First Trade Date"] == "1980-12-12"
+    assert "IPO Date" not in statistics.index
+
+
+def test_a_free_plan_window_before_its_dividends_has_unknown_dividends_not_zero(
+    monkeypatch,
+):
+    """The Free plan returns only its latest payments, so a window before them is unknown.
+
+    With no Yahoo Finance history either, the days before the first payment FMP returns are
+    not known to be without a dividend, so they stay missing (the five payments start in
+    March 2023, the window is in January 2023).
+    """
+    prices = [
+        {
+            "date": f"2023-01-{day:02d}",
+            "open": 10.0,
+            "high": 11.0,
+            "low": 9.0,
+            "close": 10.5,
+            "volume": 100,
+        }
+        for day in (3, 4, 5, 6, 9, 10, 11, 12)
+    ]
+    adjusted = [
+        {
+            "date": row["date"],
+            "adjClose": 10.5,
+            "adjOpen": 10.0,
+            "adjHigh": 11.0,
+            "adjLow": 9.0,
+            "volume": 100,
+        }
+        for row in prices
+    ]
+    dividends = [
+        {"date": f"2023-{month:02d}-15", "adjDividend": 0.24, "dividend": 0.24}
+        for month in (3, 6, 9, 12)
+    ] + [{"date": "2024-03-15", "adjDividend": 0.24, "dividend": 0.24}]
+
+    def fake(
+        url, sleep_timer=False, raw=False, user_subscription="Free"
+    ):  # noqa: ARG001
+        if "dividend-adjusted" in url:
+            return adjusted
+        if "/dividends" in url:
+            return dividends
+        return prices
+
+    monkeypatch.setattr(fmp_model, "get_financial_data", fake)
+    monkeypatch.setattr(
+        fmp_model.yfinance_model,
+        "get_dividends",
+        lambda ticker, **kwargs: pd.Series(dtype=float),
+    )
+
+    data = fmp_model.get_historical_data(
+        "AAPL",
+        api_key="KEY",
+        start="2023-01-03",
+        end="2023-01-12",
+        user_subscription="Free",
+        sleep_timer=False,
+    )
+
+    assert data["Dividends"].isna().all()

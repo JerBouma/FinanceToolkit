@@ -779,7 +779,8 @@ class Portfolio:
         Files and folders that have a price column are passed on as they are.
         """
         if isinstance(dataset, list) or (
-            isinstance(dataset, str) and not dataset.endswith(("csv", "xlsx", "xls"))
+            isinstance(dataset, str)
+            and not dataset.lower().endswith((".csv", ".xlsx", ".xls"))
         ):
             return dataset
 
@@ -1043,10 +1044,10 @@ class Portfolio:
         | MSFT      |  0.3096 | 0.3645 |  0.3669 | 0.3415 | 0.3596 |
         | NFLX      |  0.1105 | 0.1723 |  0.1421 | 0.1604 | 0.2234 |
         | NVDA      |  0.2598 | 0.3623 |  0.1619 | 0.4885 | 0.5585 |
-        | OXY       | -0.9146 | 0.0582 |  0.3428 | 0.1324 | 0.0872 |
-        | SKY       |  0.0597 | 0.1124 |  0.1542 | 0.0724 | 0.0799 |
+        | OXY       | -0.9146 | 0.0582 |  0.3428 | 0.1324 | 0.1074 |
+        | SKY       |  0.0598 | 0.1124 |  0.1542 | 0.0724 | 0.0799 |
         | WMT       |  0.0242 | 0.0239 |  0.0191 | 0.0239 | 0.0285 |
-        | Portfolio |  0.2509 | 0.2266 |  0.2051 | 0.2171 | 0.2769 |
+        | Portfolio |  0.2723 | 0.2468 |  0.2273 | 0.2352 | 0.2996 |
         """
         if self._api_key is None:
             logger.error(
@@ -1394,6 +1395,10 @@ class Portfolio:
         stocks. Its historical prices, volume and dividends are collected in daily and weekly periods, for one
         benchmark ticker or for a benchmark per portfolio ticker, and aligned with the portfolio's historical data, so
         that every transaction has the benchmark price of the same date to compare with.
+
+        The benchmark return over a period is read on the same dates as the portfolio's own return, so the two can be
+        compared directly. A benchmark that holds other assets or currencies also measures those differences, so the gap
+        to the portfolio is not only a measure of skill.
 
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
@@ -1769,6 +1774,9 @@ class Portfolio:
         are converted with the daily exchange rate, so that every asset is valued in the currency the investor paid
         in.
 
+        The prices are converted day by day, so the return of a foreign listing combines the asset's move with the
+        currency's.
+
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -1828,18 +1836,18 @@ class Portfolio:
 
         Which returns:
 
-        |            |   Open ASML        |   Open SKY        |   Open AMZN        |   Open FIX        |   Open MSFT        |   Open AMD        |   Open AAPL        |
-        |:-----------|-------------------:|------------------:|-------------------:|------------------:|-------------------:|------------------:|-------------------:|
-        | 2026-09-24 |            1708.85 |             85.38 |             246.02 |           1584    |             495.07 |            600.27 |             336.72 |
-        | 2026-09-25 |            1741.25 |             85.91 |             248.56 |           1656.27 |             499.04 |            634.54 |             336.04 |
-        | 2026-09-28 |            1748.82 |             86.83 |             246.63 |           1655.82 |             505.47 |            624.9  |             340.37 |
-        | 2026-09-29 |            1811.51 |             87.41 |             246.71 |           1681.64 |             508.31 |            616.74 |             336.97 |
-        | 2026-09-30 |            1828.6  |             85.85 |             246.79 |           1677.78 |             511.61 |            609.89 |             330.8  |
-        | 2026-10-01 |            1799.1  |             84.62 |             251.61 |           1658    |             519.88 |            612.7  |             330    |
-        | 2026-10-02 |            1849.74 |             89.57 |             251.51 |           1714.05 |             519.39 |            635.95 |             333.26 |
-        | 2026-10-05 |            1852.53 |             87.53 |             250.19 |           1723.93 |             521.62 |            630.61 |             332.82 |
-        | 2026-10-06 |            1870    |             85.9  |             253.4  |           1725    |             531.68 |            648.04 |             332.28 |
-        | 2026-10-07 |            1788.92 |             84.2  |             254.23 |           1770.01 |             530.73 |            634.77 |             336.96 |
+        | Date       |   Open ASML |   Open SKY |   Open AMZN |   Open FIX |   Open MSFT |   Open AMD |   Open AAPL |
+        |:-----------|------------:|-----------:|------------:|-----------:|------------:|-----------:|------------:|
+        | 2026-09-24 |     1708.85 |      85.38 |      246.02 |    1584    |      495.07 |     600.27 |      336.72 |
+        | 2026-09-25 |     1741.25 |      85.91 |      248.56 |    1656.27 |      499.04 |     634.54 |      336.04 |
+        | 2026-09-28 |     1748.82 |      86.83 |      246.63 |    1655.82 |      505.47 |     624.9  |      340.37 |
+        | 2026-09-29 |     1811.51 |      87.41 |      246.71 |    1681.64 |      508.31 |     616.74 |      336.97 |
+        | 2026-09-30 |     1828.6  |      85.85 |      246.79 |    1677.78 |      511.61 |     609.89 |      330.8  |
+        | 2026-10-01 |     1799.1  |      84.62 |      251.61 |    1658    |      519.88 |     612.7  |      330    |
+        | 2026-10-02 |     1849.74 |      89.57 |      251.51 |    1714.05 |      519.39 |     635.95 |      333.26 |
+        | 2026-10-05 |     1852.53 |      87.53 |      250.19 |    1723.93 |      521.62 |     630.61 |      332.82 |
+        | 2026-10-06 |     1870    |      85.9  |      253.4  |    1725    |      531.68 |     648.04 |      332.28 |
+        | 2026-10-07 |     1788.92 |      84.2  |      254.23 |    1770.01 |      530.73 |     634.77 |      336.96 |
         """
         if not self._toolkit:
             self._toolkit = Toolkit(
@@ -2439,16 +2447,16 @@ class Portfolio:
 
         | Identifier   |   Volume |   Costs |    Price |   Invested |   Latest Price |   Latest Value |   Dividends |   Return |   Return Value |   Benchmark Return |   Volatility |   Benchmark Volatility |   Alpha |    Beta |   Weight |
         |:-------------|---------:|--------:|---------:|-----------:|---------------:|---------------:|------------:|---------:|---------------:|-------------------:|-------------:|-----------------------:|--------:|--------:|---------:|
-        | MPWR         |      116 |     -27 | 250.893  |  30636     |       1314     |      152424    |   3301.39   |   4.0978 |     125539     |             0.7169 |       0.5874 |                 0.1374 |  3.3809 |  2.6395 |   0.163  |
-        | MSFT         |      105 |     -11 |  50.1726 |   5529.99  |        517.99  |       54388.9  |   3367.52   |   9.4709 |      52374.2   |             3.2604 |       0.3393 |                 0.1374 |  6.2105 |  1.0243 |   0.0582 |
-        | NFLX         |      114 |     -32 |  13.0791 |   1666.89  |         60.75  |        6925.5  |      0      |   3.2816 |       5470.13  |             1.3201 |       0.3632 |                 0.1374 |  1.9616 |  0.292  |   0.0074 |
-        | NVDA         |       69 |     -27 |   2.1717 |    202.909 |        156.14  |       10773.7  |     49.6373 |  52.4962 |      10651.9   |             1.004  |       0.388  |                 0.1374 | 51.4922 |  1.7966 |   0.0115 |
-        | OXY          |       27 |     -15 |  52.3833 |   2005.56  |         57.36  |        1548.72 |    876.061  |   0.4264 |        855.115 |             2.6148 |       0.3558 |                 0.1374 | -2.1884 | -0.6839 |   0.0017 |
-        | SKY          |      126 |     -23 |  24.4134 |   3343.23  |         92.02  |       11594.5  |    901.062  |   2.8171 |       9418.34  |             4.6739 |       0.4394 |                 0.1374 | -1.8567 |  1.1355 |   0.0124 |
-        | VOO          |       77 |     -12 | 256.027  |  20238.2   |        680.26  |       52380    |   3925.88   |   1.8004 |      36436.5   |             1.606  |       0.1368 |                 0.1374 |  0.1944 |  0.994  |   0.056  |
-        | VSS          |       98 |     -21 |  94.9125 |  10366.5   |        144.89  |       14199.2  |   3069.98   |   0.7621 |       7900.4   |             2.3488 |       0.175  |                 0.1374 | -1.5867 |  1.0539 |   0.0152 |
-        | WMT          |       92 |     -18 |  22.2477 |   2265.02  |        128.41  |       11813.7  |    965.737  |   4.716  |      10681.8   |             3.2913 |       0.2686 |                 0.1374 |  1.4248 | -0.06   |   0.0126 |
-        | Portfolio    |     2142 |    -532 |  55.8595 | 134818     |        436.564 |      935121    |  31003.8    |   8.0831 |     839982     |             2.3122 |       0.2971 |                 0.1374 |  5.7709 |  1.7916 |   1      |
+        | MPWR         |      116 |     -27 | 250.893  |  30636     |       1532.54  |      177775    |   3301.39   |   4.9252 |     150889     |             0.7014 |       0.6645 |                 0.1579 |  4.2238 |  2.7962 |   0.1848 |
+        | MSFT         |      105 |     -11 |  50.1726 |   5529.99  |        458.76  |       48169.8  |   3470.42   |   8.3649 |      46257.9   |             3.2219 |       0.3516 |                 0.1579 |  5.143  |  0.9892 |   0.0501 |
+        | NFLX         |      114 |     -32 |  13.0791 |   1666.89  |         63.07  |        7189.98 |      0      |   3.4403 |       5734.61  |             1.3001 |       0.3572 |                 0.1579 |  2.1402 |  0.4324 |   0.0075 |
+        | NVDA         |       69 |     -27 |   2.1717 |    202.909 |        141.44  |        9759.36 |     66.8873 |  47.5824 |       9654.89  |             0.9872 |       0.548  |                 0.1579 | 46.5952 |  2.507  |   0.0101 |
+        | OXY          |       27 |     -15 |  52.3833 |   2005.56  |         50.98  |        1376.46 |    883.621  |   0.3442 |        690.415 |             2.5839 |       0.359  |                 0.1579 | -2.2397 | -0.4325 |   0.0014 |
+        | SKY          |      126 |     -23 |  24.4134 |   3343.23  |         92.28  |       11627.3  |    977.814  |   2.8499 |       9527.86  |             4.623  |       0.4408 |                 0.1579 | -1.7731 |  0.9283 |   0.0121 |
+        | VOO          |       77 |     -12 | 256.027  |  20238.2   |        669.94  |       51585.4  |   4083.26   |   1.7689 |      35799.2   |             1.5824 |       0.1563 |                 0.1579 |  0.1865 |  0.9876 |   0.0536 |
+        | VSS          |       98 |     -21 |  94.9125 |  10366.5   |        140.38  |       13757.2  |   3434.59   |   0.7546 |       7823.03  |             2.3192 |       0.1866 |                 0.1579 | -1.5646 |  0.9872 |   0.0143 |
+        | WMT          |       92 |     -18 |  22.2477 |   2265.02  |        121.66  |       11192.7  |    988.553  |   4.4519 |      10083.6   |             3.2529 |       0.2596 |                 0.1579 |  1.199  |  0.0436 |   0.0116 |
+        | Portfolio    |     2142 |    -532 |  55.8595 | 134818     |        449.139 |      962056    |  31932.1    |   8.3623 |     867845     |             2.2832 |       0.3428 |                 0.1579 |  6.0791 |  1.8015 |   1      |
         """
         if not self._collect_data():
             return pd.DataFrame()
@@ -3485,7 +3493,7 @@ class Portfolio:
         | 2023   |       6215.22  |     547989    |     0.0142 |
         | 2024   |      35203.6   |     739785    |     0.051  |
         | 2025   |          0     |     908218    |     0      |
-        | 2026   |          0     |     865290    |     0      |
+        | 2026   |          0     |     962056    |     0      |
         """
         if not self._collect_data():
             return pd.DataFrame()
@@ -3693,6 +3701,11 @@ class Portfolio:
         - Duration Days = Exit Date - Entry Date
 
         Where Direction is 1 for a long and -1 for a short trade and Size the number of units of the trade.
+
+        A trade's PnL is its result after its share of the costs, and its Return is that PnL over the value it entered
+        at, so the Return does not depend on the size of the trade. A short trade's Return is positive when the price
+        fell, since the Direction flips the gross result. Read the lots still held separately: their PnL is marked to
+        the latest close and is not yet realized.
 
         Also known as: round trips, closed trades, trade log, trade blotter.
 
@@ -4179,6 +4192,12 @@ class Portfolio:
         for any constant risk per trade, and with the average loss as the risk the Expectancy Ratio is the expectancy
         in R. Tharp's later scoring caps n at 100 (√min(n, 100)); here n is the number of trades.
 
+        A Profit Factor above one means the winning trades made more than the losing ones lost, and an Expectancy above
+        zero means the average trade made money after costs. Read the SQN with the Expectancy: it scales the mean trade
+        by the spread of the results, so a steady small profit scores higher than the same average from erratic results.
+        The Kelly Criterion is the share of the budget that the win rate and payoff would justify under Kelly's
+        assumptions, and a value at or below zero means no edge to bet on.
+
         For more information, see the following sources:
 
         - Tharp, V.K. (2008). "Van Tharp's Definitive Guide to Position Sizing." International
@@ -4323,6 +4342,12 @@ class Portfolio:
         Where $$p_t$$ is the position on date t, t the calendar days since the first date and $$Closed_t$$ the units
         closed on date t. The first line applies when the position grows or opens from flat (and not when it ends flat),
         the second when it flips; a position that shrinks keeps its average entry time.
+
+        The Average Holding Period is in calendar days: the time the units that were closed had been held since their
+        average entry. A short one means units are closed soon after they were bought or sold, and a long one means they
+        are held for a long time. A bet opens from flat or at a flip and ends when the position is flattened or flipped,
+        so many transactions over few bets means one view was traded over and over. The holding period is weighted by
+        units rather than by bets, so compare it with the horizon the strategy intends, not with the count of trades.
 
         For more information, see the following source:
 

@@ -581,6 +581,58 @@ def test_rounding_keeps_small_statistics_and_rounds_integers():
     ]
 
 
+def test_keep_significant_digits_keeps_levels_that_round_to_zero():
+    # Levels in a currency whose unit is very small (the Global Macro Database's pre-redenomination
+    # Argentine pesos) round to zero at four decimals; with keep_significant they keep their digits.
+    levels = pd.Series([6.946230396e-11, 0.0, -1.42e-13, 0.5])
+    frame = pd.DataFrame({"level": levels, "count": [1234, 5678, 9, 1]})
+
+    # By default a tiny return still rounds to zero, as the rounding of every other output does.
+    assert statistics_model.apply_rounding(levels, 4).tolist() == [0.0, 0.0, 0.0, 0.5]
+    assert statistics_model.apply_rounding(
+        levels, 4, keep_significant=True
+    ).tolist() == pytest.approx([6.946e-11, 0.0, -1.42e-13, 0.5], rel=1e-12)
+    kept = statistics_model.apply_rounding(frame, 4, keep_significant=True)
+    assert kept["level"].tolist() == pytest.approx(
+        [6.946e-11, 0.0, -1.42e-13, 0.5], rel=1e-12
+    )
+    assert kept["count"].tolist() == [1234, 5678, 9, 1]
+    # Without decimals to keep there is nothing to restore.
+    assert statistics_model.apply_rounding(
+        levels, -2, keep_significant=True
+    ).tolist() == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_finalize_dataset_keeps_significant_digits_of_levels():
+    levels = pd.DataFrame(
+        {"Argentina": [6.946230396e-11, 7.08265e-11]},
+        index=pd.period_range("1885", periods=2, freq="Y"),
+    )
+
+    default = statistics_model.finalize_dataset(
+        levels,
+        "1885-01-01",
+        "1886-12-31",
+        default_rounding=4,
+        axis="rows",
+        row_slice=True,
+    )
+    kept = statistics_model.finalize_dataset(
+        levels,
+        "1885-01-01",
+        "1886-12-31",
+        default_rounding=4,
+        axis="rows",
+        row_slice=True,
+        keep_significant=True,
+    )
+
+    assert default["Argentina"].tolist() == [0.0, 0.0]
+    assert kept["Argentina"].tolist() == pytest.approx(
+        [6.946e-11, 7.083e-11], rel=1e-12
+    )
+
+
 @pytest.mark.parametrize("lag", [0, -1, 1.5, True, [], [1, 0]])
 def test_calculate_growth_refuses_lags_that_are_not_positive(lag):
     data = pd.DataFrame([[1.0, 2.0, 3.0]], columns=["2020", "2021", "2022"])
@@ -1107,21 +1159,51 @@ def test_returns_between_shared_dates_compound_the_dates_only_one_traded():
 
     between = statistics_model.get_returns_between_shared_dates(returns)
 
-    # Friday keeps its own return (Thursday lies before the shared sample), Monday holds the
-    # coin's weekend and the last Wednesday, after the last shared date, is left out.
+    # Friday, the first shared date, has no earlier shared date to span from, so it is left out.
+    # Monday holds the coin's weekend, and the last Wednesday, after the last shared date, is left out.
     assert [str(date) for date in between.index] == [
-        "2024-01-05",
         "2024-01-08",
         "2024-01-09",
     ]
-    assert between["Coin"].tolist() == pytest.approx(
-        [0.02, 1.03 * 1.04 * 1.05 - 1, 0.06]
-    )
-    assert between["Stock"].tolist() == [0.1, 0.2, 0.3]
+    assert between["Coin"].tolist() == pytest.approx([1.03 * 1.04 * 1.05 - 1, 0.06])
+    assert between["Stock"].tolist() == [0.2, 0.3]
     assert between.loc["2024-01-09", "Coin"] == 0.06  # noqa: PLR2004
     assert statistics_model.get_returns_between_shared_dates(
         returns.assign(Stock=np.nan)
     ).empty
+
+
+def test_returns_between_shared_dates_pair_the_same_span_on_every_date():
+    # Coin trades every day, Stock on weekdays. Friday 5 January is the first day both have a
+    # return, but Coin's own move on Monday 8 January spans Sunday to Monday, Stock's spans
+    # Friday to Monday, so Monday is not paired with the same span and is left out.
+    dates = pd.period_range("2024-01-05", periods=7, freq="D")  # Friday to Thursday
+    coin = [100.0, 101.0, 102.0, 103.0, 104.0, 105.0, 106.0]
+    stock = [50.0, np.nan, np.nan, 51.0, 52.0, 53.0, 54.0]
+    prices = pd.DataFrame({"Coin": coin, "Stock": stock}, index=dates)
+    returns = pd.DataFrame(
+        {
+            "Coin": prices["Coin"].pct_change(),
+            "Stock": prices["Stock"].dropna().pct_change().reindex(dates),
+        },
+        index=dates,
+    )
+
+    between = statistics_model.get_returns_between_shared_dates(returns)
+
+    # Monday 8 January (the first shared date) is out; Tuesday to Thursday compare each
+    # date with the previous shared date, Monday.
+    assert [str(date) for date in between.index] == [
+        "2024-01-09",
+        "2024-01-10",
+        "2024-01-11",
+    ]
+    assert between["Coin"].tolist() == pytest.approx(
+        [104 / 103 - 1, 105 / 104 - 1, 106 / 105 - 1]
+    )
+    assert between["Stock"].tolist() == pytest.approx(
+        [52 / 51 - 1, 53 / 52 - 1, 54 / 53 - 1]
+    )
 
 
 def test_daily_growth_skips_the_days_a_ticker_did_not_trade():
@@ -1232,6 +1314,18 @@ def test_get_period_labels_gives_one_label_for_the_whole_range():
     assert whole_range.freqstr == "D"
     assert list(whole_range.unique().astype(str)) == ["2021-03-31"]
     assert len(statistics_model.get_period_labels(dates[:0], "all")) == 0
+
+
+def test_get_period_labels_names_the_periods_it_accepts_for_an_unknown_one():
+    # Daily periods are not grouped here, so the labels must refuse them with the accepted
+    # periods named, rather than a bare KeyError on the period's name.
+    dates = pd.period_range("2021-01-04", "2021-01-31", freq="D")
+
+    with pytest.raises(
+        InvalidArgumentError,
+        match="'weekly', 'monthly', 'quarterly', 'yearly' or 'all'",
+    ):
+        statistics_model.get_period_labels(dates, "daily")
 
 
 def test_validate_period_accepts_the_whole_range():

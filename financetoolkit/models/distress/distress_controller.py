@@ -13,6 +13,7 @@ from financetoolkit.helpers import (
     calendar_periods,
     check_trailing,
     get_goodwill_and_intangible_assets,
+    slice_periods,
     trailing_sum,
 )
 from financetoolkit.models import helpers
@@ -23,6 +24,7 @@ from financetoolkit.models.distress import (
     fulmer_model,
     grover_model,
     ohlson_model,
+    runway_model,
     shumway_model,
     springate_model,
     taffler_model,
@@ -31,6 +33,7 @@ from financetoolkit.models.distress import (
 from financetoolkit.models.valuation import damodaran_model
 from financetoolkit.options import options_model
 from financetoolkit.ratios import liquidity_model, valuation_model
+from financetoolkit.ratios.helpers import unreported_as_missing
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -3084,4 +3087,161 @@ class DistressModels:
             level=1, key=lambda names: names.map(order), sort_remaining=False
         ).reindex(self._tickers, level=0)
 
-        return result.loc[:, self._start_date : self._end_date]
+        return slice_periods(result, self._start_date, self._end_date)
+
+    @handle_errors
+    def get_cash_runway(
+        self,
+        include_capital_expenditure: bool = False,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the cash runway of a company: how many months its cash lasts when its operations keep using as
+        much cash as they did.
+
+        A company whose operations use more cash than they bring in, such as a young software company or a
+        biotechnology company without a product on the market, lives off the cash it raised before. The cash runway
+        divides that cash by the amount used per month, and so says how much time there is until new funding or a
+        lower use of cash is needed.
+
+        The formula for the Cash Runway is as follows:
+
+        - Monthly Cash Burn = -Operating Cash Flow / Months
+        - Cash Runway = Cash and Short Term Investments / Monthly Cash Burn
+
+        Where Operating Cash Flow is that of the cash flow statement over one period, a year by default (the trailing
+        four quarters on quarterly data), Months the number of months in that period and Cash and Short Term
+        Investments the balance at the end of it. With the capital expenditure included, the Free Cash Flow takes
+        the place of the Operating Cash Flow.
+
+        A negative Monthly Cash Burn means that the operations brought in cash. There is then no runway to measure and
+        the Cash Runway is NaN.
+
+        The Australian Securities Exchange (ASX) has companies that it admitted under its "commitments test", mostly
+        ones with a developing business, publish this measure every quarter, in quarters instead of months: the cash
+        and unused finance facilities over the net cash used in operating activities in the latest quarter, or "N/A"
+        when the operations brought in cash. Below two quarters they have to explain how they will continue. A burn over
+        one quarter of quarterly data follows that window. Two differences
+        remain: the short term investments, which can be sold within a year, are included here, and unused facilities
+        are not, as the statements do not hold them.
+
+        The runway carries the past forward and is not a forecast. It does not know of a funding round after the
+        balance sheet date, of debt that falls due or of a plan to spend more or less, and one large receipt or
+        payment can move it a lot, more so over a single quarter.
+
+        For more information, see the following sources:
+
+        - ASX (2020). Listing Rules Appendix 4C, "Quarterly cash flow report for entities subject to Listing Rule
+          4.7B", version of 17 July 2020, item 8.5, as filed by for example CurveBeam AI
+          (https://announcements.asx.com.au/asxpdf/20241031/pdf/069v698jlh88vm.pdf).
+        - ASX (2021). Guidance Note 23, "Quarterly Reports", section 7
+          (https://www.asx.com.au/content/dam/asx/rules-guidance-notes-waivers/asx-listing-rules/guidance-notes/gn23-quarterly-reporting.pdf).
+
+        Also known as: runway, months of cash, estimated quarters of funding.
+
+        Args:
+            include_capital_expenditure (bool, optional): Whether the cash burn includes the capital expenditure, so
+                that it is the negative of the Free Cash Flow. Defaults to False, the operations only.
+            rounding (int, optional): The number of decimals to round the results to. Defaults to None.
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int | None, optional): The number of periods the cash burn is averaged over. The window
+                counts calendar periods, so a period without a report makes it NaN. Defaults to None, which
+                is 4 on quarterly data (a trailing twelve months) and single years on yearly data. Use 1 on
+                quarterly data for the burn of the latest quarter only.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Cash and Short Term Investments, the Monthly Cash Burn and the Cash
+            Runway in months.
+
+        Notes:
+        - Rivian in the example below shows what the capital expenditure can add: with
+        the capital expenditure included, its runway in 2025 is 29.3 months instead of 93.7.
+        - A balance of 0 is read as not reported: the Cash and Short Term Investments and the Cash Runway are NaN,
+        with a warning naming the ticker, and not a runway of 0 months.
+        - When the statements are converted to another currency, the balance is converted at the rate at the end of
+        the period and the cash flow at the average rate, which moves the runway a little.
+        - Related measure: the defensive interval ratio (`Toolkit.ratios.get_defensive_interval_ratio`) sets the
+        liquid assets, receivables included, against all cash expenses as if no revenue came in, so it also has a
+        value for a company that uses no cash.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["BYND", "RIVN"],
+            start_date="2022-01-01",
+            end_date="2025-12-31",
+            enforce_source="YahooFinance",
+        )
+
+        toolkit.models.get_cash_runway()
+        ```
+
+        Which returns:
+
+        |      |                                 |        2022 |        2023 |        2024 |        2025 |
+        |:-----|:--------------------------------|------------:|------------:|------------:|------------:|
+        | BYND | Cash and Short Term Investments | 3.09922e+08 | 1.90505e+08 | 1.31913e+08 | 2.0389e+08  |
+        | BYND | Monthly Cash Burn               | 2.6687e+07  | 8.98542e+06 | 8.23442e+06 | 1.20776e+07 |
+        | BYND | Cash Runway                     |     11.6132 |     21.2016 |     16.0197 |     16.8817 |
+        | RIVN | Cash and Short Term Investments | 1.1568e+10  | 9.368e+09   | 7.7e+09     | 6.082e+09   |
+        | RIVN | Monthly Cash Burn               | 4.21e+08    | 4.055e+08   | 1.43e+08    | 6.49167e+07 |
+        | RIVN | Cash Runway                     |     27.4774 |     23.1023 |     53.8462 |     93.6893 |
+        """
+        trailing, periods_per_year = self._annual_trailing(trailing)
+        months = (trailing or 1) * 12 / periods_per_year
+
+        # A balance of 0 is unknown rather than nothing: the runway would read 0 months.
+        cash = unreported_as_missing(
+            self._rows(
+                self._balance_sheet_statement, "Cash and Short Term Investments"
+            ),
+            "cash and short term investments",
+            "cash runway",
+            start_date=self._start_date,
+            end_date=self._end_date,
+        )
+        cash_flow = trailing_sum(
+            self._rows(
+                self._cash_flow_statement,
+                (
+                    "Free Cash Flow"
+                    if include_capital_expenditure
+                    else "Operating Cash Flow"
+                ),
+            ),
+            trailing,
+        )
+
+        components = {}
+        components["Cash and Short Term Investments"] = cash
+        components["Monthly Cash Burn"] = -cash_flow / months
+        components["Cash Runway"] = runway_model.get_cash_runway(
+            cash_and_short_term_investments=cash,
+            monthly_cash_burn=components["Monthly Cash Burn"],
+        )
+
+        return self._finalize_components(
+            components, rounding, growth, lag, standardize, transform=transform
+        )

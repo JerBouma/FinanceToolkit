@@ -7,7 +7,7 @@ from collections import OrderedDict
 
 import numpy as np
 import pandas as pd
-from scipy import optimize, special
+from scipy import integrate, optimize, special
 from scipy.stats import qmc
 
 from financetoolkit.utilities.error_model import (
@@ -154,6 +154,16 @@ def _cached_weights(
     return weights
 
 
+def _finite_or_inadmissible(value: float) -> float:
+    """
+    The objective for a local search without an analytic gradient: an inadmissible point gives
+    `INADMISSIBLE_VALUE` rather than NaN or infinity, which the finite-difference gradient cannot
+    use. The gradient there is zero, so a start outside the admissible region stays where it is,
+    and its result is discarded by the `INADMISSIBLE_VALUE` filter in `_fit_multi_start`.
+    """
+    return value if np.isfinite(value) else INADMISSIBLE_VALUE
+
+
 # Outside the stationarity region the log-likelihood is infinite, so the finite-difference
 # gradient there subtracts infinities; L-BFGS-B handles the NaN step, and the warning it
 # raises says nothing to the user.
@@ -278,7 +288,11 @@ def _fit_multi_start(
         try:
             # With the analytic gradient every start sees the finite INADMISSIBLE_VALUE beyond the stationarity wall, so a start in the high-persistence region backs away from the wall instead of failing on it: on weekly returns the maximum sits close to that wall (alpha + beta of 0.96).  # noqa: E501
             result = optimize.minimize(
-                scaled_objective if gradient is None else scaled_value_and_gradient,
+                (
+                    (lambda unit: _finite_or_inadmissible(scaled_objective(unit)))
+                    if gradient is None
+                    else scaled_value_and_gradient
+                ),
                 np.clip(start, 0.0, 1.0),
                 args=() if gradient is None else (INADMISSIBLE_VALUE,),
                 jac=gradient is not None,
@@ -678,6 +692,8 @@ def get_garch(
         backcast (float | None): The squared return and variance before the first observation of a
         np.ndarray of returns. Defaults to None, which uses the backcast of the returns themselves
         (see `get_backcast`); a mean model passes the backcast of its starting residuals instead.
+        The likelihood that fits the parameters always starts from the backcast of the returns; the argument
+        sets the variance path only.
 
     Returns:
         np.array | pd.Series | pd.DataFrame: An object with sigma_2 values
@@ -701,6 +717,7 @@ def get_garch(
                     optimization_t=optimization_t,
                     p=p,
                     q=q,
+                    backcast=backcast,
                 )
 
                 if not period_data.dropna(how="all").empty:
@@ -717,6 +734,7 @@ def get_garch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, pd.Series):
         return get_garch(
@@ -726,6 +744,7 @@ def get_garch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, np.ndarray):
         if weights is None:
@@ -1053,6 +1072,8 @@ def get_gjr_garch(
         backcast (float | None): The squared return and variance before the first observation of a
         np.ndarray of returns. Defaults to None, which uses the backcast of the returns themselves
         (see `get_backcast`); a mean model passes the backcast of its starting residuals instead.
+        The likelihood that fits the parameters always starts from the backcast of the returns; the argument
+        sets the variance path only.
 
     Returns:
         np.array | pd.Series | pd.DataFrame: An object with sigma_2 values
@@ -1076,6 +1097,7 @@ def get_gjr_garch(
                     optimization_t=optimization_t,
                     p=p,
                     q=q,
+                    backcast=backcast,
                 )
 
                 if not period_data.dropna(how="all").empty:
@@ -1092,6 +1114,7 @@ def get_gjr_garch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, pd.Series):
         return get_gjr_garch(
@@ -1101,6 +1124,7 @@ def get_gjr_garch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, np.ndarray):
         if weights is None:
@@ -1383,6 +1407,8 @@ def get_egarch(
         backcast (float | None): The squared return and variance before the first observation of a
         np.ndarray of returns. Defaults to None, which uses the backcast of the returns themselves
         (see `get_backcast`); a mean model passes the backcast of its starting residuals instead.
+        The likelihood that fits the parameters always starts from the backcast of the returns; the argument
+        sets the variance path only.
 
     Returns:
         np.array | pd.Series | pd.DataFrame: An object with sigma_2 values
@@ -1406,6 +1432,7 @@ def get_egarch(
                     optimization_t=optimization_t,
                     p=p,
                     q=q,
+                    backcast=backcast,
                 )
 
                 if not period_data.dropna(how="all").empty:
@@ -1422,6 +1449,7 @@ def get_egarch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, pd.Series):
         return get_egarch(
@@ -1431,6 +1459,7 @@ def get_egarch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, np.ndarray):
         if weights is None:
@@ -1815,6 +1844,9 @@ PERSISTENCE_STARTS = {
     "component": ([0.005, 1e-9, 0.99, 0.995, 0.01], [0.1, 0.3, 0.3, 0.9, 0.05]),
     "figarch": ([0.02, 0.1, 0.8, 0.7], [0.3, 0.1, 0.1, 0.1]),
 }
+
+# The variance weights a fit without starting weights searches from besides the spread of starting points: FIGARCH's likelihood often peaks near D = 0, where it is a GARCH(1,1) with Alpha = Phi - Beta and a high persistence Phi, a corner few spread points descend into.  # noqa: E501
+NESTED_STARTS = {"figarch": ([0.05, 0.95, 0.0, 0.85], [0.02, 0.95, 0.1, 0.88])}
 
 # The FIGARCH variance is the ARCH(∞) representation truncated at 1,000 lags, as in the arch package and R's rugarch; the squared residuals before the sample are the backcast.  # noqa: E501
 FIGARCH_TRUNCATION = 1000
@@ -2247,24 +2279,90 @@ def get_standardized_raw_moments(
             [0.0 if k % 2 else float(np.prod(np.arange(k - 1, 0, -2))) for k in powers]
         )
 
-    student_t = distribution in ("t", "skewt", "skewt_fernandez_steel")
+    if distribution == "t":
+        return _student_t_raw_moments(float(parameters[0]), order)
+    if distribution in ("skewt", "skewt_fernandez_steel"):
+        return _quadrature_raw_moments(distribution, tuple(parameters), order)
 
     return np.array(
         [
             (
-                math.nan
-                if student_t and parameters[0] <= k
-                else (
-                    1.0
-                    if k == 0
-                    else get_standardized_expectation(
-                        EXPECTATION_GRID**k, distribution, parameters
-                    )
+                1.0
+                if k == 0
+                else get_standardized_expectation(
+                    EXPECTATION_GRID**k, distribution, parameters
                 )
             )
             for k in powers
         ]
     )
+
+
+def _student_t_raw_moments(shape: float, order: int) -> np.ndarray:
+    """
+    The raw moments $$E(z^k)$$, k from 0 to `order`, of a standardized Student-t, in closed form from Gamma
+    functions of the shape: zero for an odd k, and NaN from the order equal to the shape on, where the moment does
+    not exist.
+    """
+    moments = []
+    for k in range(order + 1):
+        if k == 0:
+            moments.append(1.0)
+        elif k >= shape:
+            moments.append(math.nan)
+        elif k % 2:
+            moments.append(0.0)
+        else:
+            # The Gamma functions are taken on the log scale, so large shapes do not overflow.
+            log_moment = (
+                (k / 2) * math.log(shape - 2)
+                + math.lgamma((k + 1) / 2)
+                + math.lgamma((shape - k) / 2)
+                - math.lgamma(shape / 2)
+                - 0.5 * math.log(math.pi)
+            )
+            moments.append(math.exp(log_moment))
+    return np.array(moments)
+
+
+def _raw_moment_integrand(
+    z: float, k: int, distribution: str, parameters: tuple[float, ...]
+) -> float:
+    """z^k times the standardized density, the integrand of the raw moment E(z^k)."""
+    return z**k * math.exp(
+        float(get_standardized_log_density(np.array([z]), distribution, parameters)[0])
+    )
+
+
+def _quadrature_raw_moments(
+    distribution: str, parameters: tuple[float, ...], order: int
+) -> np.ndarray:
+    """
+    The raw moments E(z^k), k from 0 to `order`, of a standardized skewed Student-t by adaptive quadrature of
+    the density over the whole line (in pieces, so the heavy tails are reached). A moment with k at or above the
+    Shape does not exist and is NaN. The expectation grid (see `get_standardized_expectation`) stops at a finite
+    z and misses the tail mass of the higher moments by about 2e-4 at the 5th.
+    """
+    shape = parameters[0]
+    moments = [1.0]
+    breakpoints = [-np.inf, -50.0, -5.0, 0.0, 5.0, 50.0, np.inf]
+    for k in range(1, order + 1):
+        if k >= shape:
+            moments.append(math.nan)
+            continue
+        total = 0.0
+        for lower, upper in zip(breakpoints[:-1], breakpoints[1:]):
+            total += integrate.quad(
+                _raw_moment_integrand,
+                lower,
+                upper,
+                args=(k, distribution, parameters),
+                limit=500,
+                epsabs=1e-13,
+                epsrel=1e-12,
+            )[0]
+        moments.append(total)
+    return np.array(moments)
 
 
 def get_standardized_moments(
@@ -2651,6 +2749,45 @@ def _figarch_weights(phi: float, d: float, beta: float) -> np.ndarray:
     return -g
 
 
+def _figarch_weight_derivatives(phi: float, d: float, beta: float) -> np.ndarray:
+    """
+    The derivatives of the ARCH(∞) weights of FIGARCH(1, d, 1) (see _figarch_weights) with respect
+    to Phi, D and Beta, one column each.
+
+    Each derivative follows the recursion of the weights themselves (see _figarch_weights): Beta
+    times the derivative of the previous lag, plus a driver of its own. The driver is minus the
+    previous fractional weight for Phi, the derivative of the polynomial's coefficient for D (the
+    fractional weights have a recursion of their own in D), and the previous value of the
+    weights' recursion for Beta.
+
+    Args:
+        phi (float): The Phi weight.
+        d (float): The fractional difference D.
+        beta (float): The Beta weight.
+
+    Returns:
+        np.ndarray: The derivatives, lags by (Phi, D, Beta).
+    """
+    from scipy import signal  # noqa: PLC0415
+
+    pi = _fractional_weights(d, FIGARCH_TRUNCATION + 1)
+    k = np.arange(1, FIGARCH_TRUNCATION + 1)
+    # dpi_k follows a first-order recursion with a coefficient per lag.  # noqa: E501
+    pi_slopes = np.zeros(FIGARCH_TRUNCATION + 1)
+    for lag in k:
+        pi_slopes[lag] = pi_slopes[lag - 1] * (lag - 1 - d) / lag - pi[lag - 1] / lag
+    weights = -_figarch_weights(phi, d, beta)
+    drivers = np.column_stack(
+        [
+            -pi[:-1],
+            pi_slopes[1:] - phi * pi_slopes[:-1],
+            np.concatenate(([1.0], weights[:-1])),
+        ]
+    )
+
+    return -signal.lfilter([1.0], [1.0, -beta], drivers, axis=0)
+
+
 def _figarch_variance(
     variance_weights, residuals: np.ndarray, backcast: float
 ) -> np.ndarray:
@@ -2977,8 +3114,16 @@ def _in_mean_filter(
     )
 
 
-# The models and means whose log-likelihood has an analytic gradient (see _garch_family_score): the variance recursions that are linear in the variance (GARCH, IGARCH and GJR-GARCH) or in a power of the volatility (APARCH, TGARCH and NGARCH), with a mean whose residuals follow a linear filter. The others (EGARCH, family GARCH, the component model, FIGARCH, the realized GARCH, GARCH-in-mean and the ARFIMA mean) are fitted with finite differences.  # noqa: E501
-ANALYTIC_SCORE_METHODS = ("garch", "igarch", "gjr", "aparch", "tgarch", "ngarch")
+# The models and means whose log-likelihood has an analytic gradient (see _garch_family_score): the variance recursions that are linear in the variance (GARCH, IGARCH and GJR-GARCH) or in a power of the volatility (APARCH, TGARCH and NGARCH) and FIGARCH, a weighted sum of past squared residuals, with a mean whose residuals follow a linear filter. The others (EGARCH, family GARCH, the component model, the realized GARCH, GARCH-in-mean and the ARFIMA mean) are fitted with finite differences.  # noqa: E501
+ANALYTIC_SCORE_METHODS = (
+    "garch",
+    "igarch",
+    "gjr",
+    "aparch",
+    "tgarch",
+    "ngarch",
+    "figarch",
+)
 ANALYTIC_SCORE_MEANS = ("zero", "constant", "arma")
 
 # The relative step of the central differences of the log density of the distributions without an analytic derivative (see _log_density_derivatives): the truncation error (step squared) and the rounding error (machine precision over the step) are then both of the order of 1e-10.  # noqa: E501
@@ -3113,6 +3258,58 @@ def _log_density_derivatives(
     return slope, np.column_stack(scores)
 
 
+def _figarch_variance_derivatives(
+    variance_weights,
+    residuals: np.ndarray,
+    residual_derivatives: np.ndarray,
+    backcast: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The FIGARCH variance of every residual (see _figarch_variance) and its derivatives with
+    respect to Omega, Phi, D, Beta and the mean weights, observations by weights.
+
+    Args:
+        variance_weights (Sequence[float]): Omega, Phi, D and Beta.
+        residuals (np.ndarray): The residuals of the mean model.
+        residual_derivatives (np.ndarray): Their derivatives to the mean weights.
+        backcast (float): The squared residual assumed before the sample.
+
+    Returns:
+        tuple[np.ndarray, np.ndarray]: The variances and their derivatives.
+    """
+    from scipy import signal  # noqa: PLC0415
+
+    omega, phi, d, beta = (float(weight) for weight in variance_weights)
+    observations = len(residuals)
+    window = slice(FIGARCH_TRUNCATION - 1, FIGARCH_TRUNCATION - 1 + observations)
+    squared = np.concatenate(
+        [np.full(FIGARCH_TRUNCATION, backcast), residuals * residuals]
+    )
+    slopes = signal.fftconvolve(
+        squared[:, None], _figarch_weight_derivatives(phi, d, beta), axes=0
+    )[window]
+    slopes[:, 2] += omega / (1 - beta) ** 2
+    # The mean weights move every squared residual of the sample; the backcast stays.
+    squared_slopes = np.vstack(
+        [
+            np.zeros((FIGARCH_TRUNCATION, residual_derivatives.shape[1])),
+            2 * residuals[:, None] * residual_derivatives,
+        ]
+    )
+    weights = _figarch_weights(phi, d, beta)
+    # A zero mean has no weights, which the convolution does not take.
+    mean_slopes = (
+        signal.fftconvolve(squared_slopes, weights[:, None], axes=0)[window]
+        if residual_derivatives.shape[1]
+        else residual_derivatives
+    )
+
+    return (
+        _figarch_variance(variance_weights, residuals, backcast)[:observations],
+        np.column_stack([np.full(observations, 1 / (1 - beta)), slopes, mean_slopes]),
+    )
+
+
 @np.errstate(over="ignore", invalid="ignore", divide="ignore")
 def _garch_family_score(
     returns: np.ndarray,
@@ -3142,6 +3339,7 @@ def _garch_family_score(
     `_linear_recursion_derivatives`), with Beta's own derivative driven by the previous
     value and the first one by the backcast (see `_first_variance`). The mean weights enter
     through the residuals (see `_mean_residual_derivatives`) and the shocks they drive.
+    FIGARCH is a weighted sum of past squared residuals (see `_figarch_variance_derivatives`).
     The indicator of GJR-GARCH has a derivative of zero wherever it is defined.
 
     Args:
@@ -3167,7 +3365,11 @@ def _garch_family_score(
     ones = np.ones(observations - 1)
     mean_first = [0.0] * residual_derivatives.shape[1]
 
-    if method in ("garch", "igarch", "gjr"):
+    if method == "figarch":
+        sigma2, derivatives = _figarch_variance_derivatives(
+            variance_weights, residuals, residual_derivatives, backcast
+        )
+    elif method in ("garch", "igarch", "gjr"):
         omega, alpha = variance_weights[0], variance_weights[1]
         if method == "gjr":
             gamma, beta = variance_weights[2], variance_weights[3]
@@ -3720,6 +3922,10 @@ def _fit_garch_family_weights(
             model_name,
             gradient=gradient,
             constraints=constraints,
+            additional_starts=[
+                start + mean_guess + distribution_guess
+                for start in NESTED_STARTS.get(method, ())
+            ],
         )
 
     return _rescale_weights(weights, method, mean, scale)

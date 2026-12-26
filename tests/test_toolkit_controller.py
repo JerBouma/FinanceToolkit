@@ -1,12 +1,14 @@
 # ruff: noqa
 """Toolkit Controller Tests""" ""
 import inspect
+import logging
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from financetoolkit import Toolkit
+from financetoolkit.utilities import error_model
+from financetoolkit import Toolkit, yfinance_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 balance_dataset = pd.read_pickle("tests/datasets/balance_dataset.pickle")
@@ -2945,8 +2947,14 @@ def test_the_first_days_of_a_range_take_the_last_quote_before_it(monkeypatch, ca
         Toolkit.get_cash_flow_statement,
     ],
 )
-def test_common_size_is_the_last_parameter_so_positional_calls_keep_working(method):
-    assert list(inspect.signature(method).parameters)[-1] == "common_size"
+def test_the_newest_statement_parameters_are_last_so_positional_calls_keep_working(
+    method,
+):
+    assert list(inspect.signature(method).parameters)[-3:] == [
+        "common_size",
+        "ttm",
+        "calendar_years",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -2968,3 +2976,404 @@ def test_common_size_of_a_statement_that_is_not_available_is_empty(method):
     toolkit._cash_flow_statement = pd.DataFrame()
 
     assert getattr(toolkit, method)(common_size=True).empty
+
+
+def test_the_models_class_collects_the_statements_without_an_api_key(monkeypatch):
+    """Without a key the statements come from Yahoo Finance for the models as they do for the ratios."""
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+
+    def collect(self, *args, **kwargs):
+        self._income_statement = income_dataset
+
+    monkeypatch.setattr(Toolkit, "get_income_statement", collect)
+
+    statement = toolkit._get_module_statement("income_statement", "Models")
+
+    assert statement.equals(income_dataset)
+
+
+def quarterly_dataset(dataset):
+    """The four yearly periods of a statement dataset, labelled as four consecutive quarters."""
+    quarters = dataset.copy()
+    quarters.columns = pd.period_range("2022Q1", periods=4, freq="Q")
+    return quarters
+
+
+def test_toolkit_ttm_is_the_last_four_quarters_summed():
+    """The TTM sums the flows of the latest four quarters and takes the latest balance sheet."""
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=quarterly_dataset(balance_dataset),
+        income=quarterly_dataset(income_dataset),
+        cash=quarterly_dataset(cash_dataset),
+        quarterly=True,
+        convert_currency=False,
+        start_date="2022-01-01",
+        end_date="2022-12-31",
+        sleep_timer=False,
+    )
+
+    income = toolkit.get_income_statement(rounding=12)
+    with_ttm = toolkit.get_income_statement(ttm=True, rounding=12)
+
+    assert list(with_ttm.columns) == ["TTM"]
+    assert with_ttm.loc[("AAPL", "Revenue"), "TTM"] == pytest.approx(
+        income.loc[("AAPL", "Revenue")].sum()
+    )
+
+    balance = toolkit.get_balance_sheet_statement(rounding=12)
+    balance_ttm = toolkit.get_balance_sheet_statement(ttm=True, rounding=12)
+
+    assert balance_ttm.loc[("AAPL", "Total Assets"), "TTM"] == pytest.approx(
+        balance.loc[("AAPL", "Total Assets")].iloc[-1]
+    )
+
+    cash = toolkit.get_cash_flow_statement(ttm=True, rounding=12)
+
+    assert list(cash.columns) == ["TTM"]
+
+
+def test_toolkit_ttm_refuses_growth_and_transform():
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        start_date="2019-12-31",
+        end_date="2023-01-01",
+        sleep_timer=False,
+    )
+
+    for method in (
+        toolkit.get_balance_sheet_statement,
+        toolkit.get_income_statement,
+        toolkit.get_cash_flow_statement,
+    ):
+        with pytest.raises(InvalidArgumentError):
+            method(ttm=True, growth=True)
+
+        with pytest.raises(InvalidArgumentError):
+            method(ttm=True, transform="diff")
+
+
+def test_toolkit_ttm_without_any_quarterly_figure_is_empty():
+    """Quarterly statements without a single figure give an empty TTM, never the annual periods."""
+    empty_balance = quarterly_dataset(balance_dataset) * np.nan
+    empty_income = quarterly_dataset(income_dataset) * np.nan
+    empty_cash = quarterly_dataset(cash_dataset) * np.nan
+
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=empty_balance,
+        income=empty_income,
+        cash=empty_cash,
+        quarterly=True,
+        convert_currency=False,
+        start_date="2022-01-01",
+        end_date="2022-12-31",
+        sleep_timer=False,
+    )
+
+    for method in (
+        toolkit.get_balance_sheet_statement,
+        toolkit.get_income_statement,
+        toolkit.get_cash_flow_statement,
+    ):
+        statement = method(ttm=True)
+
+        assert statement.empty
+
+
+def shifted_quarters(dataset, first_quarter):
+    """The four periods of a statement dataset as four consecutive quarters from the given one."""
+    quarters = dataset.copy()
+    quarters.columns = pd.period_range(first_quarter, periods=4, freq="Q")
+    return quarters
+
+
+def test_toolkit_calendar_years_sum_the_four_calendar_quarters():
+    """Flows are summed, share counts averaged and the balance sheet is that of the fourth quarter."""
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=quarterly_dataset(balance_dataset),
+        income=quarterly_dataset(income_dataset),
+        cash=quarterly_dataset(cash_dataset),
+        quarterly=True,
+        convert_currency=False,
+        start_date="2022-01-01",
+        end_date="2022-12-31",
+        sleep_timer=False,
+    )
+
+    quarters = toolkit.get_income_statement(rounding=12)
+    income = toolkit.get_income_statement(calendar_years=True, rounding=12)
+
+    assert list(income.columns) == [pd.Period("2022", freq="Y")]
+    assert income.loc[("AAPL", "Revenue")].iloc[0] == pytest.approx(
+        quarters.loc[("AAPL", "Revenue")].sum()
+    )
+    assert income.loc[("AAPL", "Weighted Average Shares")].iloc[0] == pytest.approx(
+        quarters.loc[("AAPL", "Weighted Average Shares")].mean()
+    )
+
+    balance = toolkit.get_balance_sheet_statement(calendar_years=True, rounding=12)
+
+    assert balance.loc[("AAPL", "Total Assets")].iloc[0] == pytest.approx(
+        balance_dataset.loc[("AAPL", "Total Assets")].iloc[-1]
+    )
+
+    cash = toolkit.get_cash_flow_statement(calendar_years=True, rounding=12)
+    cash_quarters = quarterly_dataset(cash_dataset).loc["AAPL"]
+
+    assert cash.loc[("AAPL", "Cash Beginning of Period")].iloc[0] == pytest.approx(
+        cash_quarters.loc["Cash Beginning of Period"].iloc[0]
+    )
+    assert cash.loc[("AAPL", "Cash End of Period")].iloc[0] == pytest.approx(
+        cash_quarters.loc["Cash End of Period"].iloc[-1]
+    )
+
+
+def test_toolkit_calendar_years_without_four_quarters_are_empty():
+    """Quarters that span two calendar years complete neither of them."""
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=shifted_quarters(balance_dataset, "2022Q3"),
+        income=shifted_quarters(income_dataset, "2022Q3"),
+        cash=shifted_quarters(cash_dataset, "2022Q3"),
+        quarterly=True,
+        convert_currency=False,
+        start_date="2022-01-01",
+        end_date="2023-12-31",
+        sleep_timer=False,
+    )
+
+    assert toolkit.get_income_statement(calendar_years=True).empty
+    assert toolkit.get_cash_flow_statement(calendar_years=True).empty
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["get_income_statement", "get_cash_flow_statement"],
+)
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"ttm": True, "calendar_years": True},
+        {"ttm": True, "trailing": 4},
+        {"calendar_years": True, "trailing": 4},
+    ],
+)
+def test_toolkit_statement_views_are_not_combined(method, arguments):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        sleep_timer=False,
+    )
+
+    with pytest.raises(InvalidArgumentError):
+        getattr(toolkit, method)(**arguments)
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [{"api_key": ""}, {"api_key": "", "enforce_source": "YahooFinance"}],
+)
+def test_toolkit_calendar_years_need_a_paid_plan(arguments):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        **arguments,
+    )
+
+    for method in (
+        toolkit.get_balance_sheet_statement,
+        toolkit.get_income_statement,
+        toolkit.get_cash_flow_statement,
+    ):
+        with pytest.raises(InvalidArgumentError, match="calendar_years"):
+            method(calendar_years=True)
+
+
+def test_toolkit_calendar_years_follow_the_source_of_the_call(monkeypatch):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        api_key="",
+        enforce_source="YahooFinance",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+    )
+    # A paid key, without probing for its plan.
+    toolkit._api_key, toolkit._fmp_plan = "paid", "Premium"
+    asked = {}
+
+    def collect(*args, only_source=None, **kwargs):
+        asked["only_source"] = only_source
+        return pd.DataFrame(), None
+
+    monkeypatch.setattr(toolkit, "_get_quarterly_statement", collect)
+
+    toolkit.get_income_statement(
+        calendar_years=True, enforce_source="FinancialModelingPrep"
+    )
+
+    assert asked["only_source"] == "FinancialModelingPrep"
+
+
+@pytest.mark.parametrize(
+    ("end_dates", "warned"),
+    [(["2025-09-27", "2025-06-30"], True), (["2025-12-31", "2026-01-03"], False)],
+)
+def test_toolkit_says_when_fiscal_years_end_in_different_months(
+    end_dates, warned, caplog
+):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        income=income_dataset,
+        convert_currency=False,
+        sleep_timer=False,
+    )
+    toolkit._statistics_statement = pd.DataFrame(
+        {pd.Period("2025", freq="Y"): end_dates},
+        index=pd.MultiIndex.from_product([["AAPL", "MSFT"], ["Period End Date"]]),
+    )
+
+    toolkit.get_income_statement()
+
+    assert ("end in different months" in caplog.text) is warned
+
+
+def test_a_metric_reports_the_same_message_once(caplog):
+    logger = logging.getLogger("financetoolkit")
+
+    @error_model.handle_errors
+    def metric():
+        logger.warning("Said by every statement.")
+        logger.warning("Said by every statement.")
+
+    metric()
+
+    assert caplog.text.count("Said by every statement.") == 1
+
+
+def test_a_missing_treasury_yield_is_said(monkeypatch, caplog):
+    from financetoolkit import toolkit_controller
+
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_get_historical_data",
+        lambda *args, **kwargs: (pd.DataFrame(), []),
+    )
+    toolkit = Toolkit(["AAPL"], start_date="2024-01-02", end_date="2024-03-28")
+
+    with caplog.at_level("WARNING"):
+        toolkit.get_treasury_data()
+
+    record = next(
+        record
+        for record in caplog.records
+        if "No Treasury yield could be retrieved" in record.getMessage()
+    )
+    assert "risk free rate (10y) is missing" in record.getMessage()
+    assert getattr(record, "qualifies_answer", False)
+
+
+def test_a_quote_and_a_profile_without_an_api_key_come_from_yahoo_finance(monkeypatch):
+    """Without a key Yahoo Finance answers, and a ticker it does not know is reported as without data."""
+    columns = {"AAPL": pd.Series({"Price": 340.5, "Currency": "USD"}, dtype=object)}
+
+    def company_rows(tickers, fields):
+        found = [ticker for ticker in tickers if ticker in columns]
+        frame = pd.DataFrame({ticker: columns[ticker] for ticker in found})
+        return frame, [ticker for ticker in tickers if ticker not in columns]
+
+    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+    toolkit = Toolkit(
+        tickers=["AAPL", "NOPE"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+
+    quote = toolkit.get_quote()
+
+    assert list(quote.columns) == ["AAPL"]
+    assert quote.loc["Price", "AAPL"] == 340.5
+    assert toolkit._invalid_tickers == ["NOPE"]
+    assert toolkit.get_profile().loc["Currency", "AAPL"] == "USD"
+
+
+def test_a_toolkit_set_to_financial_modeling_prep_is_not_switched_to_yahoo_finance_for_a_quote(
+    monkeypatch,
+):
+    def company_rows(tickers, fields):
+        raise AssertionError("Yahoo Finance must not be asked")
+
+    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+    toolkit = Toolkit(
+        tickers=["AAPL"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+    toolkit._enforce_source = "FinancialModelingPrep"
+
+    frame, invalid = toolkit._complete_with_yahoo_finance(
+        "quote", pd.DataFrame(), [], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert frame.empty
+    assert invalid == []
+
+
+def test_a_ticker_yahoo_finance_could_not_be_reached_for_is_not_reported_as_invalid(
+    monkeypatch,
+):
+    def company_rows(tickers, fields):
+        return pd.DataFrame({"AAPL": pd.Series({"Price": 1.0}, dtype=object)}), [
+            "UNKNOWN"
+        ]
+
+    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+    toolkit = Toolkit(
+        tickers=["AAPL", "UNKNOWN", "FAILED"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+
+    toolkit.get_quote()
+
+    assert toolkit._invalid_tickers == ["UNKNOWN"]
+
+
+def test_the_country_of_a_profile_from_yahoo_finance_is_the_code_the_premiums_are_looked_up_by():
+    profile = pd.DataFrame(
+        {
+            "AAPL": pd.Series({"Country": "United States"}, dtype=object),
+            "ZZZ": pd.Series({"Country": "Atlantis"}, dtype=object),
+        }
+    )
+
+    converted = Toolkit._country_names_to_codes(profile)
+
+    assert converted.loc["Country"].tolist() == ["US", "Atlantis"]

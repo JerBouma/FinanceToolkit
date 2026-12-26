@@ -7,7 +7,12 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from financetoolkit.helpers import check_trailing, trailing_sum
+from financetoolkit.helpers import (
+    calendar_periods,
+    check_trailing,
+    slice_periods,
+    trailing_sum,
+)
 from financetoolkit.models.quality import beneish_model, piotroski_model, quality_model
 from financetoolkit.performance.performance_model import get_beta
 from financetoolkit.utilities.dataframe_model import concat_frames, filter_shown_columns
@@ -18,6 +23,7 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
+from financetoolkit.utilities.statistics_model import shift_periods
 from financetoolkit.utilities.transform_model import transform_result
 
 # ruff: noqa: E501
@@ -89,7 +95,7 @@ class QualityModels:
         - Accruals Criteria = 1 if Operating Cash Flow / Beginning Total Assets > ROA
         - Change in Leverage Criteria = 1 if Leverage < Leverage(t-1)
         - Change in Current Ratio Criteria = 1 if Current Ratio > Current Ratio(t-1)
-        - Number of Shares Criteria = 1 if Common Stock Issued = 0
+        - Number of Shares Criteria = 1 if Common Stock Issued <= 0
         - Gross Margin Criteria = 1 if Gross Margin > Gross Margin(t-1)
         - Asset Turnover Criteria = 1 if Asset Turnover > Asset Turnover(t-1)
 
@@ -197,7 +203,7 @@ class QualityModels:
         ]
 
         # Piotroski (2000) scales ROA, CFO, accruals and asset turnover by the total assets at the beginning of the window the flows cover (the previous period's closing balance, or that of `trailing` periods back, one year earlier with trailing=4 on quarterly data) and the leverage signal by the average of that beginning and the ending balance.  # noqa: E501
-        beginning_total_assets = total_assets.shift(trailing or 1, axis=1)
+        beginning_total_assets = shift_periods(total_assets, trailing or 1)
         average_total_assets = (beginning_total_assets + total_assets) / 2
 
         piotroski_score["Return on Assets Criteria"] = (
@@ -313,7 +319,7 @@ class QualityModels:
         if not piotroski_results.isna().to_numpy().any():
             piotroski_results = piotroski_results.astype(int)
 
-        return piotroski_results.loc[:, self._start_date : self._end_date]
+        return slice_periods(piotroski_results, self._start_date, self._end_date)
 
     @handle_errors
     def get_beneish_m_score(
@@ -893,6 +899,10 @@ class QualityModels:
         intensities are scaled by the total assets at the start of the year, and the variances
         are taken over the past five years with at least three available.
 
+        A higher G-Score means more of the eight signals are met, which Mohanram (2005) built to separate winners from
+        losers among low book-to-market (growth) stocks. Each signal is relative to the median of the tickers given, so
+        the score changes when the group does, and two scores are comparable only within the same group and period.
+
         For more information, see the following paper:
 
         - Mohanram, P.S. (2005). "Separating Winners from Losers among Low Book-to-Market
@@ -1338,7 +1348,7 @@ class QualityModels:
 
         Every measure is ranked across the tickers given in each period and turned into a z-score, each of the
         four components is the z-score of the average of its measures, and the Quality Score is the z-score of
-        their sum. A positive score is a higher quality than the average of the tickers given.
+        their sum.
 
         A higher value of a measure is a higher quality, so the measures marked "low" enter with a
         minus sign. Profitability takes the Gross Profits to Assets (Novy-Marx 2013), Return on
@@ -1362,6 +1372,12 @@ class QualityModels:
             - Quality Score = Z(Profitability + Growth + Safety + Payout)
 
         Where Diluted Shares(t-1) are those of a year earlier and Z is the rank z-score across the tickers.
+
+        A positive Quality Score means the company is of higher quality than the average of the tickers given, and a
+        negative one lower. The score is relative to the group, so the same company moves when the other tickers
+        change. The four components show where the quality comes from: a company high on profitability but low on
+        payout scores differently from one high on safety, so read the components beside the total. Compare scores
+        only for the same tickers and period.
 
         Also known as: QMJ, Quality Minus Junk, quality factor, quality composite.
 
@@ -1471,7 +1487,7 @@ class QualityModels:
             "Low Accruals": (operating_cash_flow - net_income) / total_assets,
         }
         growth = {
-            name: profitability[name] - profitability[name].shift(growth_lag, axis=1)
+            name: profitability[name] - shift_periods(profitability[name], growth_lag)
             for name in [
                 "Gross Profits to Assets",
                 "Return on Equity",
@@ -1500,15 +1516,18 @@ class QualityModels:
             "Altman Z-Score": self.get_altman_z_score(trailing=trailing)
             .xs("Altman Z-Score", level=1)
             .reindex(index=self._tickers, columns=total_assets.columns),
-            "Low Earnings Volatility": -profitability["Return on Equity"]
+            # Over every calendar period, so a window with a period that is not reported is empty.
+            "Low Earnings Volatility": -calendar_periods(
+                profitability["Return on Equity"]
+            )
             .T.rolling(growth_lag, min_periods=growth_lag)
             .std()
-            .T,
+            .T.reindex(columns=total_assets.columns),
         }
 
         # Logarithms of the change only exist between two positive values.
         def log_change(frame: pd.DataFrame) -> pd.DataFrame:
-            previous = frame.shift(year, axis=1)
+            previous = shift_periods(frame, year)
             return np.log(frame.where(frame > 0) / previous.where(previous > 0))
 
         cash_flow = self._cash_flow_statement
@@ -1570,8 +1589,7 @@ class QualityModels:
         Moskowitz and Pedersen (2013) find a value premium across markets and asset classes.
 
         Every yield is ranked across the tickers given in each period and turned into a z-score, and the Value
-        Score is the z-score of their average. A higher yield is cheaper, so a positive score is cheaper than
-        the average of the tickers given.
+        Score is the z-score of their average.
 
         The formula for the yields is as follows:
 
@@ -1583,6 +1601,12 @@ class QualityModels:
             - Cash Flow to Price = Operating Cash Flow / Market Capitalization
             - Shareholder Yield = (abs(Dividends Paid) + abs(Common Stock Purchased) -
               abs(Common Stock Issued)) / Market Capitalization
+
+        A higher Value Score means the company is cheaper than the average of the tickers given on its yields, so a
+        positive score is cheaper than the group and a negative one dearer. The score is relative to the group and the
+        period, so the same company can move in rank when the others change, and a negative yield, from a loss or a
+        net share issue, counts as expensive on that measure. Compare scores within the same group rather than across
+        different universes.
 
         For more information, see the following sources:
 
@@ -1867,7 +1891,7 @@ class QualityModels:
         trailing = year if self._quarterly else None
 
         total_assets = self._rows(self._balance_sheet_statement, "Total Assets")
-        average_assets = (total_assets + total_assets.shift(year, axis=1)) / 2
+        average_assets = (total_assets + shift_periods(total_assets, year)) / 2
         average_assets = average_assets.where(average_assets > 0)
 
         def scaled_flow(statement: pd.DataFrame, row: str) -> pd.DataFrame:
@@ -1885,7 +1909,7 @@ class QualityModels:
                 self._rows(self._income_statement, "Revenue"), trailing
             )
             extra = {
-                "change_in_revenue": (revenue - revenue.shift(year, axis=1))
+                "change_in_revenue": (revenue - shift_periods(revenue, year))
                 / average_assets,
                 "property_plant_and_equipment": self._rows(
                     self._balance_sheet_statement, "Property, Plant and Equipment"
@@ -2076,9 +2100,9 @@ class QualityModels:
             self._income_statement, "Net Income from Continuing Operations"
         ).combine_first(flow(self._income_statement, "Net Income"))
         shares = self._rows(self._income_statement, "Weighted Average Shares")
-        beginning_assets = self._rows(
-            self._balance_sheet_statement, "Total Assets"
-        ).shift(year, axis=1)
+        beginning_assets = shift_periods(
+            self._rows(self._balance_sheet_statement, "Total Assets"), year
+        )
         beginning_assets = beginning_assets.where(beginning_assets > 0)
 
         if method == "leuz":
@@ -2158,6 +2182,11 @@ class QualityModels:
         the earnings stability and the past 20 years ($$j = 0$$ to 19) for the dividend record. Every criterion is 1
         when the condition of its line holds and 0 when not; Criteria Met adds the criteria that could be
         evaluated, and Criteria Evaluated is their number.
+
+        A higher Criteria Met means the stock passes more of Graham's tests, with seven the most. It is read against
+        Criteria Evaluated, because a company with less data is tested on fewer criteria and its count is not comparable
+        with a full one. Graham meant the criteria as a minimum, so a 0 in one of the seven columns names the test a
+        company failed.
 
         For more information, see the following sources:
 
@@ -2290,7 +2319,12 @@ class QualityModels:
         extraordinary items minus cash flow from operations), and subtracting the investing
         cash flow as well counts the investment in long-term operating assets as an
         accrual, as the broad accruals of Richardson, Sloan, Soliman and Tuna (2005) do.
-        Values near zero or negative are a sign of high earnings quality.
+
+        A higher accruals ratio means more of the earnings are not backed by cash, and Sloan links high accruals to
+        lower future returns, so values near zero or negative are a sign of high earnings quality. The two versions
+        count different things: Hribar and Collins (2002) show that balance sheet changes misstate accruals when a
+        company acquires or divests, which the cash flow version avoids, so where they disagree the cash flow version is
+        the better guide.
 
         For more information, see the following papers:
 
@@ -2574,7 +2608,7 @@ class QualityModels:
         net_income = inputs["Net Income"].abs()
         results["Discretionary Accruals to Net Income"] = (
             results["Discretionary Accruals"]
-            * inputs["Total Assets"].shift(lag, axis=1)
+            * shift_periods(inputs["Total Assets"], lag)
             / net_income.where(net_income > 0)
         )
         # The accruals are scaled by the assets a year back.
@@ -2626,6 +2660,12 @@ class QualityModels:
         of the year. The total accruals are the change in the common equity other than the cash, the change of
         Total Assets - Total Liabilities - Preferred Stock - Cash, with the short term investments counted as
         financial assets.
+
+        Each component shows how much of the total accruals comes from that part of the balance sheet, scaled by the
+        average total assets, so the components add up to the total. Richardson et al. (2005) study how persistent each
+        part is in earnings, so the parts are worth reading one by one rather than only through their total. A negative
+        component offsets accruals from the other parts, and the total is the figure to compare with the balance sheet
+        accruals ratio.
 
         For more information, see the following papers:
 
@@ -2887,6 +2927,12 @@ class QualityModels:
         FSD Score, and N is the number of items. The Critical Value is the Kolmogorov-Smirnov statistic above
         which the digits depart from Benford's law at the 5% level.
 
+        A higher Mean Absolute Deviation means the first digits of the company's items depart further from Benford's
+        law, which Amiram, Bozanic and Rouen link to restatements and lower earnings quality. A Kolmogorov-Smirnov
+        statistic above its critical value means the digits depart from the law at the 5% level, and the critical
+        value shrinks as the number of items grows, so a company with many items is flagged for smaller departures. A
+        departure is a reason to look at the statements, not evidence of misstatement.
+
         For more information, see the following papers and book:
 
         - Benford, F. (1938). "The Law of Anomalous Numbers." Proceedings of the American
@@ -3017,6 +3063,12 @@ class QualityModels:
         Where EPS(t-k) is the EPS a year earlier, so the streak counts the consecutive periods up to t with a
         rise, up to 8. The means run over the window of years up to t, so the consistency runs from -1 (every
         change a decline) to 1 (every change an increase).
+
+        A higher earnings consistency means the changes in EPS over the window were more often rises on balance: 1 when
+        every change is an increase, -1 when every change is a decline, and values near zero where rises and falls
+        offset each other. The streak is capped at 8 periods and resets to zero at the first period without a rise, so a
+        long run reads as 8. Read the two together, since the streak looks only at the latest run of rises while the
+        consistency looks at the whole window.
 
         For more information, see the following papers:
 

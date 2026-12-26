@@ -6,7 +6,9 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import calendar_periods
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
+from financetoolkit.utilities.statistics_model import shift_periods
 
 
 def get_present_value_of_growth_opportunities(
@@ -198,8 +200,8 @@ def get_return_decomposition(
     The Price Return, Dividend Return and Total Return remain.
     - Dividends are added as paid, without reinvestment.
     """
-    price_relative = close_prices / close_prices.shift(lag, axis=1)
-    previous_earnings = earnings_per_share.shift(lag, axis=1)
+    price_relative = close_prices / shift_periods(close_prices, lag)
+    previous_earnings = shift_periods(earnings_per_share, lag)
     positive_earnings = (earnings_per_share > 0) & (previous_earnings > 0)
     # Without a price at both ends there is no return to split, even when earnings are reported.
     earnings_relative = (earnings_per_share / previous_earnings).where(
@@ -207,8 +209,14 @@ def get_return_decomposition(
     )
     multiple_relative = price_relative / earnings_relative
 
-    window_dividends = dividends_per_share.T.rolling(lag, min_periods=lag).sum().T
-    dividend_return = window_dividends / close_prices.shift(lag, axis=1)
+    # Over every calendar period, so that a window with a period that is not reported has no sum.
+    window_dividends = (
+        calendar_periods(dividends_per_share)
+        .T.rolling(lag, min_periods=lag)
+        .sum()
+        .T.reindex(columns=dividends_per_share.columns)
+    )
+    dividend_return = window_dividends / shift_periods(close_prices, lag)
     total_relative = price_relative + dividend_return
 
     if logarithmic:
@@ -358,6 +366,106 @@ def get_rule_of_40(
         pd.Series | pd.DataFrame: The Rule of 40 score as a decimal (0.40 is the threshold).
     """
     return revenue_growth + profit_margin
+
+
+def get_magic_number(
+    new_revenue: pd.Series | pd.DataFrame,
+    selling_and_marketing_expenses: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    The magic number of software and other subscription companies: the annualized revenue
+    gained per unit of selling and marketing expenses of the period before.
+
+    A magic number of 1 means that the selling and marketing expenses of a period came back
+    as revenue within a year, before the cost of delivering it.
+
+    The formula is as follows:
+
+        - Magic Number = New Revenue / Selling and Marketing Expenses(t-1)
+
+    Args:
+        new_revenue (pd.Series | pd.DataFrame): The change in revenue from the period before,
+            as an amount per year (times four for a change between two quarters).
+        selling_and_marketing_expenses (pd.Series | pd.DataFrame): The selling and marketing
+            expenses of the period before, not annualized.
+
+    Returns:
+        pd.Series | pd.DataFrame: The magic number, negative where the revenue shrinks and NaN
+        where the selling and marketing expenses are not positive.
+
+    References:
+    - O'Driscoll, R. (2010). "Magic Number Math." Scale Venture Partners.
+    """
+    return new_revenue / selling_and_marketing_expenses.where(
+        selling_and_marketing_expenses > 0
+    )
+
+
+def get_selling_and_marketing_payback_period(
+    new_revenue: pd.Series | pd.DataFrame,
+    gross_margin: pd.Series | pd.DataFrame,
+    selling_and_marketing_expenses: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    The payback period of the selling and marketing expenses in months: how long the gross
+    profit on the revenue gained takes to earn back the expenses of the period before.
+
+    The formula is as follows:
+
+        - Payback Period = 12 * Selling and Marketing Expenses(t-1) / (New Revenue * Gross Margin)
+
+    Args:
+        new_revenue (pd.Series | pd.DataFrame): The change in revenue from the period before,
+            as an amount per year (times four for a change between two quarters).
+        gross_margin (pd.Series | pd.DataFrame): The gross margin as a decimal.
+        selling_and_marketing_expenses (pd.Series | pd.DataFrame): The selling and marketing
+            expenses of the period before, not annualized.
+
+    Returns:
+        pd.Series | pd.DataFrame: The payback period in months, NaN where the revenue gained,
+        the gross profit on it or the selling and marketing expenses are not positive.
+
+    References:
+    - Ball, J. "Clouded Judgement." (the gross margin adjusted payback of listed companies).
+    """
+    new_gross_profit = new_revenue.where(new_revenue > 0) * gross_margin.where(
+        gross_margin > 0
+    )
+    return (
+        12
+        * selling_and_marketing_expenses.where(selling_and_marketing_expenses > 0)
+        / new_gross_profit
+    )
+
+
+def get_calculated_billings(
+    revenue: pd.Series | pd.DataFrame,
+    deferred_revenue: pd.Series | pd.DataFrame,
+    beginning_deferred_revenue: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    The calculated billings: the revenue of a period plus the change in deferred revenue, an
+    estimate of what a company invoiced its customers in the period.
+
+    The formula is as follows:
+
+        - Calculated Billings = Revenue + Deferred Revenue - Deferred Revenue(t-1)
+
+    Args:
+        revenue (pd.Series | pd.DataFrame): The revenue of the period.
+        deferred_revenue (pd.Series | pd.DataFrame): The current and non-current deferred
+            revenue at the end of the period.
+        beginning_deferred_revenue (pd.Series | pd.DataFrame): The current and non-current
+            deferred revenue at the start of the period.
+
+    Returns:
+        pd.Series | pd.DataFrame: The calculated billings, in the currency of the revenue.
+
+    References:
+    - Smartsheet Inc. (2024). Annual report on Form 10-K for the fiscal year ended January 31,
+      2024, "Calculated billings".
+    """
+    return revenue + deferred_revenue - beginning_deferred_revenue
 
 
 def get_analyst_growth_forecast(

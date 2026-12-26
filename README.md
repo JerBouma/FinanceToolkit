@@ -75,7 +75,7 @@ companies = Toolkit(
     api_key="FINANCIAL_MODELING_PREP_KEY",  # replace with your actual API key
 )
 ```
-To be able to get started, you need to obtain an API Key from FinancialModelingPrep. This is used to gain access to 30+ years of financial statement both annually and quarterly. Note that the Free plan is limited to 250 requests each day, 5 years of data and only features companies listed on US exchanges.
+To be able to get started, you need to obtain an API Key from FinancialModelingPrep. This is used to gain access to 30+ years of financial statement both annually and quarterly. Note that the Free plan is limited to 250 requests each day, 5 years of data and 87 tickers (AAPL, MSFT, GOOGL, AMZN, TSLA, NVDA, META and 80 more), which are listed in the documentation of FinancialModelingPrep. The Starter plan covers companies listed on US exchanges and the Premium plan adds the UK and Canada. A ticker the plan does not cover is retrieved from Yahoo Finance where possible.
 
 ___ 
 
@@ -610,6 +610,8 @@ When looking at a company such as Hyundai Motor Company (ticker: 005380.KS), you
 > **How can I get TTM (Trailing Twelve Months) and Growth metrics?**
 
 Most functions will have the option to define the `trailing` parameter. This lets you define the number of periods that you want to use to calculate the trailing metrics. For example, if you want to calculate the trailing 12-month (TTM) Price-to-Earnings Ratio, you can set `trailing=4` when you have set `quarterly=True` in the Toolkit initialization. The same goes for growth metrics which can be calculated by setting `growth=True`. This will calculate the growth for each period based on the previous period. This also includes a `lag` parameter in which you can define lagged growth. Furthermore, you can also combine the trailing and growth parameters to get trailing growth. For example, set `trailing=4` and `growth=True`  for the Price-to-Earnings Ratio which will then calculate the TTM growth.
+
+The balance sheet, income and cash flow statements also take `ttm=True`, which returns only the trailing twelve months, and `calendar_years=True`, which builds January to December years from the quarterly statements so that companies with different fiscal year ends cover the same months. Comparing companies this way needs several years of quarterly data, so `calendar_years=True` requires a paid FinancialModelingPrep plan. Yahoo Finance and the Free plan only hold the latest few quarters: use `ttm=True` there. The annual figures warn when the fiscal years of the companies end in different months.
 
 > **Does the Finance Toolkit retrieve the same data every time I run it?**
 

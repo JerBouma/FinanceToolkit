@@ -770,6 +770,11 @@ class VolatilityOptions:
         cross, which is calendar-spread arbitrage. The fit keeps the total variance non-negative through Gatheral's
         condition $$a + b * sigma * sqrt(1 - rho^2) >= 0$$.
 
+        A more negative rho in an SVI slice means lower strikes carry more implied volatility relative to higher
+        ones, and a higher b means both wings rise faster away from the forward. Compare the parameters across
+        expiries with care, as a slice fitted to few quotes can trade one parameter for another, and check whether
+        neighbouring slices cross.
+
         The Surface SVI Parametrization (SSVI) of Gatheral and Jacquier (2014) describes all expiries at once: every
         slice is an SVI smile whose shape depends only on the at-the-money total variance of its expiry, so three
         parameters fit the whole surface. Gatheral and Jacquier give conditions on those parameters under which the
@@ -791,6 +796,10 @@ class VolatilityOptions:
         every slice free of butterfly arbitrage and the surface free of calendar-spread arbitrage when $$theta_t$$ rises
         with the expiry. With three parameters for the whole surface it follows each smile less closely than the
         Stochastic Volatility Inspired Parametrization.
+
+        The gaps between the SSVI and SVI smiles are largest where a smile takes a shape the common form cannot. The
+        advantage of SSVI is that all expiries sit on one surface, so the at-the-money total variance has to rise with
+        the expiry to keep the surface free of calendar-spread arbitrage, and that rise is the first thing to check.
 
         The SABR Model (Hagan, Kumar, Lesniewski and Woodward, 2002), short for stochastic alpha, beta, rho, lets the
         forward price follow a process whose volatility is itself random and correlated with it. Hagan et al. expand
@@ -815,6 +824,10 @@ class VolatilityOptions:
         $$alpha$$ so that the smile passes through the at-the-money volatility (West, 2005) and fits $$rho$$ and $$nu$$
         per expiry. The expansion is accurate near the money and for short expirations; far in the wings and for long
         expirations it can imply a negative density, which is butterfly arbitrage.
+
+        The surface is the fitted smile rather than the quotes: the model's implied volatility is smooth by
+        construction, so a gap to a market quote points to noise in that quote or to a poor fit at that strike. Check
+        the residuals in the wings first, where the expansion is least accurate.
 
         For more information, see the following sources:
 
@@ -1941,6 +1954,10 @@ class VolatilityOptions:
         years, A and B the result of a backward recursion over the trading days, $$phi_X$$ the characteristic function of
         $$ln(S_T / F)$$ with F the forward price, Re the real part, i the imaginary unit and Integral(0, Infinity, f) the
         integral of f over u from 0 to infinity.
+
+        A gap between the Heston-Nandi and Black-Scholes prices at the same inputs comes from the variance path, and the
+        skew across strikes shows the leverage effect. The parameters come only from the ticker's own daily returns, so
+        a short history gives a less reliable fit than a long one.
 
         Also known as: HN-GARCH, Heston-Nandi GARCH model.
 

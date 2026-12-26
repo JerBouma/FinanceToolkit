@@ -318,3 +318,14 @@ def test_optimal_capital_structure_of_an_operating_loss_is_no_debt():
 
     assert result["Optimal"].idxmax() == 0
     assert (result.loc[0.1:, "Tax Rate"] == 0).all()
+
+
+def test_cost_of_equity_by_capm_by_hand():
+    # CAPM (Sharpe 1964; Lintner 1965): 0.03 + 1.2 * (0.08 - 0.03) = 0.09.
+    cost = wacc_model.get_cost_of_equity(
+        risk_free_rate=pd.Series([0.03]),
+        beta=pd.Series([1.2]),
+        benchmark_returns=pd.Series([0.08]),
+    )
+
+    assert cost.iloc[0] == pytest.approx(0.09)

@@ -9,8 +9,10 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from financetoolkit.helpers import calendar_periods
 from financetoolkit.models import helpers
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
+from financetoolkit.utilities.statistics_model import shift_periods
 
 # The coefficients of Model 1 of Dechow, Ge, Larson and Sloan (2011), and the share of firms
 # with a misstatement in their sample, which scales the probability into the F-Score.
@@ -54,8 +56,8 @@ QUALITY_MINIMUM_TICKERS = 3
 
 
 def _previous(frame: pd.DataFrame, lag: int = 1) -> pd.DataFrame:
-    """The value `lag` periods back (frames are tickers by periods)."""
-    return frame.shift(lag, axis=1)
+    """The value `lag` calendar periods back (frames are tickers by periods)."""
+    return shift_periods(frame, lag)
 
 
 def _change(frame: pd.DataFrame, lag: int = 1) -> pd.DataFrame:
@@ -850,9 +852,9 @@ def get_accrual_quality(
       The Accounting Review, 77(Supplement), 61-69.
     """
     regressors = [
-        operating_cash_flow.shift(lag, axis=1),
+        _previous(operating_cash_flow, lag),
         operating_cash_flow,
-        operating_cash_flow.shift(-lag, axis=1),
+        _previous(operating_cash_flow, -lag),
     ]
     if change_in_revenue is not None and property_plant_and_equipment is not None:
         regressors += [change_in_revenue, property_plant_and_equipment]
@@ -947,7 +949,7 @@ def get_earnings_attributes(
         )
 
     earnings = earnings_per_share.to_numpy(float)
-    previous_earnings = earnings_per_share.shift(lag, axis=1).to_numpy(float)
+    previous_earnings = _previous(earnings_per_share, lag).to_numpy(float)
     scaled_earnings = earnings_to_assets.to_numpy(float)
     scaled_cash_flow = cash_flow_to_assets.to_numpy(float)
     tickers, periods = earnings.shape
@@ -1060,7 +1062,7 @@ def get_graham_criteria(
         return condition.astype(float).where(mask)
 
     def years(frame: pd.DataFrame, count: int, start: int = 0) -> list[pd.DataFrame]:
-        return [frame.shift((start + year) * lag, axis=1) for year in range(count)]
+        return [_previous(frame, (start + year) * lag) for year in range(count)]
 
     def every_year(frames: list[pd.DataFrame], test) -> pd.DataFrame:
         passed = reduce(operator.and_, [test(frame) for frame in frames])
@@ -1483,11 +1485,11 @@ def get_conservatism(
     """
     total_accruals = net_income + depreciation_and_amortization - operating_cash_flow
     operating_accruals = (
-        _change(accounts_receivable.fillna(0), lag)
-        + _change(inventory.fillna(0), lag)
-        + _change(prepaids.fillna(0), lag)
-        - _change(accounts_payable.fillna(0), lag)
-        - _change(tax_payables.fillna(0), lag)
+        _change(accounts_receivable.fillna(0).where(total_assets.notna()), lag)
+        + _change(inventory.fillna(0).where(total_assets.notna()), lag)
+        + _change(prepaids.fillna(0).where(total_assets.notna()), lag)
+        - _change(accounts_payable.fillna(0).where(total_assets.notna()), lag)
+        - _change(tax_payables.fillna(0).where(total_assets.notna()), lag)
     )
     non_operating_accruals = total_accruals - operating_accruals
     accumulated = sum(
@@ -1545,7 +1547,10 @@ def get_earnings_consistency(
         dict[str, pd.DataFrame]: The Earnings Increase Streak and Earnings Consistency per
         ticker and period; NaN where the change is unknown.
     """
-    change = _change(earnings_per_share, lag)
+    # On every calendar period, so that the streak and the window do not run over a period
+    # that is not reported.
+    reported = earnings_per_share.columns
+    change = _change(calendar_periods(earnings_per_share), lag)
     increased = (change > 0).astype(float).where(change.notna())
 
     streak = pd.DataFrame(np.nan, index=change.index, columns=change.columns)
@@ -1564,6 +1569,8 @@ def get_earnings_consistency(
     rolling_size = change.abs().T.rolling(periods, min_periods=periods).mean().T
 
     return {
-        "Earnings Increase Streak": streak,
-        "Earnings Consistency": rolling_change / rolling_size.where(rolling_size > 0),
+        "Earnings Increase Streak": streak.reindex(columns=reported),
+        "Earnings Consistency": (
+            rolling_change / rolling_size.where(rolling_size > 0)
+        ).reindex(columns=reported),
     }

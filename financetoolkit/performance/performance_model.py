@@ -16,7 +16,9 @@ from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.econometrics.least_squares_model import fit_least_squares
 from financetoolkit.performance.helpers import (
+    get_benchmark_frame,
     get_newey_west_lags,
+    match_benchmark_columns,
     remove_undefined_ratios,
 )
 from financetoolkit.risk.distribution import dispersion_model
@@ -111,7 +113,7 @@ def get_covariance(
 @by_own_trading_days(compound=True)
 def get_beta(
     returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
@@ -137,7 +139,8 @@ def get_beta(
     Args:
         returns (pd.Series | pd.DataFrame): The asset returns, either a flat index or a
             'within period' MultiIndex (period, date) to get one beta per period.
-        benchmark_returns (pd.Series): The benchmark returns on the same index.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns on the same index, one series for
+            all assets or one column per asset, with the same names (e.g. its own simulated path).
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which estimates one beta over all returns (per period for a 'within period'
             index).
@@ -152,6 +155,7 @@ def get_beta(
     validate_window("window", window, 2)
     if not isinstance(returns, pd.DataFrame | pd.Series):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+    benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
 
     frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
 
@@ -164,7 +168,12 @@ def get_beta(
             # The benchmark variance is taken over the same dates as the covariance, those
             # on which the asset has a return: over every date it would mix in benchmark
             # volatility from days the asset did not trade (e.g. before a later listing).
-            benchmark = benchmark_returns.where(frame[column].notna())
+            own_benchmark = (
+                benchmark_returns[column]
+                if isinstance(benchmark_returns, pd.DataFrame)
+                else benchmark_returns
+            )
+            benchmark = own_benchmark.where(frame[column].notna())
             # A window in which the benchmark did not move (two equal returns) has no beta.
             variance = benchmark.rolling(window=window).var()
             rolling_beta.loc[:, column] = get_covariance(
@@ -177,11 +186,7 @@ def get_beta(
     # which both have a return. A benchmark variance over every date would bias the beta
     # of an asset with a shorter history (e.g. a later listing) towards the benchmark's
     # volatility in a period the asset was not part of.
-    benchmark = pd.DataFrame(
-        np.repeat(benchmark_returns.to_numpy()[:, None], frame.shape[1], axis=1),
-        index=frame.index,
-        columns=frame.columns,
-    )
+    benchmark = get_benchmark_frame(frame, benchmark_returns)
     both = frame.notna() & benchmark.notna()
     asset, benchmark = frame.where(both), benchmark.where(both)
 
@@ -210,6 +215,7 @@ def get_standard_deviation(
     returns: pd.Series | pd.DataFrame,
     benchmark_returns: pd.Series | None = None,
     window: int | None = None,
+    ddof: int = 1,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the standard deviation of returns: how much the returns vary, over the whole
@@ -234,6 +240,8 @@ def get_standard_deviation(
             returns are taken on. Defaults to None, which uses every date of the column.
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which calculates the standard deviation over all returns.
+        ddof (int, optional): The degrees of freedom taken from the number of observations: 1 for the
+            sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
 
     Returns:
         pd.Series | pd.DataFrame | float: The standard deviation per column (a float for a
@@ -245,9 +253,9 @@ def get_standard_deviation(
         returns = returns.where(benchmark_returns.notna(), axis=0)
 
     if window is not None:
-        return returns.rolling(window=window).std()
+        return returns.rolling(window=window).std(ddof=ddof)
 
-    return returns.std()
+    return returns.std(ddof=ddof)
 
 
 @by_own_trading_days(compound=True)
@@ -542,7 +550,7 @@ def _beta_of_sample(
 
 def get_beta_estimate(
     returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     method: str = "blume",
     lags: int = 1,
     window_size: int | None = None,
@@ -579,7 +587,8 @@ def get_beta_estimate(
     Args:
         returns (pd.Series | pd.DataFrame): The asset returns, either a flat index or a
             'within period' MultiIndex (period, date) to get one beta per period.
-        benchmark_returns (pd.Series): The benchmark returns on the same index.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns on the same index.
+            One series for all assets or one column per asset.
         method (str, optional): The beta estimator. Options are: "ols" (ordinary least squares),
             "blume" (Blume), "vasicek" (Vasicek), "dimson" (Dimson), "scholes_williams"
             (Scholes-Williams), "upside" (upside beta), "downside" (downside beta), "fama" (Fama's
@@ -620,7 +629,7 @@ def get_beta_estimate(
 @by_own_trading_days(compound=True)
 def _get_beta_of_samples(
     returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     method: str,
     lags: int,
     window_size: int | None,
@@ -632,7 +641,8 @@ def _get_beta_of_samples(
 
     Args:
         returns (pd.Series | pd.DataFrame): The asset returns, see get_beta_estimate.
-        benchmark_returns (pd.Series): The benchmark returns on the same index.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns on the same index.
+            One series for all assets or one column per asset.
         method (str): One of BETA_METHODS.
         lags (int): The leads and lags of the Dimson beta.
         window_size (int | None): A rolling window over a flat index, or None.
@@ -643,6 +653,26 @@ def _get_beta_of_samples(
     Returns:
         pd.Series | pd.DataFrame: The betas, see get_beta_estimate.
     """
+    benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
+    if isinstance(benchmark_returns, pd.DataFrame):
+        # One benchmark per asset: each asset is estimated against its own column, with the same prior.
+        betas = [
+            _get_beta_of_samples(
+                returns[[column]],
+                benchmark_returns[column],
+                method,
+                lags,
+                window_size,
+                prior,
+            )
+            for column in returns.columns
+        ]
+        return (
+            pd.concat(betas, axis=1)
+            if isinstance(betas[0], pd.DataFrame)
+            else pd.concat(betas)
+        )
+
     frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
     market = pd.concat(
         {shift: benchmark_returns.shift(-shift) for shift in range(-lags, lags + 1)},
@@ -1260,13 +1290,25 @@ def obtain_factor_returns_dataset(
     return factor_returns[FACTOR_RETURN_COLUMNS]
 
 
-# The portfolio sets of Ken French's library with their daily files: the 49 industry portfolios
-# and the six portfolios formed on size and book-to-market and on size and the prior (2-12)
-# return. The library publishes these daily files for U.S. stocks only.
+# The portfolio sets of Ken French's library with their daily files and the columns each set keeps:
+# the 12 and 49 industry portfolios, the six portfolios formed on size and book-to-market and on size
+# and the prior (2-12) return, the five operating profitability quintiles and the 25 portfolios
+# formed on book-to-market and operating profitability. The operating profitability file also holds
+# deciles and a 30/40/30 split, which the set leaves out. The library publishes these daily files
+# for U.S. stocks only. None keeps every column of the file.
 FAMA_AND_FRENCH_PORTFOLIOS = {
-    "industries_49": "49_Industry_Portfolios_daily_CSV.zip",
-    "size_book_to_market_6": "6_Portfolios_2x3_daily_CSV.zip",
-    "size_momentum_6": "6_Portfolios_ME_Prior_12_2_Daily_CSV.zip",
+    "industries_12": ("12_Industry_Portfolios_daily_CSV.zip", None),
+    "industries_49": ("49_Industry_Portfolios_daily_CSV.zip", None),
+    "size_book_to_market_6": ("6_Portfolios_2x3_daily_CSV.zip", None),
+    "size_momentum_6": ("6_Portfolios_ME_Prior_12_2_Daily_CSV.zip", None),
+    "operating_profitability_5": (
+        "Portfolios_Formed_on_OP_Daily_CSV.zip",
+        ["Lo 20", "Qnt 2", "Qnt 3", "Qnt 4", "Hi 20"],
+    ),
+    "book_to_market_operating_profitability_25": (
+        "25_Portfolios_BEME_OP_5x5_daily_CSV.zip",
+        None,
+    ),
 }
 
 # The title of the block of every weighting within a portfolio file. The size and book-to-market
@@ -1291,9 +1333,12 @@ def obtain_fama_and_french_portfolios(
 
     Args:
         portfolios (str, optional): The set of portfolios. Options are: "industries_49" (49
-            industry portfolios), "size_book_to_market_6" (six portfolios formed on size and
-            book-to-market), "size_momentum_6" (six portfolios formed on size and the prior
-            (2-12) return). Defaults to "industries_49".
+            industry portfolios), "industries_12" (12 industry portfolios), "size_book_to_market_6"
+            (six portfolios formed on size and book-to-market), "size_momentum_6" (six portfolios
+            formed on size and the prior (2-12) return), "operating_profitability_5" (five portfolios
+            formed on operating profitability), "book_to_market_operating_profitability_25" (25
+            portfolios formed on book-to-market and operating profitability). Defaults to
+            "industries_49".
         weighting (str, optional): How the stocks within a portfolio are weighted. Options are:
             "value" (by market capitalization), "equal" (equally). Defaults to "value".
 
@@ -1304,7 +1349,8 @@ def obtain_fama_and_french_portfolios(
     check_option("portfolios", portfolios, FAMA_AND_FRENCH_PORTFOLIOS)
     check_option("weighting", weighting, PORTFOLIO_WEIGHTINGS)
 
-    portfolio_url = f"{KEN_FRENCH_URL}{FAMA_AND_FRENCH_PORTFOLIOS[portfolios]}"
+    file_name, columns = FAMA_AND_FRENCH_PORTFOLIOS[portfolios]
+    portfolio_url = f"{KEN_FRENCH_URL}{file_name}"
     # One file holds both weightings, so each is cached under its own entity.
     entity = f"{portfolio_url}#{weighting}"
 
@@ -1321,6 +1367,8 @@ def obtain_fama_and_french_portfolios(
     portfolio_dataset = read_factor_file(
         download_factor_file(portfolio_url), PORTFOLIO_WEIGHTINGS[weighting]
     )
+    if columns is not None:
+        portfolio_dataset = portfolio_dataset[columns]
 
     if cache is not None and not portfolio_dataset.empty:
         cache.set(
@@ -1712,7 +1760,7 @@ def get_fama_and_french_model_single(
 @by_own_trading_days(compound=True)
 def get_alpha(
     asset_returns: pd.Series | pd.DataFrame | float,
-    benchmark_returns: pd.Series | float,
+    benchmark_returns: pd.Series | pd.DataFrame | float,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
@@ -1732,7 +1780,8 @@ def get_alpha(
 
     Args:
         asset_returns (pd.Series | float): The asset's or portfolio's return.
-        benchmark_returns (pd.Series | float): The benchmark's return over the same period.
+        benchmark_returns (pd.Series | pd.DataFrame | float): The benchmark's return over the same period,
+            one series for all assets or one column per asset.
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which gives the difference of every return.
 
@@ -1740,6 +1789,7 @@ def get_alpha(
         pd.Series | pd.DataFrame: Alpha values with time as index and assets as columns.
     """
     validate_window("window", window, 2)
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
     if window is not None:
         return (
             asset_returns.sub(benchmark_returns, axis=0).rolling(window=window).mean()
@@ -1750,7 +1800,11 @@ def get_alpha(
             index=asset_returns.index, columns=asset_returns.columns, dtype=np.float64
         )
         for column in alpha.columns:
-            alpha.loc[:, column] = asset_returns[column] - benchmark_returns
+            alpha.loc[:, column] = asset_returns[column] - (
+                benchmark_returns[column]
+                if isinstance(benchmark_returns, pd.DataFrame)
+                else benchmark_returns
+            )
     elif isinstance(asset_returns, (pd.Series | float)):
         alpha = asset_returns - benchmark_returns
     else:
@@ -1763,7 +1817,7 @@ def get_jensens_alpha(
     asset_returns: pd.Series | pd.DataFrame | float,
     risk_free_rate: pd.Series | pd.DataFrame | float,
     beta: pd.Series | pd.DataFrame | float,
-    benchmark_returns: pd.Series | float,
+    benchmark_returns: pd.Series | pd.DataFrame | float,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate Jensen's Alpha: the return earned above what the CAPM predicts for the asset's
@@ -1794,12 +1848,14 @@ def get_jensens_alpha(
         or a DataFrame with the rate of each asset over the periods of its own calendar.
         beta (pd.Series | pd.DataFrame | float): The asset's or portfolio's Beta, see
         `get_beta`.
-        benchmark_returns (pd.Series | float): The benchmark's return over the same period.
+        benchmark_returns (pd.Series | pd.DataFrame | float): The benchmark's return over the same period,
+            one series for all assets or one column per asset.
 
     Returns:
         pd.Series | pd.DataFrame: A Series or DataFrame of Jensen's Alpha values with
         time as index and assets as columns.
     """
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
     if isinstance(beta, pd.DataFrame) and isinstance(asset_returns, pd.DataFrame):
         jensens_alpha = pd.DataFrame(
             index=beta.index, columns=beta.columns, dtype=np.float64
@@ -1810,9 +1866,14 @@ def get_jensens_alpha(
                 if isinstance(risk_free_rate, pd.DataFrame)
                 else risk_free_rate
             )
+            column_benchmark_returns = (
+                benchmark_returns[column]
+                if isinstance(benchmark_returns, pd.DataFrame)
+                else benchmark_returns
+            )
             jensens_alpha.loc[:, column] = asset_returns[column] - (
                 column_risk_free_rate
-                + beta[column] * (benchmark_returns - column_risk_free_rate)
+                + beta[column] * (column_benchmark_returns - column_risk_free_rate)
             )
     elif isinstance(beta, (pd.Series | float)) and isinstance(
         asset_returns, (pd.Series | float)
@@ -1834,7 +1895,7 @@ def get_treynor_ratio(
     asset_returns: pd.Series | pd.DataFrame | float,
     risk_free_rate: pd.Series | pd.DataFrame | float,
     beta: pd.Series | pd.DataFrame | float,
-    benchmark_standard_deviation: pd.Series | float | None = None,
+    benchmark_standard_deviation: pd.Series | pd.DataFrame | float | None = None,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
@@ -1883,7 +1944,7 @@ def get_treynor_ratio(
         or a DataFrame with the rate of each asset over the periods of its own calendar.
         beta (pd.Series | pd.DataFrame | float): The asset's or portfolio's Beta
         (systematic risk), see `get_beta`.
-        benchmark_standard_deviation (pd.Series | float | None, optional): The standard deviation
+        benchmark_standard_deviation (pd.Series | pd.DataFrame | float | None, optional): The standard deviation
         of the benchmark over the same periods as `asset_returns` (one value per period for a
         DataFrame). When given, the modified Treynor ratio is returned. Defaults to None.
         window (int | None, optional): The number of observations of a rolling window, at least 2,
@@ -1899,6 +1960,9 @@ def get_treynor_ratio(
         if isinstance(risk_free_rate, pd.Series | pd.DataFrame):
             risk_free_rate = risk_free_rate.rolling(window=window).mean()
 
+    benchmark_standard_deviation = match_benchmark_columns(
+        asset_returns, benchmark_standard_deviation
+    )
     if benchmark_standard_deviation is not None:
         # The systematic risk, Beta times the benchmark volatility, replaces Beta.
         beta = (
@@ -1938,6 +2002,8 @@ def get_treynor_ratio(
 def get_sharpe_ratio(
     excess_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
+    ddof: int = 1,
+    periods_per_year: float | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Sharpe ratio: the mean excess return per unit of total (upside and downside)
@@ -1980,6 +2046,10 @@ def get_sharpe_ratio(
             in observations of `excess_returns` (e.g. 12 for a year of monthly returns). Defaults
             to None, which calculates the ratio over all returns (per period for a 'within
             period' index).
+        ddof (int, optional): The degrees of freedom taken from the number of observations: 1 for the
+            sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
+        periods_per_year (float, optional): The number of returns in a year (e.g. 252 for daily and 12 for
+            monthly returns), to annualise with its square root. Defaults to None, not annualised.
 
     Returns:
         pd.Series | pd.DataFrame: Sharpe Ratio values. If `excess_returns` has a "within
@@ -1989,21 +2059,25 @@ def get_sharpe_ratio(
         time as index.
     """
     validate_window("window", window, 2)
+    scale = 1.0 if periods_per_year is None else np.sqrt(periods_per_year)
     if window is not None:
         return remove_undefined_ratios(
             excess_returns.rolling(window=window).mean()
-            / excess_returns.rolling(window=window).std()
+            / excess_returns.rolling(window=window).std(ddof=ddof)
+            * scale
         )
 
     if isinstance(excess_returns, pd.Series | pd.DataFrame):
         if excess_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             return remove_undefined_ratios(
                 excess_returns.groupby(level=0).apply(
-                    lambda period: period.mean() / period.std()
+                    lambda period: period.mean() / period.std(ddof=ddof) * scale
                 )
             )
 
-        return remove_undefined_ratios(excess_returns.mean() / excess_returns.std())
+        return remove_undefined_ratios(
+            excess_returns.mean() / excess_returns.std(ddof=ddof) * scale
+        )
 
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
@@ -2614,7 +2688,8 @@ def get_ulcer_performance_index(
     Winning Strategies for Mutual Fund Investors." John Wiley & Sons. (Peter Martin's
     Ulcer Index, on which this ratio is based, was originally introduced in 1987.)
 
-    Without a drawdown the Ulcer Index is 0 and the ratio is undefined (NaN).
+    Without a drawdown the Ulcer Index is 0 and the ratio is undefined (NaN). A ratio of 10,000,000,000
+    or more in size, which only a drawdown of almost nothing gives, is NaN as well.
 
     Shares similar logic:
     - PerformanceAnalytics (R), MartinRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MartinRatio.R#L33
@@ -2637,7 +2712,7 @@ def get_m2_ratio(
     asset_returns: pd.Series | pd.DataFrame,
     risk_free_rate: pd.Series | pd.DataFrame,
     asset_standard_deviation: pd.Series | pd.DataFrame | None = None,
-    benchmark_standard_deviation: pd.Series | float | None = None,
+    benchmark_standard_deviation: pd.Series | pd.DataFrame | float | None = None,
     benchmark_returns: pd.Series | None = None,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
@@ -2687,7 +2762,7 @@ def get_m2_ratio(
         asset_standard_deviation (pd.Series | pd.DataFrame | None, optional): The asset's (or
         portfolio's) standard deviation, over the same window as `asset_returns`. Required
         without a window, not used with one. Defaults to None.
-        benchmark_standard_deviation (pd.Series | float | None, optional): The benchmark's standard
+        benchmark_standard_deviation (pd.Series | pd.DataFrame | float | None, optional): The benchmark's standard
         deviation, over the same window as `asset_returns`. Required without a window, not used
         with one. Defaults to None.
         benchmark_returns (pd.Series | None, optional): The benchmark returns, aligned to the same
@@ -2701,6 +2776,10 @@ def get_m2_ratio(
         pd.Series: A Series of M2 ratios with time as index and assets as columns.
     """
     validate_window("window", window, 2)
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
+    benchmark_standard_deviation = match_benchmark_columns(
+        asset_returns, benchmark_standard_deviation
+    )
     if window is not None:
         if benchmark_returns is None:
             raise InvalidArgumentError(
@@ -2742,8 +2821,10 @@ def get_m2_ratio(
                 (asset_returns[column] - column_risk_free_rate)
                 / asset_standard_deviation[column]
             )
-            m2_ratio.loc[:, column] = (
-                column_risk_free_rate + sharpe_ratio * benchmark_standard_deviation
+            m2_ratio.loc[:, column] = column_risk_free_rate + sharpe_ratio * (
+                benchmark_standard_deviation[column]
+                if isinstance(benchmark_standard_deviation, pd.DataFrame)
+                else benchmark_standard_deviation
             )
     elif isinstance(asset_returns, (pd.Series | float)) and isinstance(
         asset_standard_deviation, (pd.Series | float)
@@ -2763,7 +2844,7 @@ def get_m2_ratio(
 
 def get_m2_excess_return(
     m2_ratio: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series | float,
+    benchmark_returns: pd.Series | pd.DataFrame | float,
     method: str = "arithmetic",
 ) -> pd.Series | pd.DataFrame:
     """
@@ -2787,7 +2868,8 @@ def get_m2_excess_return(
 
     Args:
         m2_ratio (pd.Series | pd.DataFrame): The M2 measure per period (columns per asset).
-        benchmark_returns (pd.Series | float): The benchmark return over the same periods.
+        benchmark_returns (pd.Series | pd.DataFrame | float): The benchmark return over the same periods,
+        one series for all assets or one column per asset.
         method (str, optional): The kind of excess return. Options are: "arithmetic"
             (arithmetic M2 excess return), "geometric" (geometric M2 excess return). Defaults to
             "arithmetic".
@@ -2798,6 +2880,7 @@ def get_m2_excess_return(
     Raises:
         ValueError: If `method` is not "arithmetic" or "geometric".
     """
+    benchmark_returns = match_benchmark_columns(m2_ratio, benchmark_returns)
     if method == "arithmetic":
         return (
             m2_ratio.sub(benchmark_returns, axis=0)
@@ -2820,8 +2903,10 @@ def get_m2_excess_return(
 @by_own_trading_days(compound=True)
 def get_tracking_error(
     asset_returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
+    ddof: int = 1,
+    periods_per_year: float | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Tracking Error: how far the asset's return strays from the benchmark's, the
@@ -2837,36 +2922,49 @@ def get_tracking_error(
 
     Args:
         asset_returns (pd.Series | pd.DataFrame): A Series or DataFrame of asset returns.
-        benchmark_returns (pd.Series): The benchmark's returns over the same period.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns, one series for all assets or one
+            column per asset, with the same names (e.g. its own simulated path).
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which calculates the Tracking Error over all returns (per period for a
             'within period' index).
+        ddof (int, optional): The degrees of freedom taken from the number of observations: 1 for the
+            sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
+        periods_per_year (float, optional): The number of returns in a year (e.g. 252 for daily and 12 for
+            monthly returns), to annualise with its square root. Defaults to None, not annualised.
 
     Returns:
-        pd.Series | pd.DataFrame | float: Tracking Error values. With a "within period"
-        (period, date) MultiIndex one value per period (rows) and asset (columns), for a
-        plain DataFrame one value per asset (a Series) and for a Series a float. With a
+        pd.Series | pd.DataFrame | float: Tracking Error values. With a "within period" (period, date)
+        MultiIndex one value per period (rows) and asset (columns), for a plain DataFrame one value per
+        asset (a Series) and for a Series a float, or with that index one value per period. With a
         window, the Tracking Error at the end of every window with time as index.
     """
     validate_window("window", window, 2)
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
+    scale = 1.0 if periods_per_year is None else np.sqrt(periods_per_year)
     if window is not None:
-        return asset_returns.sub(benchmark_returns, axis=0).rolling(window=window).std()
+        return (
+            asset_returns.sub(benchmark_returns, axis=0)
+            .rolling(window=window)
+            .std(ddof=ddof)
+            * scale
+        )
 
-    if isinstance(asset_returns, pd.DataFrame):
+    if isinstance(asset_returns, pd.DataFrame | pd.Series):
         if asset_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             # One standard deviation per period of all assets at once, rather than one per period.  # noqa: E501
             return (
                 asset_returns.sub(benchmark_returns, axis=0)
                 .reindex(asset_returns.index)
                 .groupby(level=0)
-                .std()
+                .std(ddof=ddof)
+                * scale
             )
 
         # One value per asset over the whole series.
-        return asset_returns.sub(benchmark_returns, axis=0).std()
+        return asset_returns.sub(benchmark_returns, axis=0).std(ddof=ddof) * scale
 
     if isinstance(asset_returns, (pd.Series | float)):
-        tracking_error = (asset_returns - benchmark_returns).std()
+        tracking_error = (asset_returns - benchmark_returns).std(ddof=ddof) * scale
 
     return tracking_error
 
@@ -2874,7 +2972,7 @@ def get_tracking_error(
 @by_own_trading_days(compound=True)
 def get_information_ratio(
     asset_returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
@@ -2904,18 +3002,20 @@ def get_information_ratio(
 
     Args:
         asset_returns (pd.Series | pd.DataFrame): A Series or DataFrame of asset returns.
-        benchmark_returns (pd.Series): The benchmark's returns over the same period.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark's returns over the same period.
+            One series for all assets or one column per asset.
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which calculates the ratio over all returns (per period for a 'within
             period' index).
 
     Returns:
-        pd.Series | pd.DataFrame | float: Information Ratio values. With a "within period"
-        (period, date) MultiIndex one value per period (rows) and asset (columns), for a
-        plain DataFrame one value per asset (a Series) and for a Series a float. With a
-        window, the ratio at the end of every window with time as index.
+        pd.Series | pd.DataFrame | float: Information Ratio values. With a "within period" (period,
+        date) MultiIndex one value per period (rows) and asset (columns), for a plain DataFrame one
+        value per asset (a Series) and for a Series a float, or with that index one value per period.
+        With a window, the ratio at the end of every window with time as index.
     """
     validate_window("window", window, 2)
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
     if window is not None:
         difference = asset_returns.sub(benchmark_returns, axis=0)
 
@@ -2924,7 +3024,7 @@ def get_information_ratio(
 
         return remove_undefined_ratios(rolling_mean / rolling_std)
 
-    if isinstance(asset_returns, pd.DataFrame):
+    if isinstance(asset_returns, pd.DataFrame | pd.Series):
         if asset_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             # The mean and standard deviation per period of all assets at once, rather than one period at a time.  # noqa: E501
             difference = (
@@ -2971,7 +3071,8 @@ def get_calmar_ratio(
     their ratio. ffn counts the years in calendar days rather than in observations, which
     gives a slightly different annualized return.
 
-    Without a drawdown the ratio is undefined (NaN).
+    Without a drawdown the ratio is undefined (NaN). A ratio of 10,000,000,000 or more in size, which only a
+    drawdown of almost nothing gives, is NaN as well.
 
     Shares similar logic:
     - PerformanceAnalytics (R), CalmarRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CalmarRatio.R#L50
@@ -3289,7 +3390,8 @@ def get_burke_ratio(
     - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
     2nd edition, John Wiley & Sons, pp. 90-91.
 
-    Without a drawdown the ratio is undefined (NaN).
+    Without a drawdown the ratio is undefined (NaN). A ratio of 10,000,000,000 or more in size, which only a
+    drawdown of almost nothing gives, is NaN as well.
 
     Shares similar logic:
     - PerformanceAnalytics (R), BurkeRatio (modified): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/BurkeRatio.R#L37
@@ -3552,7 +3654,7 @@ def get_downside_capture_ratio(
 @by_own_trading_days(compound=True)
 def get_capture_ratio(
     asset_returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     method: str = "geometric",
     periods_per_year: float | pd.Series = 252.0,
     window: int | None = None,
@@ -3588,7 +3690,8 @@ def get_capture_ratio(
 
     Args:
         asset_returns (pd.Series | pd.DataFrame): Asset returns, one column per asset.
-        benchmark_returns (pd.Series): Benchmark returns on the same dates.
+        benchmark_returns (pd.Series | pd.DataFrame): Benchmark returns on the same dates.
+            One series for all assets or one column per asset.
         method (str, optional): The average of the returns. Options are: "geometric" (geometric
             averages), "annualized" (annualized geometric averages), "arithmetic" (the ratio of the
             sums). Defaults to "geometric".
@@ -3607,6 +3710,22 @@ def get_capture_ratio(
         end of every window, NaN before the first full window.
     """
     validate_window("window", window, 1)
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
+    if isinstance(benchmark_returns, pd.DataFrame):
+        # One benchmark per asset: each asset is compared with its own column.
+        ratios = [
+            get_capture_ratio(
+                asset_returns[[column]],
+                benchmark_returns[column],
+                method=method,
+                periods_per_year=periods_per_year,
+                window=window,
+                side=side,
+            )
+            for column in asset_returns.columns
+        ]
+        return pd.concat(ratios, axis=1) if window is not None else pd.concat(ratios)
+
     if window is None:
         return _get_capture_ratio(
             asset_returns, benchmark_returns, None, method, periods_per_year
@@ -3723,7 +3842,7 @@ def get_up_down_number(
 @by_own_trading_days(compound=True)
 def get_win_rate(
     asset_returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     market: str = "all",
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
@@ -3753,7 +3872,8 @@ def get_win_rate(
 
     Args:
         asset_returns (pd.Series | pd.DataFrame): Asset returns.
-        benchmark_returns (pd.Series): Benchmark returns.
+        benchmark_returns (pd.Series | pd.DataFrame): Benchmark returns.
+            One series for all assets or one column per asset.
         market (str, optional): The periods counted. Options are: "all" (every period), "up"
             (periods in which the benchmark rose), "down" (periods in which the benchmark fell).
             Defaults to "all".
@@ -3768,6 +3888,7 @@ def get_win_rate(
     """
     check_option("market", market, ("all", "up", "down"))
     validate_window("window", window, 1)
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
 
     if window is not None:
         frame = (
@@ -3776,6 +3897,8 @@ def get_win_rate(
             else asset_returns
         )
         benchmark = benchmark_returns.reindex(frame.index)
+        if isinstance(benchmark, pd.Series):
+            benchmark = get_benchmark_frame(frame, benchmark)
         counted = (
             benchmark.notna()
             if market == "all"
@@ -3787,7 +3910,7 @@ def get_win_rate(
             frame.gt(benchmark, axis=0)
             .astype(float)
             .where(counted, -1.0, axis=0)
-            .where(frame.notna() & benchmark.notna().to_numpy()[:, None])
+            .where(frame.notna() & benchmark.notna())
         )
         win_rate = apply_to_observations(outcomes, win_rate_of_windows, window, 1)
 
@@ -4970,6 +5093,64 @@ def get_excess_return(
     return excess_return
 
 
+@by_own_trading_days(rolling_only=True)
+def get_correlation(
+    returns: pd.Series | pd.DataFrame,
+    benchmark_returns: pd.Series | pd.DataFrame,
+    window: int | None = None,
+) -> pd.Series | pd.DataFrame | float:
+    """
+    Calculate the Pearson correlation of every asset with its benchmark, over the dates on which both have a
+    return. The benchmark is one series for all assets, or one column per asset (e.g. its own simulated path).
+
+    The formula is as follows:
+
+    - Correlation = Covariance(Asset Returns, Benchmark Returns) / (Standard Deviation(Asset Returns) *
+      Standard Deviation(Benchmark Returns))
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The returns of the assets. With a (period, date) index, one
+            correlation is calculated per period.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns on the same index.
+        window (int, optional): The number of observations of a rolling correlation. Defaults to None.
+
+    Returns:
+        pd.Series | pd.DataFrame | float: The correlation per asset, per period and asset, or per date and
+        asset for a rolling correlation. NaN with fewer than two shared dates or without variation.
+    """
+    validate_window("window", window, 2)
+    if not isinstance(returns, pd.DataFrame | pd.Series):
+        raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+    benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
+    frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
+    benchmark = get_benchmark_frame(frame, benchmark_returns)
+    both = frame.notna() & benchmark.notna()
+    asset, benchmark = frame.where(both), benchmark.where(both)
+
+    if window is not None:
+        correlation = asset.rolling(window=window).corr(benchmark)
+        return drop_non_finite(correlation)
+
+    within_period = frame.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
+    groups = frame.index.get_level_values(0) if within_period else np.zeros(len(frame))
+    asset_deviation = asset - asset.groupby(groups).transform("mean")
+    benchmark_deviation = benchmark - benchmark.groupby(groups).transform("mean")
+    covariance = (
+        (asset_deviation * benchmark_deviation).groupby(groups).sum(min_count=2)
+    )
+    spread = np.sqrt(
+        (asset_deviation**2).groupby(groups).sum(min_count=2)
+        * (benchmark_deviation**2).groupby(groups).sum(min_count=2)
+    )
+    correlation = drop_non_finite(covariance / spread)
+    if within_period:
+        return correlation
+    correlation = correlation.iloc[0]
+    return (
+        correlation if isinstance(returns, pd.DataFrame) else float(correlation.iloc[0])
+    )
+
+
 def get_correlation_matrix(
     returns: pd.DataFrame, period: str | None = None
 ) -> pd.DataFrame:
@@ -5293,7 +5474,7 @@ def get_appraisal_ratio(
 def get_modified_jensens_alpha(
     jensens_alpha: pd.Series | pd.DataFrame,
     beta: pd.Series | pd.DataFrame,
-    benchmark_standard_deviation: pd.Series | float | None = None,
+    benchmark_standard_deviation: pd.Series | pd.DataFrame | float | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the modified Jensen's alpha, Jensen's Alpha per unit of Beta, or the alternative
@@ -5322,13 +5503,16 @@ def get_modified_jensens_alpha(
     Args:
         jensens_alpha (pd.Series | pd.DataFrame): Jensen's Alpha, see `get_jensens_alpha`.
         beta (pd.Series | pd.DataFrame): The Beta that Jensen's Alpha was calculated with.
-        benchmark_standard_deviation (pd.Series | float | None, optional): The standard deviation
+        benchmark_standard_deviation (pd.Series | pd.DataFrame | float | None, optional): The standard deviation
         of the benchmark over the same periods (one value per period for a DataFrame). When
         given, the alternative Jensen's alpha is returned. Defaults to None.
 
     Returns:
         pd.Series | pd.DataFrame: The modified (or alternative) Jensen's alpha.
     """
+    benchmark_standard_deviation = match_benchmark_columns(
+        jensens_alpha, benchmark_standard_deviation
+    )
     risk = beta
     if benchmark_standard_deviation is not None:
         risk = (
@@ -5343,7 +5527,7 @@ def get_modified_jensens_alpha(
 @by_own_trading_days(compound=True)
 def get_residual_standard_deviation(
     excess_returns: pd.Series | pd.DataFrame,
-    benchmark_excess_returns: pd.Series,
+    benchmark_excess_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
@@ -5366,7 +5550,7 @@ def get_residual_standard_deviation(
 
     Args:
         excess_returns (pd.Series | pd.DataFrame): The excess returns of the assets.
-        benchmark_excess_returns (pd.Series): The excess returns of the benchmark, on the
+        benchmark_excess_returns (pd.Series | pd.DataFrame): The excess returns of the benchmark, on the
             same dates.
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which calculates the residual standard deviation over all returns.
@@ -5376,6 +5560,9 @@ def get_residual_standard_deviation(
         at the end of every full window, one column per asset.
     """
     validate_window("window", window, 2)
+    benchmark_excess_returns = match_benchmark_columns(
+        excess_returns, benchmark_excess_returns
+    )
     excess_returns = (
         excess_returns.to_frame()
         if isinstance(excess_returns, pd.Series)
@@ -5392,7 +5579,12 @@ def get_residual_standard_deviation(
     for column in excess_returns.columns:
         # Both moments run over the dates on which the asset and the benchmark have a
         # return, as in `get_beta`.
-        benchmark = benchmark_excess_returns.where(excess_returns[column].notna())
+        own_benchmark = (
+            benchmark_excess_returns[column]
+            if isinstance(benchmark_excess_returns, pd.DataFrame)
+            else benchmark_excess_returns
+        )
+        benchmark = own_benchmark.where(excess_returns[column].notna())
         asset = excess_returns[column].where(benchmark.notna())
 
         # A perfect fit can leave a residual variance a rounding error below 0.
@@ -5417,9 +5609,9 @@ def get_fama_decomposition(
     asset_returns: pd.Series | pd.DataFrame,
     risk_free_rate: pd.Series | pd.DataFrame | float,
     beta: pd.Series | pd.DataFrame | float,
-    benchmark_returns: pd.Series | float,
+    benchmark_returns: pd.Series | pd.DataFrame | float,
     asset_standard_deviation: pd.Series | pd.DataFrame,
-    benchmark_standard_deviation: pd.Series | float,
+    benchmark_standard_deviation: pd.Series | pd.DataFrame | float,
 ) -> tuple[pd.Series | pd.DataFrame, pd.Series | pd.DataFrame]:
     """
     Calculate the Fama (1972) decomposition: how much of the excess return came from security
@@ -5493,18 +5685,22 @@ def get_fama_decomposition(
         or a DataFrame with the rate of each asset over the periods of its own calendar.
         beta (pd.Series | pd.DataFrame | float): The asset's or portfolio's Beta, see
         `get_beta`.
-        benchmark_returns (pd.Series | float): The benchmark's return over the same
-        period.
+        benchmark_returns (pd.Series | pd.DataFrame | float): The benchmark's return over the same
+        period, one series for all assets or one column per asset.
         asset_standard_deviation (pd.Series | pd.DataFrame): The asset's or portfolio's
         total return standard deviation (Sigma_Portfolio) over the same window used to
         estimate `beta`.
-        benchmark_standard_deviation (pd.Series | float): The benchmark's total return
+        benchmark_standard_deviation (pd.Series | pd.DataFrame | float): The benchmark's total return
         standard deviation (Sigma_Market) over the same window used to estimate `beta`.
 
     Returns:
         tuple[pd.Series | pd.DataFrame, pd.Series | pd.DataFrame]: The Selectivity and
         Diversification components, in that order. Their sum equals Jensen's Alpha.
     """
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
+    benchmark_standard_deviation = match_benchmark_columns(
+        asset_returns, benchmark_standard_deviation
+    )
     if isinstance(beta, pd.DataFrame) and isinstance(asset_returns, pd.DataFrame):
         total_risk_ratio = asset_standard_deviation.div(
             benchmark_standard_deviation, axis=0
@@ -5523,11 +5719,16 @@ def get_fama_decomposition(
                 if isinstance(risk_free_rate, pd.DataFrame)
                 else risk_free_rate
             )
+            column_benchmark_returns = (
+                benchmark_returns[column]
+                if isinstance(benchmark_returns, pd.DataFrame)
+                else benchmark_returns
+            )
             capm_actual_beta = column_risk_free_rate + beta[column] * (
-                benchmark_returns - column_risk_free_rate
+                column_benchmark_returns - column_risk_free_rate
             )
             capm_total_risk = column_risk_free_rate + total_risk_ratio[column] * (
-                benchmark_returns - column_risk_free_rate
+                column_benchmark_returns - column_risk_free_rate
             )
 
             selectivity.loc[:, column] = asset_returns[column] - capm_total_risk
@@ -6617,7 +6818,10 @@ def get_sharpe_ratio_difference(
         means = values.mean(axis=0)
         mean_squares = (values**2).mean(axis=0)
         variances = mean_squares - means**2
-        difference = means[0] / np.sqrt(variances[0]) - means[1] / np.sqrt(variances[1])
+        # The point estimate is the difference of the Sharpe ratios as get_sharpe_ratio takes
+        # them (sample standard deviation); the moments above only give the standard error.
+        sharpe_ratios = means / values.std(axis=0, ddof=1)
+        difference = sharpe_ratios[0] - sharpe_ratios[1]
         cubed = variances**1.5
         gradient = np.array(
             [
@@ -6949,7 +7153,7 @@ def get_cokurtosis(
 @by_own_trading_days(compound=True)
 def get_r_squared(
     returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
@@ -6974,7 +7178,8 @@ def get_r_squared(
     Args:
         returns (pd.Series | pd.DataFrame): The asset returns, either a flat index or a
             'within period' (period, date) Multi Index to get one value per period.
-        benchmark_returns (pd.Series): The benchmark returns on the same index.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns on the same index.
+            One series for all assets or one column per asset.
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which calculates the R-squared over all returns (per period for a 'within
             period' index).
@@ -6985,6 +7190,7 @@ def get_r_squared(
         Fewer than three shared dates, or returns without variation, give NaN.
     """
     validate_window("window", window, 2)
+    benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
     if window is not None:
         return (returns.rolling(window).corr(benchmark_returns) ** 2).replace(
             [np.inf, -np.inf], np.nan
@@ -6995,11 +7201,7 @@ def get_r_squared(
 
     frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
 
-    benchmark = pd.DataFrame(
-        np.repeat(benchmark_returns.to_numpy()[:, None], frame.shape[1], axis=1),
-        index=frame.index,
-        columns=frame.columns,
-    )
+    benchmark = get_benchmark_frame(frame, benchmark_returns)
     both = frame.notna() & benchmark.notna()
     asset, benchmark = frame.where(both), benchmark.where(both)
 
@@ -7026,7 +7228,7 @@ def get_r_squared(
 
 def get_outperformance_probability(
     returns: pd.DataFrame,
-    benchmark_returns: pd.Series | None = None,
+    benchmark_returns: pd.Series | pd.DataFrame | None = None,
     windows: list[int] | None = None,
 ) -> pd.DataFrame:
     """
@@ -7058,7 +7260,7 @@ def get_outperformance_probability(
     Args:
         returns (pd.DataFrame): The returns per period, one column per asset, each on its own
             history.
-        benchmark_returns (pd.Series | None, optional): The benchmark returns on the same
+        benchmark_returns (pd.Series | pd.DataFrame | None, optional): The benchmark returns on the same
             index, or None to compare with a return of 0. Defaults to None.
         windows (list[int] | None, optional): The window lengths in periods. Defaults to
             None, PerformanceAnalytics' 1, 3, 6, 9, 12, 18 and 36.
@@ -7069,15 +7271,17 @@ def get_outperformance_probability(
     """
     windows = windows if windows is not None else [1, 3, 6, 9, 12, 18, 36]
 
+    benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
     probabilities = {}
 
     for column in returns.columns:
         asset = returns[column]
-        benchmark = (
-            benchmark_returns
-            if benchmark_returns is not None
-            else pd.Series(0.0, index=returns.index)
-        )
+        if isinstance(benchmark_returns, pd.DataFrame):
+            benchmark = benchmark_returns[column]
+        elif benchmark_returns is not None:
+            benchmark = benchmark_returns
+        else:
+            benchmark = pd.Series(0.0, index=returns.index)
         # The periods both have a return, each ticker on its own history.
         shared = asset.notna() & benchmark.notna()
         asset_growth, benchmark_growth = np.log1p(asset[shared]), np.log1p(
@@ -9091,7 +9295,7 @@ def get_implied_precision(
 
     - a = (n + theta^2) * (pi_plus - pi_minus)^2
     - b = (2 * n * pi_minus - theta^2 * (pi_plus - pi_minus)) * (pi_plus - pi_minus)
-    - c = n * pi_minus^2
+    - c = n * (pi_minus)^2
     - p_star = (-b + sqrt(b^2 - 4 * a * c)) / (2 * a)
 
     Where $$p_star$$ is the implied precision, theta the target Sharpe ratio, n the bets a year,

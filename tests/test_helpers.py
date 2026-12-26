@@ -683,6 +683,60 @@ def test_a_change_of_fiscal_year_end_counts_each_quarter_in_its_own_year():
     ]
 
 
+def test_a_quarter_a_year_before_the_fiscal_year_end_is_not_counted_into_that_year():
+    # Apple's fiscal 2025 ended on 27 September 2025, and its last quarter (July to September 2025)
+    # is labelled 2025Q3 by the month rule. The only year end given is fiscal 2026's, 26 September
+    # 2026, 361 days after that quarter ends: it is a quarter of the year before, not a fourth quarter
+    # back from it, so it must not collide with the December 2025 quarter (2025Q4).
+    labels = helpers.convert_period_end_dates_to_calendar_periods(
+        pd.to_datetime(
+            ["2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
+        ),
+        quarter=True,
+        fiscal_year_ends=pd.to_datetime(["2026-09-26"]),
+    )
+
+    assert labels.astype(str).tolist() == [
+        "2025Q3",
+        "2025Q4",
+        "2026Q1",
+        "2026Q2",
+        "2026Q3",
+    ]
+
+
+def test_a_december_year_end_does_not_shift_the_quarter_of_the_year_before():
+    # A December fiscal year ending on 31 December 2025, with the quarter of December 2024 one year
+    # before it. Counting it four quarters back from the year end gave 2025Q1 for both quarters.
+    labels = helpers.convert_period_end_dates_to_calendar_periods(
+        pd.to_datetime(
+            ["2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"]
+        ),
+        quarter=True,
+        fiscal_year_ends=pd.to_datetime(["2025-12-31"]),
+    )
+
+    assert labels.astype(str).tolist() == [
+        "2024Q4",
+        "2025Q1",
+        "2025Q2",
+        "2025Q3",
+        "2025Q4",
+    ]
+
+
+def test_a_quarter_after_a_year_end_outside_the_given_years_is_counted_from_the_nearest_one():
+    # A year ending on 28 December 2024 and the quarter ending 3 January 2026, six days after the
+    # year ending 27 December 2025 (not given): the fourth quarter of that year, 2025Q4.
+    labels = helpers.convert_period_end_dates_to_calendar_periods(
+        pd.to_datetime(["2026-01-03"]),
+        quarter=True,
+        fiscal_year_ends=pd.to_datetime(["2024-12-28"]),
+    )
+
+    assert labels.astype(str).tolist() == ["2025Q4"]
+
+
 def test_quarters_without_a_fiscal_year_end_take_the_month_rule():
     # The dates of several companies together, as a supplied dataset has them.
     dates = pd.to_datetime(["2024-11-09", "2024-11-23", "2025-02-01"])
@@ -1327,3 +1381,47 @@ def test_common_size_statement_has_no_shares_of_a_base_that_is_not_positive():
 
     assert shares.iloc[0, 0] == 0.05
     assert shares.iloc[0, 1:].isna().all()
+
+
+def test_latest_period_values_takes_the_latest_period_of_each_ticker():
+    """A ticker that has not reported the newest period is shown with its own latest one."""
+    periods = pd.period_range("2025Q1", periods=3, freq="Q")
+    statement = pd.DataFrame(
+        [[1.0, 2.0, 3.0], [10.0, 20.0, np.nan], [5.0, np.nan, np.nan]],
+        index=pd.MultiIndex.from_tuples(
+            [("AAA", "Revenue"), ("BBB", "Revenue"), ("BBB", "Net Income")]
+        ),
+        columns=periods,
+    )
+
+    values, latest = helpers.latest_period_values(statement)
+
+    assert latest == {"AAA": periods[2], "BBB": periods[1]}
+    assert values.iloc[:, 0].tolist()[0] == 3.0
+    assert values.loc[("BBB", "Revenue")].iloc[0] == 20.0
+    assert np.isnan(values.loc[("BBB", "Net Income")].iloc[0])
+
+
+def test_latest_period_values_without_data_is_empty():
+    statement = pd.DataFrame(
+        [[np.nan, np.nan]],
+        index=pd.MultiIndex.from_tuples([("AAA", "Revenue")]),
+        columns=pd.period_range("2025Q1", periods=2, freq="Q"),
+    )
+
+    values, latest = helpers.latest_period_values(statement)
+
+    assert values.empty
+    assert latest == {}
+
+
+def test_slice_periods_sorts_periods_that_come_out_of_order():
+    """Frames built from statements covering different periods can hold their periods out of order."""
+    periods = pd.PeriodIndex(["2022", "2023", "2021"], freq="Y")
+    frame = pd.DataFrame([[2.0, 3.0, 1.0]], columns=periods)
+
+    sliced = helpers.slice_periods(frame, "2020-01-01", "2022-12-31")
+
+    assert list(sliced.columns) == list(pd.PeriodIndex(["2021", "2022"], freq="Y"))
+    assert sliced.iloc[0].tolist() == [1.0, 2.0]
+    assert list(helpers.slice_periods(frame, None, None).columns) == sorted(periods)

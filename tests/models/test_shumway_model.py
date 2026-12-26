@@ -86,3 +86,38 @@ def test_truncation_bounds_are_those_of_table_1():
     values = pd.DataFrame([[-1.0, 0.0, 1.0]])
     clipped = shumway_model.get_truncated_variable(values, "NI/TA")
     assert list(clipped.iloc[0]) == [-0.329, 0.0, 0.231]
+
+
+def test_monthly_returns_use_the_calendar_month_ends():
+    # Prices are 100 on every day except the month ends, which grow 10% a month (Jun 30 = 100,
+    # Jul 31 = 110, Aug 31 = 121, Sep 30 = 133.1). A date that is not the 31st, such as Sep 30,
+    # must still return the change between month ends: 10% in each of the three months, not a
+    # return over the 30th of the earlier months (Aug 30 and Jul 30 both sit at 100).
+    days = pd.date_range("2022-05-01", "2022-10-31", freq="D")
+    prices = pd.DataFrame({"A": 100.0}, index=days)
+    prices.loc["2022-06-30", "A"] = 100.0
+    prices.loc["2022-07-31", "A"] = 110.0
+    prices.loc["2022-08-31", "A"] = 121.0
+    prices.loc["2022-09-30", "A"] = 133.1
+    dates = pd.DataFrame({"2022-09-30": [pd.Timestamp("2022-09-30")]}, index=["A"])
+
+    returns = shumway_model.get_monthly_returns(prices, dates, months=3)
+
+    assert [r.iloc[0, 0] for r in returns] == pytest.approx([0.1, 0.1, 0.1])
+
+
+def test_monthly_returns_do_not_use_prices_after_the_date():
+    # The date is Feb 2, 2024, not a month end, so the latest month before it ends on Jan 31 and no
+    # price after the date may enter any return. Scaling every price from Feb 3 on by 1.5 must leave the
+    # returns of the months before the date unchanged.
+    days = pd.date_range("2023-06-01", "2024-03-31", freq="D")
+    prices = pd.DataFrame({"A": np.linspace(100.0, 130.0, len(days))}, index=days)
+    scaled = prices.copy()
+    scaled.loc["2024-02-03":] *= 1.5
+    dates = pd.DataFrame({"2024-02-02": [pd.Timestamp("2024-02-02")]}, index=["A"])
+
+    before = shumway_model.get_monthly_returns(prices, dates, months=6)
+    after = shumway_model.get_monthly_returns(scaled, dates, months=6)
+
+    for original, changed in zip(before, after):
+        assert changed.iloc[0, 0] == pytest.approx(original.iloc[0, 0], rel=1e-12)

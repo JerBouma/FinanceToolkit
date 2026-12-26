@@ -25,6 +25,7 @@ from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     bounded_ffill,
     drop_non_finite,
+    shift_periods,
 )
 
 logger = logger_model.get_logger()
@@ -336,6 +337,7 @@ def convert_period_end_dates_to_calendar_periods(
 FISCAL_YEAR_END_DRIFT_DAYS = 10
 # The average length of a quarter, 365.25 / 4 days.
 AVERAGE_QUARTER_DAYS = 91.3125
+QUARTERS_PER_YEAR = 4
 
 
 def count_quarters_to_fiscal_year_end(
@@ -383,15 +385,20 @@ def count_quarters_to_fiscal_year_end(
         ]
 
         if len(following):
-            year_ends.append(following.min())
-            continue
+            year_end = following.min()
+        else:
+            # Without a reported year end within a year (the current fiscal year, or a year missing from the data),
+            # the day and month of the nearest one: in the calendar year of the quarter, or the next once it passed.
+            anchor = anchors[np.abs((anchors - date).days).argmin()]
+            year_end = anchor + pd.DateOffset(years=date.year - anchor.year)
+            if year_end < date - drift:
+                year_end += pd.DateOffset(years=1)
 
-        # Without a reported year end within a year (the current fiscal year, or a year missing from the data),
-        # the day and month of the nearest one: in the calendar year of the quarter, or the next once it passed.
-        anchor = anchors[np.abs((anchors - date).days).argmin()]
-        year_end = anchor + pd.DateOffset(years=date.year - anchor.year)
-        if year_end < date - drift:
-            year_end += pd.DateOffset(years=1)
+        # A fiscal year has four quarters, so a quarter more than three quarters before its year end
+        # belongs to the year before, and its year end is a year earlier.
+        if np.rint((year_end - date).days / AVERAGE_QUARTER_DAYS) >= QUARTERS_PER_YEAR:
+            year_end -= pd.DateOffset(years=1)
+
         year_ends.append(year_end)
 
     year_ends = pd.DatetimeIndex(year_ends)
@@ -1405,6 +1412,30 @@ def get_reporting_spans(statement: pd.DataFrame) -> pd.DataFrame:
     return (ordinals - previous).where(reported)
 
 
+def slice_periods(
+    frame: pd.DataFrame, start_date: str | None, end_date: str | None
+) -> pd.DataFrame:
+    """
+    Keeps the periods of a frame between two dates, with the periods in order.
+
+    A frame built from statements that cover different periods (a balance sheet that starts a
+    year before the income statement) can hold its periods out of order, which a slice on a date
+    that is not a period of the frame cannot handle.
+
+    Args:
+        frame (pd.DataFrame): The data, with the periods as columns.
+        start_date (str | None): The first date to keep, or None for no start.
+        end_date (str | None): The last date to keep, or None for no end.
+
+    Returns:
+        pd.DataFrame: The columns from the start date to the end date, in order.
+    """
+    if not frame.columns.is_monotonic_increasing:
+        frame = frame.sort_index(axis=1)
+
+    return frame.loc[:, start_date:end_date]
+
+
 def trailing_sum(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
     """
     Sums a flow (an income or cash flow statement item) over the trailing calendar periods,
@@ -1431,6 +1462,68 @@ def trailing_sum(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
         .sum()
         .T.reindex(columns=frame.columns)
     )
+
+
+def trailing_cash_flow(statement: pd.DataFrame, trailing: int) -> pd.DataFrame:
+    """
+    Sums a cash flow statement over the trailing calendar periods.
+
+    Cash held is a balance rather than a flow: each window starts with the cash at the beginning of
+    its first period and ends with the cash at the end of its last one.
+
+    Args:
+        statement (pd.DataFrame): The cash flow statement, with the tickers and line items as index
+            and the periods as columns.
+        trailing (int): The number of periods to sum over.
+
+    Returns:
+        pd.DataFrame: The statement over the trailing periods on the columns of the data.
+    """
+    summed = trailing_sum(statement, trailing)
+    items = summed.index.get_level_values(1)
+    cash_end = items == "Cash End of Period"
+    cash_beginning = items == "Cash Beginning of Period"
+    summed.loc[cash_end] = statement.loc[cash_end].where(summed.loc[cash_end].notna())
+    summed.loc[cash_beginning] = shift_periods(
+        statement.loc[cash_beginning], trailing - 1
+    ).where(summed.loc[cash_beginning].notna())
+
+    return summed
+
+
+def latest_period_values(
+    frame: pd.DataFrame,
+) -> tuple[pd.DataFrame, dict[str, pd.Period]]:
+    """
+    Takes, for every ticker of a statement, the figures of the latest period it has any figure for.
+
+    Each ticker keeps its own latest period, so a company that has not reported the newest quarter
+    yet is shown with the quarter before it instead of an empty column.
+
+    Args:
+        frame (pd.DataFrame): The statement, with the tickers and the items as index and the
+            periods as columns.
+
+    Returns:
+        tuple[pd.DataFrame, dict[str, pd.Period]]: A one-column statement with the figures of the
+        latest period of each ticker, and the latest period per ticker.
+    """
+    parts = {}
+    latest = {}
+
+    for ticker, rows in frame.groupby(level=0, sort=False):
+        has_data = rows.notna().any(axis=0)
+
+        if not has_data.any():
+            continue
+
+        latest[ticker] = rows.columns[has_data][-1]
+        parts[ticker] = rows[latest[ticker]]
+
+    if not parts:
+        return pd.DataFrame(index=frame.index), latest
+
+    return pd.concat(parts.values()).to_frame(), latest
 
 
 def common_size_statement(
@@ -2067,3 +2160,24 @@ def calculate_per_window(
     return combined.reindex(
         columns=pd.MultiIndex.from_product([outputs, list(results)])
     )
+
+
+def trim_empty_ends(data: pd.DataFrame) -> pd.DataFrame:
+    """
+    Drops the rows before the first and after the last row with a value, keeping the empty rows between them.
+
+    A period a source did not publish stays in the index as an empty row, so the periods after it keep their place
+    when they are shifted, grown or rolled over. Empty rows at either end hold no observation and are dropped.
+
+    Args:
+        data (pd.DataFrame): The data, indexed by period.
+
+    Returns:
+        pd.DataFrame: The rows from the first to the last one with a value.
+    """
+    filled = np.flatnonzero(data.notna().any(axis=1).to_numpy())
+
+    if filled.size == 0:
+        return data.iloc[:0]
+
+    return data.iloc[filled[0] : filled[-1] + 1]

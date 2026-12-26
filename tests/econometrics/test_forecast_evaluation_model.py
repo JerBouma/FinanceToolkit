@@ -7,6 +7,7 @@ import statsmodels.api as sm
 from scipy import stats
 
 from financetoolkit.econometrics.forecasting import forecast_evaluation_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 SIGNIFICANCE_LEVEL = 0.05
 
@@ -202,6 +203,266 @@ def test_get_out_of_sample_validation_naive_forecaster_hand_computed():
     assert abs(result["RMSE"] - expected_rmse) < 1e-9
     assert abs(result["MAE"] - expected_mae) < 1e-9
     assert result["Holdout Observations"] == 4
+
+
+def _drift_forecast(train: pd.Series, forecast_steps: int) -> pd.Series:
+    """Continues the average change of the training sample."""
+    drift = (train.iloc[-1] - train.iloc[0]) / (len(train) - 1)
+    return pd.Series(train.iloc[-1] + drift * np.arange(1, forecast_steps + 1))
+
+
+def test_get_out_of_sample_validation_compares_with_the_naive_forecast():
+    # The forecast 110, 112, 114, 116 is off by 1, 5, 6, 6 and staying at 108 by 1, 1, 0, 2.
+    series = pd.Series([100.0, 102, 104, 106, 108, 109, 107, 108, 110])
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        series, _drift_forecast, train_fraction=0.6
+    )
+
+    # The first three rows are those of before the naive forecast was added.
+    assert list(result.index) == [
+        "RMSE",
+        "MAE",
+        "Holdout Observations",
+        "Naive RMSE",
+        "Naive MAE",
+        "Relative RMSE",
+        "Relative MAE",
+    ]
+    assert result.to_list() == pytest.approx(
+        [np.sqrt(24.5), 4.5, 4, np.sqrt(1.5), 1.0, np.sqrt(24.5 / 1.5), 4.5]
+    )
+
+
+def test_get_out_of_sample_validation_naive_forecast_is_the_last_training_value():
+    # Staying at 108 is off by 3, 1, 0, 2. The first holdout value (111) would be off by
+    # 0, 4, 3, 1 and the value of the day before by 3, 4, 1, 2.
+    series = pd.Series([100.0, 102, 104, 106, 108, 111, 107, 108, 110])
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        series, _drift_forecast, train_fraction=0.6
+    )
+    assert result["Naive MAE"] == pytest.approx(1.5)
+    assert result["Naive RMSE"] == pytest.approx(np.sqrt(3.5))
+
+
+def test_get_out_of_sample_validation_relative_errors_of_the_naive_and_perfect_forecast():
+    series = pd.Series([100.0, 102, 104, 106, 108, 109, 107, 108, 110])
+    rows = ["Relative RMSE", "Relative MAE"]
+
+    naive = forecast_evaluation_model.get_out_of_sample_validation(
+        series, _naive_last_value_forecast, train_fraction=0.6
+    )
+    assert naive[rows].to_list() == [1.0, 1.0]
+
+    perfect = forecast_evaluation_model.get_out_of_sample_validation(
+        series,
+        lambda train, forecast_steps: series.iloc[len(train) :],
+        train_fraction=0.6,
+    )
+    assert perfect[rows].to_list() == [0.0, 0.0]
+
+
+@pytest.mark.parametrize("error", [0.0, 1.0])
+def test_get_out_of_sample_validation_flat_holdout_has_no_relative_error(error):
+    # Nothing moves, so the naive forecast has no error to divide by.
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        pd.Series([5.0] * 10),
+        lambda train, forecast_steps: [train.iloc[-1] + error] * forecast_steps,
+    )
+    assert result.iloc[:5].to_list() == [error, error, 2, 0.0, 0.0]
+    assert result[["Relative RMSE", "Relative MAE"]].isna().all()
+
+
+def test_get_out_of_sample_validation_skips_missing_values():
+    # The gaps around the split leave 108 the last training value.
+    values = [100.0, 102, 104, np.nan, 106, 108, np.nan, 109, 107, np.nan, 108, 110]
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        pd.Series(values), _drift_forecast, train_fraction=0.6
+    )
+    assert result["Holdout Observations"] == 4
+    assert result["Naive MAE"] == pytest.approx(1.0)
+    assert result["Relative MAE"] == pytest.approx(4.5)
+
+
+def test_get_out_of_sample_validation_scores_both_forecasts_at_the_same_points():
+    # Without a forecast for the last step the model is off by 1, 5, 6 and 108 by 1, 1, 0.
+    series = pd.Series([100.0, 102, 104, 106, 108, 109, 107, 108, 110])
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        series,
+        lambda train, forecast_steps: [110.0, 112.0, 114.0, np.nan],
+        train_fraction=0.6,
+    )
+    assert result["MAE"] == pytest.approx(4.0)
+    assert result["Naive MAE"] == pytest.approx(2 / 3)
+    assert result["Relative MAE"] == pytest.approx(6.0)
+
+
+def test_get_out_of_sample_validation_single_holdout_observation():
+    # The holdout is 110 after a last training value of 108: 113 is off by 3, 108 by 2.
+    series = pd.Series([100.0, 102, 104, 106, 108, 109, 107, 108, 110])
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        series,
+        lambda train, forecast_steps: [113.0],
+        train_fraction=0.9,
+    )
+    assert result.to_list() == pytest.approx([3, 3, 1, 2, 2, 1.5, 1.5])
+
+
+# After a training sample that ends at 108 come 109, 107, 108 and 110. The first value lies on
+# its upper bound and the last 0.2 above it; the widths are 2, 3, 3.4 and 3.6, together 12.
+INTERVAL_SERIES = pd.Series([100.0, 102, 104, 106, 108, 109, 107, 108, 110])
+INTERVAL_FORECAST = pd.DataFrame(
+    {
+        "Forecast": [108.0, 108.0, 108.0, 108.0],
+        "Lower Bound": [107.0, 106.5, 106.3, 106.2],
+        "Upper Bound": [109.0, 109.5, 109.7, 109.8],
+    }
+)
+
+
+def _validate_interval(forecast: pd.DataFrame, **kwargs) -> pd.Series:
+    return forecast_evaluation_model.get_out_of_sample_validation(
+        INTERVAL_SERIES,
+        lambda train, forecast_steps, **_: forecast,
+        train_fraction=0.6,
+        **kwargs,
+    )
+
+
+def test_get_out_of_sample_validation_scores_the_interval_of_a_forecast():
+    result = _validate_interval(INTERVAL_FORECAST)
+
+    assert list(result.index[-2:]) == ["Coverage", "Interval Score"]
+    assert result["Coverage"] == 0.75
+    # (12 + 0.2 * 2 / 0.05) / 4
+    assert result["Interval Score"] == pytest.approx(5.0)
+
+    # The rows before them are those of the same forecast without its bounds.
+    without_bounds = _validate_interval(INTERVAL_FORECAST[["Forecast"]])
+    assert len(without_bounds) == 7
+    pd.testing.assert_series_equal(result.iloc[:7], without_bounds)
+    assert result.iloc[:5].to_list() == pytest.approx(
+        [np.sqrt(1.5), 1.0, 4, np.sqrt(1.5), 1.0]
+    )
+
+
+def test_get_out_of_sample_validation_scores_the_interval_at_its_confidence():
+    received = {}
+
+    def _forecast(train, forecast_steps, confidence):
+        received["confidence"] = confidence
+        return INTERVAL_FORECAST
+
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        INTERVAL_SERIES, _forecast, train_fraction=0.6, confidence=0.8
+    )
+    # A miss costs 2 / 0.2 instead of 2 / 0.05: (12 + 0.2 * 10) / 4.
+    assert received == {"confidence": 0.8}
+    assert result["Coverage"] == 0.75
+    assert result["Interval Score"] == pytest.approx(3.5)
+
+
+@pytest.mark.parametrize(
+    ("below", "above", "coverage", "score"),
+    [
+        (3, 2, 1.0, 5.0),  # always held, so the score is the width
+        (0, 2, 1.0, 2.0),  # every value on its lower bound
+        (2, 0, 1.0, 2.0),  # every value on its upper bound
+        (-1, 2, 0.0, 41.0),  # every value 1 below: 1 + 1 * 40
+        (2, -1, 0.0, 41.0),  # every value 1 above
+    ],
+)
+def test_get_out_of_sample_validation_interval_around_the_holdout(
+    below, above, coverage, score
+):
+    holdout = INTERVAL_SERIES.iloc[5:]
+    result = _validate_interval(
+        pd.DataFrame(
+            {
+                "Upper Bound": holdout + above,
+                "Forecast": holdout,
+                "Lower Bound": holdout - below,
+            }
+        )
+    )
+    assert result["Coverage"] == coverage
+    assert result["Interval Score"] == pytest.approx(score)
+    assert result["MAE"] == 0
+
+
+def test_get_out_of_sample_validation_leaves_out_steps_without_both_bounds():
+    # Without an upper bound the last step, the only miss, is not counted: (2 + 3 + 3.4) / 3.
+    forecast = INTERVAL_FORECAST.copy()
+    forecast.loc[3, "Upper Bound"] = np.nan
+    result = _validate_interval(forecast)
+    assert result["Coverage"] == 1.0
+    assert result["Interval Score"] == pytest.approx(2.8)
+    assert result["MAE"] == pytest.approx(1.0)
+    assert result["Holdout Observations"] == 4
+
+
+def test_get_out_of_sample_validation_skips_missing_values_of_an_interval():
+    # The gaps of the series are not steps of the forecast.
+    values = [100.0, 102, 104, np.nan, 106, 108, np.nan, 109, 107, np.nan, 108, 110]
+    result = forecast_evaluation_model.get_out_of_sample_validation(
+        pd.Series(values),
+        lambda train, forecast_steps: INTERVAL_FORECAST,
+        train_fraction=0.6,
+    )
+    assert result["Coverage"] == 0.75
+    assert result["Interval Score"] == pytest.approx(5.0)
+
+
+@pytest.mark.parametrize(
+    "columns",
+    [
+        ["Forecast", "Lower Bound"],
+        ["Forecast", "Low", "High"],
+        ["Forecast", "Lower Bound", "Upper Bound", "Median"],
+    ],
+)
+def test_get_out_of_sample_validation_refuses_other_tables(columns):
+    table = pd.DataFrame(108.0, index=range(4), columns=columns)
+    with pytest.raises(InvalidArgumentError, match="multi-column forecast"):
+        _validate_interval(table)
+
+
+def test_get_interval_score_prefers_the_right_interval():
+    # Values at the quantiles of a standard normal distribution. For the bounds -w and w the
+    # expected score is 2w + 80 * (pdf(w) - w * (1 - cdf(w))), at its lowest for w = 1.96.
+    actual = pd.Series(stats.norm.ppf((np.arange(100_000) + 0.5) / 100_000))
+    scores = {
+        width: forecast_evaluation_model.get_interval_score(
+            actual, actual * 0 - width, actual * 0 + width
+        )
+        for width in (1.0, 1.96, 3.0)
+    }
+    assert scores[1.0] == pytest.approx(8.665, abs=0.01)
+    assert scores[1.96] == pytest.approx(4.676, abs=0.01)
+    assert scores[3.0] == pytest.approx(6.031, abs=0.01)
+
+
+def test_get_interval_score_aligns_on_the_index():
+    actual = pd.Series([109.0, 107.0, 110.0], index=[0, 1, 3])
+    score = forecast_evaluation_model.get_interval_score(
+        actual,
+        INTERVAL_FORECAST["Lower Bound"].iloc[::-1],
+        INTERVAL_FORECAST["Upper Bound"],
+    )
+    # The widths 2, 3 and 3.6 and the miss of 0.2 at the last date.
+    assert score == pytest.approx((2 + 3 + 3.6 + 8) / 3)
+
+
+def test_get_interval_score_refuses_impossible_input():
+    actual = pd.Series([1.0, 2.0])
+    with pytest.raises(InvalidArgumentError, match="above its upper bound"):
+        forecast_evaluation_model.get_interval_score(actual, actual + 1, actual - 1)
+    for confidence in (0, 1, 95):
+        with pytest.raises(InvalidArgumentError):
+            forecast_evaluation_model.get_interval_score(
+                actual, actual, actual, confidence=confidence
+            )
+    with pytest.raises(TypeError, match="pd.Series"):
+        forecast_evaluation_model.get_interval_score([1.0], actual, actual)
 
 
 def test_get_out_of_sample_validation_plugged_into_arima(recorder):
@@ -947,3 +1208,12 @@ def test_a_constant_series_has_no_probability_integral_transform(model):
         forecast_evaluation_model.get_probability_integral_transform(
             returns.rename("C"), model, 200, 0.94, 100, "garch", "normal"
         )
+
+
+def test_get_directional_accuracy_test_counts_a_zero_pair_as_a_hit_when_both_are_not_positive():
+    # The Pesaran-Timmermann shares count a value as positive when it is above zero, so a
+    # forecast and an actual of exactly zero agree on the sign (both not positive) and are a hit.
+    actual = pd.Series([0.0, 0.0, 0.1, -0.1])
+    forecast = pd.Series([0.0, 0.0, 0.2, -0.2])
+    result = forecast_evaluation_model.get_directional_accuracy_test(actual, forecast)
+    assert result["Directional Accuracy"] == pytest.approx(1.0)

@@ -707,8 +707,9 @@ def get_return_histogram(
         )
 
     finite = returns.where(np.isfinite(returns))
-    # The bin of a return is the multiple of the width nearest to it, halves rounded up.
-    bins = np.floor(finite / bin_width + 0.5)
+    # The bin of a return is the multiple of the width nearest to it, halves rounded up. The quotient is
+    # rounded first, so a return on an edge (0.15 for a width of 0.1) is not pushed down by floating point.
+    bins = np.floor(np.round(finite / bin_width, 9) + 0.5)
     if bins.isna().all().all():
         return pd.DataFrame(columns=returns.columns, dtype=float)
 

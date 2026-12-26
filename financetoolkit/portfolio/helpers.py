@@ -115,7 +115,8 @@ def convert_to_float(
     - Using a dot as the thousands separator and a comma as the decimal separator (e.g., "-4.587,24").
     - Using a comma as the thousands separator and a dot as the decimal separator (e.g., "-4,587.24").
 
-    Whole numbers with more than one thousands separator ("1,234,567" or "1.234.567") lose their
+    A leading "+" is read like a leading "-" ("+1,5" is 1.5, as broker exports write
+    purchases). Whole numbers with more than one thousands separator ("1,234,567" or "1.234.567") lose their
     separators, and spaces or apostrophes between the thousands are removed. A single dot is a
     decimal point ("1.234" is 1.234) unless `decimal_point` is False, in which case a dot followed
     by three digits separates thousands ("1.234" is 1234). A single comma is a decimal comma
@@ -150,19 +151,19 @@ def convert_to_float(
             # Spaces, non-breaking spaces and apostrophes only separate thousands ("1 234,56", "1'234.56").  # noqa: E501
             value = re.sub(r"[\s\u00a0\u202f']", "", value)
             # Match numbers like "2,500" and "-1,234,567" in a column that separates thousands with commas.  # noqa: E501
-            if not decimal_comma and re.match(r"^-?\d{1,3}(,\d{3})+$", value):
+            if not decimal_comma and re.match(r"^[-+]?\d{1,3}(,\d{3})+$", value):
                 value = value.replace(",", "")
             # Match numbers like "2.500" in a column with decimal commas; "0.125" has no thousands.
-            elif not decimal_point and re.match(r"^-?[1-9]\d{0,2}\.\d{3}$", value):
+            elif not decimal_point and re.match(r"^[-+]?[1-9]\d{0,2}\.\d{3}$", value):
                 value = value.replace(".", "")
             # Match numbers like "-4.587,24", "1234,56" and "2,500": a single comma is a decimal comma.
-            elif re.match(r"^-?(\d{1,3}(\.\d{3})*|\d+),\d+$", value):
+            elif re.match(r"^[-+]?(\d{1,3}(\.\d{3})*|\d+),\d+$", value):
                 value = value.replace(".", "").replace(",", ".")
             # Match numbers like "-4,587.24" and "1,234,567"
-            elif re.match(r"^-?\d{1,3}((,\d{3})*\.\d+|(,\d{3}){2,})$", value):
+            elif re.match(r"^[-+]?\d{1,3}((,\d{3})*\.\d+|(,\d{3}){2,})$", value):
                 value = value.replace(",", "")
             # Match numbers like "1.234.567"
-            elif re.match(r"^-?\d{1,3}(\.\d{3}){2,}$", value):
+            elif re.match(r"^[-+]?\d{1,3}(\.\d{3}){2,}$", value):
                 value = value.replace(".", "")
         return float(value)
     except Exception as e:
@@ -197,19 +198,21 @@ def convert_column_to_float(column: pd.Series) -> pd.Series:
         if isinstance(value, str)
     ]
     thousands_comma = any(
-        re.match(r"^-?\d{1,3}((,\d{3})+\.\d+|(,\d{3}){2,})$", value) for value in values
+        re.match(r"^[-+]?\d{1,3}((,\d{3})+\.\d+|(,\d{3}){2,})$", value)
+        for value in values
     )
     # A single comma before three digits ("2,500") may separate thousands, so it is no evidence.
     thousands_dot = any(
         re.match(
-            r"^-?(\d{1,3}((\.\d{3})+,\d+|(\.\d{3}){2,})|\d+,(\d{1,2}|\d{4,}))$", value
+            r"^[-+]?(\d{1,3}((\.\d{3})+,\d+|(\.\d{3}){2,})|\d+,(\d{1,2}|\d{4,}))$",
+            value,
         )
         for value in values
     ) or (
         # Unless the digits before it can not be a thousands group ("0,125", "1234,500"), in a
         # column that does not already separate thousands with a comma.
         not thousands_comma
-        and any(re.match(r"^-?(0\d*|\d{4,}),\d{3}$", value) for value in values)
+        and any(re.match(r"^[-+]?(0\d*|\d{4,}),\d{3}$", value) for value in values)
     )
 
     return column.apply(

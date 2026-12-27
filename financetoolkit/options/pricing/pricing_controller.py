@@ -19,6 +19,7 @@ from financetoolkit.options.pricing import (
     compound_model,
     exotics_model,
     path_dependent_model,
+    structured_model,
 )
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -38,12 +39,16 @@ from financetoolkit.utilities.statistics_model import (
 
 logger = logger_model.get_logger()
 
+# The observation dates of a structured note per year, and the longest maturity it is valued for.
+OBSERVATIONS_PER_YEAR = {"monthly": 12, "quarterly": 4, "semi-annual": 2, "annual": 1}
+MAX_NOTE_YEARS = 30
+
 
 @filter_shown_columns
 @track_sources
 class PricingOptions:
     """
-    Option pricing: Black-Scholes (also with cash dividends), binomial trees (Cox-Ross-Rubinstein, Jarrow-Rudd, Tian, Trigeorgis, Leisen-Reimer, exact inversion), Monte Carlo, Garman-Kohlhagen, Black-76 on futures, the CEV model, American approximations (Bjerksund-Stensland, Barone-Adesi-Whaley, Ju-Zhong, QD+) and the QD fixed point, binary, barrier (single, double, partial-time, soft and discretely watched), Asian (geometric and arithmetic), lookback and touch options, chooser, forward-start and cliquet options, put-call parity and strategy payoffs.
+    Option pricing: Black-Scholes (also with cash dividends), binomial trees (Cox-Ross-Rubinstein, Jarrow-Rudd, Tian, Trigeorgis, Leisen-Reimer, exact inversion), Monte Carlo, Garman-Kohlhagen, Black-76 on futures, the CEV model, American approximations (Bjerksund-Stensland, Barone-Adesi-Whaley, Ju-Zhong, QD+) and the QD fixed point, binary, barrier (single, double, partial-time, soft and discretely watched), Asian (geometric and arithmetic), lookback and touch options, chooser, forward-start and cliquet options, autocallable notes and barrier reverse convertibles, put-call parity and strategy payoffs.
     """
 
     @handle_errors
@@ -4714,6 +4719,334 @@ class PricingOptions:
             )
 
         return touch_option_df
+
+    @handle_errors
+    def get_autocallable_note(
+        self,
+        start_date: str | None = None,
+        years_to_maturity: float = 3.0,
+        observation_frequency: Literal[
+            "monthly", "quarterly", "semi-annual", "annual"
+        ] = "quarterly",
+        autocall_barrier: float | list[float | None] | None = 1.0,
+        coupon_barrier: float = 0.7,
+        protection_barrier: float = 0.6,
+        memory: bool = True,
+        monitoring: Literal[
+            "expiration", "continuous", "daily", "weekly", "monthly"
+        ] = "expiration",
+        coupon_rate: float | None = None,
+        issue_price: float = 1.0,
+        credit_spread: float = 0.0,
+        volatility: float | None = None,
+        risk_free_rate: float | None = None,
+        dividend_yield: float | None = None,
+        output: Literal["summary", "schedule"] = "summary",
+        show_input_info: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the fair coupon and the value of an autocallable note on each ticker, with the probability that it
+        is redeemed early and that it ends in a loss. Without an autocall barrier it is a barrier reverse convertible.
+
+        An autocallable note is a structured product that banks sell to private investors. It pays a high coupon as
+        long as the stock does not fall too far, and repays the nominal early once the stock is back at its starting
+        price. In return the holder takes the loss of the stock when it ends below the protection barrier. The high
+        coupon is the price of that risk: the holder has in effect sold a put option on the stock. The method shows
+        what that risk is worth, so that the coupon a bank offers can be compared with the fair one.
+
+        The note is observed on N equally spaced dates, on each of which the following happens:
+
+        - The coupon is paid when the stock is at or above the coupon barrier. With a memory coupon, those missed before
+          are paid as well.
+        - The note is redeemed at its nominal when the stock is at or above the autocall barrier.
+        - At maturity a note that is still outstanding repays its nominal, unless the stock crossed the protection
+          barrier. Then it repays the stock price relative to the starting price, up to the nominal.
+
+        The usual notes are settings of these terms:
+
+        - Phoenix note: a coupon barrier below the autocall barrier (the default).
+        - Snowball or Athena note: `coupon_barrier` equal to `autocall_barrier` with memory, so the coupons of all
+          periods are paid when the note is redeemed.
+        - Barrier reverse convertible: `autocall_barrier=None` and `coupon_barrier=0`, which pays every coupon.
+        - Step-down autocall barrier: a list with one barrier per observation date, None on a date without early
+          redemption.
+
+        The formula is as follows:
+
+        - Annuity = tau * sum(i=1..N, D_i * Expected Coupons_i)
+        - Redemption = sum(i=1..N, D_i * Redemption Probability_i) - D_N * Expected Loss
+        - Value = Coupon Rate * Annuity + Redemption
+        - Fair Coupon = (Issue Price - Redemption) / Annuity
+        - D_i = exp(-(r + s) * i * tau)
+        - Expected Coupons_i = E(O_i * C_i * (1 + M_i))
+        - Redemption Probability_i = E(O_i * H_i)
+        - Expected Loss = E(O_N * (1 - H_N) * B * max(1 - S_N / S_0, 0))
+
+        Where $$tau$$ is the years between two observation dates, r the risk-free rate and s the credit spread of the
+        issuer. $$O_i$$ is 1 while the note is outstanding before date i, $$C_i$$ and $$H_i$$ are 1 when the stock price $$S_i$$
+        is at or above the coupon barrier and the autocall barrier of that date, $$M_i$$ is the number of coupons missed
+        since the last one paid (0 without memory), B is 1 when the protection barrier was crossed and $$S_0$$ is the
+        starting price. On the last date every note that is still outstanding is redeemed, so the last Redemption
+        Probability is $$E(O_N)$$.
+
+        These probabilities follow from the density of the lognormal stock price over the paths on which the note is
+        still outstanding, which is integrated from one observation date to the next (Andricopoulos et al., 2003). A
+        protection barrier that is watched continuously is crossed between two dates with the probability of a Brownian
+        bridge, and one that is watched daily, weekly or monthly is moved away from the stock price (Broadie, Glasserman
+        and Kou, 1997).
+
+        A coupon on offer below the Fair Coupon means the note is worth less than its issue price: the difference
+        between 1 and the Value at that `coupon_rate` is the margin of the seller. The Early Redemption Probability is
+        often high, so the Expected Life is much shorter than the maturity. The Loss Probability and Expected Loss are
+        risk-neutral, as they belong to the price: the probability in the real world is lower when the stock is
+        expected to return more than the risk-free rate.
+
+        For more information, see the following sources:
+
+        - Deng, G., Mallett, J. and McCann, C. (2011). "Modeling Autocallable Structured Products." Journal of
+          Derivatives & Hedge Funds, 17(4), 326-340.
+        - Guillaume, T. (2015). "Autocallable Structured Products." Journal of Derivatives, 22(3), 73-94.
+        - Andricopoulos, A.D., Widdicks, M., Duck, P.W. and Newton, D.P. (2003). "Universal Option Valuation Using
+          Quadrature Methods." Journal of Financial Economics, 67(3), 447-471.
+        - Broadie, M., Glasserman, P. and Kou, S. (1997). "A Continuity Correction for Discrete Barrier Options."
+          Mathematical Finance, 7(4), 325-349.
+
+        Also known as: autocall, auto-callable, phoenix note, Athena note, snowball, express certificate, kick-out plan,
+        barrier reverse convertible, equity-linked note, structured note.
+
+        Args:
+            start_date (str | None, optional): The issue date, whose price, volatility and rates the values start from; a
+            date without prices (a weekend or a holiday) uses the last trading day before it, and a ticker without a
+            price on that day is left out with a warning. Defaults to None, which uses the last date of the historical
+            data.
+            years_to_maturity (float, optional): The years to maturity, a whole number of observation periods and at most
+            30. Defaults to 3.
+            observation_frequency (str, optional): How often the note is observed and can pay a coupon. Options are:
+            "monthly" (12 times a year), "quarterly" (4 times a year), "semi-annual" (twice a year), "annual" (once a
+            year). Defaults to "quarterly".
+            autocall_barrier (float | list[float | None] | None, optional): The autocall barrier as a fraction of the
+            starting price, or a list with one per observation date. None is a date (or a note) without early
+            redemption. Defaults to 1.0.
+            coupon_barrier (float, optional): The coupon barrier as a fraction of the starting price. 0 pays every
+            coupon. Defaults to 0.7.
+            protection_barrier (float, optional): The protection barrier as a fraction of the starting price, at most 1.
+            0 protects the full nominal. Defaults to 0.6.
+            memory (bool, optional): Whether a coupon also pays those missed before it. Defaults to True.
+            monitoring (str, optional): When the protection barrier is watched. Options are: "expiration" (at maturity
+            only), "continuous" (continuously), "daily" (252 times a year), "weekly" (52 times a year), "monthly" (12
+            times a year). Defaults to "expiration".
+            coupon_rate (float | None, optional): The coupon on offer per year, 0.08 for 8%. Defaults to None, which
+            uses the fair coupon, so that the Value is the issue price.
+            issue_price (float, optional): The value the fair coupon has to give per unit of nominal. 0.98 leaves 2% for
+            the costs and margin of the seller. Defaults to 1.0.
+            credit_spread (float, optional): The credit spread of the issuer per year, continuously compounded, which
+            its payments are discounted with on top of the risk-free rate. Defaults to 0.0.
+            volatility (float | None, optional): The annualized volatility to use for every ticker, such as an implied
+            volatility. Defaults to None, which uses the volatility of the daily returns of the year up to the start
+            date.
+            risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
+            uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
+            quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
+            dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
+            uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
+            as the continuously compounded ln(1 + q)). A given value is used as a continuous yield.
+            output (str, optional): The result. Options are: "summary" (the coupon, value and probabilities per ticker),
+            "schedule" (the probabilities per observation date). Defaults to "summary".
+            show_input_info (bool, optional): Whether to show the input information. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Fair Coupon (per year), the Value (per unit of nominal), the Early Redemption
+            Probability, the Loss Probability, the Expected Loss and the Expected Life (in years). With
+            output="schedule", the Redemption Probability, the Coupon Probability and the Expected Coupons per ticker and
+            observation date.
+
+        Raises:
+            InvalidArgumentError: If observation_frequency, monitoring or output is not one of its values, the maturity is
+                not a whole number of observation periods or longer than 30 years, a barrier is negative, the protection
+                barrier is above 1 or the number of autocall barriers is not that of the observation dates.
+
+        Notes:
+        - One volatility is used for every price and date. Options with a strike near the protection barrier usually
+          trade at a higher implied volatility, so with the volatility of the stock itself the loss and the fair coupon
+          tend to be too low. Pass the implied volatility of that strike as `volatility` to see by how much.
+        - The nominal, coupons and barriers belong to a note on one stock. Many notes are written on the worst of several
+          stocks, which pay a higher coupon as the risk of a loss is larger.
+        - The number of days to an observation date is 365 times the years, and the schedule names the nearest calendar
+          day, which can fall on a weekend.
+        - The Redemption Probabilities of the schedule add up to 1, as every note that is still outstanding is redeemed
+          on the last date, at a loss or not.
+        - In a Toolkit with a portfolio, its row is a note on the portfolio as a whole, as with the other options.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["TSLA", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2024-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.options.get_autocallable_note(protection_barrier=0.6, coupon_barrier=0.7)
+        ```
+
+        Which returns:
+
+        | Ticker   |   Fair Coupon |   Value |   Early Redemption Probability |   Loss Probability |   Expected Loss |   Expected Life |
+        |:---------|--------------:|--------:|-------------------------------:|-------------------:|----------------:|----------------:|
+        | TSLA     |        0.3095 |       1 |                         0.7472 |             0.2183 |          0.1626 |          1.1703 |
+        | KO       |        0.0598 |       1 |                         0.8269 |             0.0308 |          0.0146 |          0.9793 |
+        """
+        check_option(
+            "observation_frequency", observation_frequency, OBSERVATIONS_PER_YEAR
+        )
+        check_option("output", output, ("summary", "schedule"))
+        check_option(
+            "monitoring",
+            monitoring,
+            (
+                "expiration",
+                "continuous",
+                *path_dependent_model.MONITORING_INTERVALS,
+            ),
+        )
+        periods = years_to_maturity * OBSERVATIONS_PER_YEAR[observation_frequency]
+        observations = round(periods) if np.isfinite(periods) else 0
+        if (
+            observations < 1
+            or abs(periods - observations) > 1e-9  # noqa: PLR2004
+            or years_to_maturity > MAX_NOTE_YEARS
+        ):
+            raise InvalidArgumentError(
+                f"years_to_maturity must be a whole number of {observation_frequency} periods and at most "
+                f"{MAX_NOTE_YEARS} years, not {years_to_maturity}."
+            )
+        for name, value in (
+            ("coupon_barrier", coupon_barrier),
+            ("protection_barrier", protection_barrier),
+        ):
+            if not value >= 0:
+                raise InvalidArgumentError(
+                    f"{name} is a fraction of the starting price, 0 or above, not {value!r}."
+                )
+        for name, value in (("volatility", volatility), ("issue_price", issue_price)):
+            if value is not None and not value > 0:
+                raise InvalidArgumentError(f"{name} must be above 0, not {value!r}.")
+
+        start_date = self._pricing_date(start_date)
+        stock_price = self._prices.loc[start_date]
+        volatilities = (
+            self._volatility.loc[start_date]
+            if volatility is None
+            else pd.Series(float(volatility), index=stock_price.index)
+        )
+        risk_free_rate = (
+            risk_free_rate
+            if risk_free_rate is not None
+            else self._risk_free_rate.loc[start_date]
+        )
+        terms = {
+            "risk_free_rate": float(risk_free_rate),
+            "time_to_expiration": observations
+            / OBSERVATIONS_PER_YEAR[observation_frequency],
+            "observations": observations,
+            "autocall_barrier": autocall_barrier,
+            "coupon_barrier": coupon_barrier,
+            "memory": memory,
+            "monitoring": "expiration" if monitoring == "expiration" else "continuous",
+        }
+
+        notes: dict[str, pd.Series | pd.DataFrame] = {}
+        dividend_yield_value: dict[str, float] = {}
+
+        for ticker in self._tickers:
+            try:
+                # A ticker without a price on the date is left out, as on the strike price grids.
+                if pd.isna(stock_price.get(ticker)):
+                    logger.warning(
+                        "%s has no price on %s, so it is left out of the note values.",
+                        ticker,
+                        stock_price.name,
+                    )
+                    continue
+                dividend_yield_value[ticker] = (
+                    dividend_yield
+                    if dividend_yield is not None
+                    else self._dividend_yield_on(ticker, start_date)
+                )
+                ticker_volatility = float(volatilities.loc[ticker])
+                # The barriers are fractions of the starting price, so that price can be 1.
+                inputs = {
+                    **terms,
+                    "stock_price": 1.0,
+                    "volatility": ticker_volatility,
+                    "dividend_yield": float(dividend_yield_value[ticker]),
+                    "protection_barrier": path_dependent_model.get_discrete_monitoring_barrier(
+                        float(protection_barrier),
+                        1.0,
+                        ticker_volatility,
+                        path_dependent_model.MONITORING_INTERVALS.get(monitoring, 0.0),
+                    ),
+                }
+
+                if output == "summary":
+                    notes[ticker] = pd.Series(
+                        structured_model.get_autocallable_note(
+                            **inputs,
+                            coupon_rate=coupon_rate,
+                            issue_price=issue_price,
+                            credit_spread=credit_spread,
+                        )
+                    )
+                else:
+                    schedule, _, _ = structured_model.get_autocallable_schedule(
+                        **inputs
+                    )
+                    schedule.index = pd.PeriodIndex(
+                        [start_date + round(365 * years) for years in schedule.index],
+                        name="Observation Date",
+                    )
+                    notes[ticker] = schedule
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                # One ticker that can't be valued (such as a volatility of zero from constant
+                # prices) is left out rather than emptying the result of every ticker.
+                logger.warning("No autocallable note value for %s: %s", ticker, error)
+
+        if show_input_info:
+            helpers.show_input_info(
+                start_date=self._daily_historical.index[0],
+                end_date=self._daily_historical.index[-1],
+                stock_prices=stock_price,
+                volatility=volatilities,
+                risk_free_rate=risk_free_rate,
+                dividend_yield=dividend_yield_value,
+            )
+
+        if not notes:
+            return pd.DataFrame()
+
+        result = (
+            pd.DataFrame(notes).T.rename_axis("Ticker")
+            if output == "summary"
+            else pd.concat(notes, names=["Ticker"])
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
 
     @handle_errors
     def get_chooser_option(

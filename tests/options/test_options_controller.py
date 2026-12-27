@@ -1869,6 +1869,75 @@ def test_get_touch_option(recorder, options_module):
     )
 
 
+def test_get_autocallable_note(recorder, options_module):
+    recorder.capture(options_module.get_autocallable_note())
+    recorder.capture(
+        options_module.get_autocallable_note(
+            years_to_maturity=1, monitoring="daily", output="schedule"
+        )
+    )
+    recorder.capture(
+        options_module.get_autocallable_note(
+            autocall_barrier=None,
+            coupon_barrier=0,
+            coupon_rate=0.08,
+            credit_spread=0.01,
+        )
+    )
+
+
+def test_autocallable_note_terms(options_module):
+    # The fair coupon brings the note to its issue price, and a lower coupon below it.
+    fair = options_module.get_autocallable_note(issue_price=0.98, rounding=12)
+    np.testing.assert_allclose(fair["Value"], 0.98)
+    offered = options_module.get_autocallable_note(
+        coupon_rate=fair["Fair Coupon"].min() / 2, rounding=12
+    )
+    assert (offered["Value"] < 0.98).all()
+
+    # A barrier that is watched more often is crossed more often.
+    losses = [
+        options_module.get_autocallable_note(
+            monitoring=monitoring, volatility=0.3, rounding=12
+        )["Loss Probability"]
+        for monitoring in ("expiration", "monthly", "weekly", "daily", "continuous")
+    ]
+    assert all(
+        (low < high).all() for low, high in zip(losses, losses[1:], strict=False)
+    )
+
+    # One barrier per observation date, with none on the first.
+    schedule = options_module.get_autocallable_note(
+        years_to_maturity=2,
+        observation_frequency="semi-annual",
+        autocall_barrier=[None, 1.0, 0.95, 0.9],
+        output="schedule",
+        rounding=12,
+    )
+    redeemed = schedule["Redemption Probability"].unstack()
+    assert (redeemed.iloc[:, 0] == 0).all()
+    np.testing.assert_allclose(redeemed.sum(axis="columns"), 1)
+
+
+def test_autocallable_note_refuses_invalid_terms(options_module):
+    for arguments, message in (
+        ({"years_to_maturity": 1.1}, "whole number of quarterly periods"),
+        ({"years_to_maturity": 0}, "whole number of quarterly periods"),
+        ({"years_to_maturity": float("nan")}, "whole number of quarterly periods"),
+        ({"years_to_maturity": 31}, "at most 30 years"),
+        ({"observation_frequency": "daily"}, "observation_frequency must be one of"),
+        ({"monitoring": "hourly"}, "monitoring must be one of"),
+        ({"output": "table"}, "output must be one of"),
+        ({"coupon_barrier": -0.1}, "coupon_barrier"),
+        ({"protection_barrier": 1.2}, "protection_barrier"),
+        ({"autocall_barrier": [1.0, 0.9]}, "one per observation date"),
+        ({"volatility": 0}, "volatility must be above 0"),
+        ({"issue_price": 0}, "issue_price must be above 0"),
+    ):
+        with pytest.raises(InvalidArgumentError, match=message):
+            options_module.get_autocallable_note(**arguments)
+
+
 def test_get_chooser_option(recorder, options_module):
     recorder.capture(options_module.get_chooser_option())
     recorder.capture(options_module.get_chooser_option(choice_period=0.25))
@@ -2348,6 +2417,7 @@ def options_with_constant_prices(test_toolkit):
     ("method", "arguments"),
     [
         ("get_american_option", {}),
+        ("get_autocallable_note", {}),
         ("get_barrier_option", {}),
         ("get_binomial_model", {"time_steps": 5}),
         ("get_cev_model", {}),

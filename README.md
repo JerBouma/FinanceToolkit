@@ -33,6 +33,13 @@ ___
 Also on [Glama](https://glama.ai/mcp/servers/JerBouma/FinanceToolkit), [MCP Servers](https://mcpservers.org/servers/jerbouma/financetoolkit) and more.
 ___
 
+**Where the data comes from.** Company data comes from Financial Modeling Prep or Yahoo Finance; economic, rates and market data from the institutions that publish it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/sources-dark.png">
+  <img alt="Data sources of the Finance Toolkit: Financial Modeling Prep, Yahoo Finance and other market data providers, central banks, statistics offices, international organisations and research datasets" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/sources-light.png">
+</picture>
+
 # Table of Contents
 
 1. [Installation](#installation)

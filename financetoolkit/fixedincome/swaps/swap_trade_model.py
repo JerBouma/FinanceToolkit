@@ -119,7 +119,12 @@ def get_traded_swap_rates(trades: pd.DataFrame, currency: str = "USD") -> pd.Dat
         & rate.notna()
         & numbers["Spread-Leg 1"].fillna(0).eq(0)
         & numbers["Spread-Leg 2"].fillna(0).eq(0)
-        # Principal exchanges are part of the terms of a swap, not a price paid up front.
+        # A swap on a term rate (such as CME Term SOFR) is not one on the overnight rate.
+        & ~swaps["UPI Underlier Name"].str.contains(
+            "Term", case=False, regex=False, na=False
+        )
+        # UFRO is an upfront payment and UWIN one on an early close; other payments, such
+        # as principal exchanges, are part of the terms of a swap.
         & ~swaps["Other payment type"].str.contains("UFRO|UWIN", na=False)
         & swaps["Package indicator"].ne("TRUE")
         & swaps["Non-standardized term indicator"].ne("TRUE")

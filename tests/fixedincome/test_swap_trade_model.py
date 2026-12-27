@@ -62,6 +62,7 @@ def test_the_median_rate_the_count_and_the_notional_of_a_maturity():
         {"Action type": "TERM"},
         {"Event type": "NOVA"},
         {"UPI Underlier Name": "USD-Federal Funds-OIS Compound"},
+        {"UPI Underlier Name": "USD-SOFR CME Term"},
         {"UPI FISN": "NA/Swap Fxd Flt USD"},
         {"Effective Date": "2027-03-10", "Expiration Date": "2037-03-10"},
         {"Expiration Date": "2036-07-01"},
@@ -129,3 +130,13 @@ def test_a_day_without_a_file_has_no_trades(monkeypatch):
     monkeypatch.setattr(dtcc_model, "get_request", missing)
 
     assert dtcc_model.get_swap_trades(date(2026, 12, 25)).empty
+
+
+def test_an_unreachable_day_is_not_taken_for_one_without_trades(monkeypatch):
+    def unreachable(*args, **kwargs):
+        raise requests.exceptions.ConnectionError("no route")
+
+    monkeypatch.setattr(dtcc_model, "get_request", unreachable)
+
+    with pytest.raises(ValueError, match="could not be reached"):
+        dtcc_model.get_swap_trades(date(2026, 11, 3))

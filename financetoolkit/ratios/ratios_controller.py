@@ -9221,25 +9221,18 @@ class Ratios:
         report no cost of goods sold, which would give a meaningless margin of 1, so their margin is left out for the
         periods without one.
 
-        A higher margin leaves more room for the other expenses and for profit. It follows from the business model: a
-        software company or a brand owner with a product that costs little to make shows a wide margin, a retailer or a
-        contract manufacturer a thin one, so the margin is compared within an industry and over time. A steady decline can
-        point to rising input costs that cannot be passed on, to price competition or to a shift in the sales mix towards
-        cheaper products. Novy-Marx (2013) finds that gross profit, the cleanest measure of economic profitability in the
-        income statement, predicts stock returns when scaled by the assets, which is why the gross profitability uses the
-        same gross profit.
+        A higher margin leaves more room for the other expenses and for profit. It follows from the business model,
+        wide for software and brand owners and thin for retailers, so it is compared within an industry and over
+        time. A steady decline can point to rising costs that cannot be passed on, to price competition or to a
+        shift towards cheaper products. Novy-Marx (2013) finds that gross profit scaled by assets predicts stock
+        returns.
 
-        What sits in the cost of goods sold differs between companies: some include depreciation, freight or warehousing,
-        others report them lower down, and IAS 1 lets companies present their expenses by function, which shows a cost of
-        sales, or by nature, which does not. Small gaps between peers can therefore be accounting rather than economics.
-        IAS 2 decides which production costs go into the inventory and so reach the cost of goods sold only when the goods
-        are sold, so a build-up of inventory holds part of the fixed production costs back from the margin of the period.
-        Gross versus net reporting of revenue under IFRS 15 changes the margin for the same profit: an agent that books
-        only its commission shows a high margin, a principal that books the full sale a low one.
+        What sits in the cost of goods sold differs between companies, such as depreciation or freight, and IAS 1
+        lets a company present its expenses by nature, which shows no cost of sales. IAS 2 holds part of the
+        production costs in inventory until the goods are sold, and under IFRS 15 an agent that books only its
+        commission shows a higher margin than a principal that books the full sale.
 
-        The operating margin, the EBITDA margin, the pretax profit margin and the net profit margin measure the profit at
-        the lower levels of the income statement, the operating ratio adds the operating expenses to the costs, and the
-        gross profitability sets the gross profit against the assets.
+        The operating, EBITDA, pretax and net profit margins measure the profit lower down the income statement.
 
         Also known as: gross profit margin, gross profit percentage.
 
@@ -9520,24 +9513,16 @@ class Ratios:
         data that is a single quarter, unless a trailing window sums several quarters, such as four for the trailing
         twelve months. The ratio is a decimal, so 0.05 is 5% of revenue.
 
-        A higher margin means the company keeps more of each unit of revenue as profit. It follows from the business
-        model, so it is compared with peers in the same industry and with the company's own history. The DuPont analysis
-        writes the return on equity as the net profit margin times the asset turnover times the equity multiplier, which
-        shows why a low margin is no weakness in itself: a supermarket earns a thin margin on a large revenue from few
-        assets, a software company a wide margin on assets that turn over slowly (Nissim and Penman, 2001). Soliman (2008)
-        shows that changes in the margin and in the turnover carry different information about future profitability, so
-        the two are read apart.
+        A higher margin means the company keeps more of each unit of revenue as profit, compared with peers and with
+        its own history. A low margin is no weakness in itself: the DuPont analysis writes the return on equity as
+        margin times asset turnover times equity multiplier, and a supermarket earns a thin margin on assets it
+        turns over quickly (Nissim and Penman, 2001). Soliman (2008) shows that changes in margin and turnover carry
+        different information about future profitability.
 
-        The net income holds everything below the operating line. Interest lowers the margin of a company with more debt
-        for the same operations, and the tax rate that of a company in a higher tax jurisdiction, which the operating
-        margin and the pretax profit margin leave out. One-off items such as impairments, restructuring charges and gains
-        on disposals move the margin for a single year, and so does the result of discontinued operations, which the
-        continuing operations profit margin excludes. A company with a loss has a negative margin, whose size says little
-        about how far it is from breaking even.
+        Interest and taxes lower the margin for the same operations, and one-off items such as impairments, gains on
+        disposals and discontinued operations can move it for a single year.
 
-        The gross margin, the operating margin, the EBITDA margin and the pretax profit margin measure the profit at the
-        higher levels of the income statement, and the interest burden and tax burden ratios break the step from the
-        operating to the net profit into its parts.
+        The gross, operating, EBITDA and pretax profit margins measure the profit higher up the income statement.
 
         Also known as: net margin, bottom line margin, net income margin.
 
@@ -10341,25 +10326,15 @@ class Ratios:
         income is that of one quarter, so the ratio is about a quarter of the annual one. The ratio is a decimal, so 0.08
         is 8%.
 
-        A higher ROA means the company earns more on the same assets. The DuPont analysis writes it as the net profit
-        margin times the asset turnover, which shows why it follows from the business model: a supermarket earns a thin
-        margin on assets it turns over quickly, a utility a wider margin on assets it turns over slowly (Nissim and
-        Penman, 2001). It is therefore compared with peers in the same industry and with the company's own history. The
-        ratio suits banks and insurers, whose assets are mostly loans and investments and whose equity is a thin layer on
-        top of them, so a small difference in ROA is a large one in the return on equity.
+        A higher ROA means the company earns more on the same assets. It is the net profit margin times the asset
+        turnover, so it follows from the business model (Nissim and Penman, 2001) and is compared with peers and
+        with the company's own history. For banks and insurers, with thin equity, a small difference in ROA is a
+        large one in return on equity.
 
-        Because the net income is after interest, two companies with the same operations but different leverage show
-        different returns on assets, as the more indebted one pays more interest out of the same operating profit; the
-        operating return on assets and the return on invested capital avoid this. The assets are at book value, so old,
-        largely depreciated assets raise the ratio without the company being more profitable, and an acquisition adds
-        goodwill and intangibles that a company which grew by itself does not carry, as IAS 38 does not let it recognize
-        the intangibles it builds. Under IFRS 16 leased assets come onto the balance sheet as right-of-use assets, which
-        lowers the ratio of a lessee. One-off items such as impairments and gains on disposals move the net income for a
-        single year.
-
-        The operating return on assets and the cash return on assets put the operating income and the operating cash flow
-        over the same assets, the return on tangible assets leaves out the intangibles, the return on equity measures the
-        return to the shareholders alone, and the return on invested capital the return to all providers of capital.
+        The net income is after interest, so more debt lowers the ratio for the same operations. Old, depreciated
+        assets raise it, acquired goodwill lowers it (IAS 38 does not recognize most intangibles a company builds
+        itself), and IFRS 16 adds leased assets. The operating return on assets and the return on invested capital
+        avoid the effect of financing.
 
         Also known as: ROA, asset profitability.
 
@@ -15535,25 +15510,17 @@ class Ratios:
         flow. The yield is a decimal, so 0.05 is 5%.
 
         A higher yield means the market pays less for each unit of free cash flow, which can point to an undervalued
-        company or to a market that expects the free cash flow to fall. Lakonishok, Shleifer and Vishny (1994) find that
-        stocks with a high cash flow to price, measured with the earnings plus the depreciation, earned higher returns
-        than those with a low one, which they attribute to investors extrapolating past growth too far. The yield is
-        compared with the company's own history, with peers in the same industry and with the yields on bonds, as the free
-        cash flow of a company with growth prospects should grow while a bond coupon does not.
+        company or to an expected fall in that cash flow. Lakonishok, Shleifer and Vishny (1994) find that stocks
+        with a high cash flow to price, measured with earnings plus depreciation, earned higher returns. It is
+        compared with the company's history, with peers and with bond yields.
 
-        Free cash flow swings more than earnings: capital expenditures come in projects, so a year of heavy investment
-        gives a low yield for a company that is building future capacity, and a company that postpones maintenance looks
-        cheap. A negative free cash flow gives a negative yield. The operating cash flow adds back stock-based
-        compensation as a non-cash expense, so a company that pays its employees in shares shows a higher free cash flow
-        than one that pays them in cash. IAS 7 lets a company report interest paid under operating or financing
-        activities, and IFRS 16 moves lease payments into financing, so two otherwise equal companies can show different
-        yields. The free cash flow before interest belongs to the lenders as well, while the market cap is the equity
-        alone, so a company with much debt shows a high yield that its shareholders do not fully receive; Damodaran (2012)
-        stresses that a multiple should pair an equity value with an equity flow.
+        Free cash flow swings with investment projects, so a year of heavy investment gives a low yield. Paying
+        employees in shares raises it, and IAS 7 and IFRS 16 change where interest and lease payments are reported.
+        A company with much debt shows a high yield that its shareholders do not fully receive, as the cash before
+        interest belongs to the lenders too (Damodaran, 2012).
 
-        The price to free cash flow ratio is its inverse, the free cash flow per share puts the same cash on a per-share
-        basis, the earnings yield and the dividend yield use the earnings and the dividends instead, and the enterprise
-        value to free cash flow ratio sets the cash flow against the value of the whole company.
+        The price to free cash flow ratio is its inverse, and the enterprise value to free cash flow ratio sets the
+        cash flow against the whole company.
 
         Also known as: FCF yield.
 
@@ -19588,19 +19555,12 @@ class Ratios:
         shares has a tenth of the EPS for the same profit. Growth in EPS is the growth a shareholder takes part in, which
         can differ from the growth of the net income.
 
-        IAS 33 (and ASC 260 under US GAAP) defines basic earnings per share as the profit attributable to the ordinary
-        shareholders, after the dividends on preference shares, over the weighted average number of ordinary shares, and
-        diluted earnings per share as the same with every dilutive potential share included. Without the deduction of the
-        preferred dividends, the default here overstates the EPS of a company with preferred stock. The deduction uses the
-        preferred dividends paid in cash, while IAS 33 deducts those of the period, including the dividends on cumulative
-        preference shares that were not declared. Several things move EPS without a change in the business: buybacks
-        shrink the share count and raise EPS without any profit growth, issuing shares in an acquisition lowers it, and
-        one-off items such as gains on a sale, impairments or restructuring charges flow through the net income. A loss
-        makes EPS negative and the price-to-earnings ratio built on it meaningless.
+        IAS 33 (ASC 260 under US GAAP) deducts the dividends on preference shares, so the default here, without that
+        deduction, overstates the EPS of a company with preferred stock. Buybacks raise EPS without any profit
+        growth, issuing shares lowers it, and one-off items flow through it. A loss makes EPS negative and the
+        price-to-earnings ratio built on it meaningless.
 
-        The revenue per share, the book value per share and the free cash flow per share put other figures on the same
-        per-share basis, the dividend payout ratio compares the dividends with the earnings, and the price-to-earnings
-        ratio and the earnings yield set the EPS against the share price.
+        The price-to-earnings ratio and the earnings yield set the EPS against the share price.
 
         Also known as: EPS, net income per share.
 
@@ -22318,24 +22278,18 @@ class Ratios:
         values. With annual data the year is the fiscal year, with quarterly data the trailing four quarters, and with
         daily values the 365 calendar days up to each day. The yield is a decimal, so 0.03 is 3%.
 
-        A high yield means the shareholder receives much cash for the price paid, which can come from a generous and
-        stable payout or from a share price that has fallen because the market expects the dividend to be cut. Fama and
-        French (1988) find that dividend yields forecast stock returns, more so over longer horizons, as a price that is
-        high relative to the dividends tends to be followed by lower returns. The yield is compared with the company's own
-        history, with peers in the same industry and with bond yields.
+        A high yield can come from a generous and stable payout, or from a share price that has fallen because the
+        market expects the dividend to be cut. It is compared with the company's own history, with peers and with
+        bond yields. Fama and French (1988) find that dividend yields forecast stock returns, more so over longer
+        horizons.
 
-        The dividend is only part of what a company returns: Boudoukh, Michaely, Richardson and Roberts (2007) show that
-        buybacks have become a large part of what US companies pay out, and that a payout yield that includes them
-        predicts returns better than the dividend yield, so a company that pays out by buying back its shares has a low
-        dividend yield and a high payout. A yield based on the past year counts a special dividend as if it recurs, and
-        misses a cut that has been announced but not yet paid. Dividends are paid from earnings and cash, so a yield that
-        is high because the dividend exceeds the free cash flow is not sustainable, which the dividend payout and free
-        cash flow payout ratios show. The yield is in the currency of the dividends and the price, before withholding and
-        personal taxes, which differ by country and investor.
+        Buybacks are not in the dividend, and Boudoukh, Michaely, Richardson and Roberts (2007) show that a payout
+        yield that includes them predicts returns better. A yield based on the past year counts a special dividend
+        as if it recurs and misses an announced cut, and a dividend that exceeds the free cash flow is not
+        sustainable.
 
-        The weighted dividend yield uses the total dividends of the cash flow statement over the weighted average shares,
-        the buyback yield and the shareholder yield add the buybacks, and the dividend growth measures how the dividend
-        per share changes.
+        The weighted dividend yield, the buyback yield, the shareholder yield and the dividend growth cover the
+        related questions.
 
         Also known as: annual dividend yield, income yield.
 
@@ -23639,25 +23593,15 @@ class Ratios:
         day is combined with the balance sheet of the latest period end. Cash and marketable securities (short-term
         investments) are both deducted, following Damodaran, since both are available to pay off the debt.
 
-        Because it values the claims of all capital providers, the enterprise value is the right numerator for multiples
-        of operating results such as EV to EBITDA or EV to sales, which belong to the lenders and the shareholders
-        together, and it is comparable across companies with different capital structures: two companies with the same
-        business but different debt have similar enterprise values and different market caps. Damodaran (2012) and Koller,
-        Goedhart and Wessels (2020) stress that a multiple should pair a value with the flow that belongs to the same
-        claimholders, which is why the enterprise value goes with operating measures and the market cap with net income.
+        Because it covers all capital providers, the enterprise value goes with measures of operating results, such
+        as EV to EBITDA or EV to sales, while the market cap goes with net income (Damodaran, 2012; Koller, Goedhart
+        and Wessels, 2020). Two companies with the same business but different debt have similar enterprise values
+        and different market caps.
 
-        Several items fall outside the formula. Lease liabilities count only where the data include them in the total
-        debt, although IFRS 16 brings them onto the balance sheet, and pension deficits, provisions and other debt-like
-        items are left out; Koller, Goedhart and Wessels add them, so a company with large pension obligations looks
-        cheaper here than in their valuation. Investments in associates and other non-operating assets are not deducted,
-        although the earnings they produce are not in the EBITDA either. All cash is deducted, while part of it may be
-        needed to run the business or be trapped abroad. The debt is at book value, which can differ much from its market
-        value when interest rates or the company's credit have moved. A negative enterprise value, for a company with more
-        cash than market value and debt, makes the multiples built on it meaningless.
-
-        The market cap holds the equity part, the EV to sales, EV to EBITDA, EV to EBIT, EV to operating cash flow, EV to
-        free cash flow and EV to invested capital ratios set the enterprise value against operating figures, and the debt
-        to enterprise value ratio shows how much of it the lenders hold.
+        Lease liabilities (on the balance sheet under IFRS 16) count only where the data include them in total debt,
+        pension deficits and provisions are left out, and investments in associates are not deducted. All cash is
+        deducted, although some may be needed to run the business, and debt is at book value. A negative enterprise
+        value makes the multiples built on it meaningless.
 
         Also known as: EV, total enterprise value.
 
@@ -23966,25 +23910,15 @@ class Ratios:
         statement. On quarterly data the EBITDA defaults to the trailing twelve months, the sum of the last four quarters,
         as the value is compared with a year of earnings. An EBITDA of zero or less gives no value.
 
-        A lower ratio means the market pays less for each unit of operating earnings, which can point to an undervalued
-        company or to a market that expects the earnings to fall. Loughran and Wellman (2011) find that companies with a
-        low enterprise multiple earn higher stock returns than those with a high one, a value effect that holds next to
-        the book to market ratio. Damodaran (2012) shows that the multiple rises with the expected growth and the return
-        on capital and falls with the reinvestment needs and the tax rate, so it is compared within an industry, with the
-        company's own history, and with the price paid in recent acquisitions of similar companies.
+        A lower ratio means the market pays less for each unit of operating earnings, which can point to an
+        undervalued company or to earnings expected to fall. Loughran and Wellman (2011) find that companies with a
+        low enterprise multiple earn higher stock returns. The multiple rises with expected growth and return on
+        capital (Damodaran, 2012), so it is compared within an industry and with the company's own history.
 
-        Its independence from depreciation is also its limit: it ignores the capital expenditure needed to sustain the
-        EBITDA, so capital-intensive companies look cheaper than they are, and the EV to EBIT ratio or the EV to free cash
-        flow ratio is a useful cross-check. EBITDA also leaves out the taxes and the working capital, and companies often
-        report an adjusted EBITDA that adds back further costs such as share-based compensation. Under IFRS 16 the lease
-        costs of a lessee move out of the operating expenses into depreciation and interest, which raises the EBITDA by
-        the full rent, while the lease liabilities only enter the enterprise value where the data count them as debt, so a
-        company that leases looks cheaper than one that owns. An acquisition adds the full debt to the enterprise value at
-        once, while the EBITDA of the acquired business only counts from the date it is bought.
-
-        The EV to sales, EV to EBIT, EV to operating cash flow and EV to free cash flow ratios relate the same enterprise
-        value to other operating figures, the EBITDA margin shows the EBITDA against revenue, and the net debt to EBITDA
-        ratio sets the debt part against the same EBITDA.
+        It ignores the capital expenditure needed to sustain the EBITDA, so capital-intensive companies look cheaper
+        than they are; the EV to EBIT and EV to free cash flow ratios are a useful cross-check. Under IFRS 16 rent
+        moves out of EBITDA, so a company that leases can look cheaper than one that owns where the lease debt is
+        not counted. After an acquisition the debt counts at once, the acquired earnings only from then on.
 
         Also known as: EV/EBITDA.
 

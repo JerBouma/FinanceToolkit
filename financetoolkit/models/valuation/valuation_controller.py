@@ -681,23 +681,9 @@ class ValuationModels:
             - WACC = (Market Value of Equity / Total Market Value) * Cost of Equity +
               (Total Debt / Total Market Value) * Cost of Debt * (1 - Corporate Tax Rate)
 
-        The cost of equity (Re) is the return required by the company's shareholders or equity investors, the
-        cost of raising funds by selling equity (such as common stock). It is often estimated with methods like
-        the Capital Asset Pricing Model (CAPM) or the Dividend Discount Model (DDM).
-
-        The cost of debt (Rd) is the interest rate the company pays on its outstanding debt, the cost of raising
-        funds through borrowing, such as issuing bonds or taking loans. It is typically based on the prevailing
-        interest rates in the market and the company's creditworthiness.
-
-        The corporate tax rate (Tc) is the percentage of a company's profits that is paid in taxes. Interest
-        expenses on debt reduce taxable income, and the tax shield represents the tax savings resulting from
-        these deductions.
-
-        The market value of equity (E) is the total value of the company's outstanding shares of common stock,
-        the current stock price times the number of shares outstanding. The market value of debt (D) is the
-        total value of the company's outstanding debt obligations, such as bonds and loans, at the current market
-        price of the debt instruments. The total market value of capital (V) is their sum ($$V = E + D$$), the total
-        value of the company's financing through equity and debt.
+        The Cost of Equity is the return shareholders require, here from the Capital Asset Pricing Model (CAPM), and
+        the Cost of Debt the interest rate the company pays on its debt. Interest is deductible, so the debt counts
+        after the Corporate Tax Rate. The weights are the market values of equity and debt in their sum.
 
         Most debt is not traded, so by default the book value of the debt stands in for its market value and the
         Cost of Debt is the Interest Expense over the Total Debt. With the value of the debt set to its market
@@ -710,13 +696,10 @@ class ValuationModels:
             - Market Value of Debt = Interest Expense * (1 - (1 + k_d)^-T) / k_d + Total Debt / (1 + k_d)^T
             - Cost of Debt = k_d = Risk Free Rate + Default Spread of the synthetic rating
 
-        A higher WACC means investors require more to fund the company, so its future cash flows are worth less
-        today. It is read as the hurdle rate for new investments and the discount rate for the free cash flow to the
-        firm: compare it with the Return on Invested Capital, as a return above the WACC creates value and a return
-        below it destroys value (Damodaran, 2012). Analysts usually build it from forward-looking inputs: a
-        long-term government bond yield, an equity risk premium, a beta measured over several years and the yield on
-        the company's debt. Small changes matter: in a DCF with 2.5% perpetual growth, moving the WACC from 8% to 9%
-        lowers the terminal value by about 15%, so test a range.
+        A higher WACC means future cash flows are worth less today. It is the hurdle rate for new investments: a
+        Return on Invested Capital above it creates value and one below it destroys value (Damodaran, 2012). Small
+        changes matter: in a DCF with 2.5% perpetual growth, moving it from 8% to 9% lowers the terminal value by
+        about 15%, so test a range.
 
         For more information, see the following book:
 
@@ -5984,16 +5967,13 @@ class ValuationModels:
         The Gordon Growth Model shows the intrinsic value of a stock from its expected future
         dividends.
 
-        The intrinsic value of a stock in a dividend discount model is the present value of the cash the stock pays
-        its owners. Compared with the market price, an intrinsic value above the price may indicate that the stock
-        is undervalued.
+        The Gordon Growth Model values a share whose dividend grows at a constant rate forever: next year's dividend
+        divided by the required rate of return minus that growth rate. A value above the market price may indicate
+        that the share is undervalued.
 
-        The Gordon Growth Model, the dividend discount model with constant growth, values a share by its dividends
-        alone. It is named after Gordon (1959), who used it to study how dividends and earnings drive share prices.
-        When the dividends grow at a constant rate forever, the infinite sum of discounted dividends has a closed
-        form: next year's dividend divided by the required rate of return minus the growth rate. The value reacts
-        strongly to both rates when they lie close together, so the model suits mature companies whose payouts
-        grow steadily, and is best used together with other valuation methods.
+        It is named after Gordon (1959), who used it to study how dividends and earnings drive share prices. The
+        value reacts strongly to both rates when they lie close together, so the model suits mature companies whose
+        payouts grow steadily, and is best used together with other valuation methods.
 
         The formula for the Gordon Growth Model discounts next year's dividend, this year's Dividends Per Share grown
         once at the Growth Rate, at the Rate of Return (the return investors require) minus the Growth Rate (the

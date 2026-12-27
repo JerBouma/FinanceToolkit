@@ -1100,15 +1100,14 @@ class Performance:
         Calculate the Beta: how strongly an asset's returns move with those of the benchmark, the
         systematic risk that diversification cannot remove.
 
-        Beta is the slope of an asset's returns on those of the market: the part of its risk that comes from moving
-        with the market as a whole. In the Capital Asset Pricing Model (CAPM) of Sharpe, Lintner and Mossin this is the
-        only risk that earns a premium, because the rest disappears in a diversified portfolio, so Beta sets the return
-        investors require and enters the cost of equity. The market is the benchmark, a broad index such as the S&P
-        500.
+        Beta is how strongly an asset tends to move with the market: the slope of its returns on those of a
+        benchmark such as the S&P 500. It answers how much market risk the asset carries, the risk that
+        diversification cannot remove.
 
-        Every estimate rests on a sample of returns and moves from one window to the next, which is why the
-        estimators differ in how they deal with estimation noise, late reactions to the market and asymmetry between
-        rising and falling markets.
+        In the Capital Asset Pricing Model (CAPM) of Sharpe, Lintner and Mossin this is the only risk that earns a
+        premium, so Beta sets the return investors require and enters the cost of equity. Every estimate rests on a
+        sample of returns and moves from one window to the next, which is why the estimators differ in how they deal
+        with estimation noise, late reactions to the market and asymmetry between rising and falling markets.
 
         The Ordinary Least Squares Beta (OLS Beta) is the textbook Beta: the slope of the least squares regression of
         the asset returns on the benchmark returns.
@@ -4238,17 +4237,9 @@ class Performance:
         Calculate the Sharpe ratio: the excess return an asset earns per unit of volatility, the
         risk-adjusted return that makes assets with different risks comparable.
 
-        The Sharpe Ratio is the average excess return of an asset over the risk free rate divided by the standard
-        deviation of that excess return: the excess return per unit of total volatility. Sharpe called it the
-        reward-to-variability ratio. As a risk-adjusted return, it puts the return of an investment next to the risk
-        taken to earn it, so that a calm and a volatile asset can be compared; a higher return is only worth more if it
-        does not come with more than proportionally more risk. Sharpe (1966) first ranked mutual funds this way, with
-        the standard deviation as the measure of risk.
-
-        The standard deviation treats every return as drawn from the same normal distribution, independent of the one
-        before. Returns can be skewed, fat-tailed and serially correlated, and a ratio estimated from a few years of
-        data is uncertain, so the variants correct the ratio for the shape of the returns, for their serial correlation
-        or for the uncertainty of the estimate.
+        The Sharpe Ratio is the return an asset earns above the risk free rate for each unit of its volatility. It
+        answers whether a higher return is worth the extra risk, so that a calm and a volatile asset can be
+        compared.
 
         The formula for the Sharpe Ratio is as follows:
 
@@ -4262,10 +4253,16 @@ class Performance:
         downside volatility alike, and it can be raised by strategies that sell tail risk, whose rare large losses barely
         show in the standard deviation of a short sample.
 
-        The Smart Sharpe Ratio of quantstats divides the Sharpe Ratio by an autocorrelation penalty, so that serially
-        correlated returns no longer flatter it. When returns are positively autocorrelated, as for the smoothed prices
-        of illiquid assets, the standard deviation of one return understates the risk of holding the asset over several
-        periods.
+        Sharpe (1966) first ranked mutual funds this way and called the measure the reward-to-variability ratio. The
+        standard deviation treats every return as drawn from the same normal distribution, independent of the one
+        before. Returns can be skewed, fat-tailed and serially correlated, and a ratio estimated from a few years of
+        data is uncertain, so the variants correct the ratio for the shape of the returns, for their serial
+        correlation or for the uncertainty of the estimate.
+
+        The Smart Sharpe Ratio of quantstats divides the Sharpe Ratio by an autocorrelation penalty, so that
+        serially correlated returns no longer flatter it. When returns are positively autocorrelated, as for the
+        smoothed prices of illiquid assets, the standard deviation of one return understates the risk of holding the
+        asset over several periods.
 
         The formula for the Smart Sharpe Ratio is as follows:
 

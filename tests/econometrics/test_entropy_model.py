@@ -7,6 +7,8 @@ import pandas as pd
 import pytest
 
 from financetoolkit.econometrics.statistics import entropy_model
+from financetoolkit.helpers import calculate_per_window
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
 def returns() -> np.ndarray:
@@ -106,9 +108,36 @@ def test_encode_series(encoding, expected):
     )
 
 
-def test_encode_series_rejects_an_unknown_encoding():
-    with pytest.raises(ValueError, match="encoding"):
-        entropy_model.encode_series(np.array([0.1, -0.1]), "unknown")
+@pytest.mark.parametrize("values", [np.array([]), np.array([np.nan, np.inf, -np.inf])])
+def test_quantile_encoding_without_finite_values(values):
+    symbols = entropy_model.encode_series(values, "quantile")
+
+    assert symbols.shape == (0,)
+    assert symbols.dtype == np.int64
+
+
+def test_quantile_encoding_checks_bins_even_for_empty_input():
+    with pytest.raises(InvalidArgumentError, match="bins"):
+        entropy_model.encode_series(np.array([]), "quantile", bins=1)
+
+
+@pytest.mark.parametrize("values", [np.array([0.1, -0.1]), np.array([])])
+def test_encode_series_rejects_an_unknown_encoding(values):
+    with pytest.raises(InvalidArgumentError, match="encoding"):
+        entropy_model.encode_series(values, "unknown")
+
+
+def test_quantile_shannon_entropy_with_a_missing_series():
+    data = pd.DataFrame({"missing": np.nan, "complete": [1.0, 2.0, 3.0, 4.0]})
+
+    def shannon(values):
+        symbols = entropy_model.encode_series(values, "quantile", bins=2)
+        return entropy_model.get_shannon_entropy(symbols)
+
+    result = calculate_per_window(data, shannon)
+    pd.testing.assert_series_equal(
+        result, pd.Series({"missing": np.nan, "complete": 1.0})
+    )
 
 
 # The plug-in entropy of a balanced binary message is one bit per symbol (every word counted,

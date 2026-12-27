@@ -10,6 +10,7 @@ from financetoolkit.options.pricing import black_scholes_model
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_delta(
     stock_price: float,
     strike_price: float,
@@ -56,6 +57,7 @@ def get_delta(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_dual_delta(
     stock_price: float,
     strike_price: float,
@@ -105,6 +107,7 @@ def get_dual_delta(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_vega(
     stock_price: float,
     strike_price: float,
@@ -156,6 +159,7 @@ def get_vega(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_theta(
     stock_price: float,
     strike_price: float,
@@ -271,6 +275,7 @@ def get_theta(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_rho(
     stock_price: float,
     strike_price: float,
@@ -334,6 +339,7 @@ def get_rho(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_epsilon(
     stock_price: float,
     strike_price: float,
@@ -394,6 +400,7 @@ def get_epsilon(
 
 
 @np.errstate(divide="ignore", over="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_lambda(
     stock_price: float,
     strike_price: float,
@@ -452,6 +459,7 @@ def get_lambda(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_gamma(
     stock_price: float,
     strike_price: float,
@@ -507,6 +515,7 @@ def get_gamma(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_dual_gamma(
     stock_price: float,
     strike_price: float,
@@ -567,6 +576,7 @@ def get_dual_gamma(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_vanna(
     stock_price: float,
     strike_price: float,
@@ -636,6 +646,7 @@ def get_vanna(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_charm(
     stock_price: float,
     strike_price: float,
@@ -744,6 +755,7 @@ def get_charm(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_vomma(
     stock_price: float,
     strike_price: float,
@@ -811,6 +823,7 @@ def get_vomma(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_vera(
     stock_price: float,
     strike_price: float,
@@ -886,6 +899,7 @@ def get_vera(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_veta(
     stock_price: float,
     strike_price: float,
@@ -991,6 +1005,7 @@ def get_veta(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_second_order_partial_derivative(
     stock_price: float,
     strike_price: float,
@@ -1056,6 +1071,7 @@ def get_second_order_partial_derivative(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_speed(
     stock_price: float,
     strike_price: float,
@@ -1112,6 +1128,7 @@ def get_speed(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_zomma(
     stock_price: float,
     strike_price: float,
@@ -1170,6 +1187,7 @@ def get_zomma(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_color(
     stock_price: float,
     strike_price: float,
@@ -1267,6 +1285,7 @@ def get_color(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@helpers.align_labelled_inputs
 def get_ultima(
     stock_price: float,
     strike_price: float,

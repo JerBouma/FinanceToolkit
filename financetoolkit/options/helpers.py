@@ -2,6 +2,8 @@
 
 __docformat__ = "google"
 
+import functools
+import inspect
 import numbers
 import warnings
 from collections.abc import Callable, Iterator
@@ -1019,6 +1021,74 @@ def bivariate_normal_cdf(first, second, correlation):
     value = np.clip(value, 0.0, 1.0)
 
     return value if value.ndim else float(value)
+
+
+# A dividend schedule is labelled by payment, not by contract.
+_SCHEDULE_INPUTS = ("dividend_times", "dividend_amounts")
+
+
+def _align_labelled(labelled: dict[str, Any]) -> dict[str, Any]:
+    """
+    Reindex Series and DataFrame inputs to the contracts of the first one they name. Next to a
+    DataFrame, a Series becomes an array across its columns: it then broadcasts against the
+    DataFrame's 2D values, which a Series does not.
+    """
+    contracts = rows = None
+    for value in labelled.values():
+        columns = value.columns if isinstance(value, pd.DataFrame) else value.index
+        contracts = columns if contracts is None else contracts.union(columns)
+        if isinstance(value, pd.DataFrame):
+            rows = value.index if rows is None else rows.union(value.index)
+
+    aligned = {}
+    for name, value in labelled.items():
+        if isinstance(value, pd.DataFrame):
+            same = value.index.equals(rows) and value.columns.equals(contracts)
+            aligned[name] = (
+                value if same else value.reindex(index=rows, columns=contracts)
+            )
+        else:
+            series = (
+                value if value.index.equals(contracts) else value.reindex(contracts)
+            )
+            aligned[name] = series.to_numpy() if rows is not None else series
+    return aligned
+
+
+def align_labelled_inputs(function: Callable) -> Callable:
+    """
+    Decorator that aligns the labelled inputs of a formula before any arithmetic. A Series is
+    matched on its contracts (its index) and a DataFrame on its columns, so every input follows
+    one contract order. NumPy functions such as the normal distribution drop the labels, so
+    without this their arrays would be multiplied by position against Series in another order.
+    Scalars, arrays and dividend schedules pass through untouched.
+
+    Args:
+        function (Callable): The formula taking option inputs.
+
+    Returns:
+        Callable: The formula, called with its labelled inputs aligned.
+    """
+    signature = inspect.signature(function)
+
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        if not any(
+            isinstance(value, pd.Series | pd.DataFrame)
+            for value in (*args, *kwargs.values())
+        ):
+            return function(*args, **kwargs)
+        bound = signature.bind(*args, **kwargs)
+        labelled = {
+            name: value
+            for name, value in bound.arguments.items()
+            if isinstance(value, pd.Series | pd.DataFrame)
+            and name not in _SCHEDULE_INPUTS
+        }
+        bound.arguments.update(_align_labelled(labelled))
+        return function(*bound.args, **bound.kwargs)
+
+    return wrapper
 
 
 def validate_numeric_inputs(arrays: bool = False, **kwargs) -> None:

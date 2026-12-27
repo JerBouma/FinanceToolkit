@@ -57,10 +57,15 @@ def get_swap_trades(trade_date: date) -> pd.DataFrame:
 
     Returns:
         pd.DataFrame: One row per message with the columns in COLUMNS as text, empty for a
-        day without a file (such as the current day) or when DTCC cannot be reached.
+        day without a file (such as the current day).
+
+    Raises:
+        ValueError: DTCC could not be reached, so whether the day has trades is unknown.
     """
+    answered = False
 
     def fetch() -> pd.DataFrame:
+        nonlocal answered
         try:
             response = get_request(
                 TRADES_URL.format(trade_date),
@@ -71,6 +76,7 @@ def get_swap_trades(trade_date: date) -> pd.DataFrame:
             # A day that has not ended, or that is older than the files DTCC keeps.
             status = getattr(error.response, "status_code", None)
             if status == 404:  # noqa: PLR2004
+                answered = True
                 return pd.DataFrame()
             raise
 
@@ -79,12 +85,13 @@ def get_swap_trades(trade_date: date) -> pd.DataFrame:
         trades = pd.read_csv(content, dtype=str, usecols=lambda name: name in COLUMNS)
 
         require_columns(trades, set(COLUMNS), "DTCC swap trades")
+        answered = True
 
         return trades[
             trades["UPI FISN"].str.startswith(OVERNIGHT_INDEX_SWAP, na=False)
         ].reset_index(drop=True)
 
-    return collect_cached_data(
+    trades = collect_cached_data(
         source=policy_model.DTCC,
         dataset="swap_trades",
         entity=trade_date.isoformat(),
@@ -92,3 +99,11 @@ def get_swap_trades(trade_date: date) -> pd.DataFrame:
         description=f"swap trades of {trade_date}",
         expect_empty=True,
     )
+    # An unreachable day must not be read as one without trades, which an earlier day
+    # would then stand in for.
+    if trades.empty and not answered:
+        raise ValueError(
+            f"DTCC could not be reached for the swap trades of {trade_date}"
+        )
+
+    return trades

@@ -543,8 +543,8 @@ class SwapsFixedIncome(MarketsFixedIncome):
                 "EUR" (euro short-term rate), "GBP" (SONIA), "JPY" (TONA), "CHF" (SARON), "CAD"
                 (CORRA), "AUD" (AONIA). Defaults to "USD".
             date (str | None, optional): The trade date (YYYY-MM-DD). A day without published
-                trades takes the latest one before it, within a week. Defaults to None, the
-                end date.
+                trades takes the latest one before it, within a week; a day DTCC cannot be
+                reached for returns nothing. Defaults to None, the end date.
             rounding (int | None, optional): The number of decimals to round the results
                 to. Defaults to None, which uses the rounding of the class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -563,6 +563,9 @@ class SwapsFixedIncome(MarketsFixedIncome):
           lower bound.
         - DTCC keeps a limited history of these files, so older days return nothing.
         - The file of a day is published once the day is over.
+        - Cancellations and corrections published in the file of the day are applied; later ones,
+          and changes to the terms of a trade, are not.
+        - An amortising swap counts with its starting notional.
 
         As an example:
 

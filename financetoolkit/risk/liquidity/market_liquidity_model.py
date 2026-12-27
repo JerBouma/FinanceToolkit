@@ -150,6 +150,9 @@ def get_amihud_illiquidity(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
+        if not period_data_list:
+            return pd.DataFrame(index=periods[:0], columns=returns.columns, dtype=float)
+
         illiquidity = pd.concat(period_data_list, axis=1)
 
         return illiquidity.T

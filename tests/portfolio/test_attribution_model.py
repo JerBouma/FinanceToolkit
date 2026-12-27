@@ -166,9 +166,8 @@ def test_linking_coefficients_by_hand():
     assert carino.to_numpy() == pytest.approx((k_t / k).to_numpy(), abs=1e-14)
 
     # Menchero (2000): M plus the smallest corrections that close the gap.
-    m = ((total - total_benchmark) / 2) / (
-        (1 + total) ** 0.5 - (1 + total_benchmark) ** 0.5
-    )
+    # For two periods, rationalize the denominator to avoid subtracting close roots.
+    m = ((1 + total) ** 0.5 + (1 + total_benchmark) ** 0.5) / 2
     excess = returns - benchmark
     alpha = (total - total_benchmark - m * excess.sum()) / (excess**2).sum() * excess
     menchero = attribution_model.get_linking_coefficients(
@@ -227,6 +226,21 @@ def test_menchero_linking_adds_up_when_the_compounded_returns_are_equal(
         returns, benchmark, linking="menchero"
     )
 
+    assert (coefficients * (returns - benchmark)).sum() == pytest.approx(0, abs=1e-14)
+
+
+def test_menchero_linking_for_reordered_returns():
+    # The products can differ by one floating-point step while their cube roots coincide.
+    returns = pd.Series([0.03, -0.02, 0.01])
+    benchmark = pd.Series([0.03, 0.01, -0.02])
+    coefficients = attribution_model.get_linking_coefficients(
+        returns, benchmark, linking="menchero"
+    )
+
+    # Both paths have the same compounded return and the same arithmetic sum.
+    assert coefficients.to_numpy() == pytest.approx(
+        [1.019494 ** (2 / 3)] * 3, abs=1e-14
+    )
     assert (coefficients * (returns - benchmark)).sum() == pytest.approx(0, abs=1e-14)
 
 

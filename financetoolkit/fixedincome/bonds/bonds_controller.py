@@ -853,15 +853,10 @@ class BondsFixedIncome(MarketsFixedIncome):
         years and never exceeds the maturity: a zero-coupon bond's Macaulay Duration equals its maturity, and the
         higher the coupon, the shorter the duration.
 
-        A higher Macaulay Duration means the bond's value arrives later, so its price is more sensitive to a change
-        in yield; the Modified Duration gives that sensitivity. It is also read as the holding period over which a
-        parallel shift in yields leaves the bond's return about unchanged, as the price change and the reinvestment
-        of the coupons offset each other, which is why it is the target of immunisation.
-
-        The Macaulay Duration is the average time to the cash flows in years, weighted by their share of the price, so a
-        value of 8 means the cash flows arrive on average 8 years out and it can never exceed the maturity. Compare
-        bonds on duration rather than on coupon alone, since a higher coupon pulls the cash flows forward and shortens
-        the duration below that of a zero-coupon bond of the same maturity.
+        A Macaulay Duration of 8 means the cash flows arrive on average 8 years out. The higher it is, the more the
+        price moves with the yield (the Modified Duration measures by how much), and a higher coupon shortens it. It
+        is also the holding period over which a parallel shift in yields leaves the bond's return about unchanged,
+        which is why it is the target of immunisation.
 
         The Modified Duration is the percentage change in the bond's price for a change in its yield. Hicks (1939)
         showed that the elasticity of the price with respect to one plus the yield equals the Macaulay Duration;

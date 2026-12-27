@@ -289,17 +289,17 @@ class ValueAtRiskRisk:
         Calculate the Value at Risk (VaR) of an investment portfolio or asset's returns: the return that a period
         only falls below with a small probability alpha, a bad-case loss.
 
-        The Value at Risk (VaR) is a risk measure: the return that a period only falls below with a small probability
-        alpha, so a 5% VaR of -0.03 means a loss of more than 3% in about one period out of twenty. Risk managers set
-        limits with it (Jorion, 2006) and the Basel rules of 1996 built banks' market-risk capital on it (their
-        current framework of 2019 uses the Expected Shortfall), as it sums up the risk of a position in one number in the
-        unit that matters, the loss. The VaR is a return (negative for a loss). The methods differ in how they estimate
-        the tail of the returns, from the plain history to fitted distributions and volatility models.
+        The Value at Risk (VaR) is the return that a period only falls below with a small probability alpha: a 5%
+        VaR of -0.03 means a loss of more than 3% in about one period out of twenty. It answers how bad a bad period
+        gets, in one number.
 
-        A VaR says how bad a period gets at the chosen confidence level, not how bad the periods beyond it are, so two
-        assets with the same VaR can have very different tails (see the Conditional Value at Risk for that). Assets
-        compare only over the same period and confidence level. Scaling a daily VaR to a longer horizon with the square
-        root of time assumes independent and identically distributed returns, which volatility clustering breaks.
+        Risk managers set limits with it (Jorion, 2006), and the Basel rules of 1996 built banks' market-risk
+        capital on it (their current framework of 2019 uses the Expected Shortfall). The VaR is a return (negative
+        for a loss). It does not say how bad the periods beyond it are, so two assets with the same VaR can have
+        very different tails (see the Conditional Value at Risk for that). Assets compare only over the same period
+        and confidence level, and scaling a daily VaR to a longer horizon with the square root of time assumes
+        independent and identically distributed returns, which volatility clustering breaks. The methods differ in
+        how they estimate the tail, from the plain history to fitted distributions and volatility models.
 
         The Historical VaR is the empirical quantile of the returns: no distribution is assumed, the past returns are
         the distribution.
@@ -729,26 +729,31 @@ class ValueAtRiskRisk:
         Calculate the Conditional Value at Risk (CVaR) of an investment portfolio or asset's returns: the average
         return in the worst $$alpha$$ share of the periods, how bad the bad cases are.
 
-        The Conditional Value at Risk (CVaR), also called the Expected Shortfall (ES), is the average return of the
-        periods that fall at or below the Value at Risk (VaR). Where the VaR says how bad a period gets at the chosen
-        confidence level, the CVaR says how bad the periods beyond it are on average: a 5% CVaR of -0.045 means that
-        the worst one in twenty periods lose 4.5% on average. At the same $$alpha$$ the CVaR is always at least as bad as
-        the VaR, and the gap between the two shows how fat the tail is.
+        The Conditional Value at Risk (CVaR), also called the Expected Shortfall (ES), is the average return in the
+        bad periods, those at or below the Value at Risk (VaR). Where the VaR says where the bad periods begin, the
+        CVaR says how bad they are on average.
 
-        The CVaR exists because the VaR has two flaws. Artzner, Delbaen, Eber and Heath (1999) set out the properties
-        a coherent risk measure needs, and the VaR fails one of them, subadditivity: the VaR of a portfolio can exceed
-        the sum of the VaRs of its parts, so it can penalise diversification. The VaR also ignores everything beyond
-        its quantile, so a position with rare but catastrophic losses can have the same VaR as a much safer one. The
-        CVaR is coherent (Acerbi and Tasche, 2002) and weighs the size of the losses in the tail, and Rockafellar and
+        The formula for the Conditional Value at Risk, taken from the past returns, is as follows:
+
+        - CVaR = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
+
+        Where the n returns $$Return_t$$ are those of the sample and the indicator $$I_t$$ is 1 for a return at or
+        below the VaR and 0 otherwise.
+
+        A 5% CVaR of -0.045 means that the worst one in twenty periods lose 4.5% on average. It is a return
+        (negative for a loss), at the same $$alpha$$ always at least as bad as the VaR, and the gap between the two
+        shows how fat the tail is. It rests on the few returns in the tail (a year of daily returns at the 95%
+        confidence level leaves about 12 days), so a single extreme day can move it a lot. Assets compare only over
+        the same period and confidence level. The methods differ in how they estimate the tail, from the plain
+        history to fitted distributions and volatility models.
+
+        The CVaR exists because the VaR has two flaws. Artzner, Delbaen, Eber and Heath (1999) set out the
+        properties a coherent risk measure needs, and the VaR fails one of them, subadditivity: the VaR of a
+        portfolio can exceed the sum of the VaRs of its parts, so it can penalise diversification. The VaR also
+        ignores everything beyond its quantile. The CVaR is coherent (Acerbi and Tasche, 2002), and Rockafellar and
         Uryasev (2000) showed that it can be minimized as a linear program in portfolio optimization. The Basel
-        Committee's minimum capital requirements for market risk (the Fundamental Review of the Trading Book) replaced the
-        99% VaR with the 97.5% Expected Shortfall for banks' market-risk capital.
-
-        The CVaR is a return (negative for a loss). It rests on the few returns in the tail (a year of daily returns at
-        the 95% confidence level leaves about 12 days), so a single extreme day can move it a lot; a longer window or a
-        fitted distribution gives a steadier figure. Assets compare only over the same period and confidence level. The
-        methods differ in how they estimate the tail, from the plain history to fitted distributions and volatility
-        models.
+        Committee's minimum capital requirements for market risk (the Fundamental Review of the Trading Book)
+        replaced the 99% VaR with the 97.5% Expected Shortfall.
 
         The Weighted Conditional Value at Risk (Weighted CVaR) combines several tail probabilities $$alpha_1$$ to
         $$alpha_K$$: it is the weighted sum of the CVaR at each of them.

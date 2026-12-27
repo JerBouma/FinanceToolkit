@@ -854,9 +854,9 @@ class BondsFixedIncome(MarketsFixedIncome):
         higher the coupon, the shorter the duration.
 
         A Macaulay Duration of 8 means the cash flows arrive on average 8 years out. The higher it is, the more the
-        price moves with the yield, and a higher coupon shortens it. It is also the holding period over which a
-        parallel shift in yields leaves the bond's return about unchanged, which is why it is the target of
-        immunisation.
+        price moves with the yield (the Modified Duration measures by how much), and a higher coupon shortens it. It
+        is also the holding period over which a parallel shift in yields leaves the bond's return about unchanged,
+        which is why it is the target of immunisation.
 
         The Modified Duration is the percentage change in the bond's price for a change in its yield. Hicks (1939)
         showed that the elasticity of the price with respect to one plus the yield equals the Macaulay Duration;

@@ -9520,7 +9520,8 @@ class Ratios:
         different information about future profitability.
 
         Interest and taxes lower the margin for the same operations, and one-off items such as impairments, gains on
-        disposals and discontinued operations can move it for a single year.
+        disposals and discontinued operations can move it for a single year. A company with a loss has a negative
+        margin, whose size says little about how far it is from breaking even.
 
         The gross, operating, EBITDA and pretax profit margins measure the profit higher up the income statement.
 
@@ -15516,8 +15517,8 @@ class Ratios:
 
         Free cash flow swings with investment projects, so a year of heavy investment gives a low yield. Paying
         employees in shares raises it, and IAS 7 and IFRS 16 change where interest and lease payments are reported.
-        A company with much debt shows a high yield that its shareholders do not fully receive, as the cash before
-        interest belongs to the lenders too (Damodaran, 2012).
+        Where a company reports interest paid as a financing activity, much debt gives a high yield that its
+        shareholders do not fully receive, as that cash belongs to the lenders too (Damodaran, 2012).
 
         The price to free cash flow ratio is its inverse, and the enterprise value to free cash flow ratio sets the
         cash flow against the whole company.
@@ -19556,7 +19557,8 @@ class Ratios:
         can differ from the growth of the net income.
 
         IAS 33 (ASC 260 under US GAAP) deducts the dividends on preference shares, so the default here, without that
-        deduction, overstates the EPS of a company with preferred stock. Buybacks raise EPS without any profit
+        deduction, overstates the EPS of a company with preferred stock. The deduction uses the preferred dividends
+        paid in cash, while IAS 33 also deducts undeclared cumulative ones. Buybacks raise EPS without any profit
         growth, issuing shares lowers it, and one-off items flow through it. A loss makes EPS negative and the
         price-to-earnings ratio built on it meaningless.
 
@@ -22286,7 +22288,8 @@ class Ratios:
         Buybacks are not in the dividend, and Boudoukh, Michaely, Richardson and Roberts (2007) show that a payout
         yield that includes them predicts returns better. A yield based on the past year counts a special dividend
         as if it recurs and misses an announced cut, and a dividend that exceeds the free cash flow is not
-        sustainable.
+        sustainable. The yield is in the currency of the dividends and the price, before withholding and personal
+        taxes.
 
         The weighted dividend yield, the buyback yield, the shareholder yield and the dividend growth cover the
         related questions.

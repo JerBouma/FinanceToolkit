@@ -733,7 +733,7 @@ class ValueAtRiskRisk:
         bad periods, those at or below the Value at Risk (VaR). Where the VaR says where the bad periods begin, the
         CVaR says how bad they are on average.
 
-        The formula for the Conditional Value at Risk is as follows:
+        The formula for the Conditional Value at Risk, taken from the past returns, is as follows:
 
         - CVaR = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
 

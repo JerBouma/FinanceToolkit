@@ -2326,7 +2326,8 @@ class LiquidityRisk:
 
         def last_days(column: str) -> pd.DataFrame:
             prices = self._get_prices(column).loc[: self._end_date]
-            return prices.drop(columns="Benchmark", errors="ignore")
+            # An order is placed in one security, so neither the benchmark nor a portfolio has one.
+            return prices.drop(columns=["Benchmark", "Portfolio"], errors="ignore")
 
         close, volume, returns = map(last_days, ("Close", "Volume", "Return"))
         tickers = close.columns
@@ -2381,7 +2382,6 @@ class LiquidityRisk:
 
         return market
 
-    @handle_portfolio
     @handle_errors
     def get_trading_cost(
         self,
@@ -2533,7 +2533,6 @@ class LiquidityRisk:
             costs, rounding if rounding is not None else self._rounding
         )
 
-    @handle_portfolio
     @handle_errors
     def get_execution_schedule(
         self,
@@ -2560,8 +2559,9 @@ class LiquidityRisk:
         - Holdings_k = X * S(T - k * tau) / S(T)
         - S(u) = exp(kappa * u) - exp(-kappa * u)
         - kappa = ln(1 + w + sqrt(w * (w + 2))) / tau
-        - w = tau^2 * lambda * sigma^2 / (2 * eta)
-        - Expected Cost = gamma * X^2 / 2 + eta / tau * sum(k=1..N, n_k^2)
+        - w = tau^2 * lambda * sigma^2 / (2 * eta_a)
+        - eta_a = eta - gamma * tau / 2
+        - Expected Cost = gamma * X^2 / 2 + eta_a / tau * sum(k=1..N, n_k^2)
         - Timing Risk = sigma * sqrt(tau * sum(k=1..N, Holdings_k^2))
 
         Where X is the order in shares, T the horizon in days, $$tau = T / N$$ the length of each of the N intervals,

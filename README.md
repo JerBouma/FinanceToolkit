@@ -19,8 +19,7 @@ For example, Microsoft's Price-to-Earnings (PE) ratio on the 6th of May, 2023 is
 
 Beyond Equities, it supports Options, Currencies, Cryptocurrencies, ETFs, Mutual Funds, Indices, Money Markets, Commodities, Key Economic Indicators and more, allowing you to obtain historical data as well as important performance and risk measurements such as the Sharpe Ratio and Value at Risk.
 
-___
-**Where the data comes from.** Finding what to analyse starts with the [Finance Database 🌎](https://github.com/JerBouma/FinanceDatabase), a database featuring 300.000+ symbols containing Equities, ETFs, Funds, Indices, Currencies, Cryptocurrencies and Money Markets, whose tickers go straight into the Finance Toolkit for a fully-fledged competitive analysis. Company data then comes from Financial Modeling Prep or Yahoo Finance; economic, rates and market data from the institutions that publish it.
+Finding what to analyse starts with the [Finance Database 🌎](https://github.com/JerBouma/FinanceDatabase), a database featuring 300.000+ symbols containing Equities, ETFs, Funds, Indices, Currencies, Cryptocurrencies and Money Markets, whose tickers go straight into the Finance Toolkit for a fully-fledged competitive analysis. Company data then comes from Financial Modeling Prep or Yahoo Finance; economic, rates and market data from the institutions that publish it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/sources-dark.png">

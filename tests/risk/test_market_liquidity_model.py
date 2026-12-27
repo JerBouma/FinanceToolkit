@@ -62,6 +62,21 @@ def test_get_amihud_illiquidity_multi_period(recorder):
     )
 
 
+def test_get_amihud_illiquidity_empty_multi_period():
+    index = pd.MultiIndex.from_arrays(
+        [pd.PeriodIndex([], freq="Q"), pd.DatetimeIndex([])],
+        names=["period", "date"],
+    )
+    data = pd.DataFrame(index=index, columns=["AAPL", "MSFT"], dtype=float)
+
+    result = market_liquidity_model.get_amihud_illiquidity(data, data)
+
+    expected = pd.DataFrame(
+        index=index.get_level_values("period"), columns=data.columns, dtype=float
+    )
+    pd.testing.assert_frame_equal(result, expected)
+
+
 def test_get_amihud_illiquidity_invalid_type():
     try:
         market_liquidity_model.get_amihud_illiquidity(1, 2)  # type: ignore

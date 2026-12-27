@@ -21,7 +21,13 @@ REFERENCE_LAG_MONTHS = 3
 
 def _truncate_and_round(value: float) -> float:
     """Truncated to six decimal places and rounded to five, as the Treasury does."""
-    return round(math.floor(value * 1e6 + 1e-6) / 1e6, 5)
+    # The allowance covers the error of binary arithmetic and no more: a ratio that lies
+    # just below a millionth is still truncated.
+    millionths = math.floor(value * 1e6 * (1 + 1e-15))
+
+    # A sixth decimal of 5 is rounded up on the whole number: `round` would work on the
+    # nearest binary fraction, which can lie just below it.
+    return (millionths + 5) // 10 / 1e5
 
 
 def fill_unreported_months(consumer_price_index: pd.Series) -> pd.Series:

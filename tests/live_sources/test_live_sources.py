@@ -120,6 +120,10 @@ DAILY_MAX_AGE_DAYS = 10
 # Daily data published once a week, such as IMF PortWatch's (on Tuesdays, up to the
 # Sunday before).
 WEEKLY_MAX_AGE_DAYS = 16
+# The EEX holds no EU allowance auctions from mid-December into January, and the RBA does
+# not publish its weekly bond yield table over the holidays.
+YEAR_END_BREAK_SOURCES = ("EEX carbon price index level", "RBA government bond yields")
+YEAR_END_BREAK_MAX_AGE_DAYS = 40
 
 # What a source answers when it refuses a request because of a request limit, such as the
 # 25 keyless requests a day per IP address of the BLS. The runners of the workflow share
@@ -1218,6 +1222,11 @@ def test_source_is_current_and_plausible(name, caplog):
         "weekly": WEEKLY_MAX_AGE_DAYS,
         "daily": DAILY_MAX_AGE_DAYS,
     }[frequency]
+    if name in YEAR_END_BREAK_SOURCES and not (1, 20) < (TODAY.month, TODAY.day) < (
+        12,
+        15,
+    ):
+        max_age = YEAR_END_BREAK_MAX_AGE_DAYS
 
     assert latest >= pd.Timestamp(
         TODAY - timedelta(days=max_age)

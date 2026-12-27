@@ -22,17 +22,6 @@ Beyond Equities, it supports Options, Currencies, Cryptocurrencies, ETFs, Mutual
 Complementing this is the [Finance Database 🌎](https://github.com/JerBouma/FinanceDatabase), a database featuring 300.000+ symbols containing Equities, ETFs, Funds, Indices, Currencies, Cryptocurrencies and Money Markets. By utilising both, it is possible to do a fully-fledged competitive analysis with the tickers found from the FinanceDatabase inputted into the FinanceToolkit.
 
 ___
-**🔌 Use it in your AI assistant.** The [Finance Toolkit MCP server](https://www.jeroenbouma.com/projects/financetoolkit/mcp) lets your assistant calculate with the Finance Toolkit, on your own FMP API key. Server URL: `https://financetoolkit.jeroenbouma.com/mcp`
-
-- **ChatGPT**: add it as a custom plugin ([steps](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-chatgpt))
-- **Claude**: connect it from Claude's connector directory ([connect](https://claude.ai/directory/financetoolkit))
-- **Gemini**: add it as a custom MCP server in Developer Mode ([steps](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-gemini-app))
-- **Grok**: add it as a custom connector ([steps](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-grok))
-- **Other clients**: Copilot, Claude Code, Cursor, VS Code and more, or run it on your own machine ([all guides](https://www.jeroenbouma.com/projects/financetoolkit/mcp#installation))
-
-Also on [Glama](https://glama.ai/mcp/servers/JerBouma/FinanceToolkit), [MCP Servers](https://mcpservers.org/servers/jerbouma/financetoolkit) and more.
-___
-
 **Where the data comes from.** Company data comes from Financial Modeling Prep or Yahoo Finance; economic, rates and market data from the institutions that publish it.
 
 <picture>
@@ -94,6 +83,16 @@ Through the link you are able to subscribe for the free plan and also premium pl
 **By default, the Finance Toolkit prioritizes Financial Modeling Prep for data retrieval. If data acquisition from Financial Modeling Prep is unsuccessful (e.g., due to plan restrictions or API key issues), the toolkit automatically switches to Yahoo Finance as a secondary source.** To disable this fallback behavior and exclusively use Financial Modeling Prep, set `enforce_source="FinancialModelingPrep"` during Toolkit initialization. This configuration ensures that an error is raised if Financial Modeling Prep data cannot be accessed. Alternatively, you can set `enforce_source="YahooFinance"` to exclusively use Yahoo Finance as the data source.
 
 The same `enforce_source` argument is also accepted per call on `get_historical_data`, `get_treasury_data` and the four statement functions (`get_balance_sheet_statement`, `get_income_statement`, `get_cash_flow_statement` and `get_statistics_statement`), where it overrides whatever the Toolkit was initialised with.
+
+**🔌 Use it in your AI assistant.** The [Finance Toolkit MCP server](https://www.jeroenbouma.com/projects/financetoolkit/mcp) lets your assistant calculate with the Finance Toolkit, on your own FMP API key. Server URL: `https://financetoolkit.jeroenbouma.com/mcp`
+
+- **ChatGPT**: add it as a custom plugin ([steps](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-chatgpt))
+- **Claude**: connect it from Claude's connector directory ([connect](https://claude.ai/directory/financetoolkit))
+- **Gemini**: add it as a custom MCP server in Developer Mode ([steps](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-gemini-app))
+- **Grok**: add it as a custom connector ([steps](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-grok))
+- **Other clients**: Copilot, Claude Code, Cursor, VS Code and more, or run it on your own machine ([all guides](https://www.jeroenbouma.com/projects/financetoolkit/mcp#installation))
+
+Also on [Glama](https://glama.ai/mcp/servers/JerBouma/FinanceToolkit), [MCP Servers](https://mcpservers.org/servers/jerbouma/financetoolkit) and more.
 
 # Functionality
 

@@ -17,6 +17,52 @@ def test_black_scholes_at_expiration_is_the_intrinsic_value():
     )  # noqa: PLR2004
 
 
+@pytest.mark.parametrize("put_option", [False, True])
+@pytest.mark.parametrize(
+    ("volatility", "time"),
+    [
+        (pd.Series({"B": 0.0, "C": 0.0, "A": 0.25}), 1.0),
+        (0.25, pd.Series({"B": 0.0, "C": 0.0, "A": 1.0})),
+    ],
+)
+def test_black_scholes_applies_the_limit_to_the_right_contract(
+    volatility, time, put_option
+):
+    prices = pd.Series({"C": 114.0, "A": 103.0, "B": 85.0})
+    result = black_scholes_model.get_black_scholes(
+        prices, 100, 0.0, volatility, time, put_option=put_option
+    )
+
+    # Only A has time value. B and C are on opposite sides of the strike.
+    live = black_scholes_model.get_black_scholes(
+        103, 100, 0.0, 0.25, 1, put_option=put_option
+    )
+    expected = pd.Series(
+        {"A": live, "B": 15.0 if put_option else 0.0, "C": 0.0 if put_option else 14.0}
+    )
+    pd.testing.assert_series_equal(result, expected)
+
+
+def test_zero_volatility_is_matched_to_the_price_column():
+    prices = pd.DataFrame({"A": [103.0, 117.0], "B": [85.0, 121.0]})
+    volatility = pd.Series({"B": 0.0, "A": 0.25})
+
+    result = black_scholes_model.get_black_scholes(prices, 100, 0.0, volatility, 1.0)
+
+    live = black_scholes_model.get_black_scholes(prices["A"], 100, 0.0, 0.25, 1.0)
+    pd.testing.assert_frame_equal(result, pd.DataFrame({"A": live, "B": [0.0, 21.0]}))
+
+
+def test_a_missing_price_does_not_become_an_at_the_money_limit():
+    prices = pd.Series({"A": 0.0, "B": 85.0})
+    volatility = pd.Series({"C": 0.0, "A": 0.0})
+    d1 = black_scholes_model.get_d1(prices, 0, 0.0, volatility, 1.0)
+
+    assert d1["A"] == 0.0
+    assert pd.isna(d1["B"])
+    assert pd.isna(d1["C"])
+
+
 def test_bivariate_normal_distribution_matches_scipy():
     import pytest
     from scipy.stats import multivariate_normal

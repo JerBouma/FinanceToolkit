@@ -55,6 +55,7 @@ STOXX = "STOXX"
 RESERVE_BANK_OF_AUSTRALIA = "ReserveBankOfAustralia"
 EEX = "EEX"
 ESMA = "ESMA"
+DTCC = "DTCC"
 NGFS = "NGFS"
 MACROHISTORY = "Macrohistory"
 DE_NEDERLANDSCHE_BANK = "DeNederlandscheBank"
@@ -297,6 +298,8 @@ POLICIES: dict[str, CachePolicy] = {
     f"{BUREAU_OF_LABOR_STATISTICS}.consumer_prices": CachePolicy(ttl_seconds=DAY // 4),
     # A past year or archived period of the Treasury yield curve is final; only the current
     # year changes.
+    # The swap trades DTCC disseminated on a day, published once the day is over.
+    f"{DTCC}.swap_trades": CachePolicy(ttl_seconds=365 * DAY),
     f"{US_TREASURY}.par_yield_curve": CachePolicy(ttl_seconds=DAY),
     f"{US_TREASURY}.par_yield_curve_year": CachePolicy(ttl_seconds=30 * DAY),
     f"{US_TREASURY}.par_yield_curve_real": CachePolicy(ttl_seconds=DAY),

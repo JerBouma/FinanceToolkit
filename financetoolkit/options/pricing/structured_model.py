@@ -73,7 +73,11 @@ def _get_autocall_barriers(
     for barrier in barriers:
         if barrier is not None:
             validate_numeric_inputs(autocall_barrier=barrier)
-            validate_positive_inputs(autocall_barrier=barrier)
+            # Also refuses NaN, and as an error in the call rather than missing data.
+            if not np.greater(barrier, 0):
+                raise InvalidArgumentError(
+                    f"autocall_barrier must be above 0 or None, not {barrier!r}."
+                )
 
     return [_log_level(barrier, above=True) for barrier in barriers]
 

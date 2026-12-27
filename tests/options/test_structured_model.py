@@ -201,3 +201,9 @@ def test_invalid_inputs():
     ):
         with pytest.raises(ValueError, match=message):
             structured_model.get_autocallable_note(**{**STOCK, **arguments})
+
+
+@pytest.mark.parametrize("barrier", [0.0, -1.0, float("nan"), [1.0, 0.0]])
+def test_an_autocall_barrier_of_zero_or_below_is_an_error_in_the_call(barrier):
+    with pytest.raises(InvalidArgumentError, match="autocall_barrier"):
+        structured_model._get_autocall_barriers(barrier, 2)

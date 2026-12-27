@@ -104,6 +104,9 @@ parameter_limits:
     fixings: 1000
     # A binomial tree per strike has (time_steps + 1)² nodes.
     get_binomial_model.time_steps: 50
+    # The integration costs grow with the observations: about 9 seconds per ticker for ten
+    # years of monthly observations, two minutes for thirty.
+    get_autocallable_note.years_to_maturity: 10
     get_stock_price_simulation.time_steps: 50
     # Short rate simulations; see products for their combined size.
     get_short_rate_simulation.simulations: 10000

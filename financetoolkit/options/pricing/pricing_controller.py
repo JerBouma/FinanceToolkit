@@ -4884,7 +4884,7 @@ class PricingOptions:
           day, which can fall on a weekend.
         - The Redemption Probabilities of the schedule add up to 1, as every note that is still outstanding is redeemed
           on the last date, at a loss or not.
-        - In a Toolkit with a portfolio, its row is a note on the portfolio as a whole, as with the other options.
+        - A portfolio has no price of its own, so it is left out of the note values.
 
         As an example:
 

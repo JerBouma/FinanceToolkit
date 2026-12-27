@@ -29,6 +29,27 @@ _GAUSS_LEGENDRE = {
 }
 
 
+def _option_array(values, result) -> np.ndarray:
+    """Use the order of the labelled result before NumPy applies a positional mask."""
+    if isinstance(result, pd.DataFrame) and isinstance(values, pd.Series):
+        values = values.reindex(result.columns)
+    elif isinstance(result, pd.Series | pd.DataFrame) and isinstance(
+        values, type(result)
+    ):
+        values = values.reindex_like(result)
+    return np.asarray(values, dtype=float)
+
+
+def _apply_limit(result, mask, limit):
+    """Keep the labels of the price or d1 when replacing its limiting values."""
+    values = np.where(mask, limit, result)
+    if isinstance(result, pd.Series):
+        return pd.Series(values, index=result.index, name=result.name)
+    if isinstance(result, pd.DataFrame):
+        return pd.DataFrame(values, index=result.index, columns=result.columns)
+    return float(values) if np.ndim(values) == 0 else values
+
+
 @np.errstate(divide="ignore", invalid="ignore")
 def get_d1(
     stock_price: float | pd.Series | np.ndarray,
@@ -66,16 +87,18 @@ def get_d1(
     # Without any uncertainty left (no volatility or no time) the price ends up exactly at
     # the forward, so d1 is the limit +inf or -inf on either side of the strike and 0 at it,
     # which prices every option at its discounted intrinsic value instead of 0 / 0 = NaN.
-    riskless = np.asarray(spread) == 0
-    if np.any(riskless):
-        moneyness = np.asarray(log_forward_moneyness, dtype=float)
+    if np.any(np.asarray(spread) == 0):
+        riskless = _option_array(spread, d1) == 0
+        moneyness = _option_array(log_forward_moneyness, d1)
+        # log(0 / 0) is also NaN. Keep the zero limit for two actual zeros,
+        # but do not give a contract missing from one input an at-the-money d1.
+        if np.isnan(moneyness).any():
+            both_zero = (_option_array(stock_price, d1) == 0) & (
+                _option_array(strike_price, d1) == 0
+            )
+            riskless = riskless & (~np.isnan(moneyness) | both_zero)
         limit = np.where(moneyness > 0, np.inf, np.where(moneyness < 0, -np.inf, 0.0))
-        values = np.where(riskless, limit, np.asarray(d1, dtype=float))
-        if isinstance(d1, pd.Series):
-            return pd.Series(values, index=d1.index, name=d1.name)
-        if isinstance(d1, pd.DataFrame):
-            return pd.DataFrame(values, index=d1.index, columns=d1.columns)
-        return float(values) if np.ndim(values) == 0 else values
+        return _apply_limit(d1, riskless, limit)
 
     return d1
 
@@ -162,9 +185,8 @@ def get_black_scholes(
 
     # At expiration the option is worth its intrinsic value. The formula gets there for
     # every price except the strike itself, where d1 is 0 / 0.
-    at_expiration = np.asarray(time_to_expiration) <= 0
-
-    if np.any(at_expiration):
+    if np.any(np.asarray(time_to_expiration) <= 0):
+        at_expiration = _option_array(time_to_expiration, value) <= 0
         intrinsic_value = np.maximum(
             (
                 (strike_price - stock_price)
@@ -173,10 +195,7 @@ def get_black_scholes(
             ),
             0,
         )
-        value = np.where(at_expiration, intrinsic_value, value)
-
-        if np.ndim(value) == 0:
-            value = float(value)
+        return _apply_limit(value, at_expiration, _option_array(intrinsic_value, value))
 
     return value
 

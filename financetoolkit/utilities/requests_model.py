@@ -4,14 +4,14 @@ __docformat__ = "google"
 
 import importlib.util
 import os
-import re
 import ssl
 
 import requests
 from requests.adapters import HTTPAdapter
 
-from financetoolkit.cache.request_model import CREDENTIAL_PARAMETERS, redact_credentials
+from financetoolkit.cache.request_model import redact_credentials
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.logger_model import CREDENTIAL_PATTERN
 from financetoolkit.utilities.sources_model import record_url
 
 logger = logger_model.get_logger()
@@ -48,9 +48,21 @@ TOOLKIT_HEADERS = {
 # hosted MCP server does so, since the data it fetches reaches every user through its cache.
 UNVERIFIED_SSL_ENVIRONMENT_VARIABLE = "FINANCETOOLKIT_ALLOW_UNVERIFIED_SSL"
 
-CREDENTIAL_IN_URL = re.compile(
-    r"[?&](" + "|".join(CREDENTIAL_PARAMETERS) + r")=", re.IGNORECASE
-)
+# The parameter names the log redaction treats as credentials (key, apikey, api_key,
+# token, secret, password, also after a prefix such as fred_api_key or access_token):
+# a request carrying one of them is not retried without verification either, so the
+# guard and the redaction cannot drift apart.
+CREDENTIAL_IN_URL = CREDENTIAL_PATTERN
+
+# Headers that carry a credential under a name other than Authorization.
+CREDENTIAL_HEADERS = {
+    "authorization",
+    "x-api-key",
+    "api-key",
+    "apikey",
+    "x-auth-token",
+    "x-access-token",
+}
 
 # Sized comfortably above the default number of worker threads (see helpers.DEFAULT_MAX_WORKERS) so that every concurrent API call can keep its connection alive; a larger worker count still works, urllib3 simply discards the surplus connections after use.  # noqa: E501
 CONNECTION_POOL_SIZE = 32
@@ -151,7 +163,7 @@ def get_request(
                 pass
 
         carries_credentials = bool(CREDENTIAL_IN_URL.search(url)) or any(
-            header.lower() == "authorization" for header in (extra_headers or {})
+            header.lower() in CREDENTIAL_HEADERS for header in (extra_headers or {})
         )
 
         allowed = os.environ.get(UNVERIFIED_SSL_ENVIRONMENT_VARIABLE, "").strip()

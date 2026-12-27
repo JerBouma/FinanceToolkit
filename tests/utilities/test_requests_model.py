@@ -180,6 +180,36 @@ def test_a_request_with_an_api_key_is_not_sent_unverified(session, url, caplog):
     assert "SECRET" not in caplog.text
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/data?key=SECRET",
+        "https://example.com/data?access_token=SECRET",
+        "https://example.com/data?fred_api_key=SECRET",
+        "https://example.com/data?client_secret=SECRET",
+    ],
+)
+def test_a_request_with_a_credential_parameter_is_not_sent_unverified(
+    session, url, caplog
+):
+    # The log redaction already treats these parameter names as credentials,
+    # so the unverified retry must refuse them too, not only apikey/api_key.
+    with pytest.raises(requests.exceptions.SSLError):
+        requests_model.get_request(url)
+
+    assert session.unverified_urls == []
+    assert "SECRET" not in caplog.text
+
+
+def test_a_request_with_a_credential_header_is_not_sent_unverified(session):
+    with pytest.raises(requests.exceptions.SSLError):
+        requests_model.get_request(
+            "https://example.com/data", extra_headers={"X-Api-Key": "SECRET"}
+        )
+
+    assert session.unverified_urls == []
+
+
 def test_unverified_requests_with_an_api_key_can_be_allowed(session, monkeypatch):
     monkeypatch.setenv(requests_model.UNVERIFIED_SSL_ENVIRONMENT_VARIABLE, "1")
 

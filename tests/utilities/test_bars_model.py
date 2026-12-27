@@ -60,8 +60,32 @@ def test_get_dollar_bars(recorder):
     recorder.capture(result)
 
 
+def test_get_bars_reads_descending_prices_in_date_order():
+    prices = daily_prices()
+
+    result = bars_model.get_bars(prices.iloc[::-1], threshold=300)
+
+    # The same bars as the ascending input: a bar never starts after it ends.
+    expected = bars_model.get_bars(prices, threshold=300)
+    pd.testing.assert_frame_equal(result, expected)
+
+
+def test_get_bars_leaves_out_a_day_with_a_non_finite_value():
+    prices = daily_prices()
+    prices.iloc[0, prices.columns.get_loc("Volume")] = np.inf
+
+    result = bars_model.get_bars(prices, threshold=300)
+
+    # The infinite-volume day is left out like a day without a Volume,
+    # instead of closing a bar with infinite Volume and a NaN VWAP.
+    assert list(result.index.astype(str)) == ["2024-01-03", "2024-01-05"]
+    assert np.isfinite(result[["Volume", "Dollar Volume", "VWAP"]]).all().all()
+
+
 def test_get_bars_invalid_input():
     with pytest.raises(ValueError, match="Bar type"):
         bars_model.get_bars(daily_prices(), threshold=100, bar_type="tick")
     with pytest.raises(ValueError, match="threshold"):
         bars_model.get_bars(daily_prices(), threshold=0)
+    with pytest.raises(ValueError, match="threshold"):
+        bars_model.get_bars(daily_prices(), threshold=np.inf)

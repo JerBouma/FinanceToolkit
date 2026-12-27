@@ -161,6 +161,10 @@ _MODULES = {
         "get_touch_option",
         "get_turnbull_wakeman",
     ],
+    "financetoolkit.options.pricing.structured_model": [
+        "get_autocallable_note",
+        "get_autocallable_schedule",
+    ],
     "financetoolkit.options.volatility.fourier_model": [
         "get_fourier_price",
     ],
@@ -219,6 +223,8 @@ __all__ = [
     "get_american_option",
     "get_asian_option",
     "get_at_the_money_volatility",
+    "get_autocallable_note",
+    "get_autocallable_schedule",
     "get_barone_adesi_whaley",
     "get_barrier_option",
     "get_barrier_option_value",
@@ -506,6 +512,10 @@ if TYPE_CHECKING:
         get_soft_barrier_option,
         get_touch_option,
         get_turnbull_wakeman,
+    )
+    from financetoolkit.options.pricing.structured_model import (
+        get_autocallable_note,
+        get_autocallable_schedule,
     )
     from financetoolkit.options.volatility.fourier_model import (
         get_fourier_price,

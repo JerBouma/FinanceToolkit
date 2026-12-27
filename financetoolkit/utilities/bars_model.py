@@ -36,8 +36,8 @@ def get_bars(
 
     The count restarts at zero after every bar, so the excess of the day that closes a bar
     does not carry over to the next one, as in the book. The days after the last full bar
-    form no bar. A day without a Close or a Volume (a day the asset did not trade) is left
-    out.
+    form no bar. A day without a Close or a Volume (a day the asset did not trade), or with
+    a non-finite one, is left out. The days are read in date order.
 
     The dollar volume uses the Close as the price of all of a day's volume (the book sums the
     price times the size of every trade), so the VWAP is a Close-weighted average price.
@@ -102,10 +102,16 @@ def get_bars(
     """
     if bar_type not in BAR_TYPES:
         raise InvalidArgumentError("Bar type must be volume or dollar.")
-    if not threshold > 0:
+    if not np.isfinite(threshold) or threshold <= 0:
         raise InvalidArgumentError("The threshold must be positive.")
 
-    data = prices[prices["Close"].notna() & prices["Volume"].notna()]
+    # A day with a non-finite Close or Volume is left out like a day without one:
+    # an infinite Volume would otherwise close a bar with a NaN VWAP. The days
+    # are read in date order, so descending prices form the same bars.
+    data = prices.replace([np.inf, -np.inf], np.nan)
+    data = data[data["Close"].notna() & data["Volume"].notna()]
+    if not data.index.is_monotonic_increasing:
+        data = data.sort_index(kind="stable")
     dollar_volume = data["Close"] * data["Volume"]
     measure = (data["Volume"] if bar_type == "volume" else dollar_volume).to_numpy()
 

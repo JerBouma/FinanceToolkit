@@ -680,6 +680,8 @@ def encode_series(
             raise InvalidArgumentError(
                 f"bins must be at least 2 for the quantile encoding, not {bins}."
             )
+        if len(values) == 0:
+            return np.empty(0, dtype=np.int64)
         edges = np.quantile(values, np.linspace(0, 1, bins + 1)[1:-1])
         return np.searchsorted(edges, values, side="right").astype(np.int64)
     if encoding == "sigma":

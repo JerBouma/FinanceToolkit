@@ -132,6 +132,69 @@ def test_barrier_option_requires_a_positive_volatility():
         )
 
 
+@pytest.mark.parametrize(
+    ("direction", "barrier", "strike", "rate", "dividend", "put", "out", "in_rebate"),
+    [
+        ("up", 105.1, 105.0, 0.05, 0.0, False, 0.0061271527188795, 1.44810287005984),
+        ("down", 95.1, 95.2, 0.0, 0.05, True, 0.0074066642824618, 1.71508284629830),
+    ],
+)
+def test_barrier_option_at_low_volatility(
+    direction, barrier, strike, rate, dividend, put, out, in_rebate
+):
+    """The image powers overflow even though the option prices are small.
+
+    Reference values integrate the payoff against the terminal log-price density
+    with the Brownian bridge crossing probability, in 48-digit arithmetic.
+    """
+    inputs = {
+        "stock_price": 100.0,
+        "strike_price": strike,
+        "barrier": barrier,
+        "risk_free_rate": rate,
+        "volatility": 0.0025,
+        "time_to_expiration": 1.0,
+        "dividend_yield": dividend,
+        "put_option": put,
+        "barrier_direction": direction,
+    }
+    assert exotics_model.get_barrier_option(**inputs) == pytest.approx(out, abs=1e-10)
+    assert exotics_model.get_barrier_option(
+        **inputs, knock_type="in", rebate=3.0
+    ) == pytest.approx(in_rebate, abs=1e-10)
+
+
+def test_barrier_option_when_only_the_normal_tail_underflows():
+    # Neither power overflows here. Dropping the tail overprices the knock-out
+    # and underprices the knock-in by the same amount, preserving their sum.
+    args = (1.0, 1.0, 1.0452, 0.05, 0.0025, 1.0)
+    assert exotics_model.get_barrier_option(
+        *args, barrier_direction="up"
+    ) == pytest.approx(0.00040279482020245, abs=1e-12)
+    assert exotics_model.get_barrier_option(
+        *args, barrier_direction="up", knock_type="in"
+    ) == pytest.approx(0.04836778067908354, abs=1e-12)
+
+
+def test_barrier_option_grid_at_low_volatility():
+    with np.errstate(over="raise"):
+        prices = exotics_model.get_barrier_option(
+            100.0,
+            np.array([100.0, 105.0, 140.0, 100.0]),
+            np.array([105.1, 105.1, 105.1, 95.0]),
+            0.05,
+            0.0025,
+            1.0,
+            dividend_yield=np.array([0.0, 0.0, 0.0, 0.10]),
+            barrier_direction="up",
+        )
+    # The last two calls cannot pay off: one must hit the barrier to finish
+    # in the money, and the other has already hit it.
+    np.testing.assert_allclose(
+        prices, [2.09320897478004, 0.00612715271888, 0.0, 0.0], rtol=0, atol=1e-10
+    )
+
+
 def test_barrier_option_with_a_negative_risk_free_rate():
     """The root in the rebate of a knock-out option is then that of a negative number, which
     made the price NaN, also without a rebate. The rebates are the integral of the discounted

@@ -72,39 +72,24 @@ def _barrier_term(
             phi * x2 - phi * volatility_time
         )
 
+    # C and D contain a power of the barrier ratio times a normal tail.
+    # The power alone can overflow at low volatility even when the product is small.
+    log_barrier = np.log(barrier / stock_price)
+    distance = log_barrier
     if term == "C":
-        y1 = (
-            np.log(barrier**2 / (stock_price * strike_price)) / volatility_time
-            + (1 + mu) * volatility_time
-        )
-        return phi * stock_price * np.exp(
-            (cost_of_carry - risk_free_rate) * time_to_expiration
-        ) * (barrier / stock_price) ** (2 * (mu + 1)) * ndtr(
-            eta * y1
-        ) - phi * strike_price * np.exp(
-            -risk_free_rate * time_to_expiration
-        ) * (
-            barrier / stock_price
-        ) ** (
-            2 * mu
-        ) * ndtr(
-            eta * y1 - eta * volatility_time
-        )
-
-    # The remaining term is D.
-    y2 = np.log(barrier / stock_price) / volatility_time + (1 + mu) * volatility_time
+        # C is only used for strikes on the live side of the barrier. For the
+        # other strikes evaluate D to avoid overflowing an unused image term.
+        log_strike = np.log(barrier / strike_price)
+        distance = log_barrier + np.where(eta * log_strike < 0, log_strike, 0.0)
+    y = distance / volatility_time + (1 + mu) * volatility_time
     return phi * stock_price * np.exp(
         (cost_of_carry - risk_free_rate) * time_to_expiration
-    ) * (barrier / stock_price) ** (2 * (mu + 1)) * ndtr(
-        eta * y2
+        + 2 * (mu + 1) * log_barrier
+        + log_ndtr(eta * y)
     ) - phi * strike_price * np.exp(
         -risk_free_rate * time_to_expiration
-    ) * (
-        barrier / stock_price
-    ) ** (
-        2 * mu
-    ) * ndtr(
-        eta * y2 - eta * volatility_time
+        + 2 * mu * log_barrier
+        + log_ndtr(eta * (y - volatility_time))
     )
 
 
@@ -274,6 +259,15 @@ def get_barrier_option(
     phi = -1 if put_option else 1
     eta = 1 if barrier_direction == "down" else -1
 
+    breached = (
+        stock_price <= barrier
+        if barrier_direction == "down"
+        else stock_price >= barrier
+    )
+    # The breached entries are replaced below. Evaluate their unused image
+    # terms at the spot so a mixed grid cannot overflow before the selection.
+    barrier = np.where(breached, stock_price, barrier)
+
     kwargs = {
         "phi": phi,
         "eta": eta,
@@ -292,7 +286,8 @@ def get_barrier_option(
     D = _barrier_term(term="D", **kwargs)
 
     x2 = np.log(stock_price / barrier) / volatility_time + (1 + mu) * volatility_time
-    y2 = np.log(barrier / stock_price) / volatility_time + (1 + mu) * volatility_time
+    log_barrier = np.log(barrier / stock_price)
+    y2 = log_barrier / volatility_time + (1 + mu) * volatility_time
 
     # Rebate terms: E pays at expiration for a knock-in, F on a knock-out touch.
     E = (
@@ -300,12 +295,11 @@ def get_barrier_option(
         * np.exp(-risk_free_rate * time_to_expiration)
         * (
             ndtr(eta * x2 - eta * volatility_time)
-            - (barrier / stock_price) ** (2 * mu)
-            * ndtr(eta * y2 - eta * volatility_time)
+            - np.exp(2 * mu * log_barrier + log_ndtr(eta * (y2 - volatility_time)))
         )
     )
     F = rebate * _value_paid_at_hit(
-        np.log(barrier / stock_price),
+        log_barrier,
         eta,
         mu,
         risk_free_rate,
@@ -335,15 +329,7 @@ def get_barrier_option(
 
     value = np.where(strike_price > barrier, beyond, other)
 
-    # The formulas assume the barrier has not been reached yet. Once it has, a knock-out
-    # option is gone and pays its rebate, and a knock-in option is a regular option;
-    # the formulas would otherwise give e.g. a negative knock-out price.
-    breached = (
-        stock_price <= barrier
-        if barrier_direction == "down"
-        else stock_price >= barrier
-    )
-
+    # A breached knock-out pays its rebate and a breached knock-in is a regular option.
     if knock_type == "out":
         value = np.where(breached, rebate, value)
     elif np.any(breached):

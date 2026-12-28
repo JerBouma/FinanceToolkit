@@ -32,7 +32,10 @@ from financetoolkit.ratios import (
     valuation_model,
 )
 from financetoolkit.ratios.helpers import (
+    get_formula_names,
     map_period_data_to_daily_data,
+    order_formulas,
+    read_formula,
     report_unreported_interest_paid,
     unreported_as_missing,
 )
@@ -1033,8 +1036,9 @@ class Ratios:
         This makes it possible to calculate a measure the Toolkit does not offer, or a variant of one it does.
 
         The following characters are read as operators: `+`, `-`, `*`, `/`, `**`, `%`, `//`, `<`, `>`, `==`, `!=`, `>=`,
-        `<=`, `(` and `)`.
-        A name that contains any of them results in an error.
+        `<=`, `(` and `)`. Every available name can be used, also one that contains an operator such as the
+        Price-to-Book: the longest available name is read first. A formula with a name that is not available is
+        reported and leaves its ratio empty.
 
         Args:
             custom_ratios_dict (dict | None, optional): A dictionary containing the custom ratios to
@@ -1141,165 +1145,76 @@ class Ratios:
         custom_ratios_dict = custom_ratios_dict or {}
 
         custom_ratios = pd.DataFrame(
-            0,
+            np.nan,
             index=pd.MultiIndex.from_product(
                 [self._tickers, custom_ratios_dict.keys()]
             ),
             columns=self._balance_sheet_statement.columns,
         )
-
-        total_financials = pd.concat(
+        financials = pd.concat(
             [
                 self._balance_sheet_statement,
                 self._income_statement,
                 self._cash_flow_statement,
                 self._all_ratios,
-                custom_ratios,
-            ],
-            axis=0,
+            ]
         )
+        financials = financials[~financials.index.duplicated(keep="first")]
+        existing_names = set(financials.index.get_level_values(1))
 
-        # The names that already hold figures before any custom ratio is evaluated.
-        existing_names = {
-            name
-            for dataset in (
-                self._balance_sheet_statement,
-                self._income_statement,
-                self._cash_flow_statement,
-                self._all_ratios,
-            )
-            if not dataset.empty
-            for name in dataset.index.get_level_values(1)
+        names = get_formula_names(existing_names | set(custom_ratios_dict))
+        formulas = {
+            name: read_formula(formula, names)
+            for name, formula in custom_ratios_dict.items()
         }
 
-        total_financials = total_financials[
-            ~total_financials.index.duplicated(keep="first")
-        ]
+        # The figures by name, a row per ticker, which each custom ratio joins once calculated.
+        figures: dict[str, pd.DataFrame] = {}
 
-        def formula_sections(formula: str) -> list[str]:
-            names = formula
-
-            for operator in [
-                "+",
-                "-",
-                "*",
-                "/",
-                "**",
-                "%",
-                "//",
-                "<",
-                ">",
-                "==",
-                "!=",
-                ">=",
-                "<=",
-                "(",
-                ")",
-            ]:
-                names = names.replace(operator, "SPLIT")
-
-            return [
-                clean_name.strip()
-                for clean_name in names.split("SPLIT")
-                if clean_name.strip()
-            ]
-
-        # Order the formulas so each one is evaluated after every custom
-        # ratio it builds on, however deep the chain and whatever order the
-        # dictionary defines them in. A dependency is a whole formula
-        # section, so a name that is merely a substring of a line item does
-        # not create one. A ratio named after an existing item reads that item,
-        # as in "Revenue": "Revenue * 2". Any other cycle, including a new name
-        # that references itself, has no valid evaluation order, so it is refused
-        # of reading the not-yet-evaluated row, which is initialized to
-        # zero, and silently returning order-dependent numbers.
-        formula_dict = {}
-        visiting = []
-
-        def visit(name: str) -> None:
-            if name in formula_dict:
-                return
-
-            if name in visiting:
-                cycle = " -> ".join(visiting[visiting.index(name) :] + [name])
-                raise InvalidArgumentError(
-                    "Custom ratios cannot depend on each other in a cycle: "
-                    f"{cycle}. Remove the circular reference so each custom "
-                    "ratio only builds on ratios that can be evaluated "
-                    "before it."
+        for name in order_formulas(formulas, existing_names):
+            unknown = [text for kind, text in formulas[name] if kind == "unknown"]
+            if unknown:
+                logger.error(
+                    "%s in the formula %s is no available name and no number, so %s is left "
+                    "empty. Use collect_custom_ratios(options=True) to see the available names.",
+                    ", ".join(unknown),
+                    custom_ratios_dict[name],
+                    name,
                 )
+                figures[name] = custom_ratios.xs(name, level=1)
+                continue
 
-            visiting.append(name)
-            for dependency in formula_sections(custom_ratios_dict[name]):
-                if dependency == name and name in existing_names:
-                    continue
-                if dependency in custom_ratios_dict:
-                    visit(dependency)
-            visiting.pop()
-            formula_dict[name] = custom_ratios_dict[name]
+            for kind, text in formulas[name]:
+                if kind == "name" and text not in figures:
+                    # Only a ticker without the item misses it.
+                    figures[text] = financials.xs(text, level=1).reindex(self._tickers)
 
-        for name in custom_ratios_dict:
-            visit(name)
-
-        for name, formula in formula_dict.items():
-            formula_names = formula_sections(formula)
-
-            formula_adjusted = formula
-
-            # Replace line-item names via placeholders, longest first, so a
-            # name that is a substring of another (e.g. "Net Income" inside
-            # "Net Income from Continuing Operations") cannot corrupt the
-            # longer name or the code inserted for it.
-            placeholders = {}
-            sections = sorted(
-                {section.strip() for section in formula_names},
-                key=len,
-                reverse=True,
+            # The names become lookups, so only their figures, numbers and operators are left.
+            expression = " ".join(
+                f"figures[{text!r}]" if kind == "name" else text
+                for kind, text in formulas[name]
             )
-
-            for formula_section_stripped in sections:
-                if formula_section_stripped in total_financials.index.get_level_values(
-                    1
-                ):
-                    placeholder = f"\x00{len(placeholders)}\x00"
-                    placeholders[placeholder] = formula_section_stripped
-                    formula_adjusted = formula_adjusted.replace(
-                        formula_section_stripped, placeholder
-                    )
-                else:
-                    try:
-                        float(formula_section_stripped)
-                    except ValueError:
-                        formula_adjusted = None
-                        logger.error(
-                            "Column %s not found in total_financials and is not a number. "
-                            "Therefore the formula %s is invalid. Use collect_custom_ratios(options=True) "
-                            "to see the available columns.",
-                            formula_section_stripped,
-                            formula,
-                        )
-                        break
-
-            if formula_adjusted:
-                for placeholder, section_name in placeholders.items():
-                    formula_adjusted = formula_adjusted.replace(
-                        placeholder,
-                        f"total_financials.loc[:, {section_name!r}, :]",
-                    )
-
-                calculation = eval(formula_adjusted)  # noqa
-
-                # A zero denominator is undefined (NaN), as in every other ratio.
-                total_financials.loc[:, name, :] = drop_non_finite(
-                    calculation.astype(np.float64)
-                ).to_numpy()
-
-                self._custom_ratios = total_financials.loc[
-                    :, list(custom_ratios_dict.keys()), :
-                ]
-                self._custom_ratios = self._custom_ratios.sort_index(
-                    axis=0, level=0, sort_remaining=False
+            try:
+                calculation = eval(  # noqa: S307
+                    expression, {"__builtins__": {}, "figures": figures}
                 )
+            except (SyntaxError, TypeError) as error:
+                raise InvalidArgumentError(
+                    f"The formula of {name} can not be calculated: {custom_ratios_dict[name]}. "
+                    "Check its operators and brackets."
+                ) from error
+
+            # A zero denominator is undefined (NaN), as in every other ratio.
+            figures[name] = drop_non_finite(
+                (custom_ratios.xs(name, level=1).fillna(0) + calculation).astype(
+                    np.float64
+                )
+            )
+            custom_ratios.loc[(slice(None), name), :] = figures[name].to_numpy()
+
+        self._custom_ratios = custom_ratios.sort_index(
+            axis=0, level=0, sort_remaining=False
+        )
 
         if growth:
             self._custom_ratios_growth = calculate_growth(

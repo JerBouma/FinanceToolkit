@@ -1,9 +1,12 @@
 """Ratios Helper Module"""
 
+import re
+
 import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 from financetoolkit.utilities.statistics_model import shift_periods
 
 logger = logger_model.get_logger()
@@ -306,3 +309,134 @@ def expected_change(values: pd.DataFrame, year: int) -> pd.DataFrame:
     expected = expected.where(expected > 0)
 
     return (values - expected) / expected
+
+
+# The parts of a custom ratio's formula besides names: operators, the longest first, and numbers.
+FORMULA_OPERATOR = re.compile(r"\*\*|//|==|!=|>=|<=|[-+*/%<>()]")
+FORMULA_NUMBER = re.compile(r"(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?(?!\w)")
+
+
+def read_formula(formula: str, names: set[str]) -> list[tuple[str, str]]:
+    """
+    Read the formula of a custom ratio from left to right into its names, numbers and operators.
+
+    A name is the longest of the known names that starts at a position, so "Net Income from
+    Continuing Operations" is not read as "Net Income", and a name with an operator in it
+    ("Price-to-Book") is read as one name.
+
+    Args:
+        formula (str): The formula, e.g. "(Working Capital / Net Income) * 100".
+        names (set[str]): The names that can be used.
+
+    Returns:
+        list[tuple[str, str]]: The kind ("name", "number", "operator" or "unknown") and the text
+        of every part. Text that is none of the others is "unknown", up to the next operator.
+    """
+    longest_first = sorted(names, key=len, reverse=True)
+    parts, position = [], 0
+
+    while position < len(formula):
+        if formula[position].isspace():
+            position += 1
+            continue
+
+        rest = formula[position:]
+        name = next(
+            (
+                name
+                for name in longest_first
+                if rest.startswith(name)
+                # What follows starts something else: an operator or, after spaces, nothing.
+                and re.match(r"\s*($|\*|/|[-+%<>=!()])", rest[len(name) :])
+            ),
+            None,
+        )
+        if name:
+            kind, text = "name", name
+        elif number := FORMULA_NUMBER.match(rest):
+            kind, text = "number", number.group()
+        elif operator := FORMULA_OPERATOR.match(rest):
+            kind, text = "operator", operator.group()
+        else:
+            following = FORMULA_OPERATOR.search(rest)
+            kind, text = "unknown", rest[: following.start() if following else None]
+
+        parts.append((kind, text.strip()))
+        position += len(text)
+
+    return parts
+
+
+def get_formula_names(names: set[str]) -> set[str]:
+    """
+    The names a formula can use: all of them but those that are a formula of the others.
+
+    A custom ratio can be named after its own formula, such as "Revenue / Net Income". Read as
+    a name that would change what "Revenue / Net Income ** 2" calculates, and a ratio with that
+    formula would refer to itself, so it is read as the formula it says.
+
+    Args:
+        names (set[str]): The names of the statement items, ratios and custom ratios.
+
+    Returns:
+        set[str]: The names without those that read as a formula.
+    """
+    return names - {
+        name
+        for name in names
+        if FORMULA_OPERATOR.search(name)
+        and all(kind != "unknown" for kind, _ in read_formula(name, names - {name}))
+    }
+
+
+def order_formulas(
+    formulas: dict[str, list[tuple[str, str]]], existing_names: set[str]
+) -> list[str]:
+    """
+    The order in which each custom ratio comes after the custom ratios it builds on, however
+    deep the chain and whatever order they are defined in.
+
+    A ratio named after an existing item reads that item in its own formula, as in "Revenue":
+    "Revenue * 2".
+
+    Args:
+        formulas (dict[str, list[tuple[str, str]]]): The parts of the formula of each custom
+            ratio, see `read_formula`.
+        existing_names (set[str]): The names of the statement items and ratios.
+
+    Returns:
+        list[str]: The names of the custom ratios in the order to calculate them.
+
+    Raises:
+        InvalidArgumentError: If custom ratios depend on each other in a cycle, which has no
+            order to calculate them in.
+    """
+    ordered: list[str] = []
+    visiting: list[str] = []
+
+    def visit(name: str) -> None:
+        if name in ordered:
+            return
+        if name in visiting:
+            cycle = " -> ".join([*visiting[visiting.index(name) :], name])
+            raise InvalidArgumentError(
+                f"Custom ratios cannot depend on each other in a cycle: {cycle}. Remove the "
+                "circular reference so each custom ratio only builds on ratios that can be "
+                "evaluated before it."
+            )
+
+        visiting.append(name)
+        for kind, text in formulas[name]:
+            if (
+                kind == "name"
+                and text in formulas
+                and not (text == name and name in existing_names)
+            ):
+                visit(text)
+        visiting.pop()
+        ordered.append(name)
+
+    for name in formulas:
+        visit(name)
+
+    return ordered

@@ -105,121 +105,126 @@ def read_yaml_file(location: str):
         raise type(exc)(f"An error occurred: {exc}") from exc
 
 
-def convert_to_float(
-    value: str, decimal_comma: bool = True, decimal_point: bool = True
-):
+# The two ways a number is written: thousands separated by commas with a decimal point, and
+# thousands separated by dots with a decimal comma. Thousands come in groups of three digits
+# behind one to three digits that do not start with a zero.
+NUMBER_NOTATIONS = {
+    "point": re.compile(r"[-+]?(\d+|[1-9]\d{0,2}(,\d{3})+)(\.\d+)?"),
+    "comma": re.compile(r"[-+]?(\d+|[1-9]\d{0,2}(\.\d{3})+)(,\d+)?"),
+}
+
+
+def get_number_notation(value: str) -> str | None:
     """
-    Convert a numeric string with locale-specific formatting to a float using a dot as the decimal separator.
+    The notation a number is written in, when only one of the two can read it.
 
-    This function handles input strings formatted in one of two ways:
-    - Using a dot as the thousands separator and a comma as the decimal separator (e.g., "-4.587,24").
-    - Using a comma as the thousands separator and a dot as the decimal separator (e.g., "-4,587.24").
-
-    A leading "+" is read like a leading "-" ("+1,5" is 1.5, as broker exports write
-    purchases). Whole numbers with more than one thousands separator ("1,234,567" or "1.234.567") lose their
-    separators, and spaces or apostrophes between the thousands are removed. A single dot is a
-    decimal point ("1.234" is 1.234) unless `decimal_point` is False, in which case a dot followed
-    by three digits separates thousands ("1.234" is 1234). A single comma is a decimal comma
-    ("2,500" is 2.5, as in a semicolon-separated European file) unless `decimal_comma` is False, in
-    which case a comma followed by three digits separates thousands ("2,500" is 2500).
-    `convert_column_to_float` decides both per column.
-
-    The function works as follows:
-    1. If the input is a string, it checks its format using regular expressions.
-    2. Depending on the detected format, it replaces the appropriate characters:
-        - For numbers like "-4.587,24": removes dots (thousands separator) and replaces the comma with a dot.
-        - For numbers like "-4,587.24": removes commas (thousands separator).
-    3. Converts the resulting string to a float.
-
-    If the input is not a string, it will attempt to convert it directly to float.
+    "1,234.56", "1,234,567" and "12.5" only read with a decimal point, "1.234,56", "1.234.567"
+    and "12,5" only with a decimal comma. "2,500" and "2.500" read in both (as 2.5 or 2500)
+    and "250" is the same in both, so these say nothing.
 
     Args:
-        value (str): The numeric string to convert to a float.
-        decimal_comma (bool, optional): Whether a single comma followed by three digits is a decimal
-            comma. Defaults to True.
-        decimal_point (bool, optional): Whether a single dot followed by three digits is a decimal
-            point. Defaults to True.
-
-    Raises:
-         ValueError: If the conversion fails or the input does not conform to the expected numeric formats.
+        value (str): The number, without spaces.
 
     Returns:
-         float: The converted floating-point number.
+        str | None: "point", "comma" or None when both or neither can read the number.
     """
-    try:
-        if isinstance(value, str):
-            # Spaces, non-breaking spaces and apostrophes only separate thousands ("1 234,56", "1'234.56").  # noqa: E501
-            value = re.sub(r"[\s\u00a0\u202f']", "", value)
-            # Match numbers like "2,500" and "-1,234,567" in a column that separates thousands with commas.  # noqa: E501
-            if not decimal_comma and re.match(r"^[-+]?\d{1,3}(,\d{3})+$", value):
-                value = value.replace(",", "")
-            # Match numbers like "2.500" in a column with decimal commas; "0.125" has no thousands.
-            elif not decimal_point and re.match(r"^[-+]?[1-9]\d{0,2}\.\d{3}$", value):
-                value = value.replace(".", "")
-            # Match numbers like "-4.587,24", "1234,56" and "2,500": a single comma is a decimal comma.
-            elif re.match(r"^[-+]?(\d{1,3}(\.\d{3})*|\d+),\d+$", value):
-                value = value.replace(".", "").replace(",", ".")
-            # Match numbers like "-4,587.24" and "1,234,567"
-            elif re.match(r"^[-+]?\d{1,3}((,\d{3})*\.\d+|(,\d{3}){2,})$", value):
-                value = value.replace(",", "")
-            # Match numbers like "1.234.567"
-            elif re.match(r"^[-+]?\d{1,3}(\.\d{3}){2,}$", value):
-                value = value.replace(".", "")
+    notations = [
+        name for name, notation in NUMBER_NOTATIONS.items() if notation.fullmatch(value)
+    ]
+
+    return notations[0] if len(notations) == 1 else None
+
+
+def clean_number(value: str) -> str:
+    """
+    A number as text without the characters that carry no value: spaces, non-breaking spaces and
+    apostrophes, which only separate thousands ("1 234,56", "1'234.56"), and with a typographic
+    minus sign as a regular one.
+
+    Args:
+        value (str): The number as written.
+
+    Returns:
+        str: The number with only its sign, digits and separators.
+    """
+    return re.sub(r"[\s\u00a0\u202f'\u2019]", "", value).replace("\u2212", "-")
+
+
+def convert_to_float(value: str | float, notation: str | None = None) -> float:
+    """
+    Convert a number written with a decimal point ("-4,587.24") or with a decimal comma
+    ("-4.587,24") to a float.
+
+    Most numbers read in one of the two notations only (see `get_number_notation`). A number
+    with a single separator in front of three digits reads in both and takes `notation`, that of
+    the column it is in (see `convert_column_to_float`); on its own the separator is a decimal
+    one, so "2,500" and "2.500" are 2.5.
+
+    Args:
+        value (str | float): The number to convert.
+        notation (str | None, optional): The notation of a number that reads in both. Options
+            are: "point", "comma". Defaults to None, which reads a single separator as a
+            decimal one.
+
+    Raises:
+         ValueError: If the text is not a number in either notation.
+
+    Returns:
+         float: The number.
+    """
+    if not isinstance(value, str):
         return float(value)
-    except Exception as e:
-        raise ValueError(f"Cannot convert {value} to float: {e}") from e
+
+    number = clean_number(value)
+    own_notation = get_number_notation(number)
+    if own_notation is None:
+        own_notation = notation or ("comma" if "," in number else "point")
+
+    if NUMBER_NOTATIONS[own_notation].fullmatch(number):
+        thousands, decimal = (",", ".") if own_notation == "point" else (".", ",")
+        number = number.replace(thousands, "").replace(decimal, ".")
+
+    try:
+        return float(number)
+    except ValueError as error:
+        raise ValueError(f"Cannot convert {value} to float: {error}") from error
 
 
 def convert_column_to_float(column: pd.Series) -> pd.Series:
     """
-    Convert a column of numeric strings to floats, reading its separators once for the whole column.
+    Convert a column of numbers written as text to floats, in the notation of the column.
 
-    "2,500" can be 2.5 (a decimal comma) or 2500 (a thousands comma). A single value can't tell, but
-    its column can: a value with a comma before a decimal point ("1,234.56") or more than one comma
-    ("1,234,567") means the commas separate thousands, so "2,500" in that column is 2500. Otherwise a
-    single comma is a decimal comma, as in a semicolon-separated European file.
-
-    "2.500" can be 2.5 or 2500 in the same way. A value with a decimal comma ("1.234,56" or "12,5") or
-    more than one dot ("1.234.567") means a dot separates thousands, so "2.500" in that column is 2500.
-    Otherwise a single dot is a decimal point.
+    "2,500" can be 2.5 (a decimal comma) or 2500 (a thousands comma). The number itself can't
+    tell, but its column can: the notation most of the numbers that read in one notation only are
+    written in is that of the column. With "1,234.56" or "12.5" in the column "2,500" is 2500, and
+    with "12,5" or "1.234.567" it is 2.5 and "2.500" is 2500. A column that says nothing, or as
+    much for one as for the other, reads a single separator as a decimal one.
 
     Args:
         column (pd.Series): The values to convert (strings, numbers or NaN).
 
     Raises:
-        ValueError: If a value does not conform to the expected numeric formats.
+        ValueError: If a value is not a number in either notation.
 
     Returns:
         pd.Series: The converted floating-point numbers.
     """
-    values = [
-        re.sub(r"[\s\u00a0\u202f']", "", value)
-        for value in column
-        if isinstance(value, str)
-    ]
-    thousands_comma = any(
-        re.match(r"^[-+]?\d{1,3}((,\d{3})+\.\d+|(,\d{3}){2,})$", value)
-        for value in values
-    )
-    # A single comma before three digits ("2,500") may separate thousands, so it is no evidence.
-    thousands_dot = any(
-        re.match(
-            r"^[-+]?(\d{1,3}((\.\d{3})+,\d+|(\.\d{3}){2,})|\d+,(\d{1,2}|\d{4,}))$",
-            value,
-        )
-        for value in values
-    ) or (
-        # Unless the digits before it can not be a thousands group ("0,125", "1234,500"), in a
-        # column that does not already separate thousands with a comma.
-        not thousands_comma
-        and any(re.match(r"^[-+]?(0\d*|\d{4,}),\d{3}$", value) for value in values)
-    )
+    numbers = [clean_number(value) for value in column if isinstance(value, str)]
+    notation = None
 
-    return column.apply(
-        convert_to_float,
-        decimal_comma=not thousands_comma,
-        decimal_point=not thousands_dot,
-    )
+    # A leading zero ("0,125") only rules out thousands, which is less than what any other number
+    # says, so these numbers decide when the rest does not.
+    for sample in (
+        [number for number in numbers if not number.lstrip("+-").startswith("0")],
+        numbers,
+    ):
+        notations = [get_number_notation(number) for number in sample]
+        point, comma = notations.count("point"), notations.count("comma")
+        if point != comma:
+            notation = "point" if point > comma else "comma"
+            break
+
+    return column.apply(convert_to_float, notation=notation)
 
 
 BENCHMARK_TICKER = "Benchmark"

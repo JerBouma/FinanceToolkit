@@ -111,3 +111,24 @@ def test_systemic_measures_need_two_assets(returns):
         systemic_model.get_absorption_ratio(returns[["A"]])
     with pytest.raises(ValueError, match="at least 2 assets"):
         systemic_model.get_financial_turbulence(returns[["A"]])
+
+
+def test_financial_turbulence_by_hand():
+    # Kinlaw and Turkington (2014): the Mahalanobis distance from the history before the
+    # date, per asset; the correlation surprise is its ratio to the magnitude surprise.
+    returns = pd.DataFrame(
+        np.random.default_rng(4).normal(0, 0.01, (40, 3)),
+        index=pd.period_range("2024-01-01", periods=40, freq="D"),
+    )
+    history, today = returns.iloc[:-1], returns.iloc[-1]
+    deviation = (today - history.mean()).to_numpy()
+    turbulence = deviation @ np.linalg.inv(history.cov()) @ deviation / 3
+    magnitude = np.sum(deviation**2 / history.var().to_numpy()) / 3
+
+    result = systemic_model.get_financial_turbulence(
+        returns, window=100, minimum_periods=30
+    ).iloc[-1]
+
+    np.testing.assert_allclose(
+        result, [turbulence, magnitude, turbulence / magnitude], rtol=1e-8
+    )

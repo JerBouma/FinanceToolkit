@@ -272,6 +272,9 @@ def trailing_within_periods(
         pd.DataFrame | pd.Series: The same data, with each period's rows covering the trailing
         periods (calendar periods, so a gap in the data is not filled from earlier periods).
     """
+    if within.empty:
+        return within
+
     period_level = within.index.get_level_values(0)
     return pd.concat(
         {
@@ -453,3 +456,21 @@ def apply_elementwise(
     if isinstance(reference, pd.DataFrame):
         return pd.DataFrame(result, index=reference.index, columns=reference.columns)
     return pd.Series(result, index=reference.index, name=reference.name)
+
+
+def broadcast_scalar(
+    value: float, reference: pd.Series | pd.DataFrame
+) -> pd.Series | pd.DataFrame:
+    """
+    Repeat a single value over the labels of a Series or DataFrame.
+
+    Args:
+        value (float): The value to repeat.
+        reference (pd.Series | pd.DataFrame): The object whose labels the result takes.
+
+    Returns:
+        pd.Series | pd.DataFrame: The value on every label of `reference`.
+    """
+    if isinstance(reference, pd.DataFrame):
+        return pd.DataFrame(value, index=reference.index, columns=reference.columns)
+    return pd.Series(value, index=reference.index)

@@ -159,6 +159,25 @@ def test_graham_number_needs_positive_earnings_and_book_value():
     assert graham_number.iloc[1:].isna().all()
 
 
+def test_gordon_growth_model_is_the_next_dividend_over_the_spread():
+    # Gordon (1962): P0 = D0 (1 + g) / (r - g). Here 2.0 * 1.03 / (0.08 - 0.03) = 41.2.
+    value = intrinsic_model.get_gordon_growth_model(
+        dividends_per_share=2.0, rate_of_return=0.08, growth_rate=0.03
+    )
+
+    assert value == pytest.approx(41.2)
+
+
+def test_free_cash_flow_identities_by_hand():
+    # FCFF = NOPAT + D&A - capex - change in NWC; FCFE = NI + D&A - capex - change in NWC + net borrowing.
+    assert intrinsic_model.get_free_cash_flow_to_firm(
+        100.0, 20.0, 30.0, 5.0
+    ) == pytest.approx(85.0)
+    assert intrinsic_model.get_free_cash_flow_to_equity(
+        80.0, 20.0, 30.0, 5.0, 10.0
+    ) == pytest.approx(75.0)
+
+
 def test_valuations_require_a_discount_rate_above_the_perpetual_growth_rate():
     with pytest.raises(ValueError, match="Perpetual Growth Rate"):
         intrinsic_model.get_intrinsic_value(

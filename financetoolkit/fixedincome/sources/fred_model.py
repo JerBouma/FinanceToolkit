@@ -394,13 +394,25 @@ def get_fred_data(
             )
         return pd.DataFrame()
 
-    fred_data = pd.concat(frames, axis=1)
+    # A period FRED has no value for stays empty for that series: filling it from a neighbouring
+    # period would invent an observation the series never published.
+    return pd.concat(frames, axis=1)
 
-    # A gap filled from the observation after it would show a value before it was published.
-    if not collects_first_releases():
-        fred_data = fred_data.interpolate(limit_area="inside")
 
-    return fred_data
+def _daily_columns(data: pd.DataFrame, series: dict[str, str]) -> pd.DataFrame:
+    """
+    Names the columns of daily FRED series, as `_name_columns` does, and drops the days no series
+    has a value for (holidays): an empty day is not an observation, so it does not take a place
+    in the growth or the rolling windows of the series.
+
+    Args:
+        data (pd.DataFrame): The series, with the series ID as the column name.
+        series (dict[str, str]): The column name per FRED series identifier.
+
+    Returns:
+        pd.DataFrame: The named series, on the days with at least one value.
+    """
+    return _name_columns(data, series).dropna(how="all")
 
 
 def _name_columns(data: pd.DataFrame, series: dict[str, str]) -> pd.DataFrame:
@@ -449,7 +461,7 @@ def get_maturity_option_adjusted_spread(
         "BAMLC8A0C15PY": "15+ Years",
     }
 
-    oas_data = _name_columns(
+    oas_data = _daily_columns(
         get_fred_data(list(year_indices), start_date, end_date, api_key), year_indices
     )
 
@@ -488,7 +500,7 @@ def get_maturity_effective_yield(
         "BAMLC8A0C15PYEY": "15+ Years",
     }
 
-    yield_data = _name_columns(
+    yield_data = _daily_columns(
         get_fred_data(list(year_indices), start_date, end_date, api_key), year_indices
     )
 
@@ -526,7 +538,7 @@ def get_maturity_total_return(
         "BAMLCC8A015PYTRIV": "15+ Years",
     }
 
-    yield_data = _name_columns(
+    yield_data = _daily_columns(
         get_fred_data(list(year_indices), start_date, end_date, api_key), year_indices
     )
 
@@ -562,7 +574,7 @@ def get_maturity_yield_to_worst(
         "BAMLC8A0C15PYSYTW": "15+ Years",
     }
 
-    yield_data = _name_columns(
+    yield_data = _daily_columns(
         get_fred_data(list(year_indices), start_date, end_date, api_key), year_indices
     )
 
@@ -602,7 +614,7 @@ def get_rating_option_adjusted_spread(
         "BAMLH0A3HYC": "CCC",
     }
 
-    oas_data = _name_columns(
+    oas_data = _daily_columns(
         get_fred_data(list(rating_indices), start_date, end_date, api_key),
         rating_indices,
     )
@@ -643,7 +655,7 @@ def get_rating_effective_yield(
         "BAMLH0A3HYCEY": "CCC",
     }
 
-    yield_data = _name_columns(
+    yield_data = _daily_columns(
         get_fred_data(list(rating_indices), start_date, end_date, api_key),
         rating_indices,
     )
@@ -683,7 +695,7 @@ def get_rating_total_return(
         "BAMLHYH0A3CMTRIV": "CCC",
     }
 
-    yield_data = _name_columns(
+    yield_data = _daily_columns(
         get_fred_data(list(rating_indices), start_date, end_date, api_key),
         rating_indices,
     )
@@ -721,7 +733,7 @@ def get_rating_yield_to_worst(
         "BAMLH0A3HYCSYTW": "CCC",
     }
 
-    yield_data = _name_columns(
+    yield_data = _daily_columns(
         get_fred_data(list(rating_indices), start_date, end_date, api_key),
         rating_indices,
     )
@@ -809,8 +821,12 @@ def _get_named_series(
 
     data.index.name = None
 
+    # A monthly series keeps the months FRED skipped as empty rows, so the next month stays
+    # where it is; a daily one drops the days without any observation (holidays).
+    data = helpers.trim_empty_ends(data) if monthly else data.dropna(how="all")
+
     # FRED quotes these in percent, so divide by 100 for the decimal.
-    return data.dropna(how="all") / 100
+    return data / 100
 
 
 def get_hqm_corporate_bond_yield_curve(
@@ -863,7 +879,7 @@ def get_hqm_corporate_bond_spread(
     if corporate.empty or treasury.empty:
         return pd.DataFrame()
 
-    return (corporate - treasury).dropna(how="all")
+    return helpers.trim_empty_ends(corporate - treasury)
 
 
 def get_moodys_corporate_bond_yields(
@@ -928,6 +944,9 @@ def get_moodys_corporate_bond_spreads(
             return spreads
 
     spreads["Baa - Aaa"] = spreads["Baa"] - spreads["Aaa"]
+
+    if frequency == "monthly":
+        return helpers.trim_empty_ends(spreads)
 
     return spreads.dropna(how="all")
 

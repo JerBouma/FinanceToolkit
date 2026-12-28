@@ -11,6 +11,10 @@ from financetoolkit.utilities.error_model import InvalidArgumentError
 # as a share of that price (0.1%).
 RESIDUAL_PRICE_TOLERANCE = 0.001
 
+# A price far above the cash flows of a bond, such as ten times par, only has a yield that is
+# too negative to be realistic.
+LOWEST_REALISTIC_RATE = -0.1
+
 
 def get_number_of_periods(years_to_maturity: float, frequency: int) -> int:
     """
@@ -151,7 +155,8 @@ def _get_dirty_bond_price(
         redemption_period = periods[-1]
         accrued_at_redemption = 0.0
     else:
-        redemption_period = years_to_redemption * frequency
+        # A NumPy float gives inf or NaN, not an error, at a rate without a price.
+        redemption_period = np.float64(years_to_redemption * frequency)
         # The coupons paid up to the redemption date, one on that date included (floating point noise aside).  # noqa: E501
         periods = periods[periods <= redemption_period + 1e-9]
         accrued_at_redemption = coupon_payment * get_accrued_fraction(
@@ -201,6 +206,8 @@ def get_accrued_interest(
     return par_value * coupon_rate / frequency * accrued_fraction
 
 
+# A step can end at a rate without a price, or with an infinite one.
+@np.errstate(over="ignore", divide="ignore", invalid="ignore")
 def solve_with_secant_method(
     function,
     guess: float,
@@ -209,7 +216,9 @@ def solve_with_secant_method(
     residual_tolerance: float = np.inf,
 ) -> float:
     """
-    Find the rate at which a function is zero with the secant method.
+    Find the rate at which a function is zero with the secant method, starting from the
+    guess and, when that does not converge, from 0. A rate found from 0 is only returned when
+    it is above -10%.
 
     Args:
         function (Callable): The function of the rate to find the root of.
@@ -225,26 +234,32 @@ def solve_with_secant_method(
     Returns:
         float: The rate, or NaN when it does not converge to a root.
     """
-    # The second starting point differs from the first even for a guess of 0.
-    previous_rate = guess
-    rate = guess + max(abs(guess) * 0.1, 1e-4)
+    # The price of a long bond is nearly flat at the guess and steep near a low yield, which
+    # throws the steps far off. From 0 they approach such a yield from its steep side.
+    for start in (guess, 0.0):
+        # The second starting point differs from the first even for a guess of 0.
+        previous_rate = start
+        rate = start + max(abs(start) * 0.1, 1e-4)
 
-    for _ in range(max_iterations):
-        value, previous_value = function(rate), function(previous_rate)
+        for _ in range(max_iterations):
+            value, previous_value = function(rate), function(previous_rate)
 
-        if value == previous_value:
-            # A flat step cannot be extrapolated; the rate is only accepted as the root
-            # when the function is already zero there.
-            return rate if value == 0 else np.nan
+            if value == previous_value:
+                # A flat step cannot be extrapolated; the rate is only accepted as the root
+                # when the function is already zero there.
+                if value == 0:
+                    return rate
+                break
 
-        next_rate = rate - value * (rate - previous_rate) / (value - previous_value)
+            next_rate = rate - value * (rate - previous_rate) / (value - previous_value)
 
-        if abs(next_rate - rate) < tolerance:
-            return (
-                next_rate if abs(function(next_rate)) <= residual_tolerance else np.nan
-            )
+            if abs(next_rate - rate) < tolerance:
+                is_root = abs(function(next_rate)) <= residual_tolerance
+                if is_root and (start == guess or next_rate > LOWEST_REALISTIC_RATE):
+                    return next_rate
+                break
 
-        previous_rate, rate = rate, next_rate
+            previous_rate, rate = rate, next_rate
 
     return np.nan
 
@@ -1202,7 +1217,9 @@ def get_z_spread(
     )
 
 
-def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) -> float:
+def get_bond_equivalent_yield(
+    discount_yield: float, days_to_maturity: float, days_in_year: int = 365
+) -> float:
     """
     Convert a money-market discount yield (e.g. quoted for Treasury bills) into a
     bond-equivalent yield (BEY): the yield of the bill on the same footing as the
@@ -1219,26 +1236,27 @@ def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) ->
 
     Two formulas apply, because a bill maturing in more than half a year would pay a
     coupon along the way if it were a note, so its equivalent yield has to be compounded
-    once. For a bill with half a year (365 / 2 days) or less remaining the simple
-    restatement suffices:
+    once. With y the days in the year, for a bill with half a year (y / 2 days) or less
+    remaining the simple restatement suffices:
 
-    $$BEY = 365 * Discount Yield / (360 - Days to Maturity * Discount Yield)$$
+    $$BEY = y * Discount Yield / (360 - Days to Maturity * Discount Yield)$$
 
-    For a bill with more than 182 days remaining, the U.S. Treasury (31 CFR 356,
-    Appendix B) solves the semi-annually compounded relationship
-    $$1 / Price = (1 + BEY / 2) * (1 + (t - 365 / 2) * BEY / 365)$$ for BEY, which gives:
+    For a longer bill the U.S. Treasury (31 CFR 356, Appendix B) solves the semi-annually
+    compounded relationship $$1 / Price = (1 + BEY / 2) * (1 + (t - y / 2) * BEY / y)$$ for BEY,
+    which gives:
 
-    $$BEY = (-2 * t / 365 + 2 * sqrt((t / 365)^2 - (2 * t / 365 - 1) * (1 - 1 / Price))) / (2 * t / 365 - 1)$$
+    $$BEY = (-2 * t / y + 2 * sqrt((t / y)^2 - (2 * t / y - 1) * (1 - 1 / Price))) / (2 * t / y - 1)$$
 
     where t is the `days_to_maturity` and $$Price = 1 - Discount Yield * t / 360$$ is the purchase
-    price per unit of face value. Applying the simple formula beyond 182 days ignores
+    price per unit of face value. Applying the simple formula beyond half a year ignores
     that intermediate compounding and overstates the yield: the simple formula spreads
     the whole return over the year without letting the first half-year's interest earn
     interest, so it needs a higher rate (4.2265% instead of 4.1829% for a 364-day bill at
     a 4% discount yield).
 
-    A 365-day year is assumed throughout; the Treasury substitutes 366 when the holding
-    period spans a 29 February, which shifts the result by well under a basis point.
+    The year is the one following the issue date: 365 days, or 366 when the period from the
+    issue date to the same date a year later contains a 29 February. A 366-day year raises
+    the yield by about 1/365 of itself, more than a basis point for a yield above 3.65%.
 
     For more information, see:
 
@@ -1247,13 +1265,15 @@ def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) ->
     Args:
         discount_yield (float): The money-market discount yield of the instrument (in decimal).
         days_to_maturity (float): The number of days until the instrument matures.
+        days_in_year (int): The days in the year following the issue date. Options are: 365, 366.
+            Defaults to 365.
 
     Returns:
         float: The bond-equivalent yield (in decimal).
 
     Raises:
         TypeError: If discount_yield or days_to_maturity are not a float or int.
-        ValueError: If days_to_maturity is not positive.
+        ValueError: If days_to_maturity is not positive or days_in_year is not 365 or 366.
     """
     if not isinstance(discount_yield, int | float):
         raise TypeError(
@@ -1265,14 +1285,20 @@ def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) ->
         )
     if days_to_maturity <= 0:
         raise InvalidArgumentError("days_to_maturity must be greater than 0.")
+    if days_in_year not in (365, 366):
+        raise InvalidArgumentError(
+            f"days_in_year must be 365 or 366, received {days_in_year}."
+        )
 
-    # A bill of half a year or less pays nothing before maturity, so the discount yield only has to be restated onto the purchase price and a 365-day year. At exactly 365 / 2 days the compounded formula below degenerates to this same expression while its denominator goes to zero, so that point is routed here as well.  # noqa: E501
-    if days_to_maturity <= 365 / 2:
-        return (365 * discount_yield) / (360 - days_to_maturity * discount_yield)
+    # A bill of half a year or less pays nothing before maturity, so the discount yield only has to be restated onto the purchase price and a full year. At exactly half a year the compounded formula below degenerates to this same expression while its denominator goes to zero, so that point is routed here as well.  # noqa: E501
+    if days_to_maturity <= days_in_year / 2:
+        return (days_in_year * discount_yield) / (
+            360 - days_to_maturity * discount_yield
+        )
 
     # Beyond that, an equivalent note would have paid a coupon at the six month point, so the Treasury's semi-annually compounded solution is used instead.  # noqa: E501
     purchase_price = 1 - discount_yield * days_to_maturity / 360
-    year_fraction = days_to_maturity / 365
+    year_fraction = days_to_maturity / days_in_year
 
     discriminant = year_fraction**2 - (2 * year_fraction - 1) * (1 - 1 / purchase_price)
 

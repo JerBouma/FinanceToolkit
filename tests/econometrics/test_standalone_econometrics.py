@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit import Econometrics
+from financetoolkit.econometrics.forecasting import smoothing_model, time_series_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
@@ -138,6 +139,173 @@ def test_standalone_arima_uses_every_series_at_its_own_observations():
         len(days) * 0.8
     )
     assert validation.loc["Holdout Observations", "CPI"] == 36 - int(36 * 0.8)
+
+
+@pytest.fixture(scope="module")
+def walks():
+    """Two random walks with gaps at different dates, the second flat from the 150th date on."""
+    rng = np.random.default_rng(5)
+    prices = pd.DataFrame(
+        100 + rng.normal(0, 1, (200, 2)).cumsum(axis=0),
+        index=pd.bdate_range("2024-01-01", periods=200),
+        columns=["Up", "Flat"],
+    )
+    prices.iloc[150:, 1] = prices.iloc[149, 1]
+    prices.iloc[:20, 0] = np.nan
+    prices.iloc[[158, 159, 160, 163], 0] = np.nan
+    prices.iloc[195:, 1] = np.nan
+    return prices
+
+
+def test_out_of_sample_validation_naive_forecast_of_every_series(walks):
+    validation = Econometrics(data=walks, rounding=None).get_out_of_sample_validation(
+        p=1, d=1, q=0
+    )
+    assert list(validation.columns) == ["Up", "Flat"]
+
+    # Each series is split at its own observations: 176 of "Up" and 195 of "Flat".
+    up = walks["Up"].dropna().to_numpy()
+    errors = np.abs(up[140:] - up[139])
+    assert validation.loc["Holdout Observations"].to_list() == [36, 39]
+    assert validation.loc["Naive MAE", "Up"] == pytest.approx(errors.mean())
+    assert validation.loc["Naive RMSE", "Up"] == pytest.approx(
+        np.sqrt((errors**2).mean())
+    )
+    assert validation.loc["Relative MAE", "Up"] == pytest.approx(
+        validation.loc["MAE", "Up"] / errors.mean()
+    )
+    # A price that no longer moves has no naive error, and does not affect the other.
+    assert validation.loc[["Naive RMSE", "Naive MAE"], "Flat"].to_list() == [0.0, 0.0]
+    assert validation.loc[["Relative RMSE", "Relative MAE"], "Flat"].isna().all()
+
+
+def test_out_of_sample_validation_naive_forecast_of_a_var(walks):
+    validation = Econometrics(data=walks, rounding=None).get_out_of_sample_validation(
+        model="var"
+    )
+    # The VAR is split at the 171 dates both series have: 136 to fit and 35 to forecast.
+    system = walks.dropna()
+    up = system["Up"].to_numpy()
+    errors = np.abs(up[136:] - up[135])
+    assert len(system) == 171
+    assert validation.loc["Holdout Observations"].to_list() == [35, 35]
+    assert validation.loc["Naive MAE", "Up"] == pytest.approx(errors.mean())
+    assert validation.loc[["Relative RMSE", "Relative MAE"], "Flat"].isna().all()
+
+    # The errors of the model itself, from the VAR forecast.
+    forecast = time_series_model.get_var_forecast(
+        system.iloc[:136], lags=1, forecast_steps=35
+    )["forecast"]
+    for name in ("Up", "Flat"):
+        error = system[name].to_numpy()[136:] - forecast[name].to_numpy()
+        assert validation.loc["MAE", name] == pytest.approx(np.abs(error).mean())
+        assert validation.loc["RMSE", name] == pytest.approx(np.sqrt((error**2).mean()))
+
+
+def test_out_of_sample_validation_naive_forecast_of_returns_is_the_last_return():
+    rng = np.random.default_rng(6)
+    returns = pd.Series(
+        rng.normal(0, 1, 100),
+        index=pd.bdate_range("2024-01-01", periods=100),
+        name="Asset",
+    )
+    validation = Econometrics(
+        data=returns, changes=None, rounding=None
+    ).get_out_of_sample_validation(column="Return", p=1, d=0, q=0)
+
+    errors = np.abs(returns.to_numpy()[80:] - returns.iloc[79])
+    assert validation.loc["Naive MAE", "Asset"] == pytest.approx(errors.mean())
+
+
+@pytest.fixture(scope="module")
+def monthly_sales():
+    """Two monthly series with a trend and a season, the second with a gap in each part."""
+    rng = np.random.default_rng(7)
+    months = np.arange(120)
+    season = 5 * np.sin(2 * np.pi * months / 12)
+    sales = pd.DataFrame(
+        {
+            "Full": 100 + 0.5 * months + season + rng.normal(0, 1, 120),
+            "Gaps": 200 - 0.3 * months + season + rng.normal(0, 2, 120),
+        },
+        index=pd.period_range("2015-01", periods=120, freq="M"),
+    )
+    sales.iloc[[30, 110], 1] = np.nan
+    return sales
+
+
+@pytest.mark.parametrize("method", smoothing_model.SMOOTHING_METHODS)
+def test_out_of_sample_validation_of_the_smoothing_methods(monthly_sales, method):
+    validation = Econometrics(
+        data=monthly_sales, rounding=None
+    ).get_out_of_sample_validation(
+        model="exponential_smoothing", method=method, confidence=0.8
+    )
+    assert list(validation.columns) == ["Full", "Gaps"]
+    assert list(validation.index[-2:]) == ["Coverage", "Interval Score"]
+    assert validation.shape == (9, 2)
+
+    for name in ("Full", "Gaps"):
+        values = monthly_sales[name].dropna().to_numpy()
+        split = int(len(values) * 0.8)
+        forecast = smoothing_model.get_exponential_smoothing_forecast(
+            pd.Series(values[:split]),
+            method=method,
+            # A year of months, from the dates of the series.
+            seasonal_periods=12 if method in ("holt_winters", "theta") else None,
+            forecast_steps=len(values) - split,
+            confidence=0.8,
+        )
+        inside, scores, errors = [], [], []
+        for value, middle, lower, upper in zip(
+            values[split:], *forecast.to_numpy().T, strict=True
+        ):
+            miss = lower - value if value < lower else max(value - upper, 0)
+            inside.append(lower <= value <= upper)
+            scores.append(upper - lower + 10 * miss)
+            errors.append(abs(value - middle))
+
+        assert validation.loc["Holdout Observations", name] == len(errors)
+        assert validation.loc["MAE", name] == pytest.approx(np.mean(errors))
+        assert validation.loc["Coverage", name] == pytest.approx(np.mean(inside))
+        assert validation.loc["Interval Score", name] == pytest.approx(np.mean(scores))
+
+
+def test_out_of_sample_validation_takes_the_season_given(monthly_sales):
+    econometrics = Econometrics(data=monthly_sales, rounding=None)
+    default, yearly, quarterly = (
+        econometrics.get_out_of_sample_validation(
+            model="exponential_smoothing",
+            method="holt_winters",
+            seasonal_periods=seasonal_periods,
+        ).loc["Interval Score", "Full"]
+        for seasonal_periods in (None, 12, 3)
+    )
+    assert default == pytest.approx(yearly)
+    assert yearly < quarterly
+
+
+def test_out_of_sample_validation_leaves_a_short_series_empty(monthly_sales):
+    # Eight of ten values are too few to fit, which does not affect the other series.
+    sales = monthly_sales.copy()
+    sales["Short"] = sales["Full"].where(np.arange(120) >= 110)
+    validation = Econometrics(data=sales).get_out_of_sample_validation(
+        model="exponential_smoothing"
+    )
+    assert validation["Short"].isna().all()
+    assert validation["Full"].notna().all()
+
+
+def test_out_of_sample_validation_refuses_unknown_smoothing_arguments(monthly_sales):
+    econometrics = Econometrics(data=monthly_sales)
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        econometrics.get_out_of_sample_validation(
+            model="exponential_smoothing", method="arima"
+        )
+    with pytest.raises(InvalidArgumentError, match="between 0 and 1"):
+        econometrics.get_out_of_sample_validation(
+            model="exponential_smoothing", confidence=95
+        )
 
 
 def test_level_significance_on_any_data(monthly_rates):

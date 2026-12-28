@@ -321,8 +321,10 @@ def get_short_volume_ratio_statistics(
 
     statistics = volumes.copy()
     statistics["Short Volume Ratio"] = ratio
-    statistics["Short Volume Ratio Z-Score"] = (ratio - earlier.mean()) / earlier.std(
-        ddof=1
+    # A window without spread has no z-score: a day against it would be infinite, not a number.
+    spread = earlier.std(ddof=1)
+    statistics["Short Volume Ratio Z-Score"] = (ratio - earlier.mean()) / spread.where(
+        spread > 0
     )
 
     return statistics

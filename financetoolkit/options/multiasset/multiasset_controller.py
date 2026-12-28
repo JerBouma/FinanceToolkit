@@ -372,10 +372,13 @@ class MultiAssetOptions:
         - Call = exp(-r * T) * (F_1 * N(d_1) - (F_2 + K) * N(d_2))
         - Put = Call - exp(-r * T) * (F_1 - F_2 - K)
 
-        At a strike of zero b is 1 and the price is Margrabe's exact value. The further the strike lies from zero,
-        the less $$F_2 + K$$ behaves like a lognormal price and the larger the error, which becomes large as $$F_2 + K$$
-        approaches zero (a strike near minus the second asset's forward price): there the put can be worth several
-        tenths where the exact value is close to zero.
+        The further the strike lies from zero, the less $$F_2 + K$$ behaves like a lognormal price and the larger the
+        error, which becomes large as $$F_2 + K$$ approaches zero (a strike near minus the second asset's forward
+        price): there the put can be worth several tenths where the exact value is close to zero.
+
+        The gap between the Kirk and Bjerksund-Stensland values is the cost of the Kirk lognormal shortcut, which grows
+        where that approximation is least accurate. At a strike of zero both are Margrabe's exact value, so a gap there
+        points to an input problem rather than to the approximation.
 
         The Bjerksund-Stensland Approximation (Bjerksund and Stensland, 2014) values the spread option as the strategy
         that exercises when the first asset's forward price at expiration exceeds a boundary in the second asset's
@@ -411,6 +414,11 @@ class MultiAssetOptions:
         At a strike of zero the price is Margrabe's exact value. Both approximations take $$F_2 + K$$ as a lognormal price
         and lose accuracy as it approaches zero, but the Bjerksund-Stensland Approximation stays close to the exact
         value there, where the Kirk Approximation can overprice the put by several tenths.
+
+        The spread value is the price of the right to the difference between the two prices above the strike, so a
+        call rises with the first asset's forward price and falls with the second's. A higher correlation lowers the
+        volatility of the spread and so the value of both the call and the put. Where the spread is near its
+        intrinsic value with little time left, there is little volatility left to pay for.
 
         For more information, see the following sources:
 

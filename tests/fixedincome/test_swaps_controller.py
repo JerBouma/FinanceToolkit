@@ -152,6 +152,62 @@ def test_get_swap_rate_unknown_curve_or_country(fixedincome):
         fixedincome.get_swap_rate(country="Atlantis")
 
 
+def test_get_constant_maturity_swap(recorder, fixedincome):
+    recorder.capture(fixedincome.get_constant_maturity_swap(volatility=0.01))
+    recorder.capture(
+        fixedincome.get_constant_maturity_swap(
+            maturities="2Y,5Y",
+            swap_tenor="5Y",
+            volatility=0.3,
+            volatility_type="lognormal",
+            country="Euro Area",
+            payment_frequency=2,
+            fixed_frequency=2,
+        )
+    )
+    recorder.capture(
+        fixedincome.get_constant_maturity_swap(
+            maturities=5, volatility=0.01, curve="government", date="2024-11-08"
+        )
+    )
+
+
+def test_get_constant_maturity_swap_historical_volatility(fixedincome, monkeypatch):
+    # Yields that move by 5 basis points up or down every day.
+    dates = pd.bdate_range("2024-08-01", "2024-11-29").to_period("D")
+    level = 0.04 + 0.0005 * (np.arange(len(dates)) % 2)
+    curves = pd.DataFrame(
+        {label: level + 0.001 * (label == "30Y") for label in GOVERNMENT_LABELS},
+        index=dates,
+    )
+    monkeypatch.setattr(
+        FixedIncome, "_yield_curves", lambda self, country, period: {country: curves}
+    )
+    changes = np.diff(level[dates <= pd.Period("2024-11-08", "D")])
+
+    result = fixedincome.get_constant_maturity_swap(
+        maturities=5, swap_tenor="15Y", date="2024-11-08"
+    )
+    expected = np.std(changes, ddof=1) * np.sqrt(252)
+    assert result.loc[5, "Volatility"] == pytest.approx(expected, abs=1e-6)
+    pd.testing.assert_frame_equal(
+        result,
+        fixedincome.get_constant_maturity_swap(
+            maturities=5, swap_tenor="15Y", volatility=expected, date="2024-11-08"
+        ),
+    )
+
+
+def test_get_constant_maturity_swap_invalid(fixedincome):
+    # The yields from the start date to the end date are too few for a volatility.
+    with pytest.raises(InvalidArgumentError, match="choose an earlier start_date"):
+        fixedincome.get_constant_maturity_swap()
+    with pytest.raises(InvalidArgumentError, match="historical volatility"):
+        fixedincome.get_constant_maturity_swap(volatility_type="lognormal")
+    with pytest.raises(InvalidArgumentError, match="volatility_type must be one of"):
+        fixedincome.get_constant_maturity_swap(volatility_type="black")
+
+
 def test_get_forward_rate_agreement(recorder, fixedincome):
     recorder.capture(fixedincome.get_forward_rate_agreement())
     recorder.capture(

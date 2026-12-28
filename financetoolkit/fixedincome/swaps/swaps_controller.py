@@ -17,8 +17,13 @@ from financetoolkit.fixedincome.helpers import (
 )
 from financetoolkit.fixedincome.markets import bond_data_model
 from financetoolkit.fixedincome.markets.markets_controller import MarketsFixedIncome
-from financetoolkit.fixedincome.sources import eiopa_model
-from financetoolkit.fixedincome.swaps import forward_model, swap_model
+from financetoolkit.fixedincome.sources import dtcc_model, eiopa_model
+from financetoolkit.fixedincome.swaps import (
+    cms_model,
+    forward_model,
+    swap_model,
+    swap_trade_model,
+)
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -39,6 +44,9 @@ logger = logger_model.get_logger()
 CURVES = ("eiopa", "government")
 
 DEFAULT_SWAP_MATURITIES = (1, 2, 3, 5, 7, 10, 15, 20, 30)
+DEFAULT_CMS_MATURITIES = (1, 2, 3, 5, 7, 10)
+# The days before a date that are searched for trades, past weekends and holidays.
+TRADE_LOOKBACK_DAYS = 7
 DEFAULT_FRAS = ("1x4", "3x6", "6x9", "6x12", "9x12", "12x18", "12x24")
 DEFAULT_FX_COUNTRIES = (
     "Euro Area",
@@ -50,6 +58,10 @@ DEFAULT_FX_COUNTRIES = (
 )
 DEFAULT_FX_TENORS = ("1M", "3M", "6M", "1Y", "2Y", "5Y", "10Y")
 
+# The trading days of a year, and the fewest daily changes a volatility is estimated from.
+TRADING_DAYS = 252
+MINIMUM_CHANGES = 20
+
 # The bonds of get_bond_universe pay coupons twice a year and are priced per 100 of par.
 BOND_COUPON_FREQUENCY = 2
 
@@ -58,7 +70,7 @@ BOND_COUPON_FREQUENCY = 2
 @track_sources
 class SwapsFixedIncome(MarketsFixedIncome):
     """
-    Swaps and forwards on a single curve: par swap rates and annuities, forward rate agreements, the asset swap and I-spreads of corporate bonds and FX forward rates by covered interest parity.
+    Swaps and forwards on a single curve: par swap rates and annuities, constant maturity swaps, forward rate agreements, the asset swap and I-spreads of corporate bonds and FX forward rates by covered interest parity.
     """
 
     def _swap_zero_curve(
@@ -161,12 +173,6 @@ class SwapsFixedIncome(MarketsFixedIncome):
         calendar (a regular 30/360 schedule). The value of a basis point on the fixed rate (PV01) of
         a swap is Annuity * Notional * 0.0001.
 
-        The default curve is EIOPA's risk-free rate term structure, which EIOPA derives from
-        the swap rates of each currency (for the euro, swap rates minus a credit risk
-        adjustment) and publishes at each month end. The government curve is the zero-coupon
-        curve of the government bond yield curve of the day, whose par rates are those of
-        government bonds rather than swaps.
-
         For more information, see the following books:
 
         - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 7.
@@ -178,6 +184,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
 
         Shares similar logic:
         - FinancePy, IborSwap.swap_rate: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/rates/ibor_swap.py#L280
+
+        The swap rate is the fixed rate that the market exchanges for the floating rate over that term, so a higher rate
+        at a maturity means the fixed side of a new swap costs more on this curve. The annuity is the discounted value
+        of one unit a year on the fixed leg, and the PV01 is the annuity times the notional times 0.0001, the value of a
+        one basis point move in the rate. Compare a swap rate with the government yield of the same maturity: the
+        difference is the swap spread, which is a difference between two curves rather than a bond yield.
 
         Also known as: par swap rate, swap curve, interest rate swap rate, forward swap rate,
         PV01, swap annuity, PVBP.
@@ -221,6 +233,10 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The number of fixed payments a year m is `fixed_frequency`.
         - To value a swap of your own, with a fixed rate, a current fixing and its DV01, use
           `swap_model.get_swap_value`.
+        - The default curve of the swap rate is EIOPA's risk-free rate term structure, which EIOPA derives from the swap
+          rates of each currency (for the euro, swap rates minus a credit risk adjustment) and publishes at each month
+          end. The government curve is the zero-coupon curve of the government bond yield curve of the day, whose par
+          rates are those of government bonds rather than swaps.
 
         As an example:
 
@@ -263,6 +279,348 @@ class SwapsFixedIncome(MarketsFixedIncome):
             swap_rates, rounding if rounding is not None else self._rounding
         )
 
+    def _historical_rate_volatility(
+        self, country: str, years: float, date: str | None = None
+    ) -> float:
+        """
+        The annualized normal volatility of a government bond yield: the standard deviation
+        of its daily changes from the start date to a day, times the square root of 252.
+
+        Args:
+            country (str): The country, as the government bond yield curve names it.
+            years (float): The maturity of the yield, interpolated between those quoted.
+            date (str | None): The last day (YYYY-MM-DD). Defaults to None, the end date.
+
+        Returns:
+            float: The volatility as a decimal (0.01 for 100 basis points a year).
+        """
+        curves = self._yield_curves(country, "daily")[country]
+        if date is not None:
+            curves = curves.loc[: pd.Period(date, "D")]
+        maturities = np.array([maturity_in_years(label) for label in curves.columns])
+        if years > maturities.max():
+            raise InvalidArgumentError(
+                f"The {country} yields reach {maturity_label(maturities.max())}, so the volatility of "
+                f"the {maturity_label(years)} rate can't be estimated from them; choose a shorter "
+                "swap_tenor or give the volatility."
+            )
+        order = np.argsort(maturities)
+        yields = []
+        for curve in curves.to_numpy(dtype=float)[:, order]:
+            quoted = ~np.isnan(curve)
+            if quoted.any() and maturities[order][quoted][-1] >= years:
+                yields.append(
+                    np.interp(years, maturities[order][quoted], curve[quoted])
+                )
+        if len(yields) <= MINIMUM_CHANGES:
+            raise InvalidArgumentError(
+                f"The volatility of the {maturity_label(years)} rate can't be estimated from "
+                f"{len(yields)} daily {country} yields; choose an earlier start_date or give "
+                "the volatility."
+            )
+
+        return float(np.std(np.diff(yields), ddof=1) * np.sqrt(TRADING_DAYS))
+
+    @handle_errors
+    def get_constant_maturity_swap(
+        self,
+        maturities: float | str | list | None = None,
+        swap_tenor: float | str = 10,
+        volatility: float | None = None,
+        volatility_type: str = "normal",
+        shift: float = 0.0,
+        country: str = "United States",
+        curve: str = "eiopa",
+        payment_frequency: int = 4,
+        fixed_frequency: int = 1,
+        date: str | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the fair terms of constant maturity swaps (CMS), whose floating leg pays a
+        long swap rate such as the 10-year rate on every payment date: the average rate that
+        leg pays, the convexity adjustment in it and its spread over the normal floating rate.
+
+        The floating leg of an ordinary swap pays the short rate of each period. The CMS leg pays
+        the par swap rate of a fixed tenor instead, as it stands at the start of the period. As
+        the tenor never ages, it keeps a steady exposure to long rates, which is why insurers and
+        structured notes use it.
+
+        The expected payment is above the forward swap rate. The swap rate is an average over the
+        life of a swap, whereas the CMS pays it at once, and a payment is worth more in units of
+        the swap's annuity when rates have risen. This convexity adjustment is calculated with the
+        replication of Hagan (2003), which values the payment with swaptions of every strike.
+
+        The formula is as follows:
+
+        - Annuity = sum(i=1..N, tau_i * P(t_i))
+        - Unadjusted Rate = sum(i=1..N, tau_i * P(t_i) * S(t_{i-1})) / Annuity
+        - CMS Rate = sum(i=1..N, tau_i * P(t_i) * CMS(t_{i-1})) / Annuity
+        - Convexity Adjustment = CMS Rate - Unadjusted Rate
+        - Floating Spread = CMS Rate - (1 - P(t_N)) / Annuity
+        - CMS(t) = S(t) + E((S - S(t)) * (G(S) / G(S(t)) - 1))
+
+        Where P(t) is the discount factor of the curve, $$t_1$$ to $$t_N$$ the payment dates, $$tau_i$$ the
+        accrual of a period, S(t) the forward swap rate of the tenor from t, E the expectation over
+        the swap rate S on its fixing date in the annuity measure and G(S) the value of the payment
+        per unit of annuity when both are discounted at the swap rate (Hagan's standard model).
+
+        Read the CMS Rate as the fixed rate to exchange for the CMS leg, and the Floating Spread as
+        the margin the receiver of the CMS leg adds to the floating rate they pay. The spread is
+        positive on a rising curve, as long rates are above short ones, and negative on an inverted
+        one. The Convexity Adjustment grows with the maturity of the CMS, the tenor of its rate and
+        the square of the volatility; leaving it out undervalues the CMS leg.
+
+        For more information, see the following sources:
+
+        - Hagan, P.S. (2003). "Convexity Conundrums: Pricing CMS Swaps, Caps, and Floors."
+          Wilmott Magazine, March 2003, 38-45.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 34.
+
+        Referenced against:
+        - QuantLib, NumericHaganPricer: https://www.quantlib.org/reference/class_quant_lib_1_1_numeric_hagan_pricer.html
+        - QuantLib, CmsLeg: https://www.quantlib.org/reference/class_quant_lib_1_1_cms_leg.html
+
+        Also known as: CMS, CMS rate, CMS spread, CMS convexity adjustment, constant maturity
+        swap rate.
+
+        Args:
+            maturities (float | str | list | None, optional): The lengths of the constant
+                maturity swaps, in years or as labels such as '5Y'. Defaults to None, 1, 2, 3, 5,
+                7 and 10 years.
+            swap_tenor (float | str, optional): The tenor of the swap rate the CMS leg pays, in
+                years or as a label such as '10Y'. Defaults to 10.
+            volatility (float | None, optional): The annualized volatility of the swap rate, on
+                the basis of `volatility_type`. Defaults to None, the historical normal volatility
+                of the government bond yield of the same tenor between the start date and the date.
+            volatility_type (str, optional): The kind of volatility. Options are: "normal" (an absolute volatility,
+                0.01 is 100 basis points a year), "lognormal" (relative to the rate, 0.25 is 25%). Defaults to
+                "normal".
+            shift (float, optional): The displacement added to the rates of a lognormal volatility,
+                for rates near or below zero. Defaults to 0.
+            country (str, optional): The country or currency area of the curve, as EIOPA
+                (for the EIOPA curve) or the government bond yield curve (for the government
+                curve) names it. Defaults to "United States".
+            curve (str, optional): The discount curve. Options are: "eiopa" (EIOPA's risk-free rate term structure of
+                the last month end on or before the date), "government" (the zero-coupon curve of the government bond
+                yield curve of the date, see the zero coupon curve). Defaults to "eiopa".
+            payment_frequency (int, optional): The number of CMS payments per year. Defaults to
+                4 (quarterly).
+            fixed_frequency (int, optional): The number of fixed payments per year of the swap
+                whose rate is paid. Defaults to 1 (annual).
+            date (str | None, optional): The day of the curve (YYYY-MM-DD). Defaults to None,
+                the end date.
+            rounding (int | None, optional): The number of decimals to round the results
+                to. Defaults to None, which uses the rounding of the class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Unadjusted Rate, Convexity Adjustment, CMS Rate, Floating Spread
+            and the Volatility used (decimals), by maturity in years.
+
+        Notes:
+        - One volatility is used for every fixing and strike, whereas swaption markets quote one
+          per expiry, tenor and strike. The historical default says what rates did, not what
+          swaptions cost; give the quoted volatility to match a market price.
+        - The historical volatility is that of a government bond yield, as the EIOPA curve is
+          published once a month only.
+        - The first payment is fixed today and has no convexity adjustment.
+        - The curve has to reach the length of the swap plus the tenor of its rate; beyond its last maturity the
+          last zero rate is held flat.
+        - On a single curve the floating rate is that of the curve itself, without a basis
+          between the overnight and the term rates.
+        - EIOPA's curves converge to the ultimate forward rate beyond their last liquid point (20
+          years for the euro), which forward rates of a long tenor reach.
+        - For a volatility smile, a single payment or a cap or floor on the CMS rate, use
+          `cms_model.get_cms_rate` and `cms_model.get_cms_cap_floor`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome(start_date='2025-11-20', end_date='2026-11-20')
+
+        fixedincome.get_constant_maturity_swap(swap_tenor='10Y')
+        ```
+
+        Which returns:
+
+        |   Maturity |   Unadjusted Rate |   Convexity Adjustment |   CMS Rate |   Floating Spread |   Volatility |
+        |-----------:|------------------:|-----------------------:|-----------:|------------------:|-------------:|
+        |          1 |            0.0456 |                 0.0001 |     0.0457 |            0.0027 |       0.0072 |
+        |          2 |            0.0458 |                 0.0002 |     0.0461 |            0.0023 |       0.0072 |
+        |          3 |            0.0461 |                 0.0003 |     0.0464 |            0.0026 |       0.0072 |
+        |          5 |            0.0466 |                 0.0006 |     0.0472 |            0.0035 |       0.0072 |
+        |          7 |            0.0472 |                 0.0008 |     0.048  |            0.004  |       0.0072 |
+        |         10 |            0.0479 |                 0.0011 |     0.049  |            0.0043 |       0.0072 |
+        """
+        check_option("volatility_type", volatility_type, cms_model.VOLATILITY_TYPES)
+        if volatility is None and volatility_type != "normal":
+            raise InvalidArgumentError(
+                "The historical volatility is a normal one; give the volatility to use a "
+                f"{volatility_type} one."
+            )
+        tenor = maturity_in_years(swap_tenor)
+        zero_curve = self._swap_zero_curve(curve, country, date)
+        if volatility is None:
+            volatility = self._historical_rate_volatility(country, tenor, date)
+
+        constant_maturity_swaps = pd.DataFrame(
+            {
+                maturity: {
+                    **cms_model.get_constant_maturity_swap(
+                        zero_curve,
+                        volatility,
+                        maturity,
+                        tenor=tenor,
+                        payment_frequency=payment_frequency,
+                        fixed_frequency=fixed_frequency,
+                        volatility_type=volatility_type,
+                        shift=shift,
+                    ),
+                    "Volatility": volatility,
+                }
+                for maturity in parse_maturities(maturities, DEFAULT_CMS_MATURITIES)
+            }
+        ).T
+        constant_maturity_swaps.index.name = "Maturity"
+
+        return apply_rounding(
+            constant_maturity_swaps,
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
+    def get_traded_swap_rates(
+        self,
+        maturities: float | str | list | None = None,
+        currency: str = "USD",
+        date: str | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the rates swaps traded at on a day, per maturity: the median fixed rate of the
+        new overnight index swaps in DTCC's public trade reports, with their number and notional.
+
+        US rules require swap trades to be reported to a swap data repository, which publishes
+        each of them without the parties' names. DTCC's repository offers one file of interest
+        rate swaps a day, without an API key. Taking the spot swaps of whole years on the
+        overnight rate of a currency gives a swap curve built from trades rather than quotes.
+
+        The formula is as follows:
+
+        - Traded Rate = Median(Rate_i)
+
+        Where $$Rate_i$$ is the fixed rate of swap i, over the new swaps of one maturity in whole years that float on the
+        overnight rate of the currency, start within seven days of their trade date, have no
+        spread on the floating rate, no upfront payment, no non-standard terms and are not part
+        of a package.
+
+        Read the Traded Rate as the middle of the rates paid for that maturity during the day,
+        and the Trades as how much it rests on: a maturity with a handful of trades can be far
+        from the market, and trades of a whole day include the movement of rates within it.
+
+        For more information, see the following sources:
+
+        - Commodity Futures Trading Commission, 17 CFR Part 43, Real-Time Public Reporting of
+          Swap Transaction and Pricing Data: https://www.ecfr.gov/current/title-17/chapter-I/part-43
+        - DTCC Public Price Dissemination: https://pddata.dtcc.com/ppd/
+
+        Also known as: swap data repository, SDR, traded swap curve, OIS trades.
+
+        Args:
+            maturities (float | str | list | None, optional): The maturities in years or as
+                labels such as '10Y'. Defaults to None, 1, 2, 3, 5, 7, 10, 15, 20 and 30 years.
+            currency (str, optional): The currency of the swaps. Options are: "USD" (SOFR),
+                "EUR" (euro short-term rate), "GBP" (SONIA), "JPY" (TONA), "CHF" (SARON), "CAD"
+                (CORRA), "AUD" (AONIA). Defaults to "USD".
+            date (str | None, optional): The trade date (YYYY-MM-DD). A day without published
+                trades takes the latest one before it, within a week; a day DTCC cannot be
+                reached for returns nothing. Defaults to None, the end date.
+            rounding (int | None, optional): The number of decimals to round the results
+                to. Defaults to None, which uses the rounding of the class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per maturity in years the Trade Date, the Traded Rate (decimal, as
+            quoted on the fixed leg), the number of Trades and their Notional in the currency.
+
+        Notes:
+        - Only trades reported under US rules are in the file, which covers part of the market
+          in other currencies.
+        - The notional of a large trade is published as a capped amount, so the Notional is a
+          lower bound.
+        - DTCC keeps a limited history of these files, so older days return nothing.
+        - The file of a day is published once the day is over.
+        - Cancellations and corrections published in the file of the day are applied; later ones,
+          and changes to the terms of a trade, are not.
+        - An amortising swap counts with its starting notional.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome()
+
+        fixedincome.get_traded_swap_rates(date='2026-12-23')
+        ```
+
+        Which returns:
+
+        |   Maturity | Trade Date   |   Traded Rate |   Trades |   Notional |
+        |-----------:|:-------------|--------------:|---------:|-----------:|
+        |          1 | 2026-12-23   |        0.0473 |       54 | 3977470000 |
+        |          2 | 2026-12-23   |        0.0472 |       40 | 2170100000 |
+        |          3 | 2026-12-23   |        0.0466 |       36 | 1496390000 |
+        |          5 | 2026-12-23   |        0.0459 |       47 | 1344300000 |
+        |          7 | 2026-12-23   |        0.0459 |       15 |  397680000 |
+        |         10 | 2026-12-23   |        0.0466 |      100 | 2203500000 |
+        |         15 | 2026-12-23   |        0.0478 |        7 |   66000000 |
+        |         20 | 2026-12-23   |        0.0485 |       11 |   63400000 |
+        |         30 | 2026-12-23   |        0.0479 |       27 |  313300000 |
+        """
+        check_option("currency", currency, list(swap_trade_model.OVERNIGHT_INDICES))
+        maturity_years = parse_maturities(maturities, DEFAULT_SWAP_MATURITIES)
+        day = datetime.strptime(date or self._end_date, "%Y-%m-%d").date()
+
+        for offset in range(TRADE_LOOKBACK_DAYS + 1):
+            candidate = day - timedelta(days=offset)
+            if candidate.weekday() >= 5:  # noqa: PLR2004
+                continue
+            rates = swap_trade_model.get_traded_swap_rates(
+                dtcc_model.get_swap_trades(candidate), currency
+            )
+            if not rates.empty:
+                break
+        else:
+            raise ValueError(
+                f"DTCC has no {currency} swap trades in the week up to {day}."
+            )
+
+        rates = rates.reindex(pd.Index(maturity_years, name="Maturity")).dropna(
+            how="all"
+        )
+        if rates.empty:
+            raise ValueError(
+                f"No {currency} swaps of the maturities asked for traded on {candidate}."
+            )
+        rates.insert(0, "Trade Date", candidate.isoformat())
+        rates["Trades"] = rates["Trades"].astype(int)
+
+        return apply_rounding(
+            rates, rounding if rounding is not None else self._rounding
+        )
+
     @handle_errors
     def get_forward_rate_agreement(
         self,
@@ -296,9 +654,10 @@ class SwapsFixedIncome(MarketsFixedIncome):
         market day count of US dollar and euro rates, or 365 on ACT/365. The FRA rate is
         simple interest on that day count.
 
-        The default curve is the zero-coupon curve of the government bond yield curve of the
-        day, whose bills price the first months. The EIOPA curve is EIOPA's swap-based
-        risk-free rate term structure of the last month end, which starts at 1 year.
+        Read the FRA rate as the simple rate fixed today for the period, which is the rate the loan would pay: the
+        agreement settles the difference between it and the floating rate at the start. A rate above the current short
+        rate means the curve rises over that period, and it is simple interest on the day count, so compare it with
+        other simple rates on the same count and not with an annual yield.
 
         For more information, see the following book:
 
@@ -344,6 +703,9 @@ class SwapsFixedIncome(MarketsFixedIncome):
           forward rates rather than market FRA quotes.
         - The government zero-coupon curve is calculated as in the zero coupon curve.
         - The value of a FRA of your own follows from `forward_model.get_forward_rate_agreement`.
+        - The default curve of the FRA rate is the zero-coupon curve of the government bond yield curve of the day, whose
+          bills price the first months. The EIOPA curve is EIOPA's swap-based risk-free rate term structure of the last
+          month end, which starts at 1 year.
 
         As an example:
 
@@ -477,10 +839,6 @@ class SwapsFixedIncome(MarketsFixedIncome):
         floating rates see it (O'Kane, 2000, "Introduction to Asset Swaps", Lehman Brothers;
         Tuckman and Serrat, 2022, Fixed Income Securities, ch. 18).
 
-        In a par asset swap the investor pays par for the bond and the swap together, and the
-        swap settles the difference between par and the bond's price; in a market value asset
-        swap the investor pays the bond's price and the floating leg runs on that amount.
-
         The formula for the asset swap spreads is as follows:
 
         - Curve Price = 100 * (sum(c / 2 * P(t_i)) + P(t_n))
@@ -497,10 +855,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
         period), with m the number of floating payments a year. The spreads are simple annual
         rates on the floating leg.
 
-        The default curve is EIOPA's US dollar risk-free rate term structure, which EIOPA
-        derives from US dollar swap rates, of the last month end on or before each bond's Price
-        Date. The government curve is the Treasury zero-coupon curve of the Price Date instead,
-        which gives the asset swap spread over Treasuries.
+        Read the spread as the extra over the floating rate that the bond pays on top of the swap curve, so a higher
+        value means the bond is cheap against swaps. The par spread assumes the investor pays par, so for a bond priced
+        away from par the two versions differ, and the market value spread moves with the price. Compare the asset swap
+        spread with the I-spread of the same bond to see how much the choice of price convention and curve moves the
+        answer.
 
         For more information, see the following sources:
 
@@ -550,6 +909,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The coupon dates and the 30/360 Bond Basis are those with which the bond universe prices the bonds, and the
           number of floating payments a year m is `float_frequency`.
         - For a bond and curve of your own, use `swap_model.get_asset_swap_spread`.
+        - In a par asset swap the investor pays par for the bond and the swap together, and the swap settles the
+          difference between par and the bond's price; in a market value asset swap the investor pays the bond's price
+          and the floating leg runs on that amount.
+        - The default curve is EIOPA's US dollar risk-free rate term structure, which EIOPA derives from US dollar swap
+          rates, of the last month end on or before each bond's Price Date. The government curve is the Treasury
+          zero-coupon curve of the Price Date instead, which gives the asset swap spread over Treasuries.
 
         As an example:
 
@@ -642,12 +1007,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         period when T is not a whole number of half years). The swap rate is priced on the
         annually compounded US dollar zero curve of the bond's Price Date.
 
-        The default curve is EIOPA's US dollar risk-free rate term structure, which EIOPA
-        derives from US dollar swap rates, of the last month end on or before each bond's Price
-        Date. The government curve is the Treasury zero-coupon curve, which makes the I-spread
-        a spread over the Treasury par curve, close to the G-Spread.
-
         Also known as: interpolated spread, I-spread, spread over swaps, swap spread of a bond.
+
+        Read the I-spread as the yield a bond pays over the swap rate of its own maturity: a wider value means more
+        compensation for credit and liquidity against swaps, and a bond yielding less than its swap rate has a negative
+        spread. The spread compares a yield with a swap rate, so a move in the swap curve changes it even when the
+        bond's price is unchanged, and the comparison is only fair on the same curve date.
 
         For more information, see the following book:
 
@@ -703,6 +1068,10 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - Requires a FinancialModelingPrep API key for the holdings.
         - The Yield to Maturity comes from the bond universe and the Swap $$Rate(T)$$ from the swap rate.
         - For a bond and curve of your own, use `swap_model.get_i_spread`.
+        - The default curve of the I-spread is EIOPA's US dollar risk-free rate term structure, which EIOPA derives from
+          US dollar swap rates, of the last month end on or before each bond's Price Date. The government curve is the
+          Treasury zero-coupon curve, which makes the I-spread a spread over the Treasury par curve, close to the
+          G-Spread.
 
         As an example:
 
@@ -783,13 +1152,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
         currency, and $$r_country(T)$$ and $$r_base(T)$$ are the annually compounded zero rates of the two
         currencies at the tenor T in years (a month is a twelfth of a year).
 
-        The spot rates are the daily exchange rates against the US dollar the Bank for
-        International Settlements compiles. The default curves are EIOPA's risk-free rate term
-        structures, which EIOPA derives from the swap rates of each currency and publishes at each
-        month end for the euro and about 20 other currencies; they start at 1 year, so a shorter
-        tenor uses the 1-year zero rate. The government curves are the zero-coupon curves of the
-        government bond yield curves of the date, whose bills price the first months, for the
-        countries that have one.
+        A forward below the spot means the country's rates are below the base country's, so its currency is at a forward
+        premium, and a forward above the spot means the reverse. The forward points carry that interest rate gap over
+        the tenor. The rates here are covered interest parity values, not traded forwards, so a traded forward that
+        departs from them by more than the costs of trading is a deviation of the kind the literature documents (Du,
+        Tepper and Verdelhan, 2018), not a profit.
 
         For more information, see the following sources:
 
@@ -843,6 +1210,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The spot rate is that of the last day with a rate on or before the date.
         - The government zero-coupon curves are calculated as in the zero coupon curve.
         - The value of a forward you hold follows from `forward_model.get_fx_forward_rate`.
+        - The spot rates of the FX forwards are the daily exchange rates against the US dollar the Bank for International
+          Settlements compiles. The default curves are EIOPA's risk-free rate term structures, which EIOPA derives from
+          the swap rates of each currency and publishes at each month end for the euro and about 20 other currencies; they
+          start at 1 year, so a shorter tenor uses the 1-year zero rate. The government curves are the zero-coupon curves
+          of the government bond yield curves of the date, whose bills price the first months, for the countries that have
+          one.
 
         As an example:
 

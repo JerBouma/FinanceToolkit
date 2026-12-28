@@ -66,7 +66,8 @@ def get_monthly_returns(
 ) -> list[pd.DataFrame]:
     """
     The simple returns of every month before a set of dates, where month k is the month that
-    ends k months before the date ($$k = 0$$ being the month that ends on the date itself).
+    ends k months before the date ($$k = 0$$ being the month that ends on the date itself, or on
+    the last month end before it when the date is not a month end).
 
     A price is the last one on or before a day, at most ten days earlier.
 
@@ -80,11 +81,22 @@ def get_monthly_returns(
         list[pd.DataFrame]: The return of each month per ticker and period, the latest month
         first.
     """
+    # The last month end on or before each date (a date that is a month end is its own), so no price after the
+    # date is used; MonthEnd(-1) after the day steps back to the month end on or before the date itself.
+    last_month_end = dates.apply(
+        lambda column: column + pd.offsets.Day(1) + pd.offsets.MonthEnd(-1)
+    )
     returns = []
     for month in range(months):
-        end = dates.apply(lambda column, k=month: column - pd.DateOffset(months=k))
-        begin = dates.apply(
-            lambda column, k=month: column - pd.DateOffset(months=k + 1)
+        end = last_month_end.apply(
+            lambda column, k=month: column
+            - pd.DateOffset(months=k)
+            + pd.offsets.MonthEnd(0)
+        )
+        begin = last_month_end.apply(
+            lambda column, k=month: column
+            - pd.DateOffset(months=k + 1)
+            + pd.offsets.MonthEnd(0)
         )
         returns.append(
             values_on_or_before(prices, end) / values_on_or_before(prices, begin) - 1

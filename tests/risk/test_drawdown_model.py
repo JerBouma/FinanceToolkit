@@ -243,3 +243,24 @@ def test_get_drawdown_state_and_recovery_measures():
     assert np.isnan(table.loc[("A", 1), "Recovery Ratio"])
     assert table["Recovery Ratio"].dropna().tolist() == [1.0, 1.0]
     assert table["Recovery Return"].dropna().to_numpy() == pytest.approx([0.2, 0.2])
+
+
+def test_drawdown_measures_on_eight_returns():
+    # An independent implementation of Chekhlov, Uryasev and Zabarankin (2005), Bacon (2008)
+    # and Goldberg and Mahmoud (2017); the maximum drawdown is 1 - 0.8 * 1.1 * 1.05 * 0.85.
+    returns = pd.Series([0.1, -0.2, 0.1, 0.0, 0.05, -0.15, 0.3, -0.05])
+
+    results = [
+        drawdown_model.get_maximum_drawdown(returns),
+        drawdown_model.get_drawdown_at_risk(returns, alpha=0.25),
+        drawdown_model.get_average_drawdown(returns),
+        drawdown_model.get_average_drawdown(returns, method="observation"),
+        drawdown_model.get_entropic_drawdown_at_risk(returns, alpha=0.25),
+        drawdown_model.get_conditional_expected_drawdown(returns, window=4, alpha=0.4),
+    ]
+
+    np.testing.assert_allclose(
+        results,
+        [-0.2146, -0.14, -0.1323, -0.097575, -0.2088555292851187, -0.2],
+        rtol=1e-8,
+    )

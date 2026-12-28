@@ -375,13 +375,52 @@ def test_get_dfgls_test_critical_values():
     rng = np.random.default_rng(3)
     series = pd.Series(np.cumsum(rng.standard_normal(200)))
     constant = unitroot_model.get_dfgls_test(series, "c", lags=0)
-    # With a constant the Dickey-Fuller values without deterministic terms apply (about -1.94 at 5%).
-    assert constant["Critical Value 5%"] == pytest.approx(-1.94, abs=0.02)
+    # With a constant the simulated DF-GLS distribution applies (about -2.04 at 5% for 199 observations).
+    assert constant["Critical Value 5%"] == pytest.approx(-2.04, abs=0.02)
     assert 0 < constant["P-Value"] < 1
     trend = unitroot_model.get_dfgls_test(series, "ct", lags=0)
     # 199 observations, between the 200 (-2.93) and 100 (-3.03) rows of Elliott, Rothenberg and Stock.
     assert -3.03 < trend["Critical Value 5%"] < -2.93
     assert np.isnan(trend["P-Value"])
+
+
+def test_get_dfgls_test_constant_critical_values_match_arch():
+    # arch 8.0.0, arch.unitroot.DFGLS(series, trend="c", lags=0).critical_values for series of 200 and
+    # 1000 observations. The critical values of a constant-only DF-GLS test are not the Dickey-Fuller
+    # values without deterministic terms (about -2.05 at 5% for 200 observations, not -1.94).
+    rng = np.random.default_rng(3)
+    series = pd.Series(np.cumsum(rng.standard_normal(200)))
+    result = unitroot_model.get_dfgls_test(series, "c", lags=0)
+    np.testing.assert_allclose(
+        [
+            result["Critical Value 1%"],
+            result["Critical Value 5%"],
+            result["Critical Value 10%"],
+        ],
+        [-2.6667, -2.0465, -1.7295],
+        atol=0.02,
+    )
+    long_series = pd.Series(np.cumsum(np.random.default_rng(4).standard_normal(1000)))
+    long_result = unitroot_model.get_dfgls_test(long_series, "c", lags=0)
+    np.testing.assert_allclose(
+        [
+            long_result["Critical Value 1%"],
+            long_result["Critical Value 5%"],
+            long_result["Critical Value 10%"],
+        ],
+        [-2.5882, -1.9651, -1.6430],
+        atol=0.02,
+    )
+
+
+def test_get_dfgls_constant_p_value_matches_its_critical_values():
+    # The p-value is the probability of the statistic in the simulated distribution used for the
+    # critical values, so it equals the level at each critical value.
+    critical = unitroot_model._get_dfgls_constant_critical_values(199)
+    for value, level in zip(critical, [0.01, 0.05, 0.10]):
+        assert unitroot_model._get_dfgls_constant_p_value(value, 199) == pytest.approx(
+            level, abs=1e-3
+        )
 
 
 def test_get_ers_critical_values_interpolate_in_the_inverse_sample_size():

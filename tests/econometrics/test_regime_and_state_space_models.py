@@ -227,6 +227,97 @@ def test_markov_regime_switching_is_reproducible_and_keeps_the_random_state():
     assert first == second
 
 
+def _markov_test_returns(seed, length=600):
+    """Returns of two regimes: a calm one (mean 0.1%, volatility 0.8%) and a turbulent one, with a 3% switch per date."""
+    rng = np.random.default_rng(seed)
+    state = np.zeros(length, dtype=int)
+    for t in range(1, length):
+        state[t] = (1 - state[t - 1]) if rng.random() < 0.03 else state[t - 1]
+    values = np.where(
+        state == 1,
+        rng.normal(-0.002, 0.02, length),
+        rng.normal(0.001, 0.008, length),
+    )
+    return pd.Series(values, pd.bdate_range("2010-01-01", periods=length))
+
+
+def test_markov_wide_search_finds_the_better_optimum_without_a_switching_variance():
+    # The default starts stop at a fit whose regime 1 mean is close to zero and holds no dates;
+    # the wide search finds the fit with a negative regime 1 about 40 log-likelihood points higher.
+    summary, _ = regime_model.get_markov_regime_switching(
+        _markov_test_returns(10), switching_variance=False, ar_order=1
+    )
+
+    assert summary["Regime 1 Mean"] == pytest.approx(-0.0331, abs=1e-4)
+    assert summary["Regime 2 Mean"] == pytest.approx(0.00201, abs=1e-4)
+    assert summary["Regime 1 Share"] >= 0.05
+
+
+def test_markov_wide_search_keeps_a_fit_only_if_every_regime_holds_five_percent():
+    # The wide search finds a higher likelihood here, with a regime of 3% of the dates, so
+    # the fit of the default starts is kept.
+    summary, _ = regime_model.get_markov_regime_switching(
+        _markov_test_returns(24), switching_variance=False
+    )
+
+    assert summary["Regime 1 Mean"] == pytest.approx(1.0372695640117163e-05, rel=1e-6)
+    assert summary["Regime 2 Mean"] == pytest.approx(0.0009769500654390785, rel=1e-6)
+
+
+def test_markov_fit_with_a_nan_likelihood_does_not_win(monkeypatch):
+    statsmodels = pytest.importorskip(
+        "statsmodels.tsa.regime_switching.markov_regression"
+    )
+    returns = _markov_test_returns(1003, length=900)
+    original_fit = statsmodels.MarkovRegression.fit
+
+    def fit_with_nan_default_start(self, *args, **kwargs):
+        result = original_fit(self, *args, **kwargs)
+        if kwargs.get("search_reps") == 0:
+            result.llf = np.nan
+        return result
+
+    # The fit of 20 random starts is the only one left, so its means are the result.
+    monkeypatch.setattr(statsmodels.MarkovRegression, "fit", fit_with_nan_default_start)
+    summary, _ = regime_model.get_markov_regime_switching(
+        returns, regimes=3, switching_variance=True
+    )
+    monkeypatch.undo()
+
+    model = statsmodels.MarkovRegression(
+        returns.to_numpy(dtype=float) * regime_model.SCALE,
+        k_regimes=3,
+        trend="c",
+        switching_variance=True,
+    )
+    np.random.seed(regime_model.SEARCH_SEED)
+    reference = model.fit(search_reps=20, disp=False)
+    reference_means = sorted(
+        float(reference.params[model.param_names.index(f"const[{regime}]")])
+        / regime_model.SCALE
+        for regime in range(3)
+    )
+    means = sorted(summary[f"Regime {number} Mean"] for number in (1, 2, 3))
+    assert means == pytest.approx(reference_means, rel=1e-9)
+
+
+def test_markov_wide_search_is_reproducible_and_keeps_the_random_state():
+    returns = _markov_test_returns(10)
+
+    np.random.seed(123)
+    expected_next = np.random.random()
+    np.random.seed(123)
+    first, _ = regime_model.get_markov_regime_switching(
+        returns, switching_variance=False, ar_order=1
+    )
+    assert np.random.random() == expected_next
+
+    second, _ = regime_model.get_markov_regime_switching(
+        returns, switching_variance=False, ar_order=1
+    )
+    assert first == second
+
+
 def test_dcc_garch_refuses_perfectly_correlated_series():
     series = np.random.default_rng(1).normal(0, 0.01, 300)
     returns = pd.DataFrame({"A": series, "B": series})

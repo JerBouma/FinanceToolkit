@@ -197,6 +197,7 @@ def get_yield_curve(
         pd.DataFrame: The yields as decimals, indexed by business day with a column per
         maturity as the Treasury names them.
     """
+    error_model.check_option("curve", curve, CURVES)
     first_year = CURVES[curve]["first_year"]
     current_year = datetime.now().year
 

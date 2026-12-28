@@ -1,9 +1,27 @@
 """Beneish Model Tests""" ""
 import pandas as pd
+import pytest
 
 from financetoolkit.models.quality import beneish_model
 
 COLUMNS = ["2020", "2021", "2022", "2023", "2024"]
+
+
+def test_lag_indices_accept_a_series_and_match_the_dataframe_row():
+    """A Series of one ticker gives the same index as that ticker's row of a DataFrame."""
+    revenue = pd.Series([100.0, 110.0, 121.0, 115.0], index=COLUMNS[:4])
+    cost_of_goods_sold = pd.Series([60.0, 66.0, 70.0, 75.0], index=COLUMNS[:4])
+    frame_revenue = revenue.to_frame().T
+    frame_cogs = cost_of_goods_sold.to_frame().T
+
+    series_sgi = beneish_model.get_sales_growth_index(revenue)
+    frame_sgi = beneish_model.get_sales_growth_index(frame_revenue)
+    pd.testing.assert_series_equal(series_sgi, frame_sgi.iloc[0], check_names=False)
+    assert series_sgi.iloc[1] == pytest.approx(1.1)
+
+    series_gmi = beneish_model.get_gross_margin_index(revenue, cost_of_goods_sold)
+    frame_gmi = beneish_model.get_gross_margin_index(frame_revenue, frame_cogs)
+    pd.testing.assert_series_equal(series_gmi, frame_gmi.iloc[0], check_names=False)
 
 
 def test_get_days_sales_in_receivables_index(recorder):
@@ -125,6 +143,26 @@ def test_get_beneish_m_score(recorder):
             total_accruals_to_total_assets=pd.Series([0.02, -0.01, 0.03, 0.05]),
         )
     )
+
+
+def test_get_beneish_m_score_with_unchanged_indices_and_no_accruals():
+    """The eight-variable coefficients of Beneish (1999), with every index at 1 and TATA at 0.
+
+    The sum of the coefficients on the indices is -4.84 + 0.92 + 0.528 + 0.404 + 0.892 + 0.115
+    - 0.172 - 0.327 = -2.48. The coefficients match the published model as summarised on Wikipedia.
+    """
+    unchanged = pd.Series([1.0])
+    score = beneish_model.get_beneish_m_score(
+        days_sales_in_receivables_index=unchanged,
+        gross_margin_index=unchanged,
+        asset_quality_index=unchanged,
+        sales_growth_index=unchanged,
+        depreciation_index=unchanged,
+        selling_general_and_administrative_expenses_index=unchanged,
+        leverage_index=unchanged,
+        total_accruals_to_total_assets=pd.Series([0.0]),
+    )
+    assert score.iloc[0] == pytest.approx(-2.48)
 
 
 def test_get_beneish_five_variable_m_score_uses_the_1997_coefficients():

@@ -13,6 +13,9 @@ from financetoolkit.utilities.statistics_model import apply_rounding
 
 logger = logger_model.get_logger()
 
+# How much later than the start date the first Yahoo Finance period may be before the answer says so.
+YAHOO_HISTORY_MARGIN_DAYS = 730
+
 
 @fmp_model.log_server_errors_once()
 def collect_financial_statements(
@@ -223,6 +226,22 @@ def collect_financial_statements(
 
             if not financial_statement_data.empty:
                 resolved_source = policy_model.YAHOO_FINANCE
+
+                # Yahoo Finance holds only the latest statements, which the answer would
+                # otherwise show as a history that simply starts late.
+                first_period = pd.Period(financial_statement_data.columns.min())
+
+                if (
+                    start_date
+                    and (first_period.start_time - pd.Timestamp(start_date)).days
+                    >= YAHOO_HISTORY_MARGIN_DAYS
+                ):
+                    fmp_model.report_yahoo_history(
+                        len(financial_statement_data.columns),
+                        "quarter" if quarter else "annual",
+                        str(first_period),
+                        start_date,
+                    )
 
         if cache is not None and resolved_source and not financial_statement_data.empty:
             cache.store(

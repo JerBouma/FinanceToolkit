@@ -3459,3 +3459,71 @@ def test_a_revenue_growth_rank_beyond_the_history_is_explained(ratios_module, ca
         rank = ratios_module.get_revenue_growth_rank(years=3)
     assert rank.notna().any().any()
     assert "No revenue growth rank data" not in caplog.text
+
+
+def test_custom_ratio_formula_with_substring_line_item_names(ratios_module):
+    # "Net Income" is a substring of "Net Income from Continuing Operations";
+    # using both in one formula must not corrupt the longer name (or vice versa).
+    for formula in [
+        "Net Income / Net Income from Continuing Operations",
+        "Net Income from Continuing Operations / Net Income",
+    ]:
+        result = copy.deepcopy(ratios_module).collect_custom_ratios(
+            custom_ratios_dict={"Substring Ratio": formula}
+        )
+        values = result.xs("Substring Ratio", level=1)
+        assert values.notna().any().any()
+
+
+def test_custom_ratios_evaluate_dependency_chains_in_any_order(ratios_module):
+    # A custom ratio may build on another custom ratio. Defining the chain
+    # back to front must still evaluate each level after the one it uses,
+    # instead of reading the not-yet-evaluated row, which is initialized to
+    # zero, and silently returning 1 and 2 instead of 2 and 3.
+    result = copy.deepcopy(ratios_module).collect_custom_ratios(
+        custom_ratios_dict={
+            "Level Three": "Level Two + 1",
+            "Level Two": "Level One + 1",
+            "Level One": "Revenue / Revenue",
+        }
+    )
+
+    for name, expected in [("Level One", 1), ("Level Two", 2), ("Level Three", 3)]:
+        values = result.xs(name, level=1)
+        assert values.notna().any().any()
+        assert (
+            (values.dropna(how="all").dropna(axis=1, how="all") == expected).all().all()
+        )
+
+
+@pytest.mark.parametrize(
+    "custom_ratios_dict",
+    [
+        {"Cycle A": "Cycle B + 1", "Cycle B": "Cycle A + 1"},
+        {"Cycle B": "Cycle A + 1", "Cycle A": "Cycle B + 1"},
+        {"Self Reference": "Self Reference + 1"},
+    ],
+)
+def test_custom_ratios_in_a_cycle_are_refused(ratios_module, custom_ratios_dict):
+    # A cycle has no valid evaluation order. It must be refused instead of
+    # reading the zero-initialized row of a not-yet-evaluated ratio and
+    # silently returning order-dependent numbers (2 and 1 above, 1 for the
+    # self-reference).
+    with pytest.raises(InvalidArgumentError, match="cycle"):
+        copy.deepcopy(ratios_module).collect_custom_ratios(
+            custom_ratios_dict=custom_ratios_dict
+        )
+
+
+def test_custom_ratio_named_after_an_item_reads_that_item(ratios_module):
+    module = copy.deepcopy(ratios_module)
+    revenue = module._income_statement.xs("Revenue", level=1)
+    result = module.collect_custom_ratios(
+        custom_ratios_dict={"Double": "Revenue * 1", "Revenue": "Revenue * 2"}
+    )
+
+    for name in ("Revenue", "Double"):
+        np.testing.assert_allclose(
+            result.xs(name, level=1).to_numpy(dtype=float),
+            revenue[result.columns].to_numpy(dtype=float) * 2,
+        )

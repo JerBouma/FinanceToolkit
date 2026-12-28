@@ -442,6 +442,35 @@ def test_implied_volatility_bounds():
         derivative_model.get_implied_volatility(0.01, 0.03, 0.03, 0)
 
 
+def test_implied_volatility_of_a_deep_out_of_the_money_price_is_recovered():
+    # A call struck 3 percentage points above the forward, 6 months to expiry, 10% lognormal
+    # volatility: its Black value per unit annuity is about 1.8e-42, far below any tolerance on
+    # prices, and the volatility must still be recovered (0.1 is the input volatility of the
+    # round trip).
+    price = derivative_model._black_formula(0.02, 0.05, 0.1, 0.5, True)
+
+    assert 0 < price < 1e-14
+    assert derivative_model.get_implied_volatility(
+        price, 0.02, 0.05, 0.5, annuity=1.0, option_type="call", method="black"
+    ) == pytest.approx(0.1, rel=1e-6)
+
+
+def test_implied_volatility_of_an_in_the_money_price_at_its_intrinsic_value_is_zero():
+    # A call struck about 4 basis points below the forward is worth its intrinsic value and no time
+    # value, so its volatility is 0. Rounding noise of the price (relative to the forward and strike, not
+    # to the small time value) must not turn that into a volatility of about 1e-3.
+    forward, strike, annuity = (
+        0.07580024739279344,
+        0.07540991434530046,
+        3937554.830996214,
+    )
+    price = annuity * forward - annuity * strike
+
+    assert derivative_model.get_implied_volatility(
+        price, forward, strike, 0.5, annuity=annuity, option_type="call", method="black"
+    ) == pytest.approx(0.0, abs=1e-12)
+
+
 NOMINAL_CURVE = pd.Series([0.040, 0.042, 0.045], index=[1, 5, 10])
 
 

@@ -64,10 +64,24 @@ def test_lintner_model_matches_a_least_squares_fit_and_needs_four_years():
     expected, *_ = np.linalg.lstsq(design, np.diff(dividends.to_numpy()), rcond=None)
 
     assert fit["Speed of Adjustment"] == pytest.approx(-expected[2])
-    assert fit["Target Payout Ratio"] == pytest.approx(expected[1] / -expected[2])
+    # Random dividends react negatively to earnings here, so there is no payout they aim for.
+    assert fit["Earnings Coefficient"] == pytest.approx(expected[1])
+    assert expected[1] < 0
+    assert np.isnan(fit["Target Payout Ratio"])
 
     short = earnings_model.get_lintner_dividend_model(
         dividends.iloc[:4], earnings.iloc[:4]
     )
     assert short.drop("Observations").isna().all()
     assert short["Observations"] == 3  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e10])
+def test_lintner_model_gives_no_target_for_a_steadily_growing_dividend(scale):
+    dividends = pd.Series(np.arange(10.0, 31.0)) * scale
+
+    for seed in range(50):
+        earnings = pd.Series(np.random.default_rng(seed).uniform(80, 200, 21)) * scale
+        fit = earnings_model.get_lintner_dividend_model(dividends, earnings)
+
+        assert np.isnan(fit["Target Payout Ratio"])

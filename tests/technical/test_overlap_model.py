@@ -1,5 +1,6 @@
 """Overlap Model Tests"""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -913,3 +914,31 @@ def test_get_williams_alligator_shifts_forward():
     )
     # The Jaw starts on its 13th median price, shifted 8 periods.
     assert result["Jaw"].first_valid_index() == prices.index[20]
+
+
+@pytest.mark.parametrize(
+    ("timezone", "anchor"),
+    [
+        ("America/New_York", "2024-03-11"),
+        ("America/New_York", "2024-03-11T13:30:00Z"),
+        (None, "2024-03-11"),
+        (None, "2024-03-11T09:30:00-04:00"),
+    ],
+)
+def test_vwap_date_anchor_with_and_without_a_timezone(timezone, anchor):
+    """An anchor and an index compare whether or not either names a timezone."""
+    times = ["2024-03-08 15:59", "2024-03-11 09:30", "2024-03-11 09:31"]
+    index = pd.to_datetime(times).tz_localize("America/New_York")
+    if timezone is None:
+        # Intraday data: UTC times without a timezone.
+        index = index.tz_convert("UTC").tz_localize(None)
+    price = pd.Series([100.0, 110.0, 120.0], index=index)
+    volume = pd.Series([50.0, 1.0, 3.0], index=index)
+
+    result = overlap_model.get_volume_weighted_average_price(
+        price, price, price, volume, window=2, anchor=anchor
+    )
+
+    pd.testing.assert_series_equal(
+        result, pd.Series([np.nan, 110.0, 117.5], index=index)
+    )

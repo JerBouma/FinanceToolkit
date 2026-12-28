@@ -13,7 +13,7 @@ from financetoolkit.utilities.requests_model import get_request
 
 # The Economic Policy Uncertainty indices of Baker, Bloom and Davis and the national
 # indices built the same way, licensed under CC BY 4.0 (https://www.policyuncertainty.com/).
-# The all-country file holds the monthly index of 21 countries and the global index, the
+# The all-country file holds the monthly index of 20 countries and the global index, the
 # US file the US news-based index, which it extends a few months beyond the all-country file.
 EPU_ALL_COUNTRIES_URL = "https://www.policyuncertainty.com/media/All_Country_Data.xlsx"
 EPU_UNITED_STATES_URL = (
@@ -94,7 +94,7 @@ def _read_policy_uncertainty_file(url: str, description: str) -> pd.DataFrame:
 
 def get_economic_policy_uncertainty() -> pd.DataFrame:
     """
-    Retrieves the monthly Economic Policy Uncertainty index of 21 countries and the world, the share of newspaper
+    Retrieves the monthly Economic Policy Uncertainty index of 20 countries and the world, the share of newspaper
     articles about policy-related economic uncertainty, scaled to an average of 100.
 
     The United States is the news-based index of the US file, which runs a few months

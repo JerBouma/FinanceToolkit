@@ -1536,3 +1536,75 @@ def test_get_schaff_trend_cycle_elastic_volume_weighted():
         momentum_model.get_schaff_trend_cycle(
             prices["Close"], 5, 10, 5, 0.5, "elastic_volume_weighted"
         )
+
+
+def test_get_directional_movement_index_rising_trend_by_hand():
+    # Closed form for a price rising one point per period, with high = close + 1 and low = close - 1:
+    # every True Range is 2, every up move 1 and every down move 0, so +DI = 100 * 1 / 2 = 50, -DI = 0,
+    # DX = 100 and the Wilder running sum of +DM is the window (14) times the average of 1.
+    index = pd.RangeIndex(30)
+    close = pd.Series(100.0 + index, dtype=float)
+    high = close + 1
+    low = close - 1
+    result = momentum_model.get_directional_movement_index(high, low, close, 14)
+    valid = result.loc[14:]
+    assert np.allclose(valid["+DM"], 14.0)
+    assert np.allclose(valid["-DM"], 0.0)
+    assert np.allclose(valid["+DI"], 50.0)
+    assert np.allclose(valid["-DI"], 0.0)
+    assert np.allclose(valid["DX"], 100.0)
+    assert result.loc[:13].isna().all().all()
+
+
+def test_get_aroon_indicator_rising_prices_by_hand():
+    # Highs rise every period, so the highest high is always the latest bar (Aroon Up = 100). Lows rise too,
+    # so the lowest low is always the oldest bar of the window N periods back (Aroon Down = 0).
+    index = pd.RangeIndex(30)
+    high = pd.Series(100.0 + index, dtype=float)
+    low = high - 1
+    result = momentum_model.get_aroon_indicator(high, low, 5)
+    valid = result.loc[5:]
+    assert np.allclose(valid["Aroon Up"], 100.0)
+    assert np.allclose(valid["Aroon Down"], 0.0)
+    assert np.allclose(valid["Aroon Oscillator"], 100.0)
+
+
+def test_get_archer_moving_average_trends_by_hand():
+    # Both averages rise over two periods while the price rises, and fall while it falls: the long run
+    # holds on the rise and the short run on the fall, from the first period both averages have two changes.
+    index = pd.RangeIndex(60)
+    rising = pd.Series(100.0 + index, dtype=float)
+    falling = pd.Series(200.0 - index, dtype=float)
+    up = momentum_model.get_archer_moving_average_trends(rising)
+    down = momentum_model.get_archer_moving_average_trends(falling)
+    assert (up.loc[30:, "Long Run"] == 1.0).all()
+    assert (up.loc[30:, "Short Run"] == 0.0).all()
+    assert (down.loc[30:, "Long Run"] == 0.0).all()
+    assert (down.loc[30:, "Short Run"] == 1.0).all()
+
+
+def test_get_balance_of_power_by_hand():
+    # (Close - Open) / (High - Low): 105 - 100 over 110 - 90 is 0.25; a bar with High equal to Low has no range
+    # and reads 0, as in TA-Lib's BOP.
+    open_ = pd.Series([100.0, 100.0])
+    high = pd.Series([110.0, 50.0])
+    low = pd.Series([90.0, 50.0])
+    close = pd.Series([105.0, 50.0])
+    result = momentum_model.get_balance_of_power(open_, high, low, close)
+    assert np.allclose(result.to_numpy(), [0.25, 0.0])
+
+
+def test_get_ultimate_oscillator_missing_high_has_no_value():
+    # A bar with a missing high has no true range, so the windows that contain it have no value.
+    # Before the fix the true range took the remaining components, and the bar got a number from partial data.
+    rng = np.random.default_rng(7)
+    close = pd.Series(100 + np.cumsum(rng.normal(0, 1, 200)))
+    high = close + rng.uniform(0.1, 2, 200)
+    low = close - rng.uniform(0.1, 2, 200)
+    complete = momentum_model.get_ultimate_oscillator(high, low, close, 7, 14, 28)
+    high.iloc[100] = np.nan
+    gapped = momentum_model.get_ultimate_oscillator(high, low, close, 7, 14, 28)
+
+    assert np.isnan(gapped.iloc[100])
+    assert np.isnan(gapped.iloc[100:128]).all()
+    pd.testing.assert_series_equal(gapped.iloc[128:], complete.iloc[128:])

@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import logging
 
 import pandas as pd
 import pytest
@@ -24,6 +25,7 @@ from financetoolkit.economics.sources import (
     ons_model,
     sbj_model,
     treasury_model,
+    un_sdg_model,
 )
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
@@ -994,8 +996,9 @@ def test_the_government_bond_yield_defaults_to_monthly(monkeypatch):
 
 
 def test_bis_commercial_property_leaves_out_dwellings_land_and_real_prices(monkeypatch):
+    header = "FREQ,REF_AREA,COVERED_AREA,RE_TYPE,RE_VINTAGE,COMPILING_ORG,PRICED_UNIT,ADJUST_CODED"
     text = (
-        "FREQ,REF_AREA,COVERED_AREA,RE_TYPE,RE_VINTAGE,COMPILING_ORG,PRICED_UNIT,ADJUST_CODED,TIME_PERIOD,OBS_VALUE\n"
+        f"{header},TIME_PERIOD,OBS_VALUE\n"
         # Switzerland only has rented dwellings and the Czech Republic only commercial land.
         "Q,CH,0,O,0,2,6,0,2025-Q4,100\nQ,CH,0,O,0,2,6,0,2026-Q1,101\n"
         "Q,CZ,0,M,0,2,6,0,2026-Q1,150\n"
@@ -1005,8 +1008,15 @@ def test_bis_commercial_property_leaves_out_dwellings_land_and_real_prices(monke
         # Turkey's offices: the whole country wins over the capital of the same length.
         "Q,TR,2,B,0,2,6,0,2026-Q1,300\nQ,TR,0,B,0,2,6,0,2026-Q1,200\n"
     )
+    keys = (
+        f"{header},UNIT_MEASURE\n"
+        "Q,CH,0,O,0,2,6,0,CHF\nQ,CZ,0,M,0,2,6,0,CZK\nQ,IS,3,A,0,2,8,0,319\n"
+        "Q,IS,3,A,0,2,1,0,319\nQ,TR,2,B,0,2,6,0,TRY\nQ,TR,0,B,0,2,6,0,923\n"
+    )
     monkeypatch.setattr(
-        bis_model, "get_request", lambda url, timeout: FakeResponse(text=text)
+        bis_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(text=keys if "nodata" in url else text),
     )
 
     prices = bis_model.get_commercial_property_prices("2025-10-01", "2026-03-31")
@@ -1014,6 +1024,47 @@ def test_bis_commercial_property_leaves_out_dwellings_land_and_real_prices(monke
     assert sorted(prices.columns) == ["Iceland", "Turkey"]
     assert prices.loc[pd.Period("2026Q1", "Q"), "Iceland"] == 92  # noqa: PLR2004
     assert prices.loc[pd.Period("2026Q1", "Q"), "Turkey"] == 200  # noqa: PLR2004
+
+
+def test_commercial_property_takes_index_series_and_logs_countries_without_one(
+    monkeypatch, caplog
+):
+    # The BIS codes a series' UNIT_MEASURE as an index ("Index, 1995 = 100", a number) or as the currency
+    # of a price (AED, USD). The UAE and Argentina publish only prices per square metre, so they have no
+    # column; Iceland's nominal index is kept over its real one.
+    header = "FREQ,REF_AREA,COVERED_AREA,RE_TYPE,RE_VINTAGE,COMPILING_ORG,PRICED_UNIT,ADJUST_CODED"
+    keys = (
+        f"{header},UNIT_MEASURE\n"
+        "Q,AE,2,B,0,2,1,0,AED\nQ,AE,5,C,0,2,1,0,AED\nQ,AR,2,C,0,1,1,0,USD\n"
+        "Q,IS,3,A,0,0,1,0,319\nQ,IS,3,A,0,0,8,0,319\n"
+        "Q,SG,0,C,0,3,1,0,336\nQ,DK,0,A,0,1,5,0,556\nQ,XM,0,A,0,0,0,0,655\n"
+    )
+    observations = (
+        f"{header},TIME_PERIOD,OBS_VALUE\n"
+        "Q,AE,2,B,0,2,1,0,2026-Q1,13126.6\nQ,AE,5,C,0,2,1,0,2026-Q1,22515.9\n"
+        "Q,AR,2,C,0,1,1,0,2026-Q1,2193\n"
+        "Q,IS,3,A,0,0,1,0,2026-Q1,1249.1\nQ,IS,3,A,0,0,8,0,2026-Q1,340.2\n"
+        "Q,SG,0,C,0,3,1,0,2026-Q1,104.4\nQ,DK,0,A,0,1,5,0,2026-Q1,114.9\n"
+        "Q,XM,0,A,0,0,0,0,2026-Q1,111.3\n"
+    )
+    monkeypatch.setattr(
+        bis_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(
+            text=keys if "nodata" in url else observations
+        ),
+    )
+
+    with caplog.at_level(logging.WARNING, logger="financetoolkit"):
+        prices = bis_model.get_commercial_property_prices("2026-01-01", "2026-03-31")
+
+    assert sorted(prices.columns) == sorted(
+        bis_model.COUNTRY_CODES[code] for code in ("IS", "SG", "DK", "XM")
+    )
+    assert prices.loc[pd.Period("2026Q1", "Q"), "Iceland"] == pytest.approx(1249.1)
+    messages = " ".join(record.getMessage() for record in caplog.records)
+    assert "United Arab Emirates" in messages
+    assert "Argentina" in messages
 
 
 def test_real_interest_rate_and_misery_index_line_up_oecd_and_gmdb_names(monkeypatch):
@@ -2655,8 +2706,8 @@ def test_commercial_property_series_do_not_depend_on_the_date_range(monkeypatch)
     # Saudi Arabia: a region from 2015 and the whole country from 2021; Slovenia's
     # offices, retail and office and retail indices are equally long.
     keys = (
-        f"{header}\nQ,SA,2,C,0,1,6,0\nQ,SA,0,C,0,1,6,0\n"
-        "Q,SI,0,D,0,1,6,0\nQ,SI,0,C,0,1,6,0\nQ,SI,0,B,0,1,6,0\n"
+        f"{header},UNIT_MEASURE\nQ,SA,2,C,0,1,6,0,923\nQ,SA,0,C,0,1,6,0,923\n"
+        "Q,SI,0,D,0,1,6,0,965\nQ,SI,0,C,0,1,6,0,965\nQ,SI,0,B,0,1,6,0,965\n"
     )
     observations = (
         f"{header},TIME_PERIOD,OBS_VALUE\n"
@@ -2668,7 +2719,7 @@ def test_commercial_property_series_do_not_depend_on_the_date_range(monkeypatch)
         bis_model,
         "get_request",
         lambda url, timeout: FakeResponse(
-            text=keys if "serieskeysonly" in url else observations
+            text=keys if "nodata" in url else observations
         ),
     )
 
@@ -4658,3 +4709,384 @@ def test_the_household_survey_names_its_levels(monkeypatch):
     assert (
         from_fred["Labour Force"] == from_fred["Employed"] + from_fred["Unemployed"]
     ).all()
+
+
+def test_eurostat_environment_datasets_pin_their_series_and_convert_percent(
+    monkeypatch,
+):
+    urls = []
+
+    # Excerpts of the yearly answers for Germany and the Netherlands.
+    def fake(url, timeout):
+        urls.append(url)
+        return FakeResponse(json_stat(["DE", "NL"], ["2022", "2023"], [50, 40, 30, 20]))
+
+    monkeypatch.setattr(eurostat_model, "get_request", fake)
+
+    circular = eurostat_model.get_circular_material_use_rate("2022-01-01", "2023-12-31")
+    taxes = eurostat_model.get_environmental_taxes("2022-01-01", "2023-12-31")
+    dependency = eurostat_model.get_energy_import_dependency("2022-01-01", "2023-12-31")
+    intensity = eurostat_model.get_energy_intensity("2022-01-01", "2023-12-31")
+    emissions = eurostat_model.get_greenhouse_gas_emissions("2022-01-01", "2023-12-31")
+    per_person = eurostat_model.get_greenhouse_gas_emissions(
+        "2022-01-01", "2023-12-31", per_capita=True
+    )
+
+    assert "env_ac_cur?freq=A&unit=PC" in urls[0]
+    assert "env_ac_tax?freq=A&tax=ENV&unit=PC_GDP" in urls[1]
+    assert "nrg_ind_id?freq=A&siec=TOTAL&unit=PC" in urls[2]
+    assert "nrg_ind_ei?freq=A&nrg_bal=EI_GDP_PPS&unit=KGOE_TEUR_PPS" in urls[3]
+    assert "sdg_13_10?freq=A&src_crf=TOTX4_MEMO&unit=MTCO2E" in urls[4]
+    assert "sdg_13_10?freq=A&src_crf=TOTX4_MEMO&unit=T_HAB" in urls[5]
+    # The shares are published in percent and returned as decimals, the levels as published.
+    assert circular.loc[pd.Period("2022", "Y"), "Germany"] == pytest.approx(0.5)
+    assert taxes.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.2)
+    assert dependency.loc[pd.Period("2022", "Y"), "Netherlands"] == pytest.approx(0.3)
+    assert intensity.loc[pd.Period("2022", "Y"), "Germany"] == 50
+    assert emissions.loc[pd.Period("2023", "Y"), "Germany"] == 40
+    assert per_person.loc[pd.Period("2023", "Y"), "Germany"] == 40
+
+
+def test_eurostat_municipal_recycling_rate_divides_recycling_by_waste_generated(
+    monkeypatch,
+):
+    urls = []
+
+    def fake(url, timeout):
+        urls.append(url)
+        # Germany generates 600 and 500 kilograms per person, recycles 420 and 0, and the
+        # Netherlands generate 0 (not reported as zero waste) and recycle 270.
+        values = [600, 500, 0, 450] if "wst_oper=GEN" in url else [420, 0, 270, 250]
+        return FakeResponse(json_stat(["DE", "NL"], ["2022", "2023"], values))
+
+    monkeypatch.setattr(eurostat_model, "get_request", fake)
+
+    waste = eurostat_model.get_municipal_waste("2022-01-01", "2023-12-31")
+    rate = eurostat_model.get_municipal_recycling_rate("2022-01-01", "2023-12-31")
+
+    assert "env_wasmun?freq=A&unit=KG_HAB&wst_oper=GEN" in urls[0]
+    assert waste.loc[pd.Period("2022", "Y"), "Germany"] == 600
+    assert rate.loc[pd.Period("2022", "Y"), "Germany"] == pytest.approx(0.7)
+    assert rate.loc[pd.Period("2023", "Y"), "Germany"] == 0
+    # No waste generated gives no rate rather than a division by zero.
+    assert pd.isna(rate.loc[pd.Period("2022", "Y"), "Netherlands"])
+    assert rate.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(250 / 450)
+
+
+def test_yearly_eurostat_datasets_are_asked_for_again_over_three_years(monkeypatch):
+    from financetoolkit.cache import policy_model
+
+    datasets = []
+    real = eurostat_model.collect_ranged_data
+
+    def spy(**kwargs):
+        datasets.append(kwargs["dataset"])
+        return real(**kwargs)
+
+    monkeypatch.setattr(eurostat_model, "collect_ranged_data", spy)
+    monkeypatch.setattr(
+        eurostat_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(json_stat(["DE"], ["2023"], [1.0])),
+    )
+
+    eurostat_model.get_environmental_taxes("2023-01-01", "2023-12-31")
+    eurostat_model.get_unemployment_rate("2026-01-01", "2026-03-31")
+
+    # A yearly figure is published a year or two late, beyond the window of the monthly
+    # releases, so it keeps its own policy.
+    assert datasets == ["yearly_dataset", "dataset"]
+    assert policy_model.get_policy("Eurostat", "yearly_dataset").revision_days == 1095
+    assert policy_model.get_policy("Eurostat", "dataset").revision_days == 365
+
+
+UN_AREAS = [
+    {
+        "geoAreaCode": 1,
+        "geoAreaName": "World (total) by SDG regions",
+        "type": "Region",
+        "children": [
+            {
+                "geoAreaCode": 150,
+                "geoAreaName": "Europe",
+                "type": "Region",
+                "children": [
+                    {
+                        "geoAreaCode": 528,
+                        "geoAreaName": "Netherlands (Kingdom of the)",
+                        "type": "Country",
+                        "children": None,
+                    },
+                    {
+                        "geoAreaCode": 276,
+                        "geoAreaName": "Germany",
+                        "type": "Country",
+                        "children": None,
+                    },
+                    {
+                        "geoAreaCode": 890,
+                        "geoAreaName": "Yugoslavia [former]",
+                        "type": "Country",
+                        "children": None,
+                    },
+                ],
+            }
+        ],
+    }
+]
+
+
+def un_record(code, name, year, value, **dimensions):
+    return {
+        "geoAreaCode": str(code),
+        "geoAreaName": name,
+        "timePeriodStart": float(year),
+        "value": value,
+        "dimensions": {"Reporting Type": "G", **dimensions},
+    }
+
+
+def fake_un(records, requested):
+    """Answers the area tree and the records of one series, noting the series requests."""
+
+    def respond(url, timeout):
+        if "GeoArea/Tree" in url:
+            return FakeResponse(UN_AREAS)
+
+        requested.append(url)
+
+        return FakeResponse({"totalPages": 1, "data": records})
+
+    return respond
+
+
+def test_un_series_pins_the_breakdown_and_names_the_countries(monkeypatch, cache):
+    requested = []
+    records = [
+        un_record(528, "Netherlands (Kingdom of the)", 2022, "4.0", Sex="BOTHSEX"),
+        un_record(528, "Netherlands (Kingdom of the)", 2022, "4.4", Sex="MALE"),
+        un_record(528, "Netherlands (Kingdom of the)", 2023, "3.9", Sex="BOTHSEX"),
+        un_record(276, "Germany", 2023, "<0.1", Sex="BOTHSEX"),
+        un_record(276, "Germany", 2022, "3.8", Sex="BOTHSEX"),
+        un_record(1, "World (total) by SDG regions", 2023, "37", Sex="BOTHSEX"),
+        # A region is no country, and a former state is left out.
+        un_record(150, "Europe", 2023, "5", Sex="BOTHSEX"),
+        un_record(890, "Yugoslavia [former]", 2023, "9", Sex="BOTHSEX"),
+    ]
+    monkeypatch.setattr(un_sdg_model, "get_request", fake_un(records, requested))
+
+    rate = un_sdg_model.get_under_five_mortality_rate()
+
+    # The Netherlands under the name used across the module, the world as "World".
+    assert list(rate.columns) == ["Germany", "Netherlands", "World"]
+    assert rate.loc[pd.Period("2022", "Y"), "Netherlands"] == 4.0
+    assert rate.loc[pd.Period("2023", "Y"), "Netherlands"] == 3.9
+    # A bound such as "<0.1" is no figure.
+    assert pd.isna(rate.loc[pd.Period("2023", "Y"), "Germany"])
+    assert "seriesCode=SH_DYN_MORT" in requested[0]
+    assert "areaCode" not in requested[0]
+
+
+def test_un_series_asks_only_for_the_countries_requested(monkeypatch, cache):
+    requested = []
+    records = [
+        un_record(528, "Netherlands (Kingdom of the)", 2023, "97", Sex="BOTHSEX")
+    ]
+    monkeypatch.setattr(un_sdg_model, "get_request", fake_un(records, requested))
+
+    usage = un_sdg_model.get_internet_usage(countries="netherlands")
+
+    # The percentages are decimals, the country is found whatever its casing.
+    assert usage.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.97)
+    assert requested[0].endswith("&areaCode=528")
+    assert un_sdg_model.get_internet_usage(countries="Atlantis").empty
+
+
+def test_un_series_with_an_unpinned_breakdown_is_an_error(monkeypatch, cache):
+    records = [
+        un_record(528, "Netherlands (Kingdom of the)", 2023, "97", Sex="MALE"),
+        un_record(528, "Netherlands (Kingdom of the)", 2023, "96", Sex="FEMALE"),
+    ]
+    monkeypatch.setattr(un_sdg_model, "get_request", fake_un(records, []))
+
+    with pytest.raises(ValueError, match="breakdown is not pinned"):
+        un_sdg_model.get_series("IT_USE_ii99", "internet usage")
+
+
+def test_un_education_completion_rate_pins_the_level_and_validates_it(
+    monkeypatch, cache
+):
+    records = [
+        un_record(
+            528,
+            "Netherlands (Kingdom of the)",
+            2023,
+            level_value,
+            Sex="BOTHSEX",
+            Location="ALLAREA",
+            Quantile="_T",
+            **{"Education level": level},
+        )
+        for level, level_value in [("PRIMAR", "99"), ("UPPSEC", "88")]
+    ]
+    monkeypatch.setattr(un_sdg_model, "get_request", fake_un(records, []))
+
+    upper = un_sdg_model.get_education_completion_rate()
+    primary = un_sdg_model.get_education_completion_rate(level="primary")
+
+    assert upper.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.88)
+    assert primary.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.99)
+
+
+def test_a_month_fred_does_not_publish_stays_empty_in_the_household_survey(monkeypatch):
+    from financetoolkit.economics.sources import fred_model
+
+    def fake_fred(series_ids, start_date, end_date, api_key):
+        # FRED publishes no value for October 2025 (the shutdown), so every series is empty that month.
+        index = pd.PeriodIndex(["2025-09-01", "2025-10-01", "2025-11-01"], freq="D")
+        return pd.DataFrame(
+            {
+                series: [value, None, value + 500.0]
+                for series, value in zip(
+                    ("CLF16OV", "CE16OV", "UNEMPLOY", "LNS15000000"),
+                    (170000.0, 163000.0, 7000.0, 103000.0),
+                )
+            },
+            index=index,
+        )
+
+    monkeypatch.setattr(fred_model, "get_fred_data", fake_fred)
+
+    survey = fred_model.get_household_survey("2025-09-01", "2025-11-30", "KEY")
+
+    assert survey.index.astype(str).tolist() == ["2025-09", "2025-10", "2025-11"]
+    assert survey.loc["2025-10"].isna().all()
+    assert survey.loc["2025-11", "Labour Force"] == 170500.0
+
+
+def test_get_fred_data_leaves_a_gap_empty_instead_of_interpolating(monkeypatch):
+    from financetoolkit.fixedincome.sources import fred_model
+
+    def fake_fetch(series_id, start_date, end_date, api_key, failures, unreachable):
+        values = {"A": [1.0, None, 3.0], "B": [1.0, 2.0, 3.0]}[series_id]
+        index = pd.to_datetime(["2025-09-01", "2025-10-01", "2025-11-01"])
+        return pd.DataFrame({series_id: values}, index=index)
+
+    monkeypatch.setattr(fred_model, "fetch_single_series", fake_fetch)
+
+    data = fred_model.get_fred_data(["A", "B"], "2025-09-01", "2025-11-30", "KEY")
+
+    assert data["A"].isna().tolist() == [False, True, False]
+    assert data.loc["2025-10-01", "A"] != data.loc["2025-10-01", "A"]  # NaN, not 2.0
+    assert data.loc["2025-10-01", "B"] == 2.0
+
+
+def test_an_empty_day_of_the_daily_spreads_is_not_an_observation(monkeypatch):
+    from financetoolkit.fixedincome.sources import fred_model
+
+    def fake_fetch(series_id, start_date, end_date, api_key, failures, unreachable):
+        # FRED has no value for the 24th on any series (a holiday), so that day is no observation.
+        index = pd.to_datetime(["2025-12-23", "2025-12-24", "2025-12-26"])
+        return pd.DataFrame({series_id: [0.005, None, 0.006]}, index=index)
+
+    monkeypatch.setattr(fred_model, "fetch_single_series", fake_fetch)
+
+    spreads = fred_model.get_maturity_option_adjusted_spread(
+        "2025-12-23", "2025-12-26", "KEY"
+    )
+
+    assert spreads.index.strftime("%Y-%m-%d").tolist() == ["2025-12-23", "2025-12-26"]
+    assert spreads["1-3 Years"].tolist() == pytest.approx([0.00005, 0.00006])
+
+
+def _gmd_policy_rates(monkeypatch):
+    from financetoolkit.economics import economics_controller
+
+    years = pd.period_range("2005", "2024", freq="Y")
+    countries = ["Germany", "Cyprus", "United States"]
+    monkeypatch.setattr(
+        economics_controller.Economics,
+        "_get_gmdb_dataset",
+        lambda self, gmdb_forecasts=False: None,
+    )
+    monkeypatch.setattr(
+        gmdb_model,
+        "get_central_bank_policy_rate",
+        lambda gmd_dataset: pd.DataFrame(0.07, index=years, columns=countries),
+    )
+
+
+def test_the_yearly_euro_area_policy_rate_is_the_bis_rate_at_the_end_of_the_year(
+    monkeypatch,
+):
+    from financetoolkit import Economics
+    from financetoolkit.fixedincome.sources import ecb_model as ecb_rates_model
+
+    days = pd.PeriodIndex(pd.bdate_range("1999-01-01", "2024-12-31"), freq="D")
+    daily = pd.DataFrame({"Euro Area": 0.02}, index=days)
+    daily.loc[days >= pd.Period("2007-06-01", "D"), "Euro Area"] = 0.03
+    _bis_policy_rates(monkeypatch, daily)
+    monkeypatch.setattr(
+        ecb_rates_model, "get_deposit_facility", lambda: pd.Series(dtype=float)
+    )
+    _gmd_policy_rates(monkeypatch)
+
+    economics = Economics(start_date="2005-01-01", end_date="2024-12-31")
+    rate = economics.get_central_bank_policy_rate(period="yearly")
+
+    assert rate.loc["2006", "Euro Area"] == 0.02
+    assert rate.loc["2007", "Germany"] == 0.03
+    # Cyprus adopted the euro in 2008 and keeps its own rate before.
+    assert rate.loc["2007", "Cyprus"] == 0.07
+    assert rate.loc["2008", "Cyprus"] == 0.03
+    assert rate.loc["2024", "United States"] == 0.07
+
+
+def test_the_yearly_euro_area_policy_rate_is_empty_without_the_bis(monkeypatch, caplog):
+    from financetoolkit import Economics
+
+    _bis_policy_rates(monkeypatch, pd.DataFrame())
+    _gmd_policy_rates(monkeypatch)
+
+    economics = Economics(start_date="2005-01-01", end_date="2024-12-31")
+    rate = economics.get_central_bank_policy_rate(period="yearly")
+
+    # Never the Global Macro Database's different figure in its place.
+    assert rate["Germany"].isna().all()
+    assert rate["Cyprus"].loc["2007"] == 0.07
+    assert "could not be retrieved from the BIS" in caplog.text
+
+
+def test_a_cut_off_bis_series_gives_no_year_end_rate(monkeypatch):
+    from financetoolkit import Economics
+    from financetoolkit.fixedincome.sources import ecb_model as ecb_rates_model
+
+    days = pd.PeriodIndex(pd.bdate_range("1999-01-01", "2023-06-30"), freq="D")
+    _bis_policy_rates(monkeypatch, pd.DataFrame({"Euro Area": 0.02}, index=days))
+    monkeypatch.setattr(
+        ecb_rates_model, "get_deposit_facility", lambda: pd.Series(dtype=float)
+    )
+    _gmd_policy_rates(monkeypatch)
+
+    economics = Economics(start_date="2005-01-01", end_date="2024-12-31")
+    rate = economics.get_central_bank_policy_rate(period="yearly")
+
+    assert rate.loc["2022", "Germany"] == 0.02
+    assert pd.isna(rate.loc["2023", "Germany"])
+    # A member the Global Macro Database lacks still has the euro area rate.
+    assert rate.loc["2022", "Greece"] == 0.02
+
+
+def test_the_yearly_real_policy_rate_is_empty_without_inflation(monkeypatch):
+    from financetoolkit import Economics
+
+    _bis_policy_rates(monkeypatch, pd.DataFrame())
+    _gmd_policy_rates(monkeypatch)
+    monkeypatch.setattr(
+        gmdb_model, "get_inflation_rate", lambda gmd_dataset: pd.DataFrame()
+    )
+
+    economics = Economics(start_date="2005-01-01", end_date="2024-12-31")
+    rate = economics.get_real_interest_rate(period="yearly", rate_type="policy")
+
+    assert rate.isna().all().all()

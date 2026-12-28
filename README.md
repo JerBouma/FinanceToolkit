@@ -19,19 +19,12 @@ For example, Microsoft's Price-to-Earnings (PE) ratio on the 6th of May, 2023 is
 
 Beyond Equities, it supports Options, Currencies, Cryptocurrencies, ETFs, Mutual Funds, Indices, Money Markets, Commodities, Key Economic Indicators and more, allowing you to obtain historical data as well as important performance and risk measurements such as the Sharpe Ratio and Value at Risk.
 
-Complementing this is the [Finance Database 🌎](https://github.com/JerBouma/FinanceDatabase), a database featuring 300.000+ symbols containing Equities, ETFs, Funds, Indices, Currencies, Cryptocurrencies and Money Markets. By utilising both, it is possible to do a fully-fledged competitive analysis with the tickers found from the FinanceDatabase inputted into the FinanceToolkit.
+Finding what to analyse starts with the [Finance Database 🌎](https://github.com/JerBouma/FinanceDatabase), a database featuring 300.000+ symbols containing Equities, ETFs, Funds, Indices, Currencies, Cryptocurrencies and Money Markets, whose tickers go straight into the Finance Toolkit for a fully-fledged competitive analysis. Company data then comes from Financial Modeling Prep or Yahoo Finance; economic, rates and market data from the institutions that publish it.
 
-___
-**🔌 Use it in your AI assistant.** The [Finance Toolkit MCP server](https://www.jeroenbouma.com/projects/financetoolkit/mcp) lets your assistant calculate with the Finance Toolkit, on your own FMP API key. Server URL: `https://financetoolkit.jeroenbouma.com/mcp`
-
-- **ChatGPT**: add it as a custom plugin ([steps](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-chatgpt))
-- **Claude**: connect it from Claude's connector directory ([connect](https://claude.ai/directory/financetoolkit))
-- **Gemini**: add it as a custom MCP server in Developer Mode ([steps](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-gemini-app))
-- **Grok**: add it as a custom connector ([steps](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-grok))
-- **Other clients**: Copilot, Claude Code, Cursor, VS Code and more, or run it on your own machine ([all guides](https://www.jeroenbouma.com/projects/financetoolkit/mcp#installation))
-
-Also on [Glama](https://glama.ai/mcp/servers/JerBouma/FinanceToolkit), [MCP Servers](https://mcpservers.org/servers/jerbouma/financetoolkit) and more.
-___
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/sources-dark.png">
+  <img alt="Data sources of the Finance Toolkit: Financial Modeling Prep, Yahoo Finance and other market data providers, central banks, statistics offices, international organisations and research datasets" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/sources-light.png">
+</picture>
 
 # Table of Contents
 
@@ -75,7 +68,7 @@ companies = Toolkit(
     api_key="FINANCIAL_MODELING_PREP_KEY",  # replace with your actual API key
 )
 ```
-To be able to get started, you need to obtain an API Key from FinancialModelingPrep. This is used to gain access to 30+ years of financial statement both annually and quarterly. Note that the Free plan is limited to 250 requests each day, 5 years of data and only features companies listed on US exchanges.
+To be able to get started, you need to obtain an API Key from FinancialModelingPrep. This is used to gain access to 30+ years of financial statement both annually and quarterly. Note that the Free plan is limited to 250 requests each day, 5 years of data and 87 tickers (AAPL, MSFT, GOOGL, AMZN, TSLA, NVDA, META and 80 more), which are listed in the documentation of FinancialModelingPrep. The Starter plan covers companies listed on US exchanges and the Premium plan adds the UK and Canada. A ticker the plan does not cover is retrieved from Yahoo Finance where possible.
 
 ___ 
 
@@ -610,6 +603,8 @@ When looking at a company such as Hyundai Motor Company (ticker: 005380.KS), you
 > **How can I get TTM (Trailing Twelve Months) and Growth metrics?**
 
 Most functions will have the option to define the `trailing` parameter. This lets you define the number of periods that you want to use to calculate the trailing metrics. For example, if you want to calculate the trailing 12-month (TTM) Price-to-Earnings Ratio, you can set `trailing=4` when you have set `quarterly=True` in the Toolkit initialization. The same goes for growth metrics which can be calculated by setting `growth=True`. This will calculate the growth for each period based on the previous period. This also includes a `lag` parameter in which you can define lagged growth. Furthermore, you can also combine the trailing and growth parameters to get trailing growth. For example, set `trailing=4` and `growth=True`  for the Price-to-Earnings Ratio which will then calculate the TTM growth.
+
+The balance sheet, income and cash flow statements also take `ttm=True`, which returns only the trailing twelve months, and `calendar_years=True`, which builds January to December years from the quarterly statements so that companies with different fiscal year ends cover the same months. Comparing companies this way needs several years of quarterly data, so `calendar_years=True` requires a paid FinancialModelingPrep plan. Yahoo Finance and the Free plan only hold the latest few quarters: use `ttm=True` there. The annual figures warn when the fiscal years of the companies end in different months.
 
 > **Does the Finance Toolkit retrieve the same data every time I run it?**
 

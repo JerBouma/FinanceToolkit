@@ -5,6 +5,8 @@ __docformat__ = "google"
 
 import pandas as pd
 
+from financetoolkit.utilities.error_model import check_option
+
 
 def get_current_ratio(
     current_assets: pd.Series | pd.DataFrame,
@@ -279,6 +281,8 @@ def get_asset_liquidity(
     Returns:
         float | pd.Series: The asset tangibility or liquidity as a share of the scale.
     """
+    check_option("method", method, ("tangibility", "liquidity"))
+
     if method == "tangibility":
         liquidation_value = (
             cash_and_short_term_investments

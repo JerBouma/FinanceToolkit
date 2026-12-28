@@ -7,7 +7,7 @@ from functools import cached_property
 
 import pandas as pd
 
-from financetoolkit.helpers import LazyDict, check_trailing, trailing_sum
+from financetoolkit.helpers import LazyDict, check_trailing, slice_periods, trailing_sum
 from financetoolkit.models import helpers
 from financetoolkit.models.constraints.constraints_controller import ConstraintsModels
 from financetoolkit.models.distress.distress_controller import DistressModels
@@ -23,7 +23,11 @@ from financetoolkit.utilities.dataframe_model import concat_frames, filter_shown
 from financetoolkit.utilities.error_model import handle_errors
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import apply_rounding, finalize_dataset
+from financetoolkit.utilities.statistics_model import (
+    apply_rounding,
+    finalize_dataset,
+    shift_periods,
+)
 
 logger = get_logger()
 
@@ -335,9 +339,10 @@ class ModelsBase:
         # Higgins measures the Return on Equity on the equity at the beginning of the period.
         # The shareholders' equity (without minority interests), as the Net Income is the income
         # attributable to the shareholders.
-        beginning_total_equity = self._balance_sheet_statement.loc[
-            :, "Total Shareholder Equity", :
-        ].shift(trailing or 1, axis=1)
+        beginning_total_equity = shift_periods(
+            self._balance_sheet_statement.loc[:, "Total Shareholder Equity", :],
+            trailing or 1,
+        )
         dividends = trailing_sum(
             self._cash_flow_statement.loc[:, "Dividends Paid", :], trailing
         )
@@ -588,7 +593,7 @@ class ModelsBase:
         combined = apply_rounding(
             combined, rounding if rounding is not None else self._rounding
         )
-        return combined.loc[:, self._start_date : self._end_date]
+        return slice_periods(combined, self._start_date, self._end_date)
 
 
 # ruff: noqa: E501
@@ -670,8 +675,7 @@ class Models(
         that score high on a model, such as the Piotroski F-Score or the Altman Z-Score, go on to return more
         than those that score low. Its central measure is the information coefficient (IC), the Spearman rank
         correlation in each period between the model scores of the tickers at the end of the period and their
-        returns over the following horizon. An IC of 1 means the score ranked the later returns perfectly, -1
-        that it ranked them in reverse and 0 that it said nothing about them.
+        returns over the following horizon.
 
         The IC matters because it measures skill in Grinold and Kahn's fundamental law of active management,
         IR ≈ IC × √breadth: a small but consistent IC across many tickers and periods gives a high information
@@ -704,6 +708,13 @@ class Models(
         is $$R_{i,t} - bar(R_t)$$. The Per Period Return turns a mean return over h periods into one period and the Per
         Period Standard Error divides its standard error by $$sqrt(h)$$. The standard error of a quantile is the standard
         deviation of its return over the T periods divided by $$sqrt(T)$$.
+
+        An IC of 1 means the score ranked the later returns perfectly, -1 that it ranked them in reverse and 0 that it
+        said nothing about them, so a mean IC above zero says the score ranks the returns in the right direction. Read
+        the mean IC with its t-statistic, since a mean IC with a small t-statistic over the periods is not evidence of
+        skill. The top minus bottom spread and the alpha of the factor portfolio show the return the score would have
+        earned before costs, the turnover shows the costs that trading it would have raised, and the rank
+        autocorrelation shows how slowly the ranks change.
 
         Shares similar logic:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28

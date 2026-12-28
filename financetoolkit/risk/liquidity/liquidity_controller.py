@@ -5,19 +5,22 @@ __docformat__ = "google"
 from collections.abc import Callable
 from typing import Literal
 
+import numpy as np
 import pandas as pd
 
 from financetoolkit.helpers import handle_portfolio
 from financetoolkit.performance import factor_data_model, performance_model
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.risk.helpers import check_rolling
-from financetoolkit.risk.liquidity import market_liquidity_model
+from financetoolkit.risk.liquidity import execution_model, market_liquidity_model
+from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
     check_option,
     check_period,
     handle_errors,
+    validate_window,
 )
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
@@ -28,6 +31,8 @@ from financetoolkit.utilities.statistics_model import (
 from financetoolkit.utilities.transform_model import transform_result
 
 # ruff: noqa: E501
+
+logger = logger_model.get_logger()
 
 
 @filter_shown_columns
@@ -41,7 +46,8 @@ class LiquidityRisk:
     measures), the Roll spread, the EDGE, Corwin-Schultz, Abdi-Ranaldo and
     Fong-Holden-Trzcinka bid-ask spreads, the Bekker-Parkinson volatility, the share turnover
     and its variability, the zero-return and zero-volume days, the price delay, the
-    idiosyncratic volatility and VPIN.
+    idiosyncratic volatility and VPIN. Next to these measures of the past, the cost to expect of
+    an order and the schedule to trade it with.
     """
 
     # The Toolkit sets this to a function returning the Weighted Average Shares of the
@@ -1158,6 +1164,13 @@ class LiquidityRisk:
         (continuously compounded) over one day. The mean over the days within the period is scaled to the period by the
         square root of the trading days per period, as the Parkinson Volatility is.
 
+        A higher Bekker-Parkinson Volatility means wider daily ranges once the spread is removed, so it is the
+        volatility the High/Low range would show without the bid-ask spread. It is read in the same units as the
+        Parkinson Volatility and sits below it where the spread is wide, so compare the two over the same period: the
+        gap is the part of the range that the spread explains. A value of zero means the two-day ranges were narrow
+        relative to the single-day ranges, so the spread accounts for the whole range, which says nothing about how calm
+        the asset was.
+
         For more information about the method, see the following sources:
 
         - Corwin, S. A., & Schultz, P. (2012). "A Simple Way to Estimate Bid-Ask Spreads from Daily High and Low
@@ -1298,9 +1311,6 @@ class LiquidityRisk:
         Where the sum runs over the n days within the period, $$Volume_t$$ is the number of shares traded on day t and
         $$Weighted Average Shares_t$$ the number of shares of the last fiscal period that ended on or before day t.
 
-        A turnover of 0.1 means that 10% of the shares outstanding changed hands; a value above 1 means more shares
-        were traded than there are outstanding.
-
         Chordia, Subrahmanyam and Anshuman (2001) find that stocks whose trading activity varies more earn lower
         returns. The formula for the variability of the turnover is as follows:
 
@@ -1309,6 +1319,13 @@ class LiquidityRisk:
 
         Where StdDev and SMA are the sample standard deviation (with $$n - 1$$ in the denominator) and the average over
         the last window periods.
+
+        A turnover of 0.1 means that 10% of the shares outstanding changed hands in the period, and a value above 1
+        means more shares were traded than there are outstanding. A higher Share Turnover means the stock is traded more
+        actively, and in the Datar, Naik and Radcliffe reading the less liquid stocks, the ones with low turnover,
+        earned higher returns. Turnover is relative to the shares outstanding, so it compares across companies of
+        different size, but it says nothing about how far a trade moves the price. A high Turnover Coefficient of
+        Variation means trading activity is erratic from period to period.
 
         For more information about the method, see the following papers:
 
@@ -1533,6 +1550,12 @@ class LiquidityRisk:
         t. The regression runs on the daily returns within the period, and std is the sample standard deviation (with
         $$n - 1$$ in the denominator) of the residuals, scaled to the period by the trading days per period.
 
+        A higher Idiosyncratic Volatility means the stock moves more on its own, beyond what the factors explain, and a
+        lower one means the factors account for more of its moves. In the same window, one minus the squared ratio of
+        the idiosyncratic to the total volatility is roughly the share of variance the factors explain, so a stock with
+        a high total volatility can still have a low idiosyncratic one. The figure depends on the factor model, so
+        compare stocks only on the same model and window.
+
         For more information about the method, see the following papers:
 
         - Ang, A., Hodrick, R. J., Xing, Y., & Zhang, X. (2006). "The Cross-Section of
@@ -1696,6 +1719,11 @@ class LiquidityRisk:
         regression runs on the daily returns within the period, n is the number of days and std the sample standard
         deviation (with $$n - 1$$ in the denominator) of the residuals. The formula is the bias-adjusted sample skewness
         (G1), which the skewness of the Risk module also uses.
+
+        A positive Idiosyncratic Skewness means the part of the returns the factors do not explain has a long right
+        tail, a few large gains that the stock's usual moves do not produce, and a negative one a long left tail with
+        occasional large losses. Being standardized, it compares across stocks with different volatility, but a few
+        large residuals move it strongly, so compare stocks over the same long window and factor model.
 
         For more information about the method, see the following sources:
 
@@ -2169,10 +2197,14 @@ class LiquidityRisk:
         R-squared, $$r_t$$ the weekly return of the asset, $$r_{m,t}$$ that of the benchmark, $$delta_n$$ the coefficient
         of the benchmark return n weeks before and SE the standard error of a coefficient.
 
-        $$D_1$$ is the share of the explained variation that only the lags explain, from 0 (no delay) to 1; $$D_2$$ weighs
-        the lagged coefficients by how late they are, and $$D_3$$ does so with the coefficients scaled by their precision.
-        Hou and Moskowitz find that the most delayed firms are small, followed by few analysts and institutions, and earn
-        a large premium that the size, value and liquidity premia do not explain.
+        $$D_2$$ weighs the lagged coefficients by how late they are, and $$D_3$$ does so with the coefficients scaled by
+        their precision. Hou and Moskowitz find that the most delayed firms are small, followed by few analysts and
+        institutions, and earn a large premium that the size, value and liquidity premia do not explain.
+
+        D1 runs from 0, when all of the market sensitivity comes in the same week, to 1, when none of it does, so a
+        higher D1 means a more delayed price. D2 and D3 weigh the lagged coefficients by how late they are, and a higher
+        value means the response comes later. The lags are measured against the benchmark, so compare stocks over the
+        same benchmark and weeks rather than across different markets.
 
         For more information about the method, see the following paper:
 
@@ -2270,4 +2302,419 @@ class LiquidityRisk:
             axis="rows",
             apply_slice=False,
             transform=transform,
+        )
+
+    def _get_order_market_data(
+        self, order_value: float | list[float], window: int, with_shares: bool
+    ) -> pd.DataFrame:
+        """
+        The size of the order and the market it trades in, per ticker, over the last trading days
+        up to the end date.
+
+        Args:
+            order_value (float | list[float]): The value of the order, one for every ticker or
+                one per ticker.
+            window (int): The trading days the volume and the volatility are measured over.
+            with_shares (bool): Whether to include the shares outstanding.
+
+        Returns:
+            pd.DataFrame: The Price, Average Daily Volume, Daily Volatility, Shares Outstanding
+            (when asked for) and Order Shares, with the tickers as index. A ticker with a
+            shorter history than the window has no volume and volatility.
+        """
+        validate_window("window", window, minimum=2)
+
+        def last_days(column: str) -> pd.DataFrame:
+            prices = self._get_prices(column).loc[: self._end_date]
+            # An order is placed in one security, so neither the benchmark nor a portfolio has one.
+            return prices.drop(columns=["Benchmark", "Portfolio"], errors="ignore")
+
+        close, volume, returns = map(last_days, ("Close", "Volume", "Return"))
+        tickers = close.columns
+        order_values = np.asarray(order_value, dtype=float)
+        if order_values.ndim == 0:
+            order_values = np.full(len(tickers), order_values)
+        if len(order_values) != len(tickers):
+            raise InvalidArgumentError(
+                f"Give one order_value or one per ticker ({', '.join(tickers)}), not "
+                f"{len(order_values)}."
+            )
+        if any(not value > 0 for value in order_values):
+            raise InvalidArgumentError("Every order_value must be positive.")
+
+        rows = {}
+        for ticker, value in zip(tickers, order_values, strict=True):
+            traded = volume[ticker].dropna().tail(window)
+            changes = returns[ticker].dropna().tail(window)
+            enough = len(traded) == window and len(changes) == window
+            if not enough:
+                logger.warning(
+                    "%s has fewer than %s trading days up to %s, so its cost is left empty; "
+                    "choose a shorter window or an earlier start_date.",
+                    ticker,
+                    window,
+                    self._end_date,
+                )
+            prices = close[ticker].dropna()
+            price = prices.iloc[-1] if len(prices) else np.nan
+            average_volume = traded.mean() if enough else np.nan
+            rows[ticker] = {
+                "Price": price,
+                # A ticker without volume, such as an index, can't be traded.
+                "Average Daily Volume": (
+                    average_volume if average_volume > 0 else np.nan
+                ),
+                "Daily Volatility": changes.std() if enough else np.nan,
+                "Order Shares": value / price,
+            }
+        market = pd.DataFrame.from_dict(rows, orient="index", dtype=float)
+
+        if with_shares:
+            # The last row, which without any trading day has no value (NaN) per ticker.
+            shares = self._daily_shares(volume).ffill().tail(1).max()
+            market["Shares Outstanding"] = shares.where(shares > 0)
+            missing = list(market.index[market["Shares Outstanding"].isna()])
+            if missing:
+                logger.warning(
+                    "No shares outstanding were found for %s, which the model of Almgren et al. "
+                    "needs. get_trading_cost(method='square_root') does without them.",
+                    ", ".join(missing),
+                )
+
+        return market
+
+    @handle_errors
+    def get_trading_cost(
+        self,
+        order_value: float | list[float] = 1_000_000,
+        horizon: float = 1.0,
+        method: Literal["almgren", "square_root"] = "almgren",
+        window: int = 63,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate what buying or selling a given amount of each asset is expected to cost through its own price
+        impact, before the order is traded, and how uncertain that cost is.
+
+        A large order moves the price against itself. That price impact is the main cost of trading for anyone who
+        trades a meaningful part of the daily volume, and unlike commissions it is not visible beforehand. This pre-trade
+        estimate relates the size of the order to the average daily volume and the volatility of the asset, which
+        explain most of the differences in impact between stocks.
+
+        The model of Almgren, Thum, Hauptmann and Li (2005), estimated from almost 30,000 orders in US stocks, splits
+        the impact in two. The permanent impact is the information the market takes from the order and stays. The
+        temporary impact is the price of trading fast and is gone when the order is done. An order traded at an even pace
+        pays half of the permanent impact, as it builds up along the way, and all of the temporary impact.
+
+        The formula for the model of Almgren et al. is as follows:
+
+        - Permanent Impact = 0.314 * sigma * X / V * (Theta / V)^(1 / 4)
+        - Temporary Impact = 0.142 * sigma * (X / (V * T))^(3 / 5)
+        - Cost = Permanent Impact / 2 + Temporary Impact
+
+        Where X is the order in shares, V the average daily volume, $$sigma$$ the daily volatility, $$Theta$$ the shares
+        outstanding and T the horizon in trading days.
+
+        The square root law is the empirical regularity that the impact grows with the square root of the size, in which
+        the pace of trading hardly matters (Tóth et al., 2011). The formula for the square root law is as follows:
+
+        - Impact = sigma * sqrt(X / V)
+        - Cost = 2 / 3 * Impact
+
+        Where the Impact is that at the end of the order and the Cost the average over its shares.
+
+        The formula for the timing risk, for both methods, is as follows:
+
+        - Timing Risk = sigma * sqrt(T / 3)
+
+        Read the Cost as the expected difference between the average price of the order and the price before it started,
+        as a fraction of the value: 0.001 on an order of 1,000,000 is 1,000. The Timing Risk is the standard deviation
+        around it from the price moving while the order trades. A longer horizon lowers the temporary impact and raises
+        the timing risk. The Volume Share says how large the order is: most orders behind the estimates of
+        Almgren et al. were a few percent of the daily volume or less, so the cost of a much larger one is an
+        extrapolation.
+
+        For more information about the method, see the following papers:
+
+        - Almgren, R., Thum, C., Hauptmann, E. and Li, H. (2005). "Direct Estimation of Equity Market Impact." Risk,
+        18(7), 58-62.
+        - Tóth, B., Lempérière, Y., Deremble, C., de Lataillade, J., Kockelkoren, J. and Bouchaud, J.-P. (2011).
+        "Anomalous Price Impact and the Critical Nature of Liquidity in Financial Markets." Physical Review X, 1(2),
+        021006.
+
+        Also known as: market impact cost, pre-trade cost estimate, implementation shortfall estimate, slippage, square
+        root law.
+
+        Args:
+            order_value (float | list[float], optional): The value of the order in the currency of the asset, buying
+                or selling. One value for every asset or a list with one per asset. Defaults to 1,000,000.
+            horizon (float, optional): The trading days the order is spread over, 0.5 for half a day. Defaults to 1.
+            method (str, optional): The model. Options are: "almgren" (Almgren, Thum, Hauptmann and Li, 2005),
+                "square_root" (the square root law). Defaults to "almgren".
+            window (int, optional): The number of trading days up to the end date the average volume and the
+                volatility are measured over. At least 2. Defaults to 63, about three months.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per asset the Order Shares, Volume Share (of a day), Permanent Impact and Temporary Impact (or
+            the Impact of the square root law), the Cost and Timing Risk as fractions of the order value, and the Cost
+            Value in the currency of the asset.
+
+        Notes:
+        - The impact comes on top of commissions, taxes and the bid-ask spread of small orders.
+        - The coefficients of Almgren et al. are averages over US stocks from December 2001 to June 2003. Markets
+        have changed since, and small or foreign stocks can differ, so use the cost to compare orders and as an order
+        of magnitude.
+        - 4 decimals is 1 basis point, more than a small order in a liquid stock costs, so raise the rounding for those.
+        - The shares outstanding are the Weighted Average Shares of the income statement, which funds and currencies do
+        not have. The square root law does without.
+        - The benchmark is left out, as an index is not traded itself.
+        - The schedule that balances the cost against the timing risk is that of the execution schedule.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["SNAP", "ETSY", "LYFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2025-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.risk.get_trading_cost(order_value=10_000_000)
+        ```
+
+        Which returns:
+
+        |      |     Order Shares |   Volume Share |   Permanent Impact |   Temporary Impact |   Cost |   Timing Risk |   Cost Value |
+        |:-----|-----------------:|---------------:|-------------------:|-------------------:|-------:|--------------:|-------------:|
+        | SNAP |      1.23916e+06 |         0.0238 |             0.0005 |             0.0004 | 0.0007 |        0.0167 |      6925.28 |
+        | ETSY | 180375           |         0.0469 |             0.001  |             0.0007 | 0.0012 |        0.018  |     12265.5  |
+        | LYFT | 516262           |         0.0335 |             0.0008 |             0.0006 | 0.001  |        0.0184 |      9699.18 |
+        """
+        check_option("method", method, ("almgren", "square_root"))
+        market = self._get_order_market_data(
+            order_value, window, with_shares=method == "almgren"
+        )
+
+        costs = market[["Order Shares"]].copy()
+        costs["Volume Share"] = market["Order Shares"] / market["Average Daily Volume"]
+        if method == "almgren":
+            costs["Permanent Impact"], costs["Temporary Impact"], costs["Cost"] = (
+                execution_model.get_almgren_market_impact(
+                    market["Order Shares"],
+                    market["Average Daily Volume"],
+                    market["Daily Volatility"],
+                    market["Shares Outstanding"],
+                    horizon,
+                )
+            )
+        else:
+            costs["Impact"], costs["Cost"] = (
+                execution_model.get_square_root_market_impact(
+                    market["Order Shares"],
+                    market["Average Daily Volume"],
+                    market["Daily Volatility"],
+                )
+            )
+        costs["Timing Risk"] = execution_model.get_timing_risk(
+            market["Daily Volatility"], horizon
+        )
+        costs["Cost Value"] = costs["Cost"] * market["Order Shares"] * market["Price"]
+
+        return apply_rounding(
+            costs, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_execution_schedule(
+        self,
+        order_value: float | list[float] = 1_000_000,
+        horizon: float = 5.0,
+        intervals: int = 5,
+        risk_aversion: float = 1e-6,
+        output: Literal["schedule", "summary"] = "schedule",
+        window: int = 63,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate how to spread a large order over several days with the model of Almgren and Chriss (2001): the part of
+        the order to have left after each interval, so that the price impact and the risk of waiting are in balance.
+
+        Trading an order at once costs the most price impact, and spreading it out leaves the rest of it exposed to the
+        price in the meantime. For a given aversion to risk one schedule minimizes the expected cost plus the risk
+        aversion times the variance of the cost. Without risk aversion that is an even pace; with it, more is traded at
+        the start. It is the standard model behind execution algorithms that target the arrival price.
+
+        The formula is as follows:
+
+        - Holdings_k = X * S(T - k * tau) / S(T)
+        - S(u) = exp(kappa * u) - exp(-kappa * u)
+        - kappa = ln(1 + w + sqrt(w * (w + 2))) / tau
+        - w = tau^2 * lambda * sigma^2 / (2 * eta_a)
+        - eta_a = eta - gamma * tau / 2
+        - Expected Cost = gamma * X^2 / 2 + eta_a / tau * sum(k=1..N, n_k^2)
+        - Timing Risk = sigma * sqrt(tau * sum(k=1..N, Holdings_k^2))
+
+        Where X is the order in shares, T the horizon in days, $$tau = T / N$$ the length of each of the N intervals,
+        $$n_k$$ the shares traded in interval k, $$lambda$$ the risk aversion, $$sigma$$ the daily volatility of the price
+        and $$gamma$$ and $$eta$$ the permanent and temporary impact per share.
+
+        The two impacts come from the model of Almgren et al. (2005) for an even pace, see the trading cost. Its temporary
+        impact is a power of the pace, whereas the schedule has a closed form for a linear one, so $$eta$$ is set to give
+        the same cost at the even pace.
+
+        Read the schedule as the fraction of the order still open at the end of each interval: 0.4 after day 1 means 60%
+        is traded on the first day. In the summary, compare the Cost and the Timing Risk with those of the even pace: the
+        schedule pays the difference in cost to lower the risk. The Half-Life is the time in which the position falls by a
+        factor e without a deadline. When it is much longer than the horizon the schedule is close to even, and when it
+        is much shorter the order is done well before the deadline.
+
+        For more information about the method, see the following papers:
+
+        - Almgren, R. and Chriss, N. (2001). "Optimal Execution of Portfolio Transactions." Journal of Risk, 3(2), 5-39.
+        - Almgren, R., Thum, C., Hauptmann, E. and Li, H. (2005). "Direct Estimation of Equity Market Impact." Risk,
+        18(7), 58-62.
+
+        Also known as: Almgren-Chriss model, optimal execution, optimal liquidation, implementation shortfall algorithm,
+        trading trajectory.
+
+        Args:
+            order_value (float | list[float], optional): The value of the order in the currency of the asset, buying
+                or selling. One value for every asset or a list with one per asset. Defaults to 1,000,000.
+            horizon (float, optional): The trading days the order must be done in. Defaults to 5.
+            intervals (int, optional): The number of equal intervals the horizon is split into. At least 1. Defaults to
+                5, one per day.
+            risk_aversion (float, optional): The extra expected cost accepted to lower the variance of the cost by one,
+                per unit of currency. 0 gives an even pace. Defaults to 0.000001, as in the example of the paper.
+            output (str, optional): The result. Options are: "schedule" (the part of the order left after each interval),
+                "summary" (the cost and risk of the schedule next to those of an even pace). Defaults to "schedule".
+            window (int, optional): The number of trading days up to the end date the average volume and the
+                volatility are measured over. At least 2. Defaults to 63, about three months.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The fraction of the order left by Day (rows) and asset (columns), or per asset the Cost, Timing
+            Risk, Even Cost and Even Timing Risk as fractions of the order value and the Half-Life in days.
+
+        Notes:
+        - The risk aversion is per unit of currency, so the same value stands for a lower aversion in yen than in
+        dollars, and a larger order trades relatively faster at the same risk aversion.
+        - The linear impact overstates the cost of trading much faster than the even pace, where the power law it is
+        fitted to is flatter.
+        - The Timing Risk counts the shares left after each interval, as the paper does, so the risk within an interval
+        is left out and it is lower than that of the trading cost. More intervals bring the two together.
+        - The expected price does not drift: a view on the direction of the price is not part of the schedule.
+        - The shares outstanding the impact needs are the Weighted Average Shares of the income statement, which funds
+        and currencies do not have.
+        - The benchmark is left out, as an index is not traded itself.
+        - For your own estimates of the impact, use `execution_model.get_optimal_execution` and
+        `execution_model.get_schedule_cost`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["SNAP", "ETSY", "LYFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2025-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.risk.get_execution_schedule(order_value=10_000_000, risk_aversion=1e-7)
+        ```
+
+        Which returns:
+
+        |   Day |   SNAP |   ETSY |   LYFT |
+        |------:|-------:|-------:|-------:|
+        |     0 | 1      | 1      | 1      |
+        |     1 | 0.3804 | 0.4369 | 0.3993 |
+        |     2 | 0.1444 | 0.19   | 0.159  |
+        |     3 | 0.0539 | 0.0807 | 0.0622 |
+        |     4 | 0.0179 | 0.0296 | 0.0214 |
+        |     5 | 0      | 0      | 0      |
+        """
+        check_option("output", output, ("schedule", "summary"))
+        validate_window("intervals", intervals)
+        market = self._get_order_market_data(order_value, window, with_shares=True)
+        market["Permanent Impact"], market["Temporary Impact"], _ = (
+            execution_model.get_almgren_market_impact(
+                market["Order Shares"],
+                market["Average Daily Volume"],
+                market["Daily Volatility"],
+                market["Shares Outstanding"],
+                horizon,
+            )
+        )
+
+        interval = horizon / intervals
+        days = pd.Index(np.linspace(0, horizon, intervals + 1), name="Day")
+        schedules, summaries = {}, {}
+        for ticker, row in market.iterrows():
+            schedules[ticker] = pd.Series(np.nan, index=days)
+            summaries[ticker] = dict.fromkeys(
+                ("Cost", "Timing Risk", "Even Cost", "Even Timing Risk", "Half-Life"),
+                np.nan,
+            )
+            # Without a volume, volatility or share count there is no impact to go by.
+            if not (row["Permanent Impact"] > 0 and row["Temporary Impact"] > 0):
+                continue
+
+            order, price = row["Order Shares"], row["Price"]
+            permanent_impact = row["Permanent Impact"] * price / order
+            # The model charges the temporary impact net of half an interval of permanent
+            # impact, which is added so that an even pace costs what the power law gives.
+            impacts = {
+                "price_volatility": row["Daily Volatility"] * price,
+                "temporary_impact": row["Temporary Impact"] * price * horizon / order
+                + permanent_impact * interval / 2,
+                "permanent_impact": permanent_impact,
+            }
+            holdings, half_life = execution_model.get_optimal_execution(
+                order,
+                **impacts,
+                risk_aversion=risk_aversion,
+                horizon=horizon,
+                intervals=intervals,
+            )
+            schedules[ticker] = holdings / order
+            cost, risk = execution_model.get_schedule_cost(
+                holdings, interval, **impacts
+            )
+            even_cost, even_risk = execution_model.get_schedule_cost(
+                order * (1 - days.to_numpy() / horizon), interval, **impacts
+            )
+            summaries[ticker] = {
+                "Cost": cost / (order * price),
+                "Timing Risk": risk / (order * price),
+                "Even Cost": even_cost / (order * price),
+                "Even Timing Risk": even_risk / (order * price),
+                "Half-Life": half_life,
+            }
+
+        result = (
+            pd.DataFrame(schedules)
+            if output == "schedule"
+            else pd.DataFrame.from_dict(summaries, orient="index")
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
         )

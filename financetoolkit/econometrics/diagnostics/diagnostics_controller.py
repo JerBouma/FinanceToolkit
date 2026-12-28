@@ -1015,7 +1015,7 @@ class DiagnosticsEconometrics:
         autocorrelation at the lags k below q from the products of squared deviations, $$delta(k)$$, and weighs them into
         $$theta(q)$$, so that it stays valid when volatility clusters:
 
-        - delta(k) = n * sum(t=k+1..n, (r_t - mu)^2 * (r(t-k) - mu)^2) / sum(t=1..n, (r_t - mu)^2)^2
+        - delta(k) = n * sum(t=k+1..n, (r_t - mu)^2 * (r(t-k) - mu)^2) / (sum(t=1..n, (r_t - mu)^2))^2
         - theta(q) = sum(k=1..q-1, 4 * (1 - k / q)^2 * delta(k))
         - z_het(q) = sqrt(n) * (VR(q) - 1) / sqrt(theta(q))
 
@@ -1042,15 +1042,14 @@ class DiagnosticsEconometrics:
 
         - CD = max(abs(z_het(2)), abs(z_het(4)), abs(z_het(8)), abs(z_het(16)))
 
-        Its p-value is the bound of the studentized maximum modulus distribution with four horizons and infinite degrees
-        of freedom, with $$Phi$$ the standard normal distribution function:
-
-        - P Value = 1 - (2 * Phi(CD) - 1)^4
+        Its p-value comes from the studentized maximum modulus distribution of Chow and Denning (1993) over the four
+        horizons. The horizons overlap, so their statistics are correlated: the correlation comes from the same
+        autocorrelations of the squared deviations that make up the robust statistics (Lo and MacKinlay, 1988). The
+        p-value is one minus the probability that all four statistics lie within plus or minus CD, computed exactly for
+        the multivariate normal distribution with that correlation.
 
         A p-value below the significance level rejects the random walk at one or more of the horizons; the horizon with
         the largest statistic shows where, and the sign of its variance ratio whether it is momentum or mean reversion.
-        The bound treats the four statistics as independent, which they are not, so the test is conservative: it rejects
-        less often than the significance level says.
 
         The Wright Rank Test (R1) of Wright (2000) is the variance ratio test on the ranks of the returns instead of the
         returns themselves. The Lo-MacKinlay Variance Ratio Test relies on a normal approximation that can be poor in
@@ -1067,7 +1066,8 @@ class DiagnosticsEconometrics:
         values over q times the variance of a single value, minus 1 and divided by its standard deviation
         $$sqrt(phi(q))$$:
 
-        - R_1 = (sum(t=q..n, sum(j=0..q-1, x(t-j))^2) / (n * q) / (sum(t=1..n, x_t^2) / n) - 1) / sqrt(phi(q))
+        - R_1 = (sum(t=q..n, sum(j=0..q-1, x(t-j))^2) / m / (sum(t=1..n, x_t^2) / (n - 1)) - 1) / sqrt(phi(q))
+        - m = q * (n - q + 1) * (1 - q / n)
         - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
 
         The variance ratio of the ranks is $$1 + R_1 * sqrt(phi(q))$$. The p-value is two-sided and comes from the exact
@@ -1090,7 +1090,8 @@ class DiagnosticsEconometrics:
         The statistic $$R_2$$ is the variance ratio of these scores: the variance of the sums of q consecutive values over
         q times the variance of a single value, minus 1 and divided by its standard deviation $$sqrt(phi(q))$$:
 
-        - R_2 = (sum(t=q..n, sum(j=0..q-1, x(t-j))^2) / (n * q) / (sum(t=1..n, x_t^2) / n) - 1) / sqrt(phi(q))
+        - R_2 = (sum(t=q..n, sum(j=0..q-1, x(t-j))^2) / m / (sum(t=1..n, x_t^2) / (n - 1)) - 1) / sqrt(phi(q))
+        - m = q * (n - q + 1) * (1 - q / n)
         - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
 
         The variance ratio of the scores is $$1 + R_2 * sqrt(phi(q))$$. The p-value is two-sided and comes from the exact
@@ -1106,21 +1107,23 @@ class DiagnosticsEconometrics:
 
         The formula for the Wright Sign Test first replaces each return $$r_t$$ by its sign:
 
-        - s_t = 1 if r_t > 0
-        - s_t = -1 if r_t <= 0
+        - s_t = sign(r_t - m_r)
+
+        Where $$m_r$$ is the median of the returns; a return equal to the median counts as -1.
 
         The statistic $$S_1$$ is the variance ratio of the signs over the n periods: the variance of the sums of q
         consecutive signs over q times the variance of a single sign, minus 1 and divided by its standard deviation
         $$sqrt(phi(q))$$:
 
-        - S_1 = (sum(t=q..n, sum(j=0..q-1, s(t-j))^2) / (n * q) / (sum(t=1..n, s_t^2) / n) - 1) / sqrt(phi(q))
+        - S_1 = (sum(t=q..n, sum(j=0..q-1, s(t-j))^2) / m / (sum(t=1..n, s_t^2) / (n - 1)) - 1) / sqrt(phi(q))
+        - m = q * (n - q + 1) * (1 - q / n), with the signs centred on their mean
         - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
 
         The variance ratio of the signs is $$1 + S_1 * sqrt(phi(q))$$. The p-value is two-sided and comes from the exact
         distribution of $$S_1$$ when every sign is +1 or -1 with equal probability, simulated with random signs. A
         positive statistic with a p-value below the significance level means rises follow rises and falls follow falls
-        more often than chance. The signs ignore the size of the returns, which costs power, and a strong drift, which
-        makes rises more likely than falls, breaks the assumption of equal probabilities.
+        more often than chance. The signs ignore the size of the returns, which costs power. Measuring them against
+        the median keeps a drift from making rises more likely than falls.
 
         For more information about the methods, see the following papers:
 
@@ -2115,21 +2118,21 @@ class DiagnosticsEconometrics:
 
         |                      |     ^GSPC |       GLD |
         |:---------------------|----------:|----------:|
-        | Mean t-Statistic     |    2.8649 |    3.2207 |
+        | Mean t-Statistic     |    2.8654 |    3.2207 |
         | Mean P-Value         |    0.0042 |    0.0013 |
-        | Variance t-Statistic |    0.0566 |   -0.2472 |
-        | Variance P-Value     |    0.9548 |    0.8048 |
-        | Skewness t-Statistic |   -3.1211 |   -0.0336 |
+        | Variance t-Statistic |    0.0574 |   -0.2472 |
+        | Variance P-Value     |    0.9542 |    0.8048 |
+        | Skewness t-Statistic |   -3.1205 |   -0.0336 |
         | Skewness P-Value     |    0.0018 |    0.9732 |
-        | Kurtosis t-Statistic |   -0.9237 |   -2.5345 |
-        | Kurtosis P-Value     |    0.3556 |    0.0113 |
-        | Q2 Statistic         |    0.8937 |    0.3027 |
-        | Q2 P-Value           |    0.3445 |    0.5822 |
+        | Kurtosis t-Statistic |   -0.9192 |   -2.5345 |
+        | Kurtosis P-Value     |    0.358  |    0.0113 |
+        | Q2 Statistic         |    0.8941 |    0.3027 |
+        | Q2 P-Value           |    0.3444 |    0.5822 |
         | Q3 Statistic         |    0.0555 |    0.0347 |
-        | Q3 P-Value           |    0.8138 |    0.8522 |
-        | Q4 Statistic         |    0.0295 |    0.0019 |
-        | Q4 P-Value           |    0.8635 |    0.9654 |
-        | Joint Statistic      |  223.192  |   44.4134 |
+        | Q3 P-Value           |    0.8137 |    0.8522 |
+        | Q4 Statistic         |    0.0296 |    0.0019 |
+        | Q4 P-Value           |    0.8634 |    0.9653 |
+        | Joint Statistic      |  222.775  |   44.4134 |
         | Joint P-Value        |    0      |    0      |
         | Lags                 |    1      |    1      |
         | Observations         | 2512      | 2512      |

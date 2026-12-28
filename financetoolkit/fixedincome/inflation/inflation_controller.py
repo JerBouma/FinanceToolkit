@@ -152,11 +152,6 @@ class InflationFixedIncome(MarketsFixedIncome):
         yields, for euro area HICP inflation excluding tobacco through the nominal and
         inflation-linked German federal securities.
 
-        With nominal and real zero-coupon curves, the forward index of maturity T is
-        $$I(0) * P_real(T) / P_nominal(T)$$ (Jarrow and Yildirim, 2003). The zero-coupon swap rate is then the
-        zero-coupon breakeven inflation rate, and the year-on-year swap rate the discount-weighted
-        average of the forward year-on-year rates (Kerkhof, 2005; Brigo and Mercurio, 2006, ch. 15).
-
         The formula for the inflation swap rates is as follows:
 
         - K(T) = (1 + n(T)) / (1 + r(T)) - 1
@@ -167,8 +162,11 @@ class InflationFixedIncome(MarketsFixedIncome):
         $$r(T)$$ are the annually compounded nominal and real zero-coupon rates of maturity T and
         $$P(i) = (1 + n(i))^(-i)$$ the nominal discount factor. Every rate is annually compounded.
 
-        The year-on-year rates carry no convexity adjustment, which needs the volatilities of real and nominal
-        rates.
+        Read the zero-coupon rate as the average inflation the government bond market expects over the whole life, a
+        breakeven rather than a forecast, since it is built from the yields of bonds and also carries the liquidity
+        of those bonds and any compensation for inflation risk. The year-on-year rate is a discounted average of the
+        expected inflation of each single year of the life, so a year-on-year rate above the zero-coupon rate of the
+        same maturity says the market expects inflation to rise over the period.
 
         For more information, see the following sources:
 
@@ -224,6 +222,11 @@ class InflationFixedIncome(MarketsFixedIncome):
           coupons (twice a year for TIPS, once for inflation-linked German federal securities), held at the
           shortest quoted real yield before its maturity.
         - Related measures: the zero coupon curve, the forward inflation index.
+        - With nominal and real zero-coupon curves, the forward index of maturity T is
+          $$I(0) * P_real(T) / P_nominal(T)$$ (Jarrow and Yildirim, 2003). The zero-coupon swap rate is then the
+          zero-coupon breakeven inflation rate, and the year-on-year swap rate the discount-weighted average of the
+          forward year-on-year rates (Kerkhof, 2005; Brigo and Mercurio, 2006, ch. 15).
+        - The year-on-year rates carry no convexity adjustment, which needs the volatilities of real and nominal rates.
 
         As an example:
 
@@ -338,6 +341,12 @@ class InflationFixedIncome(MarketsFixedIncome):
         compounded nominal and real zero rates of the Treasury and TIPS curves, $$Mean_k$$ the mean over the
         months of calendar month k and S the seasonal factors (all 1 without seasonality), with $$S_M$$ that
         of the calendar month of m and $$S_B$$ that of the base month.
+
+        The forward index is the expected CPI level in a given month, so comparing it with the index that has been
+        published shows whether the market expects inflation above or below what has been priced so far. The seasonal
+        factors come from the CPI history, so the path within a year reflects past seasonality and not a forecast of
+        this year's monthly pattern. A month that looks out of line with its neighbours is best read against the same
+        calendar month in other years.
 
         For more information, see the following sources:
 

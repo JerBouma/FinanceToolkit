@@ -247,6 +247,10 @@ def get_hilbert_dominant_cycle_phase(prices: pd.Series) -> pd.Series:
         - Equals TA-Lib's `HT_DCPHASE`, in degrees as in TA-Lib and Ehlers: the recursion
           starts from zero on bar 37 of the series and the first 63 bars are NaN, TA-Lib's
           lookback.
+        - When the sine and cosine sums of a cycle are both zero, as for a sine whose period
+          divides the dominant cycle period, the phase is set by rounding noise and can differ
+          from TA-Lib's. Where the cosine sum is exactly zero, the phase turns 90 degrees towards
+          the sine sum from the bar before.
 
     Args:
         prices (pd.Series): Series of prices.
@@ -488,12 +492,11 @@ def get_mesa_adaptive_moving_average(
     Calculate the MESA Adaptive Moving Average (MAMA) and the Following Adaptive Moving Average (FAMA): averages
     that adapt to the speed of the prices' cycle, so they follow fast moves and stay flat in a range.
 
-    MAMA is an exponential moving average whose smoothing factor follows the rate at which
-    the phase of the price cycle changes, measured with the Hilbert transform: a phase that
-    jumps (the start of a move) gives the fast limit and MAMA follows the price, a phase that
-    advances slowly gives a smoothing factor towards the slow limit and MAMA flattens. FAMA
-    applies half the smoothing factor to MAMA, so it follows MAMA and crossings of the two
-    signal changes of direction.
+    MAMA is an exponential moving average whose smoothing factor falls as the phase of the price cycle, measured with
+    the Hilbert transform, changes faster: the fast limit applies while the phase changes by one degree or less per
+    period and MAMA follows the price, a larger change gives a smaller smoothing factor, down to the slow limit, and
+    MAMA flattens. FAMA applies half the smoothing factor to MAMA, so it follows MAMA and crossings of the two signal
+    changes of direction.
 
     Angles are in degrees. $$I_1$$ and $$Q_1$$ are the phasor components (`HT_PHASOR`).
 
@@ -517,8 +520,8 @@ def get_mesa_adaptive_moving_average(
     Notes:
         - Equals TA-Lib's MAMA: the recursion, MAMA and FAMA start from zero on bar 12 of
           the series, as in TA-Lib and Ehlers' article, and the first 32 bars are NaN, TA-Lib's
-          lookback. FAMA is then still several percent below the price and settles to within
-          0.1% after about 80 bars.
+          lookback. The zero start keeps both below the price: after n bars the average is
+          short by (1 - Alpha)^n times the price, about 1.7% after 80 bars at the slow limit.
         - The phase is 0 on a bar whose in-phase component is 0 and before the first bar,
           the convention TA-Lib uses.
 
@@ -691,8 +694,9 @@ def get_swiss_army_knife_filter(
 
     # The steady state of a constant first price: the filter's gain at zero frequency times that price.
     gain = c0 * (b0 + b1 + b2) / (1 - a1 - a2)
-    price_1 = price_2 = price[0]
-    filter_1 = filter_2 = gain * price[0]
+    first_price = price[0] if len(price) else np.nan
+    price_1 = price_2 = first_price
+    filter_1 = filter_2 = gain * first_price
 
     for t, value in enumerate(price):
         result[t] = (
@@ -749,6 +753,7 @@ def get_super_smoother_filter(
     (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley & Sons.
 
     Referenced against:
+    - TA-Lib, SSF: https://ta-lib.org/functions/ssf.html
     - pandas-ta-classic, ssf: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ssf.py#L28
 
     Notes:
@@ -757,6 +762,9 @@ def get_super_smoother_filter(
         - pandas-ta-classic's two-pole ssf filters the price itself rather than the average of
           the last two prices; on that average the two are equal.
         - √2, √3 and π are exact, where Ehlers' listings write 1.414 and 3.14159.
+        - TA-Lib's two-pole SSF uses the same recursion with Ehlers' 1.414 for √2 and starts its
+          output on bar Window - 1 from the price. With 1.414 this filter matches TA-Lib to better than
+          1e-8 relative after bar 60; with the exact √2 the gap is about 4e-6 relative there.
 
     Args:
         prices (pd.Series): Series of prices.

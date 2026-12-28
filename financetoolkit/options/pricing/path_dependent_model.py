@@ -19,6 +19,7 @@ from financetoolkit.options.options_model import (
 from financetoolkit.options.pricing.black_scholes_model import get_black_scholes
 from financetoolkit.options.pricing.exotics_model import (
     _barrier_term,
+    _value_paid_at_hit,
     get_barrier_option,
 )
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
@@ -2232,23 +2233,22 @@ def get_touch_option(
             else cash_payout * discount
         )
 
-    # (H / S)^p * N(y) is taken as e^(p * h + ln N(y)): at a low volatility the powers
-    # μ ± λ and 2μ grow like 1/σ², so the power overflows where N is 0, while the product
-    # tends to the deterministic answer (the forward path S * e^((r - q)t) reaches H or not).
     if option_type == "one-touch" and payment == "hit":
-        lambda_ = np.sqrt(mu**2 + 2 * risk_free_rate / volatility**2)
-        z = log_barrier / deviation + lambda_ * deviation
         return float(
             cash_payout
-            * (
-                np.exp((mu + lambda_) * log_barrier + log_ndtr(direction * z))
-                + np.exp(
-                    (mu - lambda_) * log_barrier
-                    + log_ndtr(direction * z - 2 * direction * lambda_ * deviation)
-                )
+            * _value_paid_at_hit(
+                log_barrier,
+                direction,
+                mu,
+                risk_free_rate,
+                volatility,
+                time_to_expiration,
             )
         )
 
+    # (H / S)^(2μ) * N(y) is taken as e^(2μ * h + ln N(y)): at a low volatility the power
+    # grows like 1/σ², so it overflows where N is 0, while the product tends to the
+    # deterministic answer (the forward path S * e^((r - q)t) reaches H or not).
     touch_probability = ndtr(
         direction * (log_barrier - drift * time_to_expiration) / deviation
     ) + np.exp(

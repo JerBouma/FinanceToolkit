@@ -96,10 +96,6 @@ class LoansFixedIncome:
         start date. A 400,000 US dollar loan costs 1,611.86 a month at the 2.65% of January 2021 and 2,709.74 at 7.18%,
         68.1% more.
 
-        The mortgage rates are the weekly averages of the 30-year fixed rate in Freddie Mac's Primary
-        Mortgage Market Survey. US mortgage rates are quoted as a nominal annual rate compounded monthly,
-        so the rate per payment is the annual rate divided by twelve (7.18% is 0.5983% a month).
-
         The formula for the loan payment is as follows:
 
         - Payment = L * r / (1 - (1 + r)^(-n)) if r != 0
@@ -111,6 +107,11 @@ class LoansFixedIncome:
         Where L is the principal, the amount borrowed, r the rate per payment (the rate divided by the payments per
         year), n the number of payments (the years times the payments per year) and $$Payment_0$$ the Payment on the
         first date, the base of the Change.
+
+        Read the payment as the monthly cost of the loan at that rate, with the principal held fixed, so the change
+        column isolates what a rate move alone does to the cost. The total interest is what the buyer pays beyond the
+        amount borrowed, and the first payment's interest shows how little of an early payment repays principal on a
+        long loan. A zero rate gives the principal divided by the number of payments.
 
         Also known as: mortgage payment, monthly payment, annuity payment, mortgage calculator,
         loan calculator, cost of a mortgage.
@@ -150,6 +151,9 @@ class LoansFixedIncome:
           Freddie Mac otherwise.
         - For a rate of your own, use `loan_model.get_loan_payment`, which takes a number or a series of rates.
         - Related measures: the affordable loan, the amortization schedule.
+        - The mortgage rates are the weekly averages of the 30-year fixed rate in Freddie Mac's Primary Mortgage Market
+          Survey. US mortgage rates are quoted as a nominal annual rate compounded monthly, so the rate per payment is
+          the annual rate divided by twelve (7.18% is 0.5983% a month).
 
         As an example:
 
@@ -225,6 +229,11 @@ class LoansFixedIncome:
         Where P is the payment per period, r the rate per payment (the rate divided by the payments per year), n the
         number of payments (the years times the payments per year) and $$Affordable Loan_0$$ the Affordable Loan on the
         first date, the base of the Change.
+
+        The affordable loan is the principal a fixed monthly payment supports at each rate: a fall in it is the
+        borrowing power that higher rates take away from the same budget. The change against the start date shows that
+        loss in proportion. The figure is for a 30-year loan by default at the stated rate, so a shorter term gives a
+        different amount for the same payment.
 
         Also known as: affordability, how much can I borrow, mortgage affordability, borrowing
         capacity, loan amount from payment.
@@ -334,12 +343,6 @@ class LoansFixedIncome:
         payment goes to the lender as interest, how fast the debt falls and what is still owed at any point, for example
         when selling or refinancing.
 
-        The mortgage rate is the weekly average 30-year fixed rate of Freddie Mac's Primary Mortgage Market Survey on
-        the date (the last survey on or before it). Freddie Mac calculates it from the rates of the thousands of loan
-        applications that lenders submit to it each week, for conventional, conforming, fully amortizing home purchase
-        loans on a single-family home, for a borrower with good credit and a 20% down payment. US mortgage rates are
-        quoted as a nominal annual rate compounded monthly.
-
         The formula for the amortization schedule is as follows:
 
         - Payment = L * r / (1 - (1 + r)^(-n))
@@ -358,13 +361,6 @@ class LoansFixedIncome:
         schedules at the rates of different dates to see how the rate environment changes the cost of the same house,
         and the loan payment and affordable loan of the same module for the payment and the loan size a payment can
         carry.
-
-        The survey rate is an average for borrowers with good credit and a 20% down payment; a borrower with a lower
-        score, a smaller down payment or a larger (jumbo) loan pays more, and points paid up front to lower the rate are
-        not part of it. The payment here is principal and interest only: property taxes, home insurance and mortgage
-        insurance that most borrowers pay with it are left out. The schedule assumes the loan runs its full term with no
-        extra payments, while many mortgages are repaid early through a sale or a refinancing, which this schedule does
-        not model.
 
         For more information, see the following sources:
 
@@ -403,6 +399,17 @@ class LoansFixedIncome:
         - The payment is calculated as in the loan payment.
         - The rate comes from FRED when a FRED API key is set and from Freddie Mac otherwise.
         - For a rate of your own, use `loan_model.get_amortization_schedule`.
+        - The mortgage rate is the weekly average 30-year fixed rate of Freddie Mac's Primary Mortgage Market Survey on
+          the date (the last survey on or before it). Freddie Mac calculates it from the rates of the thousands of loan
+          applications that lenders submit to it each week, for conventional, conforming, fully amortizing home purchase
+          loans on a single-family home, for a borrower with good credit and a 20% down payment. US mortgage rates are
+          quoted as a nominal annual rate compounded monthly.
+        - The survey rate is an average for borrowers with good credit and a 20% down payment; a borrower with a lower
+          score, a smaller down payment or a larger (jumbo) loan pays more, and points paid up front to lower the rate
+          are not part of it. The payment here is principal and interest only: property taxes, home insurance and
+          mortgage insurance that most borrowers pay with it are left out. The schedule assumes the loan runs its full
+          term with no extra payments, while many mortgages are repaid early through a sale or a refinancing, which this
+          schedule does not model.
 
         As an example:
 

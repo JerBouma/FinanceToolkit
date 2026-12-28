@@ -22,7 +22,11 @@ from financetoolkit import (
 from financetoolkit.economics.sources import bls_model
 from financetoolkit.fixedincome import helpers as fixedincome_helpers
 from financetoolkit.fixedincome.curves.curves_controller import CurvesFixedIncome
-from financetoolkit.fixedincome.helpers import maturity_key, parse_maturities
+from financetoolkit.fixedincome.helpers import (
+    days_in_year_after,
+    maturity_key,
+    parse_maturities,
+)
 from financetoolkit.fixedincome.markets import (
     bond_data_model,
     bond_futures_model,
@@ -146,19 +150,24 @@ class MarketsFixedIncome(CurvesFixedIncome):
         yield it sold at, how many times the offering was bid (the bid-to-cover ratio) and
         who bought it.
 
-        Treasury auction results record every bill, note, bond, TIPS and floating rate note the US
-        Treasury sold: the yield it sold at, how many times the offering was bid (the bid-to-cover
-        ratio) and who bought it. The U.S. Department of the Treasury publishes them through its Fiscal
-        Data API, from 1979 on. Auction results show the demand for US government debt at issuance: a
-        lower bid-to-cover ratio means fewer bids for every dollar offered, and the share for indirect
-        bidders (which include foreign central banks) shows who bought.
+        Treasury auction results record every bill, note, bond, TIPS and floating rate note the US Treasury sold: the
+        yield it sold at, how many times the offering was bid (the bid-to-cover ratio) and who bought it.
 
-        The yield of notes and bonds is the high yield of the auction, a bond-equivalent yield compounded
-        twice a year, and that of bills the investment rate (the bond equivalent yield); the high discount
-        rate is the discount rate bills are quoted at. The bidder shares are each class's part of the
-        competitive awards: primary dealers (who must bid at every auction), direct bidders (buying for
-        their own account) and indirect bidders (bidding through a dealer, such as foreign and
-        international monetary authorities and investment funds).
+        The U.S. Department of the Treasury publishes the auction results through its Fiscal Data API, from 1979 on.
+
+        Auction results show the demand for US government debt at issuance: a lower bid-to-cover ratio means fewer bids
+        for every dollar offered, and the share for indirect bidders (which include foreign central banks) shows who
+        bought.
+
+        The yield of notes and bonds is the high yield of the auction, a bond-equivalent yield compounded twice a year,
+        and that of bills the investment rate (the bond equivalent yield); the high discount rate is the discount rate
+        bills are quoted at.
+
+        Read the high yield against the yields of earlier auctions of the same tenor, since the auction sets the price
+        of new debt and a rise over successive auctions means the Treasury paid more to sell it. Read the bid-to-cover
+        ratio the same way, over time for one security type, because its level differs by tenor and by the size of the
+        offering, and read the indirect share as the part of demand that came through dealers rather than as a measure
+        of total demand.
 
         Also known as: Treasury auction results, bid-to-cover ratio, auction demand,
         indirect bidders, Treasury issuance.
@@ -199,6 +208,9 @@ class MarketsFixedIncome(CurvesFixedIncome):
           after the last one it has results for come from TreasuryDirect until the Fiscal Data API publishes them: the
           same results of the Treasury, with the same fields, units and spelling. When TreasuryDirect cannot be
           reached either, the auctions the Fiscal Data API has are returned with a note.
+        - The bidder shares of the auction results are each class's part of the competitive awards: primary dealers (who
+          must bid at every auction), direct bidders (buying for their own account) and indirect bidders (bidding through
+          a dealer, such as foreign and international monetary authorities and investment funds).
 
         As an example:
 
@@ -303,10 +315,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         modified duration and spread over Treasuries, read from the holdings of bond ETFs.
 
         The bond universe is a set of thousands of individual US dollar corporate bonds with their price, yield to
-        maturity, modified duration and spread over Treasuries. Individual bond prices are not published for free,
-        but bond ETFs publish their holdings every day: each bond's coupon and maturity (in its name), its par amount
-        and its market value, from which the price follows. FinancialModelingPrep provides these holdings, and the
-        U.S. Department of the Treasury the par yield curve the spreads are taken over.
+        maturity, modified duration and spread over Treasuries.
+
+        Individual bond prices are not published for free, but bond ETFs publish their holdings every day: each bond's
+        coupon and maturity (in its name), its par amount and its market value, from which the price follows.
+        FinancialModelingPrep provides these holdings, and the U.S. Department of the Treasury the par yield curve the
+        spreads are taken over.
 
         The formula for the bond statistics is as follows:
 
@@ -320,11 +334,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         100 * Coupon / 2 is the half-yearly coupon and $$t_i$$ the times of the remaining payments in years. The G Spread
         (G-Spread) is taken over the Treasury par yield at the bond's maturity T on the bond's Price Date.
 
-        Coupons are semi-annual, the US convention for corporate bonds, and the yield is a nominal annual rate
-        compounded twice a year (bond-equivalent), like the Treasury par yields it is compared with. The coupon
-        periods fall on the bond's actual coupon dates, counted back from maturity (on the last day of the month for
-        a bond maturing on a month's last day), and the time in the current period is counted on the 30/360 Bond
-        Basis, the day count of US corporate bonds: 30 days to a month and 180 days to a coupon period.
+        Coupons are semi-annual, the US convention for corporate bonds, and the yield is a nominal annual rate compounded
+        twice a year (bond-equivalent), like the Treasury par yields it is compared with.
+
+        The G spread is the yield over the Treasury of the same maturity, so it is the extra the market asks for a bond's
+        credit and liquidity risk. The modified duration says how far the price moves for a change in yield, so a long
+        bond with a wide spread loses the most when spreads widen.
 
         Also known as: corporate bond prices, bond yields, bond screener, credit spreads per
         bond, G-spread.
@@ -409,6 +424,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - The yield is solved as in the yield to maturity and the Macaulay Duration is calculated as in the duration.
         - The Treasury par yield at a maturity is interpolated linearly between the maturities of the US Treasury par
           yield curve on the price date (held at the 1-month and 30-year yield beyond them).
+        - The coupon periods of the bond universe fall on the bond's actual coupon dates, counted back from maturity (on
+          the last day of the month for a bond maturing on a month's last day), and the time in the current period is
+          counted on the 30/360 Bond Basis, the day count of US corporate bonds: 30 days to a month and 180 days to a
+          coupon period.
+        - The bond universe holds only the bonds that the three default ETFs own, so a missing issuer is absent from those
+          holdings rather than from the market.
 
         As an example:
 
@@ -665,25 +686,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Spread(T) = s(a) + (s(b) - s(a)) * (T - a) / (b - a)
 
         Where, for each issuer, a and b are the years to maturity of the issuer's bonds closest below and above T and s
-        their G-Spreads; bonds of the same maturity count with their average spread. The bonds come from the holdings of
-        bond ETFs, with their prices, yields and G-Spreads as the bond universe gives them, and the years to maturity
-        are counted on the 30/360 day count. The spreads are differences of bond-equivalent yields, compounded twice a
-        year, as decimals. The default maturities are 2, 3, 5, 7, 10, 20 and 30 years, and a maturity outside the range
-        of the issuer's bonds has no spread, as a spread curve is not extrapolated. The table also shows the number of
-        bonds and the shortest and longest maturity they cover.
+        their G-Spreads; bonds of the same maturity count with their average spread. The spreads are differences of
+        bond-equivalent yields, compounded twice a year, as decimals.
 
         A higher spread means the market asks more for lending to that issuer, and a spread curve that rises with
         maturity the usual shape for strong issuers, whose risk grows with the horizon; an inverted one marks an issuer
         in distress, where the near-term default risk dominates. Compare issuers of the same rating and sector at the
         same maturity, and an issuer's spread with its rating to see whether the market agrees with the agencies.
-
-        A spread is not only credit risk: Elton, Gruber, Agrawal and Mann (2001) find that expected default losses
-        explain a small part of corporate spreads, with state taxes on corporate interest and a risk premium making up
-        most of the rest, and illiquid bonds trade at wider spreads than liquid ones of the same issuer. The G-Spread
-        compares with a par yield of the same maturity, not with a bond of the same cash flows, so a high coupon bond
-        and a low coupon bond of one issuer can differ in spread; the Z-spread of the bonds module avoids that. An
-        issuer with bonds at only a few maturities gets its curve from straight lines between them. Callable bonds and
-        bonds with other features carry spreads for their options, not only for the credit.
 
         For more information, see the following sources:
 
@@ -732,6 +741,18 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Requires a FinancialModelingPrep API key for the holdings.
         - The bonds and their G-Spreads come from the bond universe. Bonds of the same maturity count with their
           average spread.
+        - A spread is not only credit risk: Elton, Gruber, Agrawal and Mann (2001) find that expected default losses
+          explain a small part of corporate spreads, with state taxes on corporate interest and a risk premium making up
+          most of the rest, and illiquid bonds trade at wider spreads than liquid ones of the same issuer. The G-Spread
+          compares with a par yield of the same maturity, not with a bond of the same cash flows, so a high coupon bond
+          and a low coupon bond of one issuer can differ in spread; the Z-spread of the bonds module avoids that. An
+          issuer with bonds at only a few maturities gets its curve from straight lines between them. Callable bonds and
+          bonds with other features carry spreads for their options, not only for the credit.
+        - The bonds behind the issuer spreads come from the holdings of bond ETFs, with their prices, yields and G-Spreads
+          as the bond universe gives them, and the years to maturity are counted on the 30/360 day count.
+        - The default maturities of the issuer spreads are 2, 3, 5, 7, 10, 20 and 30 years, and a maturity outside the
+          range of the issuer's bonds has no spread, as a spread curve is not extrapolated. The table also shows the
+          number of bonds and the shortest and longest maturity they cover.
 
         As an example:
 
@@ -793,12 +814,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
         notes) with its price, yield to maturity and modified duration on a day, without an
         API key: what each Treasury trades at and yields.
 
-        The marketable US Treasuries are the bills, notes, bonds, TIPS and floating rate notes the US
-        government has issued, roughly 460 securities. The Bureau of the Fiscal Service publishes their
-        prices every day in FedInvest: the prices the Treasury values its own accounts at. Where the
-        Treasury par yield curve gives one yield per constant maturity, the securities themselves show
-        where individual issues trade off the curve (old and new issues of the same maturity, the
-        cheapest notes to deliver into futures) and give the yield of any maturity date.
+        The marketable US Treasuries are the bills, notes, bonds, TIPS and floating rate notes the US government has
+        issued, roughly 460 securities.
+
+        The Bureau of the Fiscal Service publishes their prices every day in FedInvest: the prices the Treasury values its
+        own accounts at. Where the Treasury par yield curve gives one yield per constant maturity, the securities
+        themselves show where individual issues trade off the curve (old and new issues of the same maturity, the cheapest
+        notes to deliver into futures) and give the yield of any maturity date.
 
         The formula for the yields and durations is as follows:
 
@@ -813,17 +835,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         the discount yield is restated as the bond-equivalent yield. For floating rate notes the yield to
         maturity is the FRN Yield and the modified duration the index duration.
 
-        Coupons are semi-annual and fall on the actual coupon dates, counted back from maturity (on the
-        last day of the month for a note maturing on a month's last day, such as 30 April); the time in the
-        current period is counted in actual days (actual/actual, the Treasury convention). Yields are
-        nominal annual rates compounded twice a year (bond-equivalent), as the Treasury quotes them. For
-        TIPS the price is per 100 of inflation-adjusted principal, so the yield is the real yield.
+        Yields are nominal annual rates compounded twice a year (bond-equivalent), as the Treasury quotes them. For TIPS
+        the price is per 100 of inflation-adjusted principal, so the yield is the real yield.
 
-        Floating rate notes accrue at the 13-week bill rate plus a spread, which resets every week: their
-        yield is the index rate plus the discount margin, simple interest on actual/360 compounded at each
-        quarterly payment, the rate at which the Treasury's pricing formula gives the price, and their
-        duration that to the index rate, which their coupons follow, so it is close to zero. The Coupon of
-        a floating rate note is the rate it accrues at, as FedInvest lists it.
+        The yield of each security is the one its own price implies, so an older and a newer issue of the same maturity
+        can show different yields. The gap comes from the coupon and liquidity of each issue rather than from a
+        mispricing.
 
         Also known as: Treasury bond prices, Treasury yields per security, CUSIP yields,
         off-the-run Treasuries, FedInvest prices.
@@ -877,6 +894,14 @@ class MarketsFixedIncome(CurvesFixedIncome):
           Macaulay Duration is calculated as in the duration.
         - The floating rate notes are priced as in the Treasury floating rate notes; for TIPS, see
           the Treasury inflation protected securities for the index ratio and breakeven.
+        - Floating rate notes accrue at the 13-week bill rate plus a spread, which resets every week: their yield is the
+          index rate plus the discount margin, simple interest on actual/360 compounded at each quarterly payment, the
+          rate at which the Treasury's pricing formula gives the price, and their duration that to the index rate, which
+          their coupons follow, so it is close to zero. The Coupon of a floating rate note is the rate it accrues at, as
+          FedInvest lists it.
+        - The coupons of the marketable Treasuries are semi-annual and fall on the actual coupon dates, counted back from
+          maturity (on the last day of the month for a note maturing on a month's last day, such as 30 April); the time in
+          the current period is counted in actual days (actual/actual, the Treasury convention).
 
         As an example:
 
@@ -1074,6 +1099,10 @@ class MarketsFixedIncome(CurvesFixedIncome):
         it follows the prices more closely than the parametric models and leaves smaller residuals, but some of the
         bond-specific deviations then end up in the curve.
 
+        The residuals of the exponential spline measure how far each bond sits from the fitted curve. Because its nine
+        coefficients can absorb some bond-specific deviation, a small residual does not show that the bond is fairly
+        priced.
+
         The McCulloch Cubic Spline fits the discount function with a cubic spline, a smooth curve made of cubic pieces
         joined at knots. McCulloch (1971, 1975) introduced the spline estimate of the term structure: the discount
         function is linear in the spline's coefficients, so it is fitted to the bond prices by least squares, and the
@@ -1089,6 +1118,9 @@ class MarketsFixedIncome(CurvesFixedIncome):
         McCulloch places them. It is the most flexible of the curves and fits the prices closest, but its forward
         rates can swing between knots and beyond the longest bond, so its residuals understate how rich or cheap a
         bond is and its long end is less reliable.
+
+        A residual on a long bond is only as reliable as the least reliable part of the curve, so confirm it against the
+        Svensson fit before reading the bond as rich or cheap.
 
         For more information, see the following papers:
 
@@ -1497,13 +1529,14 @@ class MarketsFixedIncome(CurvesFixedIncome):
         its price responds to the index and the margin, with the Treasury's own pricing
         formula (31 CFR 356, Appendix B, IV).
 
-        A Treasury floating rate note (FRN) pays, each quarter, the interest accrued day by day at the
-        index rate (the high rate of the latest 13-week bill auction, as a money market yield) plus a
-        fixed spread set at its first auction. Its price is close to par, and how far it is from par is
-        read as the discount margin: the margin over the index rate at which the projected interest and
-        principal are worth the price plus accrued interest. A note trading below par has a discount
-        margin above its spread. The prices are the Treasury's FedInvest prices, and the pricing follows
-        the Treasury's own formula (31 CFR 356, Appendix B, IV).
+        A Treasury floating rate note (FRN) pays, each quarter, the interest accrued day by day at the index rate (the
+        high rate of the latest 13-week bill auction, as a money market yield) plus a fixed spread set at its first
+        auction. Its price is close to par, and how far it is from par is read as the discount margin: the margin over the
+        index rate at which the projected interest and principal are worth the price plus accrued interest. A note trading
+        below par has a discount margin above its spread.
+
+        The prices are the Treasury's FedInvest prices, and the pricing follows the Treasury's own formula (31 CFR 356,
+        Appendix B, IV).
 
         The formula for the discount margin and durations is as follows:
 
@@ -1692,13 +1725,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
         much inflation has lifted each security's principal and what inflation its price
         implies.
 
-        Treasury Inflation-Protected Securities (TIPS) pay a fixed real coupon on a principal that grows
-        with the Consumer Price Index (CPI-U, not seasonally adjusted). They are quoted per 100 of
-        inflation-adjusted principal, a real price whose yield is a real yield; what a buyer pays per 100
-        of par is that price times the index ratio, the inflation accrued since the security's dated date.
-        The nominal Treasury yield of the same maturity less the real yield is the inflation rate at which
-        the two earn the same: the breakeven inflation rate of the security. The prices are the Treasury's
-        FedInvest prices.
+        Treasury Inflation-Protected Securities (TIPS) pay a fixed real coupon on a principal that grows with the Consumer
+        Price Index (CPI-U, not seasonally adjusted). They are quoted per 100 of inflation-adjusted principal, a real
+        price whose yield is a real yield; what a buyer pays per 100 of par is that price times the index ratio, the
+        inflation accrued since the security's dated date. The nominal Treasury yield of the same maturity less the real
+        yield is the inflation rate at which the two earn the same: the breakeven inflation rate of the security.
+
+        The prices are the Treasury's FedInvest prices.
 
         The formula for the index ratio, adjusted price and breakeven is as follows:
 
@@ -1716,9 +1749,11 @@ class MarketsFixedIncome(CurvesFixedIncome):
         compounded semi-annually; the time in the current coupon period is counted in actual days
         (actual/actual).
 
-        The reference CPI and the index ratio are truncated to six decimal places and rounded to five (31
-        CFR 356, Appendix B, I.B), and the reference CPI of the dated date is the one TreasuryDirect
-        publishes with the security.
+        The adjusted price is what a buyer pays per 100 of original par, so an index ratio above 1 means inflation has
+        lifted the principal since the dated date. The breakeven inflation rate is the inflation at which the TIPS and
+        the nominal Treasury of the same maturity earn the same, so a buyer who expects inflation above it does better
+        holding the TIPS, and one who expects less does better with the nominal bond. It is a market price, not a
+        forecast, since it also carries the difference in liquidity and any premium for inflation risk.
 
         For more information, see the following sources:
 
@@ -1772,6 +1807,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
           its place, from the last twelve-month change.
         - QuantLib's CPI interpolation is linear with three months' lag. The Treasury's own figures are reproduced:
           the reference CPI of 30 November 2026 is 336.87467, the index ratio of 91282CRE3 on that day 1.00870.
+        - The reference CPI and the index ratio are truncated to six decimal places and rounded to five (31 CFR 356,
+          Appendix B, I.B), and the reference CPI of the dated date is the one TreasuryDirect publishes with the security.
 
         As an example:
 
@@ -2113,7 +2150,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
                     security["Price"], 0.0, 0.0, repo, days
                 )
                 forward_yield = bond_data_model.get_bill_analytics(
-                    (maturity - end).days, forward_price
+                    (maturity - end).days, forward_price, days_in_year_after(end)
                 )[0]
             else:
                 accrued, forward_accrued, coupons = self._carry_terms(

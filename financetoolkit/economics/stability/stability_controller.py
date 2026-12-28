@@ -73,24 +73,11 @@ class StabilityEconomics:
         The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) dates these crises in the style of Reinhart
         and Rogoff, as a yearly binary series rather than a continuous economic one: 1 marks a year in which a country was
         in a sovereign debt crisis and 0 a year in which it was not, and the year is blank where the GMDB has no record.
-        Reinhart and Rogoff (2009) define a default as the failure to pay principal or interest on the due date or within
-        the grace period, and count a restructuring, the rescheduling of debt on terms less favourable to creditors than
-        the original ones, as a default too. A crisis can last several years, from the default until the debt is settled.
 
         The dummy shows where crises cluster, in time and across countries, and serves as the event to study what comes
         before and after a default. Reinhart and Rogoff (2011) find that banking crises often precede or accompany
         sovereign debt crises, as governments take over the debts of banks and see revenue fall in the recession. A
         country's record compares with its own history and with countries of a similar income level.
-
-        A dummy treats a small missed payment and a deep restructuring with large losses for creditors the same, and says
-        nothing about the size of the haircut or of the debt involved. Datings differ across chronologies, in which
-        defaults count (external debt only, or domestic debt as well, which Reinhart and Rogoff include) and in when a
-        crisis ends, so the same country can show different crisis years in different sources. Inflating debt away or
-        forcing domestic banks to hold government bonds reduces the real value of debt without a formal default and is not
-        counted. Recent years are filled in with a lag.
-
-        Close relatives are the banking crisis and currency crisis indicators, the government debt to GDP ratio, the
-        government debt dynamics, the government interest expenditure to revenue ratio and the long-term interest rate.
 
         For more information, see the following sources:
 
@@ -136,6 +123,18 @@ class StabilityEconomics:
         Notes:
         - The crisis dating stops short of the present and ends in a different year per country (2017 for Argentina,
           for example), so the years after it are NaN rather than 0.
+        - Reinhart and Rogoff (2009) define a sovereign default as the failure to pay principal or interest on the due
+          date or within the grace period, and count a restructuring, the rescheduling of debt on terms less favourable to
+          creditors than the original ones, as a default too. A crisis can last several years, from the default until the
+          debt is settled.
+        - The sovereign debt crisis dummy treats a small missed payment and a deep restructuring with large losses for
+          creditors the same, and says nothing about the size of the haircut or of the debt involved. Datings differ
+          across chronologies, in which defaults count (external debt only, or domestic debt as well, which Reinhart and
+          Rogoff include) and in when a crisis ends, so the same country can show different crisis years in different
+          sources. Inflating debt away or forcing domestic banks to hold government bonds reduces the real value of debt
+          without a formal default and is not counted. Recent years are filled in with a lag.
+        - Close relatives are the banking crisis and currency crisis indicators, the government debt to GDP ratio, the
+          government debt dynamics, the government interest expenditure to revenue ratio and the long-term interest rate.
 
         As an example:
 
@@ -202,25 +201,12 @@ class StabilityEconomics:
         and Rogoff, as a yearly binary series rather than a continuous economic one: 1 marks a year in which a country was
         in a currency crisis and 0 a year in which it was not, and the year is blank where the GMDB has no record.
         Reinhart and Rogoff (2009) date a currency crash as an annual depreciation against the US dollar, or the relevant
-        anchor currency, of 15% or more. Other chronologies use larger thresholds combined with an acceleration of the
-        depreciation: Frankel and Rose (1996) count a depreciation of at least 25% that is also an increase of at least
-        10% in the rate of depreciation, and Laeven and Valencia (2020) one of at least 30% that is also at least 10
-        percentage points above the year before.
+        anchor currency, of 15% or more.
 
         The dummy shows where crises cluster, in time and across countries, and serves as the event to study what comes
         before and after a collapse. Kaminsky and Reinhart (1999) find that currency crises often follow the start of
         banking crises, the twin crises, and that both tend to follow a boom in credit. A country's record compares with
         its own history and with countries that share its exchange rate regime and inflation record.
-
-        A threshold on the depreciation alone counts any large fall, including steady depreciations in countries with high
-        inflation that are not crises in the usual sense, which is why other chronologies add the acceleration condition.
-        It misses attacks that a central bank defends with reserves or sharp rate rises, and the depreciations that
-        capital controls or an official rate hide while a parallel market rate collapses. A dummy treats a 16% fall and a
-        collapse of the currency alike, and different chronologies give different crisis years for the same country.
-        Recent years are filled in with a lag.
-
-        Close relatives are the banking crisis and sovereign debt crisis indicators, the exchange rates, the real
-        effective exchange rate, the foreign exchange reserves and the current account balance to GDP ratio.
 
         For more information, see the following sources:
 
@@ -269,6 +255,18 @@ class StabilityEconomics:
         Notes:
         - The crisis dating stops short of the present and ends in a different year per country, so the years after
           it are NaN rather than 0.
+        - Other chronologies use larger thresholds combined with an acceleration of the depreciation: Frankel and Rose
+          (1996) count a depreciation of at least 25% that is also an increase of at least 10% in the rate of
+          depreciation, and Laeven and Valencia (2020) one of at least 30% that is also at least 10 percentage points
+          above the year before.
+        - A threshold on the depreciation alone counts any large fall, including steady depreciations in countries with
+          high inflation that are not crises in the usual sense, which is why other chronologies add the acceleration
+          condition. It misses attacks that a central bank defends with reserves or sharp rate rises, and the
+          depreciations that capital controls or an official rate hide while a parallel market rate collapses. A dummy
+          treats a 16% fall and a collapse of the currency alike, and different chronologies give different crisis years
+          for the same country. Recent years are filled in with a lag.
+        - Close relatives are the banking crisis and sovereign debt crisis indicators, the exchange rates, the real
+          effective exchange rate, the foreign exchange reserves and the current account balance to GDP ratio.
 
         As an example:
 
@@ -332,12 +330,6 @@ class StabilityEconomics:
         The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) dates these crises in the style of Reinhart
         and Rogoff, as a yearly binary series rather than a continuous economic one: 1 marks a year in which a country was
         in a systemic banking crisis and 0 a year in which it was not, and the year is blank where the GMDB has no record.
-        Reinhart and Rogoff (2009) date a banking crisis by events: bank runs that lead to the closure, merger or public
-        takeover of financial institutions, or, without runs, the closure, merger, takeover or large-scale government
-        assistance of an important financial institution that marks the start of a string of similar outcomes. Laeven and
-        Valencia (2020) require both significant signs of distress in the banking system and significant policy
-        intervention, such as extensive liquidity support, large guarantees or nationalisations, which gives a stricter,
-        policy-based dating.
 
         The dummy shows where crises cluster, in time and across countries, and serves as the event to study what comes
         before and after a banking crisis. Kaminsky and Reinhart (1999) find that banking crises often precede currency
@@ -345,15 +337,6 @@ class StabilityEconomics:
         precede or accompany sovereign debt crises, as governments take over the debts of banks. The record compares with
         the country's own history and with that of countries with similar financial systems, and alongside the credit to
         GDP gap, the leading signal of credit booms.
-
-        Dating by events depends on when interventions become visible, so the start of a crisis can be dated late, after
-        problems built up for years, and its end is uncertain. A dummy treats a crisis in a few banks the same as the
-        collapse of the whole system and says nothing about its fiscal cost or the loss of output. Chronologies differ on
-        which episodes count as systemic and on their years, so the same country can show different crisis years in
-        different sources, and recent years are filled in with a lag.
-
-        Close relatives are the sovereign debt crisis and currency crisis indicators, the credit to GDP gap, the credit to
-        GDP ratio, the debt service ratio and the financial stress indices.
 
         For more information, see the following sources:
 
@@ -402,6 +385,19 @@ class StabilityEconomics:
         Notes:
         - The crisis dating stops short of the present and ends in a different year per country, so the years after
           it are NaN rather than 0.
+        - Reinhart and Rogoff (2009) date a systemic banking crisis by events: bank runs that lead to the closure, merger
+          or public takeover of financial institutions, or, without runs, the closure, merger, takeover or large-scale
+          government assistance of an important financial institution that marks the start of a string of similar
+          outcomes. Laeven and Valencia (2020) require both significant signs of distress in the banking system and
+          significant policy intervention, such as extensive liquidity support, large guarantees or nationalisations,
+          which gives a stricter, policy-based dating.
+        - Dating a banking crisis by events depends on when interventions become visible, so the start of a crisis can be
+          dated late, after problems built up for years, and its end is uncertain. A dummy treats a crisis in a few banks
+          the same as the collapse of the whole system and says nothing about its fiscal cost or the loss of output.
+          Chronologies differ on which episodes count as systemic and on their years, so the same country can show
+          different crisis years in different sources, and recent years are filled in with a lag.
+        - Close relatives are the sovereign debt crisis and currency crisis indicators, the credit to GDP gap, the credit
+          to GDP ratio, the debt service ratio and the financial stress indices.
 
         As an example:
 
@@ -606,6 +602,10 @@ class StabilityEconomics:
         debt service is interest plus amortisation, assuming the average remaining maturity of the debt, and the income
         is disposable income plus interest paid for households, and gross operating surplus plus interest paid for
         corporations.
+
+        The ratio is a decimal share of income, so 0.15 means 15% of income goes to interest and repayments. Repayments
+        count with interest, so a longer average maturity lowers the ratio at a given debt, and a fall can reflect a
+        longer maturity rather than a lighter debt load.
 
         For more information, see the following sources:
 
@@ -865,6 +865,10 @@ class StabilityEconomics:
         the credit to GDP ratio) in national currency, adjusted for breaks, from all lenders, quarterly for around 45
         economies.
 
+        The impulse is a decimal share of GDP, so 0.02 means new credit was two percentage points of GDP higher than a
+        year before. Each value needs the same quarter of the year before, so the first values come a year after the
+        credit series starts.
+
         For more information, see the following source:
 
         - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
@@ -997,31 +1001,23 @@ class StabilityEconomics:
 
         Implied volatility is the volatility the option markets price: the market's expectation of how much prices will
         move until the options expire. Its term structure, how it rises or falls with the time to expiry, is the
-        market-consistent target for calibrating the volatility of equity, rate and commodity models. The volatility
-        indices of Cboe, STOXX and ICE publish it per market and maturity.
+        market-consistent target for calibrating the volatility of equity, rate and commodity models.
+
+        The volatility indices of Cboe, STOXX and ICE publish implied volatility per market and maturity.
 
         The markets and their maturities:
-        - "US Equity": S&P 500 options, the Cboe VIX family: 9 days (VIX9D, from 2011), 1
-          month (VIX, from 1990), 3 months (VIX3M), 6 months (VIX6M) and 1 year (VIX1Y, from
-          2007).
-        - "Euro Area Equity": EURO STOXX 50 options, the VSTOXX sub-indices from 1 to 24
-          months, from 1999.
-        - "Emerging Markets Equity": options on the MSCI Emerging Markets ETF (Cboe VXEEM),
-          1 month, from 2011.
-        - "US Equity Volatility": the volatility of the VIX itself (Cboe VVIX), 1 month, from
-          2006.
-        - "US Treasury Bonds": options on the 20+ year Treasury bond ETF (Cboe VXTLT), the
-          price volatility of long Treasuries, 1 month, from 2004.
-        - "Crude Oil" and "Gold": options on the oil and gold ETFs (Cboe OVX and GVZ), 1
-          month, from 2009.
-        - "US Treasury Rates": the ICE BofA MOVE index, the normal (basis point) volatility of
-          Treasury yields implied by 1-month options on 2, 5, 10 and 30-year Treasuries, from
-          2002.
-        - "Japan Government Bonds": the S&P/JPX JGB VIX, from options on JGB futures, 1
-          month, from 2015.
+        - "US Equity" (S&P 500): 9 days to 1 year.
+        - "Euro Area Equity" (EURO STOXX 50): 1 to 24 months.
+        - "Emerging Markets Equity", "US Equity Volatility", "US Treasury Bonds", "Crude Oil" and "Gold": 1 month.
+        - "US Treasury Rates": the MOVE index, 1 month.
+        - "Japan Government Bonds": 1 month.
 
         The volatility is a decimal fraction per annum (0.155 for a VIX of 15.5), and the MOVE a decimal yield change per
         annum (0.0105 for a MOVE of 105 basis points). The Cboe SKEW index is not included since it is not a volatility.
+
+        The volatility is read across the maturities as a curve, where a rising curve means options price more
+        volatility further out than now. Each index measures a different market, such as bonds or oil, so a level is
+        comparable only with the same index's history.
 
         For more information, see the following paper:
 
@@ -1080,6 +1076,16 @@ class StabilityEconomics:
         - The MOVE and the JGB VIX require a FinancialModelingPrep API key on the Economics class.
         - There is one column per market and maturity. Weekly and monthly periods take the value on the last trading
           day of each period.
+        - "US Equity" is the Cboe VIX family on S&P 500 options: 9 days (VIX9D, from 2011), 1 month (VIX, from 1990), 3
+          months (VIX3M), 6 months (VIX6M) and 1 year (VIX1Y, from 2007). "Euro Area Equity" is the VSTOXX sub-indices
+          on EURO STOXX 50 options, from 1999.
+        - "Emerging Markets Equity" comes from options on the MSCI Emerging Markets ETF (Cboe VXEEM, from 2011), "US
+          Equity Volatility" is the volatility of the VIX itself (Cboe VVIX, from 2006) and "US Treasury Bonds" the
+          price volatility of long Treasuries from options on the 20+ year Treasury bond ETF (Cboe VXTLT, from 2004).
+          "Crude Oil" and "Gold" come from options on the oil and gold ETFs (Cboe OVX and GVZ, from 2009).
+        - "US Treasury Rates" is the ICE BofA MOVE index, the normal (basis point) volatility of Treasury yields implied
+          by 1-month options on 2, 5, 10 and 30-year Treasuries, from 2002. "Japan Government Bonds" is the S&P/JPX JGB
+          VIX, from options on JGB futures, from 2015.
 
         As an example:
 
@@ -1223,21 +1229,8 @@ class StabilityEconomics:
         scenario, as regulators publish them for their stress tests. They are the stresses banks and insurers are tested
         against, and serve as calibration and validation targets for scenario generators.
 
-        Two authorities publish them:
-        - The Federal Reserve: its supervisory stress test, quarterly over 13 quarters. For
-          the United States: real and nominal GDP and disposable income growth,
-          unemployment, CPI inflation, the 3-month, 5-year and 10-year Treasury rates, the
-          BBB corporate yield, the mortgage and prime rate, the Dow Jones Total Stock Market
-          Index, house and commercial real estate price indices and the VIX; for the euro
-          area, developing Asia, Japan and the United Kingdom: GDP growth, inflation and the
-          dollar exchange rate. The historic scenario holds the history of the same
-          variables from 1976. Each year's test is published in February, from 2025.
-        - The European Systemic Risk Board (ESRB): the macro-financial scenario it designs
-          for the EU-wide bank stress test of the EBA, yearly over three years: GDP growth,
-          inflation, unemployment, residential and commercial real estate prices and
-          long-term rates for every EU member and the main other economies, stock prices by
-          region, commodity prices, iTraxx credit spreads and euro exchange rates. The
-          historic scenario holds the starting point. Only the latest exercise is available.
+        Two authorities publish them: the Federal Reserve for its supervisory stress test, quarterly over 13 quarters, and
+        the European Systemic Risk Board (ESRB) for the EU-wide bank stress test of the EBA, yearly over three years.
 
         The Federal Reserve's growth and inflation variables (GDP, disposable income and CPI, and the international GDP
         growth and inflation) are annualized quarter-on-quarter rates, as the Federal Reserve publishes them, so a "Real
@@ -1245,6 +1238,10 @@ class StabilityEconomics:
 
         Growth rates, inflation, interest rates, spreads and the VIX are decimal fractions (0.054 for 5.4%); price index
         levels, the stock market index and exchange rates are as published.
+
+        A scenario is an assumed path, so a result under it shows how a bank or insurer would fare on that path and not
+        how likely the path is. Read the adverse path against the baseline to judge how severe the stress is, since the
+        two authorities define their variables differently.
 
         Also known as: supervisory scenarios, CCAR, DFAST, EBA stress test, adverse
         scenario, severely adverse scenario.
@@ -1281,6 +1278,21 @@ class StabilityEconomics:
         Notes:
         - The year of the Federal Reserve's test defaults to the latest.
         - The columns are per country (or region, index, commodity or currency pair) and variable.
+        - The variables of each stress test scenario:
+          - The Federal Reserve: its supervisory stress test, quarterly over 13 quarters. For
+            the United States: real and nominal GDP and disposable income growth,
+            unemployment, CPI inflation, the 3-month, 5-year and 10-year Treasury rates, the
+            BBB corporate yield, the mortgage and prime rate, the Dow Jones Total Stock Market
+            Index, house and commercial real estate price indices and the VIX; for the euro
+            area, developing Asia, Japan and the United Kingdom: GDP growth, inflation and the
+            dollar exchange rate. The historic scenario holds the history of the same
+            variables from 1976. Each year's test is published in February, from 2025.
+          - The European Systemic Risk Board (ESRB): the macro-financial scenario it designs
+            for the EU-wide bank stress test of the EBA, yearly over three years: GDP growth,
+            inflation, unemployment, residential and commercial real estate prices and
+            long-term rates for every EU member and the main other economies, stock prices by
+            region, commodity prices, iTraxx credit spreads and euro exchange rates. The
+            historic scenario holds the starting point. Only the latest exercise is available.
 
         As an example:
 
@@ -1380,21 +1392,6 @@ class StabilityEconomics:
         Where the country risk premium is zero for a market without default risk, so its total premium equals the mature
         market premium.
 
-        The market risk premium is a key input of the Capital Asset Pricing Model (CAPM) and with that of the cost of
-        equity and the WACC. In the CAPM the cost of equity is the risk-free rate plus beta times the total equity risk
-        premium. The premium that applies to a company is that of the country where it earns its revenue rather than where
-        it is listed (weighted by revenue for a company active in several countries), with a risk-free rate consistent
-        with the one the premium was estimated against.
-
-        The premiums are estimates, not observed prices: the mature market premium depends on the method behind it, and
-        historical and implied premiums differ, while a premium based on ratings moves in steps when a rating changes and
-        lags the market. The premiums are in US dollar terms, so a cost of equity in another currency needs the inflation
-        difference between the two added. Adding a country premium on top of a beta estimated against a local index can
-        count country risk twice, and a snapshot taken at one date is stale after a market shock.
-
-        Close relatives are the implied equity risk premium, the excess CAPE yield, the equity-bond yield gap and the cost
-        of equity and weighted average cost of capital of the Toolkit.
-
         For more information, see the following sources:
 
         - Damodaran, A. (2012). Investment Valuation: Tools and Techniques for Determining the Value of Any Asset. Wiley,
@@ -1423,6 +1420,19 @@ class StabilityEconomics:
         Notes:
         - The same data is available from the Toolkit's market risk premium; both share one cached copy. This requires a
           FinancialModelingPrep API key, passed when initializing.
+        - The market risk premium is a key input of the Capital Asset Pricing Model (CAPM) and with that of the cost of
+          equity and the WACC. In the CAPM the cost of equity is the risk-free rate plus beta times the total equity
+          risk premium. The premium that applies to a company is that of the country where it earns its revenue rather
+          than where it is listed (weighted by revenue for a company active in several countries), with a risk-free rate
+          consistent with the one the premium was estimated against.
+        - The premiums are estimates, not observed prices: the mature market premium depends on the method behind it,
+          and historical and implied premiums differ, while a premium based on ratings moves in steps when a rating
+          changes and lags the market. The premiums are in US dollar terms, so a cost of equity in another currency
+          needs the inflation difference between the two added. Adding a country premium on top of a beta estimated
+          against a local index can count country risk twice, and a snapshot taken at one date is stale after a market
+          shock.
+        - Close relatives are the implied equity risk premium, the excess CAPE yield, the equity-bond yield gap and the
+          cost of equity and weighted average cost of capital of the Toolkit.
 
         As an example:
 
@@ -1488,11 +1498,14 @@ class StabilityEconomics:
         contribution of credit, equity valuation, safe assets, funding and volatility, and of the United States,
         other advanced economies and emerging markets.
 
-        The OFR Financial Stress Index measures how stressed global financial markets are, daily from 2000. The Office of
-        Financial Research builds it from 33 financial market variables (yield spreads, valuation measures, interest
-        rates, implied and realized volatilities) with a dynamic factor model, which weights each variable by how it
-        moves with the others, measured against its own history. Zero is average stress, a positive value stress above
-        average and a negative value stress below it. The index peaked at 29 in October 2008 and at 10 in March 2020.
+        The OFR Financial Stress Index measures how stressed global financial markets are, daily from 2000.
+
+        The Office of Financial Research builds it from 33 financial market variables (yield spreads, valuation measures,
+        interest rates, implied and realized volatilities) with a dynamic factor model, which weights each variable by how
+        it moves with the others, measured against its own history.
+
+        Zero is average stress, a positive value stress above average and a negative value stress below it. The index
+        peaked at 29 in October 2008 and at 10 in March 2020.
 
         The index is the sum of the contributions of its five categories, and also of its three regions. The formula is
         as follows:
@@ -1503,6 +1516,11 @@ class StabilityEconomics:
         The categories are credit spreads (Credit), stock valuations (Equity Valuation), how easily financial
         institutions can fund their activities (Funding), the valuations of assets considered stores of value (Safe
         Assets), and implied and realized volatility in equity, credit, currency and commodity markets (Volatility).
+
+        A positive value is stress above the index's average and a negative one stress below it, so the level is read
+        against zero and the change shows whether stress is building. The category contributions show what drives a
+        move, and because the index is built from market prices, it tracks how markets price risk rather than the state
+        of the real economy.
 
         For more information, see the following sources:
 
@@ -1617,10 +1635,12 @@ class StabilityEconomics:
         leverage subindexes.
 
         The Chicago Fed National Financial Conditions Index (NFCI) measures how tight or loose US financial conditions
-        are, weekly from 1971. It is a weighted average of 105 measures of financial activity in money, debt and equity
-        markets and the traditional and shadow banking systems, estimated with a dynamic factor model. It is scaled to an
-        average of zero and a standard deviation of one since 1971: positive values are financial conditions tighter than
-        average, negative values looser than average.
+        are, weekly from 1971.
+
+        The NFCI is a weighted average of 105 measures of financial activity in money, debt and equity markets and the
+        traditional and shadow banking systems, estimated with a dynamic factor model. It is scaled to an average of zero
+        and a standard deviation of one since 1971: positive values are financial conditions tighter than average,
+        negative values looser than average.
 
         The adjusted index (ANFCI) removes from each measure the part explained by economic activity and inflation, so a
         positive value is conditions tighter than the state of the economy implies. The subindexes cover volatility and
@@ -1753,10 +1773,10 @@ class StabilityEconomics:
     ) -> pd.DataFrame:
         """
         Get the Economic Policy Uncertainty index of Baker, Bloom and Davis: how much newspapers write about
-        uncertainty over economic policy, monthly for 21 countries and the world.
+        uncertainty over economic policy, monthly for 20 countries and the world.
 
         The Economic Policy Uncertainty index of Baker, Bloom and Davis measures how much newspapers write about
-        uncertainty over economic policy, monthly for 21 countries and the world. It counts the newspaper articles that
+        uncertainty over economic policy, monthly for 20 countries and the world. It counts the newspaper articles that
         contain terms about the economy, about policy (such as legislation, deficit, regulation or central bank) and
         about uncertainty.
 
@@ -1882,10 +1902,11 @@ class StabilityEconomics:
         terrorism and tensions between states, monthly from 1985 (or 1900), with its threats and acts and the share
         of articles about each of 44 countries.
 
-        The Geopolitical Risk (GPR) index of Caldara and Iacoviello measures how much leading newspapers write about
-        wars, terrorism and tensions between states, monthly from 1985, or from 1900 for the historical index. It counts
-        the articles of ten US, British and Canadian newspapers (three for the historical index) that mention adverse
-        geopolitical events or risks in eight categories, as a share of all articles.
+        The Geopolitical Risk (GPR) index of Caldara and Iacoviello measures how much leading newspapers write about wars,
+        terrorism and tensions between states, monthly from 1985, or from 1900 for the historical index.
+
+        The GPR index counts the articles of ten US, British and Canadian newspapers (three for the historical index) that
+        mention adverse geopolitical events or risks in eight categories, as a share of all articles.
 
         The threats index covers war threats, peace threats, military buildups, nuclear threats and terror threats; the
         acts index the beginning and escalation of wars and terror acts. The share per country counts the articles that

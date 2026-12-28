@@ -1615,6 +1615,11 @@ class MarketOptions:
           Laws, and the Differential Pricing of Individual Equity Options." The Review of
           Financial Studies, 16(1), 101-143.
 
+        The SKEW index reads against 100, the value of a symmetric distribution: each 10 points above it is a risk-
+        neutral skewness of one unit below zero. Because it is read from out-of-the-money options over the constant
+        maturity (30 days by default), it prices tail risk and is not a forecast of a crash. Compare it over time for
+        the same ticker, since each ticker's options have their own skew.
+
         Also known as: SKEW index.
 
         Args:
@@ -1740,6 +1745,12 @@ class MarketOptions:
           Notes.
         - Carr, P. and Madan, D. (1998). "Towards a Theory of Volatility Trading." In Volatility:
           New Estimation Techniques for Pricing Derivatives, Risk Books, 417-427.
+
+        The fair strike is an annualized variance, and its square root is the volatility the options price for the whole
+        period. Compare it with the variance the stock realized over the same dates, not with one point of implied
+        volatility. The value is for the buyer of variance, and it is positive when the realized variance so far,
+        weighted with the fair variance of the time left, is above the strike. The strike is a volatility that the value
+        squares, so pass the volatility, not the variance.
 
         Also known as: variance strike, fair variance strike.
 

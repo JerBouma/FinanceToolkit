@@ -38,6 +38,55 @@ PERIOD_END_DATE_ITEM = "periodEndDate"
 # OperatingIncome (see get_financial_statement).
 AS_REPORTED_OPERATING_INCOME = "TotalOperatingIncomeAsReported"
 
+# Line items Yahoo Finance leaves out of a statement when the company has none (no preferred stock, no minority
+# interest, no preferred dividends or issuance, no acquisitions), as FinancialModelingPrep gives them as 0. Left
+# empty they make every figure that adds or subtracts them empty, such as the enterprise value and the book value
+# per share. Each statement maps to the items, each with the lines that show the company does have it under
+# another name, and to the line that shows the period is reported at all.
+ABSENT_WHEN_NONE_ITEMS = {
+    "balance": (
+        {
+            "PreferredStock": (
+                "PreferredStockEquity",
+                "PreferredSecuritiesOutsideStockEquity",
+                "PreferredSharesNumber",
+            ),
+            "MinorityInterest": (),
+            "PrepaidAssets": (),
+            "CurrentDeferredRevenue": (),
+            "NonCurrentDeferredRevenue": (),
+            "CurrentAccruedExpenses": (),
+            "NonCurrentDeferredTaxesLiabilities": (),
+            "Goodwill": ("GoodwillAndOtherIntangibleAssets",),
+            "OtherIntangibleAssets": ("GoodwillAndOtherIntangibleAssets",),
+        },
+        "TotalAssets",
+    ),
+    "income": ({"ResearchAndDevelopment": ()}, "TotalRevenue"),
+    "cashflow": (
+        {
+            "PreferredStockDividendPaid": (
+                "PreferredStockPayments",
+                "PreferredStockIssuance",
+                "NetPreferredStockIssuance",
+            ),
+            "NetPreferredStockIssuance": (
+                "PreferredStockIssuance",
+                "PreferredStockPayments",
+                "PreferredStockDividendPaid",
+            ),
+            "NetBusinessPurchaseAndSale": ("PurchaseOfBusiness", "SaleOfBusiness"),
+            "CommonStockIssuance": ("IssuanceOfCapitalStock",),
+            "NetShortTermDebtIssuance": (
+                "ShortTermDebtIssuance",
+                "ShortTermDebtPayments",
+            ),
+        },
+        "OperatingCashFlow",
+    ),
+}
+
+
 # The fiscal quarter of each period (Q1 to Q4, FY for a year), mapped to Period by statistics_yf.csv as FinancialModelingPrep's period is by statistics.csv.  # noqa: E501
 FISCAL_PERIOD_ITEM = "period"
 
@@ -147,6 +196,52 @@ def fill_total_revenue(income_statement: pd.DataFrame, ticker: str) -> pd.DataFr
     income_statement.loc["TotalRevenue"] = revenue
 
     return income_statement
+
+
+def fill_absent_items(
+    financial_statement: pd.DataFrame, statement: str
+) -> pd.DataFrame:
+    """
+    Fill the line items Yahoo Finance only reports for companies that have them with 0 for the
+    periods the statement is reported in.
+
+    A company without preferred stock or minority interest has no such row at all, where
+    FinancialModelingPrep reports 0. An item is only filled when it is empty in every period
+    of the statement and none of the lines that show the company has it under another name
+    holds a value, so a company that reports it, in some periods or as another line, keeps
+    the gaps.
+
+    Args:
+        financial_statement (pd.DataFrame): Yahoo Finance's statement, with line items as the
+            index and period end dates as the columns.
+        statement (str): The type of statement: "balance", "income" or "cashflow".
+
+    Returns:
+        pd.DataFrame: The statement with the absent items filled with 0 where they are reported.
+    """
+    items, anchor = ABSENT_WHEN_NONE_ITEMS.get(statement, ({}, ""))
+
+    if (
+        not items
+        or anchor not in financial_statement.index
+        or not financial_statement.index.is_unique
+    ):
+        return financial_statement
+
+    reported = financial_statement.loc[anchor].notna()
+    filled = financial_statement.copy()
+
+    for item, siblings in items.items():
+        names = [
+            name for name in (item, *siblings) if name in financial_statement.index
+        ]
+
+        if names and financial_statement.loc[names].notna().to_numpy().any():
+            continue
+
+        filled.loc[item] = np.where(reported, 0.0, np.nan)
+
+    return filled
 
 
 def fill_share_counts(
@@ -284,8 +379,13 @@ def get_financial_statement(
             "cashflow' for the statement parameter."
         )
 
-    # Create a ticker object from yfinance
-    ticker_info = yf.Ticker(to_yahoo_finance_symbol(ticker))
+    # Create a ticker object from yfinance. A ticker of the shape of an ISIN that is not one is rejected
+    # here, before any request, as an invalid ticker.
+    try:
+        ticker_info = yf.Ticker(to_yahoo_finance_symbol(ticker))
+    except ValueError:
+        error_model.report_request_failure()
+        return pd.DataFrame()
 
     # Get the requested financial statement
     try:
@@ -348,6 +448,7 @@ def get_financial_statement(
         )
 
     if not financial_statement.empty:
+        financial_statement = fill_absent_items(financial_statement, statement)
         record_source(policy_model.YAHOO_FINANCE)
 
     if financial_statement.empty:
@@ -1267,3 +1368,152 @@ def get_commodity_forward_curve(
     forward_curve = forward_curve.sort_index()
 
     return forward_curve
+
+
+# The rows of a quote and of a profile as the Toolkit names them, with the Yahoo Finance fields they come from
+# (the first one that holds a value), so the answer has the same rows whichever source gave it.
+QUOTE_FIELDS = (
+    ("Symbol", ("symbol",)),
+    ("Name", ("longName", "shortName")),
+    ("Price", ("currentPrice", "regularMarketPrice")),
+    ("Change", ("regularMarketChange",)),
+    ("Change %", ("regularMarketChangePercent",)),
+    ("Day Low", ("dayLow", "regularMarketDayLow")),
+    ("Day High", ("dayHigh", "regularMarketDayHigh")),
+    ("Year High", ("fiftyTwoWeekHigh",)),
+    ("Year Low", ("fiftyTwoWeekLow",)),
+    ("Market Capitalization", ("marketCap",)),
+    ("Price Average 50 Days", ("fiftyDayAverage",)),
+    ("Price Average 200 Days", ("twoHundredDayAverage",)),
+    ("Exchange", ("exchange",)),
+    ("Volume", ("regularMarketVolume", "volume")),
+    ("Average Volume", ("averageVolume",)),
+    ("Open", ("open", "regularMarketOpen")),
+    ("Previous Close", ("regularMarketPreviousClose", "previousClose")),
+    ("EPS", ("trailingEps",)),
+    ("PE", ("trailingPE",)),
+    ("Shares Outstanding", ("sharesOutstanding",)),
+    ("Timestamp", ("regularMarketTime",)),
+)
+PROFILE_FIELDS = (
+    ("Symbol", ("symbol",)),
+    ("Price", ("currentPrice", "regularMarketPrice")),
+    ("Beta", ("beta",)),
+    ("Market Capitalization", ("marketCap",)),
+    ("Volume", ("regularMarketVolume", "volume")),
+    ("Average Volume", ("averageVolume",)),
+    ("Last Dividend", ("lastDividendValue",)),
+    ("Change", ("regularMarketChange",)),
+    ("Change %", ("regularMarketChangePercent",)),
+    ("Company Name", ("longName", "shortName")),
+    ("Currency", ("currency",)),
+    ("Exchange", ("exchange",)),
+    ("Exchange Full Name", ("fullExchangeName",)),
+    ("Industry", ("industry",)),
+    ("Website", ("website",)),
+    ("Description", ("longBusinessSummary",)),
+    ("Sector", ("sector",)),
+    ("Country", ("country",)),
+    ("Full Time Employees", ("fullTimeEmployees",)),
+    ("Phone", ("phone",)),
+    ("Address", ("address1",)),
+    ("City", ("city",)),
+    ("State", ("state",)),
+    ("ZIP Code", ("zip",)),
+    ("isEtf", ("isEtf",)),
+    ("isFund", ("isFund",)),
+)
+
+
+def get_info_of_ticker(ticker: str) -> dict | None:
+    """
+    Retrieves everything Yahoo Finance publishes about a ticker in one request: its latest price,
+    trading statistics and company description.
+
+    Args:
+        ticker (str): The ticker to retrieve the information of.
+
+    Returns:
+        dict | None: The fields of the ticker, empty when Yahoo Finance does not know it and None when
+        it could not be reached.
+    """
+    try:
+        with quiet_yfinance():
+            information = yf.Ticker(to_yahoo_finance_symbol(ticker)).get_info() or {}
+    except (
+        OSError,
+        IndexError,
+        AttributeError,
+        KeyError,
+        TypeError,
+        ValueError,
+        yf.exceptions.YFException,
+    ) as error:
+        report_failed_request(error)
+        return None
+
+    # A symbol Yahoo Finance does not know still answers with a few fields, such as the trailing PEG ratio.
+    if not any(
+        information.get(field) is not None
+        for field in ("regularMarketPrice", "currentPrice", "longName")
+    ):
+        return {}
+
+    return information
+
+
+def get_company_rows(
+    tickers: list[str], fields: tuple[tuple[str, tuple[str, ...]], ...]
+) -> tuple[pd.DataFrame, list[str]]:
+    """
+    A table of company rows with the tickers as columns, from Yahoo Finance.
+
+    Args:
+        tickers (list[str]): The tickers to retrieve.
+        fields (tuple): The rows, each the Toolkit's name of the row and the Yahoo Finance fields it comes
+            from, the first one that holds a value.
+
+    Returns:
+        tuple[pd.DataFrame, list[str]]: The table, with a row empty for a ticker that does not have it,
+        and the tickers Yahoo Finance does not know. A ticker it could not be reached for is in neither.
+        The daily change is a decimal (0.0125 is +1.25%).
+    """
+    results = helpers.run_in_parallel(
+        get_info_of_ticker, [(ticker,) for ticker in tickers]
+    )
+    columns: dict[str, pd.Series] = {}
+    without_data: list[str] = []
+
+    for ticker, found in zip(tickers, results, strict=True):
+        if found is None:
+            continue
+
+        if not found:
+            without_data.append(ticker)
+            continue
+
+        # The marks the Portfolio tells a stock from a fund by, as the other source gives them.
+        information = {
+            **found,
+            "isEtf": found.get("quoteType") == "ETF",
+            "isFund": found.get("quoteType") == "MUTUALFUND",
+        }
+        values = {
+            row: next(
+                (information[key] for key in keys if information.get(key) is not None),
+                np.nan,
+            )
+            for row, keys in fields
+        }
+        # Yahoo Finance quotes the change in percent, as the other source does.
+        if pd.notna(values.get("Change %", np.nan)):
+            values["Change %"] = round(float(values["Change %"]) / 100, 10)
+
+        columns[ticker] = pd.Series(values, dtype=object)
+
+    if not columns:
+        return pd.DataFrame(), without_data
+
+    record_source(policy_model.YAHOO_FINANCE)
+
+    return pd.DataFrame(columns).loc[[row for row, _ in fields]], without_data

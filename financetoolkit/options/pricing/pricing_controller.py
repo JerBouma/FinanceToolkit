@@ -19,6 +19,7 @@ from financetoolkit.options.pricing import (
     compound_model,
     exotics_model,
     path_dependent_model,
+    structured_model,
 )
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -38,12 +39,16 @@ from financetoolkit.utilities.statistics_model import (
 
 logger = logger_model.get_logger()
 
+# The observation dates of a structured note per year, and the longest maturity it is valued for.
+OBSERVATIONS_PER_YEAR = {"monthly": 12, "quarterly": 4, "semi-annual": 2, "annual": 1}
+MAX_NOTE_YEARS = 30
+
 
 @filter_shown_columns
 @track_sources
 class PricingOptions:
     """
-    Option pricing: Black-Scholes (also with cash dividends), binomial trees (Cox-Ross-Rubinstein, Jarrow-Rudd, Tian, Trigeorgis, Leisen-Reimer, exact inversion), Monte Carlo, Garman-Kohlhagen, Black-76 on futures, the CEV model, American approximations (Bjerksund-Stensland, Barone-Adesi-Whaley, Ju-Zhong, QD+) and the QD fixed point, binary, barrier (single, double, partial-time, soft and discretely watched), Asian (geometric and arithmetic), lookback and touch options, chooser, forward-start and cliquet options, put-call parity and strategy payoffs.
+    Option pricing: Black-Scholes (also with cash dividends), binomial trees (Cox-Ross-Rubinstein, Jarrow-Rudd, Tian, Trigeorgis, Leisen-Reimer, exact inversion), Monte Carlo, Garman-Kohlhagen, Black-76 on futures, the CEV model, American approximations (Bjerksund-Stensland, Barone-Adesi-Whaley, Ju-Zhong, QD+) and the QD fixed point, binary, barrier (single, double, partial-time, soft and discretely watched), Asian (geometric and arithmetic), lookback and touch options, chooser, forward-start and cliquet options, autocallable notes and barrier reverse convertibles, put-call parity and strategy payoffs.
     """
 
     @handle_errors
@@ -116,6 +121,11 @@ class PricingOptions:
         Where $$d_1$$ and $$d_2$$ are those of the Black-Scholes formula on $$S_star$$ with $$q = 0$$, $$D_i$$ is the cash
         dividend with ex-date $$t_i$$ years after the pricing date and m is the number of dividends up to expiration.
 
+        The gap between the escrowed and yield values is the timing of the dividends. The yield spreads them evenly over
+        the year, while the escrowed model takes each one out of the stock price in full on its ex-date, so the two
+        differ most for an expiry shortly after an ex-date, where the escrowed model has removed the whole dividend and
+        the yield model only a small share.
+
         The Haug-Haug-Lewis Model of Haug, Haug and Lewis (2003) lets the stock price drop by $$D_i$$ at $$t_i$$ and
         integrates the option value over the lognormal stock price at each ex-date, from the Black-Scholes value after
         the last dividend backwards.
@@ -128,6 +138,10 @@ class PricingOptions:
         compounded risk free rate and E is the expectation over the lognormal stock price $$S(t_{i+1})$$ given
         $$S(t_i) = x$$. It applies the volatility to S, where the Escrowed Dividend Model applies it to $$S_star$$, so
         it gives slightly higher prices when the dividends are large.
+
+        Both the Haug-Haug-Lewis and the escrowed models use the same projected dividends, so a difference between their
+        values comes from how the dividend enters each model, not from the stock or its volatility. Values that nearly
+        agree say the dividends are too small for the choice to matter.
 
         For more information, see the following sources:
 
@@ -464,6 +478,9 @@ class PricingOptions:
         $$r - q$$ only approximately, and exactly in the limit of small steps. It converges at the same rate of $$1 / n$$
         as the Cox-Ross-Rubinstein Tree, with the same oscillations.
 
+        The gap between the Jarrow-Rudd and Cox-Ross-Rubinstein values at the same number of steps is convergence error,
+        since the two trees differ only in how the moves and probabilities are set. The gap shrinks as the steps grow.
+
         The Tian Tree (Tian, 1993) chooses the up move, the down move and the probability so that every step matches
         the first three moments of the lognormal distribution of the stock price, where the Cox-Ross-Rubinstein Tree
         matches two. Matching the third moment brings the distribution of the prices at expiration closer to the
@@ -485,6 +502,10 @@ class PricingOptions:
 
         As $$u * d$$ is not 1, the middle of the tree drifts away from today's price. Its price converges at a rate of
         $$1 / n$$ and still oscillates as the number of steps changes.
+
+        The gap between the Tian and Cox-Ross-Rubinstein values at the same step count comes from the moves and
+        probabilities of the two trees at that count, not from a different view of the option. Compare several step
+        counts before reading the result.
 
         The Trigeorgis Tree (Trigeorgis, 1991) works in the logarithm of the stock price: it takes equal up and down
         steps in the log price, sized to match the mean and the variance of the log price over a step, and puts the
@@ -541,6 +562,10 @@ class PricingOptions:
         the price no longer oscillates, a tree of few steps already gives a close European price, and the price of
         one number of steps can be compared with that of the next.
 
+        The Leisen-Reimer value is close to converged at a few steps, and a small change from one odd step count to the
+        next is the sign of convergence. Each strike has its own tree, so compare prices for one strike across step
+        counts, and read the up and down moves and the probabilities of the tree behind the value.
+
         The Exact Inversion Tree is the Leisen-Reimer Tree with the Peizer-Pratt inversion replaced by the exact
         inverse of the binomial distribution: the probability for which a tree of n steps ends above its middle with
         exactly the normal probability. Joshi (2010) studied this tree and gave a fourth-order expansion of the
@@ -567,6 +592,9 @@ class PricingOptions:
         - d = (exp((r - q) * Delta t) - p * u) / (1 - p)
 
         Like the Leisen-Reimer Tree it is built for one strike and needs an odd number of steps.
+
+        Use the Exact Inversion Tree at a few steps when a fast European price is needed, and compare it with Leisen-
+        Reimer to see how much the choice of inversion matters.
 
         For more information, see the following sources:
 
@@ -1484,6 +1512,10 @@ class PricingOptions:
         compounded risk-free rate, q is the continuously compounded dividend yield, $$sigma$$ is the annualized
         volatility, t is the time to expiration in years and N is the cumulative standard normal distribution.
 
+        The cash call and cash put add up to the discounted payout, so a rise in the stock price moves value from the
+        put to the call. The change in value around the strike shows how much the payoff depends on which side of it the
+        stock finishes.
+
         Also known as: digital option, all-or-nothing option, cash-or-nothing option,
         asset-or-nothing option.
 
@@ -1747,6 +1779,10 @@ class PricingOptions:
         Li (2010) found it more accurate than the earlier approximations he compared. It is slower than the closed
         forms as it solves the boundary at every point of the integral.
 
+        Read a QD+ value against the European Black-Scholes value of the same option, as the difference is the early
+        exercise premium it finds. Compare it with the QD Fixed Point value where precision matters: a gap between
+        the two is the error of approximating the exercise boundary instead of solving it.
+
         The Barone-Adesi-Whaley Approximation (Barone-Adesi and Whaley, 1987) writes the early exercise premium as a
         power of the stock price, which solves the Black-Scholes equation once a term of the equation is left out.
         The premium is scaled so that the option value meets the exercise value at the critical stock price $$S_star$$,
@@ -1776,6 +1812,10 @@ class PricingOptions:
         - V = phi * (S - K) if phi * (S_star - S) <= 0
 
         It is fast and accurate for short maturities, but less so for long ones (Ju and Zhong, 1999).
+
+        Beyond the critical stock price the option is worth its exercise value, so the critical price marks where
+        exercising starts to pay. Below it, the value is the European value plus the early exercise premium that the
+        approximation adds.
 
         The Ju-Zhong Approximation (Ju and Zhong, 1999) corrects the Barone-Adesi-Whaley Approximation for the term
         it leaves out, the derivative of the early exercise premium to $$h = 1 - exp(-r * T)$$, which it keeps to first
@@ -1819,6 +1859,9 @@ class PricingOptions:
         It is as fast as the Barone-Adesi-Whaley Approximation and more accurate, most of all for the longer
         maturities (Ju and Zhong, 1999).
 
+        The gap between the Ju-Zhong and Barone-Adesi-Whaley values is the size of that correction, not a separate
+        estimate of the American value.
+
         The QD Fixed Point Method (Andersen, Lake and Offengenden, 2016) solves the early exercise boundary rather
         than approximating it. At the boundary the put is worth its exercise value, which gives an integral equation
         in the boundary (Kim, 1990) that Andersen, Lake and Offengenden rewrite as a fixed point and iterate from the
@@ -1852,6 +1895,9 @@ class PricingOptions:
 
         It lies within about 1e-6 of the exact American value, and within 1e-8 for most options, at the cost of
         about 30 to 150 milliseconds per price, which makes it the slowest method and the reference for the others.
+
+        The early exercise premium is the value above the European Black-Scholes price, and each approximation tries to
+        recover it, so a gap between two methods is a gap in how well each recovers that premium.
 
         The Finite Difference Method solves the Black-Scholes partial differential equation of the option value
         backwards from the payoff at expiration on a grid of stock prices and times, and holds the value at or above
@@ -1927,6 +1973,9 @@ class PricingOptions:
         no flat trigger price describes and is priced on a binomial tree averaged over 1,000 and 1,001 steps. The flat
         trigger prices can undervalue the option when the risk free rate or the cost of carry is negative.
 
+        Set the 2002 value against the QD Fixed Point value: the shortfall is the approximation error of the flat
+        trigger prices, the part of the early exercise premium that this method misses.
+
         The Bjerksund-Stensland 1993 Approximation (Bjerksund and Stensland, 1993) is the original version: it values
         the American call as the strategy that exercises once the stock price reaches one flat trigger price over the
         option's whole life. It is faster than the 2002 version and lies slightly further below the exact American
@@ -1966,6 +2015,14 @@ class PricingOptions:
         except where the option has two exercise boundaries, priced on the binomial tree as in the 2002 version. Like
         the 2002 version, the flat trigger price can undervalue the option when the risk free rate or the cost of
         carry is negative.
+
+        The difference between the American and the European Black-Scholes values is the early exercise premium. The
+        premium is largest for a put deep in the money, and for a call it appears only where dividends make early
+        exercise worthwhile. The methods differ only in how they find that premium, so the spread between them is the
+        approximation error.
+
+        Where the 1993 and 2002 values agree closely, one trigger price describes this option well, and where they
+        differ the 2002 value is the more accurate of the two.
 
         For more information, see the following sources:
 
@@ -2371,6 +2428,12 @@ class PricingOptions:
         With β = 1 the values are those of the Black-Scholes model. At zero days to expiration the value is the exercise
         value.
 
+        The CEV values match Black-Scholes at an elasticity of 1, and as the elasticity falls the out-of-the-money puts
+        rise and the calls fall, so the gap by strike is the skew that the elasticity adds. The volatility is the local
+        volatility at today's price, so the at-the-money level stays close to Black-Scholes and the change across
+        strikes comes from the elasticity. A result that moves a lot with the elasticity is a model choice rather than a
+        finding from the data.
+
         For more information, see the following sources:
 
         - Cox, J. C. (1975). "Notes on Option Pricing I: Constant Elasticity of Variance Diffusions." Working paper,
@@ -2592,6 +2655,11 @@ class PricingOptions:
         Where F is the futures price, K is the strike price, r is the continuously compounded risk-free rate, $$sigma$$ is
         the annualized volatility of the futures price, t is the time to expiration in years and N is the standard
         normal distribution. At zero days to expiration the value is the exercise value.
+
+        The Black-76 value is the value of a call or put on the futures price itself, so a futures price above the
+        strike raises a call and lowers a put. The carry is already in the futures price, so the option discounts its
+        payoff at the risk-free rate alone. The volatility is that of the futures price, not of the spot price, so a
+        spot-based volatility sets the option wrongly for a contract that quotes futures.
 
         For more information, see the following sources:
 
@@ -3661,6 +3729,9 @@ class PricingOptions:
         distribution of the arithmetic average moves further from a lognormal one (off by up to 0.8 on a stock price
         of 100 at 60% volatility over two years).
 
+        Set the Turnbull-Wakeman value against the simulated value of the arithmetic average when the two differ much,
+        since the gap then measures the error of the lognormal assumption.
+
         The Curran Approximation (Curran, 1994) conditions on the geometric average G. On the paths where G ends above
         the strike, the arithmetic average does too (A >= G >= K), so that part of the price is exact; only the paths
         where G ends below the strike are approximated.
@@ -3696,6 +3767,9 @@ class PricingOptions:
         simulation with 200,000 paths on a stock price of 100 at volatilities up to 60% and maturities up to two
         years, and within 0.002 at 15% volatility.
 
+        Compare the Curran value with the Monte Carlo value for the same inputs, and read a gap within the Monte Carlo
+        standard error as no difference, since Curran itself carries no error bar.
+
         The Monte Carlo Simulation prices the arithmetic Asian option by simulating paths of the stock price, averaging
         each path arithmetically and discounting the mean payoff. It corrects the simulation error with the Geometric
         Average Option as control variate (Kemna and Vorst, 1990): its simulated and exact prices differ by an error that
@@ -3722,6 +3796,12 @@ class PricingOptions:
         The put is priced the same way with the put payoffs. The control variate makes the price about 50 to 100 times
         more precise than a plain simulation with the same paths; the remaining standard error falls with the square
         root of the number of paths.
+
+        Averaging lowers the variance of the payoff, so the arithmetic Asian call is worth less than the vanilla call
+        with the same strike and expiry, and the difference is the discount the average gives the buyer.
+
+        Read a small difference between two Monte Carlo runs as noise until a second seed confirms it, since the
+        estimate carries a standard error.
 
         For more information, see the following sources:
 
@@ -4087,6 +4167,10 @@ class PricingOptions:
         cumulative standard normal distribution. Where b = 0 the formulas are taken at b = ±0.00001 and averaged, which
         equals their limit to within O(b²).
 
+        The gap between a lookback value and a vanilla option with the same strike and expiry is what the holder gains
+        by settling on the best price of the path rather than the price at expiration. A floating strike value has no
+        strike and is a difference in the stock's own units, so compare it with the stock price rather than a strike.
+
         For more information, see the following sources:
 
         - Goldman, M. B., Sosin, H. B. and Gatto, M. A. (1979). "Path Dependent Options: Buy at the Low, Sell at the
@@ -4386,6 +4470,17 @@ class PricingOptions:
         from the method of images, summed until its terms are below machine precision; Hui (1996) writes the same
         probability as a sine series.
 
+        A touch value is the cash payout weighted by the probability that the barrier is reached, so a one-touch paid at
+        expiration near the discounted payout means the barrier is almost sure to be touched, and near zero means it
+        rarely is. The no-touch is the complement of the one-touch at expiration, so the two add up to the discounted
+        payout. A one-touch paid when the barrier is hit is worth more than the same payout at expiration, since it
+        arrives earlier.
+
+        The double value is the probability that the stock stays between the two barriers, applied to the discounted
+        payout: the double no-touch is that probability times the payout, and the double one-touch is the rest. A wider
+        band raises the probability of staying inside, and a barrier close to the stock price leaves little room, so the
+        value falls as either barrier moves towards the price.
+
         For more information, see the following sources:
 
         - Reiner, E. and Rubinstein, M. (1991). "Unscrambling the Binary Code." Risk, 4(9), 75-83.
@@ -4626,6 +4721,334 @@ class PricingOptions:
         return touch_option_df
 
     @handle_errors
+    def get_autocallable_note(
+        self,
+        start_date: str | None = None,
+        years_to_maturity: float = 3.0,
+        observation_frequency: Literal[
+            "monthly", "quarterly", "semi-annual", "annual"
+        ] = "quarterly",
+        autocall_barrier: float | list[float | None] | None = 1.0,
+        coupon_barrier: float = 0.7,
+        protection_barrier: float = 0.6,
+        memory: bool = True,
+        monitoring: Literal[
+            "expiration", "continuous", "daily", "weekly", "monthly"
+        ] = "expiration",
+        coupon_rate: float | None = None,
+        issue_price: float = 1.0,
+        credit_spread: float = 0.0,
+        volatility: float | None = None,
+        risk_free_rate: float | None = None,
+        dividend_yield: float | None = None,
+        output: Literal["summary", "schedule"] = "summary",
+        show_input_info: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the fair coupon and the value of an autocallable note on each ticker, with the probability that it
+        is redeemed early and that it ends in a loss. Without an autocall barrier it is a barrier reverse convertible.
+
+        An autocallable note is a structured product that banks sell to private investors. It pays a high coupon as
+        long as the stock does not fall too far, and repays the nominal early once the stock is back at its starting
+        price. In return the holder takes the loss of the stock when it ends below the protection barrier. The high
+        coupon is the price of that risk: the holder has in effect sold a put option on the stock. The method shows
+        what that risk is worth, so that the coupon a bank offers can be compared with the fair one.
+
+        The note is observed on N equally spaced dates, on each of which the following happens:
+
+        - The coupon is paid when the stock is at or above the coupon barrier. With a memory coupon, those missed before
+          are paid as well.
+        - The note is redeemed at its nominal when the stock is at or above the autocall barrier.
+        - At maturity a note that is still outstanding repays its nominal, unless the stock crossed the protection
+          barrier. Then it repays the stock price relative to the starting price, up to the nominal.
+
+        The usual notes are settings of these terms:
+
+        - Phoenix note: a coupon barrier below the autocall barrier (the default).
+        - Snowball or Athena note: `coupon_barrier` equal to `autocall_barrier` with memory, so the coupons of all
+          periods are paid when the note is redeemed.
+        - Barrier reverse convertible: `autocall_barrier=None` and `coupon_barrier=0`, which pays every coupon.
+        - Step-down autocall barrier: a list with one barrier per observation date, None on a date without early
+          redemption.
+
+        The formula is as follows:
+
+        - Annuity = tau * sum(i=1..N, D_i * Expected Coupons_i)
+        - Redemption = sum(i=1..N, D_i * Redemption Probability_i) - D_N * Expected Loss
+        - Value = Coupon Rate * Annuity + Redemption
+        - Fair Coupon = (Issue Price - Redemption) / Annuity
+        - D_i = exp(-(r + s) * i * tau)
+        - Expected Coupons_i = E(O_i * C_i * (1 + M_i))
+        - Redemption Probability_i = E(O_i * H_i)
+        - Expected Loss = E(O_N * (1 - H_N) * B * max(1 - S_N / S_0, 0))
+
+        Where $$tau$$ is the years between two observation dates, r the risk-free rate and s the credit spread of the
+        issuer. $$O_i$$ is 1 while the note is outstanding before date i, $$C_i$$ and $$H_i$$ are 1 when the stock price $$S_i$$
+        is at or above the coupon barrier and the autocall barrier of that date, $$M_i$$ is the number of coupons missed
+        since the last one paid (0 without memory), B is 1 when the protection barrier was crossed and $$S_0$$ is the
+        starting price. On the last date every note that is still outstanding is redeemed, so the last Redemption
+        Probability is $$E(O_N)$$.
+
+        These probabilities follow from the density of the lognormal stock price over the paths on which the note is
+        still outstanding, which is integrated from one observation date to the next (Andricopoulos et al., 2003). A
+        protection barrier that is watched continuously is crossed between two dates with the probability of a Brownian
+        bridge, and one that is watched daily, weekly or monthly is moved away from the stock price (Broadie, Glasserman
+        and Kou, 1997).
+
+        A coupon on offer below the Fair Coupon means the note is worth less than its issue price: the difference
+        between 1 and the Value at that `coupon_rate` is the margin of the seller. The Early Redemption Probability is
+        often high, so the Expected Life is much shorter than the maturity. The Loss Probability and Expected Loss are
+        risk-neutral, as they belong to the price: the probability in the real world is lower when the stock is
+        expected to return more than the risk-free rate.
+
+        For more information, see the following sources:
+
+        - Deng, G., Mallett, J. and McCann, C. (2011). "Modeling Autocallable Structured Products." Journal of
+          Derivatives & Hedge Funds, 17(4), 326-340.
+        - Guillaume, T. (2015). "Autocallable Structured Products." Journal of Derivatives, 22(3), 73-94.
+        - Andricopoulos, A.D., Widdicks, M., Duck, P.W. and Newton, D.P. (2003). "Universal Option Valuation Using
+          Quadrature Methods." Journal of Financial Economics, 67(3), 447-471.
+        - Broadie, M., Glasserman, P. and Kou, S. (1997). "A Continuity Correction for Discrete Barrier Options."
+          Mathematical Finance, 7(4), 325-349.
+
+        Also known as: autocall, auto-callable, phoenix note, Athena note, snowball, express certificate, kick-out plan,
+        barrier reverse convertible, equity-linked note, structured note.
+
+        Args:
+            start_date (str | None, optional): The issue date, whose price, volatility and rates the values start from; a
+            date without prices (a weekend or a holiday) uses the last trading day before it, and a ticker without a
+            price on that day is left out with a warning. Defaults to None, which uses the last date of the historical
+            data.
+            years_to_maturity (float, optional): The years to maturity, a whole number of observation periods and at most
+            30. Defaults to 3.
+            observation_frequency (str, optional): How often the note is observed and can pay a coupon. Options are:
+            "monthly" (12 times a year), "quarterly" (4 times a year), "semi-annual" (twice a year), "annual" (once a
+            year). Defaults to "quarterly".
+            autocall_barrier (float | list[float | None] | None, optional): The autocall barrier as a fraction of the
+            starting price, or a list with one per observation date. None is a date (or a note) without early
+            redemption. Defaults to 1.0.
+            coupon_barrier (float, optional): The coupon barrier as a fraction of the starting price. 0 pays every
+            coupon. Defaults to 0.7.
+            protection_barrier (float, optional): The protection barrier as a fraction of the starting price, at most 1.
+            0 protects the full nominal. Defaults to 0.6.
+            memory (bool, optional): Whether a coupon also pays those missed before it. Defaults to True.
+            monitoring (str, optional): When the protection barrier is watched. Options are: "expiration" (at maturity
+            only), "continuous" (continuously), "daily" (252 times a year), "weekly" (52 times a year), "monthly" (12
+            times a year). Defaults to "expiration".
+            coupon_rate (float | None, optional): The coupon on offer per year, 0.08 for 8%. Defaults to None, which
+            uses the fair coupon, so that the Value is the issue price.
+            issue_price (float, optional): The value the fair coupon has to give per unit of nominal. 0.98 leaves 2% for
+            the costs and margin of the seller. Defaults to 1.0.
+            credit_spread (float, optional): The credit spread of the issuer per year, continuously compounded, which
+            its payments are discounted with on top of the risk-free rate. Defaults to 0.0.
+            volatility (float | None, optional): The annualized volatility to use for every ticker, such as an implied
+            volatility. Defaults to None, which uses the volatility of the daily returns of the year up to the start
+            date.
+            risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
+            uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
+            quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
+            dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
+            uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
+            as the continuously compounded ln(1 + q)). A given value is used as a continuous yield.
+            output (str, optional): The result. Options are: "summary" (the coupon, value and probabilities per ticker),
+            "schedule" (the probabilities per observation date). Defaults to "summary".
+            show_input_info (bool, optional): Whether to show the input information. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Fair Coupon (per year), the Value (per unit of nominal), the Early Redemption
+            Probability, the Loss Probability, the Expected Loss and the Expected Life (in years). With
+            output="schedule", the Redemption Probability, the Coupon Probability and the Expected Coupons per ticker and
+            observation date.
+
+        Raises:
+            InvalidArgumentError: If observation_frequency, monitoring or output is not one of its values, the maturity is
+                not a whole number of observation periods or longer than 30 years, a barrier is negative, the protection
+                barrier is above 1 or the number of autocall barriers is not that of the observation dates.
+
+        Notes:
+        - One volatility is used for every price and date. Options with a strike near the protection barrier usually
+          trade at a higher implied volatility, so with the volatility of the stock itself the loss and the fair coupon
+          tend to be too low. Pass the implied volatility of that strike as `volatility` to see by how much.
+        - The nominal, coupons and barriers belong to a note on one stock. Many notes are written on the worst of several
+          stocks, which pay a higher coupon as the risk of a loss is larger.
+        - The number of days to an observation date is 365 times the years, and the schedule names the nearest calendar
+          day, which can fall on a weekend.
+        - The Redemption Probabilities of the schedule add up to 1, as every note that is still outstanding is redeemed
+          on the last date, at a loss or not.
+        - A portfolio has no price of its own, so it is left out of the note values.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["TSLA", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2024-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.options.get_autocallable_note(protection_barrier=0.6, coupon_barrier=0.7)
+        ```
+
+        Which returns:
+
+        | Ticker   |   Fair Coupon |   Value |   Early Redemption Probability |   Loss Probability |   Expected Loss |   Expected Life |
+        |:---------|--------------:|--------:|-------------------------------:|-------------------:|----------------:|----------------:|
+        | TSLA     |        0.3095 |       1 |                         0.7472 |             0.2183 |          0.1626 |          1.1703 |
+        | KO       |        0.0598 |       1 |                         0.8269 |             0.0308 |          0.0146 |          0.9793 |
+        """
+        check_option(
+            "observation_frequency", observation_frequency, OBSERVATIONS_PER_YEAR
+        )
+        check_option("output", output, ("summary", "schedule"))
+        check_option(
+            "monitoring",
+            monitoring,
+            (
+                "expiration",
+                "continuous",
+                *path_dependent_model.MONITORING_INTERVALS,
+            ),
+        )
+        periods = years_to_maturity * OBSERVATIONS_PER_YEAR[observation_frequency]
+        observations = round(periods) if np.isfinite(periods) else 0
+        if (
+            observations < 1
+            or abs(periods - observations) > 1e-9  # noqa: PLR2004
+            or years_to_maturity > MAX_NOTE_YEARS
+        ):
+            raise InvalidArgumentError(
+                f"years_to_maturity must be a whole number of {observation_frequency} periods and at most "
+                f"{MAX_NOTE_YEARS} years, not {years_to_maturity}."
+            )
+        for name, value in (
+            ("coupon_barrier", coupon_barrier),
+            ("protection_barrier", protection_barrier),
+        ):
+            if not value >= 0:
+                raise InvalidArgumentError(
+                    f"{name} is a fraction of the starting price, 0 or above, not {value!r}."
+                )
+        for name, value in (("volatility", volatility), ("issue_price", issue_price)):
+            if value is not None and not value > 0:
+                raise InvalidArgumentError(f"{name} must be above 0, not {value!r}.")
+
+        start_date = self._pricing_date(start_date)
+        stock_price = self._prices.loc[start_date]
+        volatilities = (
+            self._volatility.loc[start_date]
+            if volatility is None
+            else pd.Series(float(volatility), index=stock_price.index)
+        )
+        risk_free_rate = (
+            risk_free_rate
+            if risk_free_rate is not None
+            else self._risk_free_rate.loc[start_date]
+        )
+        terms = {
+            "risk_free_rate": float(risk_free_rate),
+            "time_to_expiration": observations
+            / OBSERVATIONS_PER_YEAR[observation_frequency],
+            "observations": observations,
+            "autocall_barrier": autocall_barrier,
+            "coupon_barrier": coupon_barrier,
+            "memory": memory,
+            "monitoring": "expiration" if monitoring == "expiration" else "continuous",
+        }
+
+        notes: dict[str, pd.Series | pd.DataFrame] = {}
+        dividend_yield_value: dict[str, float] = {}
+
+        for ticker in self._tickers:
+            try:
+                # A ticker without a price on the date is left out, as on the strike price grids.
+                if pd.isna(stock_price.get(ticker)):
+                    logger.warning(
+                        "%s has no price on %s, so it is left out of the note values.",
+                        ticker,
+                        stock_price.name,
+                    )
+                    continue
+                dividend_yield_value[ticker] = (
+                    dividend_yield
+                    if dividend_yield is not None
+                    else self._dividend_yield_on(ticker, start_date)
+                )
+                ticker_volatility = float(volatilities.loc[ticker])
+                # The barriers are fractions of the starting price, so that price can be 1.
+                inputs = {
+                    **terms,
+                    "stock_price": 1.0,
+                    "volatility": ticker_volatility,
+                    "dividend_yield": float(dividend_yield_value[ticker]),
+                    "protection_barrier": path_dependent_model.get_discrete_monitoring_barrier(
+                        float(protection_barrier),
+                        1.0,
+                        ticker_volatility,
+                        path_dependent_model.MONITORING_INTERVALS.get(monitoring, 0.0),
+                    ),
+                }
+
+                if output == "summary":
+                    notes[ticker] = pd.Series(
+                        structured_model.get_autocallable_note(
+                            **inputs,
+                            coupon_rate=coupon_rate,
+                            issue_price=issue_price,
+                            credit_spread=credit_spread,
+                        )
+                    )
+                else:
+                    schedule, _, _ = structured_model.get_autocallable_schedule(
+                        **inputs
+                    )
+                    schedule.index = pd.PeriodIndex(
+                        [start_date + round(365 * years) for years in schedule.index],
+                        name="Observation Date",
+                    )
+                    notes[ticker] = schedule
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                # One ticker that can't be valued (such as a volatility of zero from constant
+                # prices) is left out rather than emptying the result of every ticker.
+                logger.warning("No autocallable note value for %s: %s", ticker, error)
+
+        if show_input_info:
+            helpers.show_input_info(
+                start_date=self._daily_historical.index[0],
+                end_date=self._daily_historical.index[-1],
+                stock_prices=stock_price,
+                volatility=volatilities,
+                risk_free_rate=risk_free_rate,
+                dividend_yield=dividend_yield_value,
+            )
+
+        if not notes:
+            return pd.DataFrame()
+
+        result = (
+            pd.DataFrame(notes).T.rename_axis("Ticker")
+            if output == "summary"
+            else pd.concat(notes, names=["Ticker"])
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
     def get_chooser_option(
         self,
         start_date: str | None = None,
@@ -4668,6 +5091,11 @@ class PricingOptions:
         continuously compounded risk-free rate, q is the continuously compounded dividend yield, $$sigma$$ is the
         annualized volatility, T is the time to expiration in years and N is the cumulative standard normal
         distribution.
+
+        The chooser value is bounded below by the bigger of the call and the put and above by their sum, both with the
+        same strike and expiry. A choice time of 0 gives the larger of the two, and a choice time at expiry gives the
+        straddle, which is their sum. A later choice is worth more, since the holder chooses with more of the path
+        known, and the excess over the bigger price is the value of waiting to choose.
 
         For more information, see the following sources:
 
@@ -4912,6 +5340,11 @@ class PricingOptions:
         rate, q is the continuously compounded dividend yield, $$sigma$$ is the annualized volatility, T is the time to
         expiration in years and N is the cumulative standard normal distribution. A performance option is a
         forward-start option divided by S only when $$r = q$$.
+
+        A forward-start option struck at a moneyness of 1 is at the money when it starts, and a higher moneyness puts
+        the strike further above the stock price at that date. For a cliquet, the value is the sum of the periods, so a
+        higher total can come from many small gains as well as from one large one. A performance value is a return per
+        unit of notional, a decimal, so compare it with other performance values rather than with the stock price.
 
         For more information, see the following sources:
 
@@ -5163,6 +5596,11 @@ class PricingOptions:
         L is the number of legs, K is the leg's strike price and the premium is the price paid (long) or received
         (short) for the leg, or the entry price of a stock leg, each for one unit per leg. The P&L (PnL) is not
         discounted.
+
+        The profile is the result at expiration only, before time value and before the financing of the premium. The
+        points where it crosses zero are the break-even prices. A net premium paid lowers the whole profile by that
+        amount and a net premium received raises it, so the premium shifts the profile rather than changing its shape.
+        Because the result is not discounted, compare strategies on the same expiry.
 
         Also known as: payoff diagram, profit and loss diagram.
 

@@ -110,7 +110,8 @@ def get_unemployment_rate() -> pd.DataFrame:
     """
     Retrieves the UK unemployment rate for people aged 16 and over, seasonally adjusted (series MGSX).
 
-    Each month is the average of the three months ending in it, as the Labour Force Survey reports it.
+    Each month is the average of the three months centred on it, as the Labour Force Survey reports it: a quarter's
+    figure equals the figure of its middle month.
 
     Returns:
         pd.DataFrame: The unemployment rate as a decimal fraction of the labour force

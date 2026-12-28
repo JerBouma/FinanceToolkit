@@ -16,10 +16,17 @@ from financetoolkit.econometrics.least_squares_model import (
 from financetoolkit.portfolio.construction.optimization import estimation_model
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.volatility import garch_model
-from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    validate_alpha,
+)
 from financetoolkit.utilities.statistics_model import newey_west_long_run_variance
 
 MINIMUM_OBSERVATIONS_FOR_DM_TEST = 3
+
+# The columns of a forecast with a prediction interval, as `get_exponential_smoothing_forecast` names them.
+INTERVAL_FORECAST_COLUMNS = ["Forecast", "Lower Bound", "Upper Bound"]
 
 # The Mincer-Zarnowitz regression has two coefficients and needs residual degrees of freedom.
 MINIMUM_OBSERVATIONS_FOR_MZ_TEST = 5
@@ -287,7 +294,11 @@ def get_volatility_forecast(
             Defaults to 21.
 
     Returns:
-        pd.Series | pd.DataFrame: The Variance forecast for each period, shaped like `returns`.
+        pd.Series | pd.DataFrame: The Variance forecast for each period with a return. The EWMA and rolling
+        forecasts cover the non-missing returns. The GARCH-family forecasts start with the first fit, so they
+        are shorter than the non-missing returns by `garch_window_size` - 1, and every period is NaN when
+        there are fewer returns than `garch_window_size`. A DataFrame has one column per asset, on the
+        periods of all assets.
     """
     if isinstance(returns, pd.DataFrame):
         return pd.DataFrame(
@@ -464,6 +475,92 @@ def get_mae(
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
 
+def get_interval_score(
+    actual: pd.Series,
+    lower_bound: pd.Series,
+    upper_bound: pd.Series,
+    confidence: float = 0.95,
+) -> float:
+    """
+    Calculate the interval score: how wide the prediction intervals of a forecast are, plus a
+    penalty for every realized value outside them.
+
+    Also known as: Winkler score.
+
+    How often the intervals hold can be made as high as desired by widening them. The interval
+    score weighs the two against each other: a narrow interval scores better, unless the realized
+    value falls outside it. On average it is lowest for the interval between the true quantiles
+    (Gneiting and Raftery, 2007, equation 43).
+
+    The formula is as follows:
+
+    - Miss_t = max(L_t - Y_t, Y_t - U_t, 0)
+    - Interval Score = sum(U_t - L_t + 2 * Miss_t / (1 - c)) / H_b
+
+    Where $$Y_t$$ is the realized value, $$L_t$$ and $$U_t$$ are the lower and upper bound, c is
+    the confidence of the interval and $$H_b$$ the number of realized values that have both bounds.
+
+    The score is in the units of the series and lower is better. A miss weighs more the higher the
+    confidence, so only compare scores of intervals with the same confidence.
+
+    References:
+    - Gneiting, T. & Raftery, A.E. (2007). "Strictly Proper Scoring Rules, Prediction, and
+      Estimation." Journal of the American Statistical Association, 102(477), 359-378.
+    - Winkler, R.L. (1972). "A Decision-Theoretic Approach to Interval Estimation." Journal of
+      the American Statistical Association, 67(337), 187-191.
+
+    Args:
+        actual (pd.Series): The realized values.
+        lower_bound (pd.Series): The lower bounds, aligned to the same index as `actual`.
+        upper_bound (pd.Series): The upper bounds, aligned to the same index as `actual`.
+        confidence (float, optional): The confidence of the prediction intervals. Defaults to 0.95.
+
+    Returns:
+        float: The average interval score of the realized values with both bounds.
+
+    Raises:
+        TypeError: If `actual` is not a `pd.Series`.
+        ValueError: If `confidence` is not strictly between 0 and 1, or a lower bound lies above
+        its upper bound.
+
+    As an example:
+
+    ```python
+    import pandas as pd
+    from financetoolkit.econometrics.forecasting import forecast_evaluation_model
+
+    actual = pd.Series([109.0, 107.0, 108.0, 110.0])
+    lower_bound = pd.Series([107.0, 106.5, 106.3, 106.2])
+    upper_bound = pd.Series([109.0, 109.5, 109.7, 109.8])
+
+    round(forecast_evaluation_model.get_interval_score(actual, lower_bound, upper_bound), 4)
+    ```
+
+    Which returns:
+
+    ```
+    5.0
+    ```
+    """
+    if not isinstance(actual, pd.Series):
+        raise TypeError(
+            f"actual must be a pd.Series, received {type(actual).__name__}."
+        )
+    validate_alpha(1 - confidence)
+
+    aligned = pd.concat(
+        [actual, lower_bound, upper_bound], axis=1, join="inner"
+    ).dropna()
+    values, lower, upper = aligned.to_numpy(dtype=float).T
+
+    if (lower > upper).any():
+        raise InvalidArgumentError("A lower bound lies above its upper bound.")
+
+    misses = np.maximum(lower - values, 0) + np.maximum(values - upper, 0)
+
+    return float(np.mean(upper - lower + 2 * misses / (1 - confidence)))
+
+
 def get_out_of_sample_validation(
     series: pd.Series,
     forecast_function: Callable,
@@ -472,7 +569,7 @@ def get_out_of_sample_validation(
 ) -> pd.Series:
     """
     Calculate the out-of-sample forecast error of a model: its RMSE and MAE on a holdout it
-    was not fitted on.
+    was not fitted on, next to those of the naive forecast.
 
     The series is split into a training and holdout portion, the holdout is forecast with
     `forecast_function` fit only on the training portion, and the result is scored with
@@ -493,30 +590,58 @@ def get_out_of_sample_validation(
        or `time_series_model.get_var_forecast` directly (or any function with a
        compatible signature that returns either a result dict with a `"forecast"`
        key, such as those two return, or a plain `pd.Series`/single-column
-       `pd.DataFrame`/array-like of forecast values).
+       `pd.DataFrame`/array-like of forecast values), or a function that also returns the
+       bounds of a prediction interval, such as `smoothing_model.get_exponential_smoothing_forecast`.
     3. Compare that forecast against the actual holdout values via `get_rmse`/`get_mae`.
+    4. Score the naive forecast, the last training value for every step, at the same
+       holdout points, and divide the errors of the model by its errors (the relative
+       measures of Hyndman and Koehler 2006). Below 1 the model was closer to this holdout
+       than the naive forecast, above 1 further away.
+    5. When the forecast has bounds, compare them with the holdout as well: the share of the
+       holdout values within them, which should be close to the confidence of the interval,
+       and the `get_interval_score`, which also counts how wide the interval is.
+
+    For prices the naive forecast says that the price stays as it is. For returns it repeats
+    the last return, which is mostly noise and easy to beat: compare those with the errors
+    of a forecast of the average training return, as another `forecast_function`.
+
+    References:
+    - Hyndman, R.J. & Koehler, A.B. (2006). "Another Look at Measures of Forecast Accuracy."
+      International Journal of Forecasting, 22(4), 679-688.
+    - Hyndman, R.J. & Athanasopoulos, G. "Forecasting: Principles and Practice" (3rd ed.),
+      naive method: https://otexts.com/fpp3/toolbox.html
+    - Gneiting, T. & Raftery, A.E. (2007). "Strictly Proper Scoring Rules, Prediction, and
+      Estimation." Journal of the American Statistical Association, 102(477), 359-378.
 
     Args:
         series (pd.Series): The full series to validate against, chronologically
         ordered.
         forecast_function (Callable): A function called as
         `forecast_function(train_series, forecast_steps=h, **forecast_kwargs)`,
-        returning `h` forecast values (directly, or via a `"forecast"` dict key).
+        returning `h` forecast values (directly, or via a `"forecast"` dict key), or a
+        `pd.DataFrame` with the columns `Forecast`, `Lower Bound` and `Upper Bound`.
         train_fraction (float, optional): The fraction of (non-missing) observations
         used for training; the remainder is the holdout. Defaults to 0.8.
         **forecast_kwargs: Additional keyword arguments passed through to
-        `forecast_function` (e.g. `p=1, d=1, q=1` for `get_arima_forecast`).
+        `forecast_function` (e.g. `p=1, d=1, q=1` for `get_arima_forecast`). The
+        `confidence` among them is also the one the bounds are scored at, 0.95 without it.
 
     Returns:
         pd.Series: `RMSE`, `MAE` and `Holdout Observations` (the number of holdout
-        points the forecast was scored against).
+        points the forecast was scored against), followed by `Naive RMSE` and `Naive MAE`
+        (the errors of the last training value carried forward) and `Relative RMSE` and
+        `Relative MAE` (the errors of the model divided by those). The relative errors are
+        NaN when the naive error is 0, as when the holdout stays at the last training value.
+        Only for a forecast with bounds, `Coverage` (the share of the holdout values within
+        them, a value on a bound included) and `Interval Score` follow, both over the holdout
+        points that have a lower and an upper bound.
 
     Raises:
         TypeError: If `series` is not a `pd.Series`.
         ValueError: If `train_fraction` is not strictly between 0 and 1, the split
         leaves an empty training or holdout portion, `forecast_function` returns a
-        multi-column forecast, or the number of forecast values returned does not
-        match the holdout length.
+        multi-column forecast other than one with bounds, or the number of forecast
+        values returned does not match the holdout length.
 
     As an example:
 
@@ -535,7 +660,20 @@ def get_out_of_sample_validation(
 
     forecast_evaluation_model.get_out_of_sample_validation(
         series, time_series_model.get_arima_forecast, train_fraction=0.9, p=1, d=0, q=0
-    )
+    ).round(4)
+    ```
+
+    Which returns:
+
+    ```
+    RMSE                     1.2622
+    MAE                      0.9964
+    Holdout Observations    20.0000
+    Naive RMSE               1.7593
+    Naive MAE                1.4969
+    Relative RMSE            0.7174
+    Relative MAE             0.6656
+    dtype: float64
     ```
     """
     if not isinstance(series, pd.Series):
@@ -565,14 +703,20 @@ def get_out_of_sample_validation(
         raw_forecast["forecast"] if isinstance(raw_forecast, dict) else raw_forecast
     )
 
+    bounds = None
     if isinstance(forecast_values, pd.DataFrame):
-        if forecast_values.shape[1] != 1:
+        if sorted(map(str, forecast_values.columns)) == INTERVAL_FORECAST_COLUMNS:
+            bounds = forecast_values[["Lower Bound", "Upper Bound"]]
+            forecast_values = forecast_values["Forecast"]
+        elif forecast_values.shape[1] != 1:
             raise InvalidArgumentError(
                 "forecast_function returned a multi-column forecast -- "
                 "get_out_of_sample_validation compares a single series and expects a "
-                "one-dimensional forecast (a pd.Series, or a single-column pd.DataFrame)."
+                "one-dimensional forecast (a pd.Series, or a single-column pd.DataFrame) "
+                "or a pd.DataFrame with the columns Forecast, Lower Bound and Upper Bound."
             )
-        forecast_values = forecast_values.iloc[:, 0]
+        else:
+            forecast_values = forecast_values.iloc[:, 0]
 
     forecast_array = np.asarray(forecast_values, dtype=float).reshape(-1)
     if len(forecast_array) != len(holdout):
@@ -582,14 +726,37 @@ def get_out_of_sample_validation(
         )
 
     aligned_forecast = pd.Series(forecast_array, index=holdout.index)
-
-    return pd.Series(
-        {
-            "RMSE": get_rmse(holdout, aligned_forecast),
-            "MAE": get_mae(holdout, aligned_forecast),
-            "Holdout Observations": len(holdout),
-        }
+    # Scored at the points the model has a forecast for, so both errors cover the same ones.
+    naive_forecast = pd.Series(float(train.iloc[-1]), index=holdout.index).where(
+        aligned_forecast.notna()
     )
+
+    rmse, mae = get_rmse(holdout, aligned_forecast), get_mae(holdout, aligned_forecast)
+    naive_rmse, naive_mae = (
+        get_rmse(holdout, naive_forecast),
+        get_mae(holdout, naive_forecast),
+    )
+
+    validation = {
+        "RMSE": rmse,
+        "MAE": mae,
+        "Holdout Observations": len(holdout),
+        "Naive RMSE": naive_rmse,
+        "Naive MAE": naive_mae,
+        "Relative RMSE": rmse / naive_rmse if naive_rmse else np.nan,
+        "Relative MAE": mae / naive_mae if naive_mae else np.nan,
+    }
+
+    if bounds is not None:
+        bounds = bounds.astype(float).set_axis(holdout.index, axis=0)
+        lower, upper = bounds["Lower Bound"], bounds["Upper Bound"]
+        known = bounds.notna().all(axis=1)
+        validation["Coverage"] = holdout.between(lower, upper)[known].mean()
+        validation["Interval Score"] = get_interval_score(
+            holdout, lower, upper, confidence=forecast_kwargs.get("confidence", 0.95)
+        )
+
+    return pd.Series(validation)
 
 
 def get_probability_integral_transform(
@@ -1260,7 +1427,9 @@ def get_directional_accuracy_test(
     The Pesaran-Timmermann test compares the share of correctly predicted signs with the share
     expected if the forecast and the actual signs were independent:
 
-    - P = (1 / n) Σ 1{forecast_t · actual_t > 0}, P_y = (1 / n) Σ 1{actual_t > 0}, P_x = (1 / n) Σ 1{forecast_t > 0}
+    - P = (1 / n) Σ 1{1{actual_t > 0} = 1{forecast_t > 0}}
+    - P_y = (1 / n) Σ 1{actual_t > 0}
+    - P_x = (1 / n) Σ 1{forecast_t > 0}
     - P* = P_y P_x + (1 - P_y) (1 - P_x)
     - V(P) = P* (1 - P*) / n
     - V(P*) = (2 P_y - 1)^2 P_x (1 - P_x) / n + (2 P_x - 1)^2 P_y (1 - P_y) / n + 4 P_y P_x (1 - P_y) (1 - P_x) / n^2
@@ -1276,6 +1445,10 @@ def get_directional_accuracy_test(
     - p = (1 + (1 / n) Σ sign(forecast_t)) / 2
     - V = 4 p (1 - p) Σ (actual_t - mean(actual))^2 / n^2
     - Statistic = (A - B) / √V
+
+    A value counts as positive only above zero, so under the Pesaran-Timmermann test a zero forecast with a negative
+    or a zero actual is a hit. The Anatolyev-Gerko test uses the signs of the values, where zero is its own sign. On
+    series with many exact zeros this convention can change the result considerably.
 
     Both statistics are standard normal under the null hypothesis of no directional
     predictability, and the p-value is one-sided, P(N(0, 1) > Statistic), since only a forecast
@@ -1324,7 +1497,10 @@ def get_directional_accuracy_test(
     y = aligned.iloc[:, 0].to_numpy(dtype=float)
     x = aligned.iloc[:, 1].to_numpy(dtype=float)
     n = len(y)
-    accuracy = float(np.mean(x * y > 0)) if n else np.nan
+    # Pesaran-Timmermann count a hit when the actual and the forecast are on the same side of zero,
+    # the sign convention of the statistic below; a zero actual and a zero forecast agree.
+    hits = (y > 0) == (x > 0) if method == "pesaran_timmermann" else x * y > 0
+    accuracy = float(np.mean(hits)) if n else np.nan
 
     statistic = np.nan
     if n >= MINIMUM_OBSERVATIONS_FOR_DIRECTIONAL_TEST:

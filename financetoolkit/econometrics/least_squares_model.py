@@ -299,6 +299,10 @@ def fit_least_squares(
     check_option("cov_type", cov_type, COVARIANCE_TYPES)
 
     observations = len(y)
+
+    if not observations:
+        raise ValueError("Not enough observations (0) to estimate the regression.")
+
     log_likelihood_adjustment = 0.0
 
     if omega is not None:

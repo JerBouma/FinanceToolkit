@@ -477,9 +477,10 @@ class BreadthTechnicals:
         Calculate the advance/decline signal: whether each ticker closed higher (1) or lower (-1) than the period
         before, the building block of the market breadth measures.
 
-        Advancers and decliners are the stocks that closed higher and lower than the period before. Counted across a
-        market, they show how many stocks take part in a move; applied to a single ticker they become a directional
-        signal, which feeds the McClellan Oscillator.
+        Advancers and decliners count the stocks that closed higher and lower than the period before, and their ratio,
+        the number of advancers for each decliner, shows how many stocks take part in a move. Counted across a market
+        this measures breadth; applied to a single ticker they become a directional signal, which feeds the McClellan
+        Oscillator.
 
         The formula for the advance/decline signal is as follows:
 
@@ -1529,12 +1530,15 @@ class BreadthTechnicals:
         Calculate the Negative or the Positive Volume Index (NVI or PVI), which separates the trades of informed
         investors from those of the crowd.
 
+        The Negative and Positive Volume Index are two running indices of the price: the first moves only on periods
+        when the volume falls, the second only when it rises.
+
         The Negative Volume Index (NVI) is a running index of the price that only moves on periods when the volume
         falls. It rests on the premise that informed investors, the smart money, trade on quiet days while the crowd
         trades on busy ones, so the price changes on days of lower volume show what informed investors do. Paul Dysart
-        first tracked the market on days of falling volume, and Norman Fosback developed the index into its common
-        form, which compounds the price change of each quiet period onto the index and keeps the index unchanged on
-        all other periods.
+        first tracked the market on days of falling volume, and Norman Fosback developed the index into its common form,
+        which compounds the price change of each quiet period onto the index and keeps the index unchanged on all other
+        periods.
 
         The formula for the Negative Volume Index compounds the return of the close onto the index of the period
         before when the volume fell, and keeps the index unchanged when the volume rose or stayed the same:
@@ -3609,6 +3613,10 @@ class BreadthTechnicals:
         else 0. Here $$n_short$$ is the `short_window`, $$n_long$$ the `long_window`, $$n_extreme$$ the `extreme_window`
         and $$n_run$$ the `run_window`.
 
+        A Fast Average above the Slow Average means the volume flowing into the price has recently been stronger than in
+        the longer run, the crossover of a moving average system applied to OBV. Compare the two averages with each
+        other and read the flags rather than the level of OBV, which depends on the start date.
+
         For more information, see the following sources:
 
         - Granville, J.E. (1963). "Granville's New Key to Stock Market Profits." Prentice-Hall.
@@ -3755,11 +3763,16 @@ class BreadthTechnicals:
         The formula for the Volume Profile is as follows:
 
         - Bin Edge_k = Min(Close) + k * (Max(Close) - Min(Close)) / Bins
+        - Price Bin_t = max(1, ceil(Bins * (Close_t - Min(Close)) / (Max(Close) - Min(Close))))
+        - Total Volume_k = sum(t=1..n, Volume_t * I_{t,k})
+        - I_{t,k} = 1 if Price Bin_t = k
 
         Where the closes are split into B bins between the lowest and highest close, with edges $$Bin Edge_k$$ for k from
         0 to B. Per bin, the Up Volume sums the volume of the periods whose close lies in the bin and rose (Close >
         Close(t-1)), the Down Volume that of the periods whose close lies in the bin and fell (Close < Close(t-1)), and
-        the Total Volume that of all periods whose close lies in the bin. Here Bins is the `bins`.
+        the Total Volume that of all periods whose close lies in the bin. $$Price Bin_t$$ is the bin
+        of the close of period t, so a close on an inner edge belongs to the lower bin and the lowest close to the
+        first one, $$I_{t,k}$$ is 0 for the other bins and Bins is the `bins`.
 
         Bins with a lot of volume are prices at which many positions were opened, which tend to act as
         support or resistance when price returns to them; the bin with the most volume is the point of
@@ -3905,6 +3918,12 @@ class BreadthTechnicals:
           lowest) close of the previous $$n - 1$$ periods, so the highest or lowest of the last n
           periods; a close that only equals the previous high is no new high. NaN until at
           least one ticker has a full window.
+
+        A rising index with a falling Advance-Decline Line is a negative divergence, a warning that breadth does not
+        confirm the index. An Advance-Decline Ratio above one means more tickers rose than fell, and a McClellan
+        Oscillator above zero means the recent net advances run above their longer average. Breadth is only as broad as
+        the tickers it is computed from, so read it over a long span rather than one date, and keep the survivorship
+        bias of past dates in mind.
 
         For more information, see the following book:
 

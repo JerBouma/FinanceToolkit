@@ -37,6 +37,88 @@ def test_weighted_average_cost_of_capital_accepts_scalar_inputs(
     )
 
 
+@pytest.mark.parametrize(
+    "scalar_equity", [False, True], ids=["labelled-equity", "scalar-equity"]
+)
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        pytest.param({"cost_of_debt": 0.05}, id="cost-of-debt"),
+        pytest.param({"market_value_debt": 100.0}, id="market-value-debt"),
+        pytest.param({"cost_of_debt": 0.0}, id="zero-cost-of-debt"),
+        pytest.param({"market_value_debt": 0.0}, id="zero-market-value-debt"),
+        pytest.param({"cost_of_debt": np.nan}, id="missing-cost-of-debt"),
+        pytest.param({"market_value_debt": np.nan}, id="missing-market-value-debt"),
+        pytest.param({"cost_of_debt": np.inf}, id="infinite-cost-of-debt"),
+    ],
+)
+def test_weighted_average_cost_of_capital_accepts_scalar_debt_overrides(
+    overrides, scalar_equity
+):
+    periods = pd.period_range("2021", periods=4, freq="Y", name="Period")
+    inputs = {
+        "share_price": pd.Series(10.0, index=periods),
+        "total_shares_outstanding": pd.Series(100.0, index=periods),
+        "interest_expense": pd.Series([20.0, 0.0, 0.0, 0.0], index=periods),
+        "total_debt": pd.Series([200.0, 400.0, 0.0, np.nan], index=periods),
+        "risk_free_rate": pd.Series(0.02, index=periods),
+        "beta": pd.Series(1.0, index=periods),
+        "benchmark_returns": pd.Series(0.08, index=periods),
+        "income_tax_expense": pd.Series(25.0, index=periods),
+        "income_before_tax": pd.Series(100.0, index=periods),
+    }
+    labelled_overrides = {
+        name: pd.Series(value, index=periods) for name, value in overrides.items()
+    }
+    expected = wacc_model.get_weighted_average_cost_of_capital(
+        **inputs, **labelled_overrides
+    )
+
+    if scalar_equity:
+        inputs.update(share_price=10.0, total_shares_outstanding=100.0)
+
+    result = wacc_model.get_weighted_average_cost_of_capital(**inputs, **overrides)
+
+    pd.testing.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "scalar_equity", [False, True], ids=["labelled-equity", "scalar-equity"]
+)
+def test_weighted_average_cost_of_capital_broadcasts_scalar_overrides_to_dataframes(
+    scalar_equity,
+):
+    periods = pd.period_range("2021", periods=3, freq="Y", name="Period")
+    tickers = pd.Index(["AAA", "BBB"], name="Ticker")
+
+    def by_ticker(value):
+        return pd.DataFrame(value, index=tickers, columns=periods)
+
+    inputs = {
+        "share_price": by_ticker(10.0),
+        "total_shares_outstanding": by_ticker(100.0),
+        "interest_expense": by_ticker(20.0),
+        "total_debt": by_ticker(200.0),
+        "risk_free_rate": pd.Series(0.02, index=periods),
+        "beta": by_ticker(1.0).T,
+        "benchmark_returns": pd.Series(0.08, index=periods),
+        "income_tax_expense": by_ticker(25.0),
+        "income_before_tax": by_ticker(100.0),
+    }
+    expected = wacc_model.get_weighted_average_cost_of_capital(
+        **inputs, market_value_debt=by_ticker(250.0), cost_of_debt=by_ticker(0.05)
+    )
+
+    if scalar_equity:
+        inputs.update(share_price=10.0, total_shares_outstanding=100.0)
+
+    result = wacc_model.get_weighted_average_cost_of_capital(
+        **inputs, market_value_debt=250.0, cost_of_debt=0.05
+    )
+
+    pd.testing.assert_frame_equal(result, expected)
+
+
 def test_get_cost_of_equity(recorder):
     recorder.capture(
         wacc_model.get_cost_of_equity(
@@ -318,3 +400,14 @@ def test_optimal_capital_structure_of_an_operating_loss_is_no_debt():
 
     assert result["Optimal"].idxmax() == 0
     assert (result.loc[0.1:, "Tax Rate"] == 0).all()
+
+
+def test_cost_of_equity_by_capm_by_hand():
+    # CAPM (Sharpe 1964; Lintner 1965): 0.03 + 1.2 * (0.08 - 0.03) = 0.09.
+    cost = wacc_model.get_cost_of_equity(
+        risk_free_rate=pd.Series([0.03]),
+        beta=pd.Series([1.2]),
+        benchmark_returns=pd.Series([0.08]),
+    )
+
+    assert cost.iloc[0] == pytest.approx(0.09)

@@ -234,13 +234,12 @@ def get_linking_coefficients(
         )
         return pd.Series(k_t / k, index=returns.index)
 
-    # The limit of M when R = B; the corrections α_t still apply, as Σ (R_t - B_t) need not be 0.
-    m = (
-        (1 + total) ** ((periods - 1) / periods)
-        if total == total_benchmark
-        else ((total - total_benchmark) / periods)
-        / ((1 + total) ** (1 / periods) - (1 + total_benchmark) ** (1 / periods))
-    )
+    # Factor x^T - y^T before dividing by x - y. The two T-th roots can round
+    # to the same number even when the compounded returns differ. The mean of
+    # x^k * y^(T-1-k) also gives the limit when the two returns are equal.
+    powers = np.arange(periods) / periods
+    terms = (1 + total) ** powers * (1 + total_benchmark) ** powers[::-1]
+    m = float(terms.mean())
     squares = float((excess**2).sum())
     alpha = (
         (total - total_benchmark - m * float(excess.sum())) / squares * excess

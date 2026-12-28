@@ -1332,3 +1332,50 @@ def test_move_percentile_matches_scipy_percentileofscore():
     assert result["Percentile"].iloc[-1] == pytest.approx(
         63.15789473684211 / 100, rel=1e-12
     )
+
+
+def test_get_ewma_volatility_follows_the_riskmetrics_recursion():
+    # Hand calculation of the RiskMetrics recursion, variance_t = 0.94 * variance_(t-1) + 0.06 * r_(t-1)^2,
+    # seeded with the first squared return: 0.01^2, then 0.94 * 1e-4 + 0.06 * 4e-4 = 1.18e-4.
+    index = pd.period_range("2024-01-01", periods=3, freq="D")
+    returns = pd.Series([0.01, -0.02, 0.03], index=index)
+
+    volatility = risk_model.get_ewma_volatility(returns)
+
+    assert np.isnan(volatility.iloc[0])
+    assert volatility.iloc[1] == pytest.approx(0.01, rel=1e-12)
+    assert volatility.iloc[2] == pytest.approx(np.sqrt(1.18e-4), rel=1e-12)
+
+
+def test_get_partial_moment_and_volatility_skewness_by_hand():
+    # Returns -0.02, 0.01, -0.01, 0.03 around a MAR of 0: the lower squared shortfalls are 4e-4, 0, 1e-4, 0,
+    # so the mean is 1.25e-4 and its square root 0.0111803. The upside squared deviations are 1e-4 and 9e-4,
+    # so the volatility skewness is (2.5e-4 / 1.25e-4) = 2 and the variability skewness sqrt(2).
+    index = pd.period_range("2024-01-01", periods=4, freq="D")
+    returns = pd.Series([-0.02, 0.01, -0.01, 0.03], index=index)
+
+    assert risk_model.get_partial_moment(returns, order=2) == pytest.approx(
+        1.25e-4, rel=1e-12
+    )
+    assert risk_model.get_partial_moment(returns, order=2, root=True) == pytest.approx(
+        np.sqrt(1.25e-4), rel=1e-12
+    )
+    assert risk_model.get_volatility_skewness(returns) == pytest.approx(2.0, rel=1e-12)
+    assert risk_model.get_volatility_skewness(
+        returns, method="variability"
+    ) == pytest.approx(np.sqrt(2.0), rel=1e-12)
+
+
+def test_get_deepest_since_finds_the_last_earlier_period_as_deep():
+    # Drawdowns 0, -10%, -5%, -20%, -10%: -5% was last exceeded (in depth) on 2024-01-02, -10% on 2024-01-04,
+    # while the first and the -20% period have no earlier period as deep.
+    index = pd.period_range("2024-01-01", periods=5, freq="D")
+    drawdowns = pd.DataFrame({"A": [0.0, -0.10, -0.05, -0.20, -0.10]}, index=index)
+
+    deepest = risk_model.get_deepest_since(drawdowns)["A"]
+
+    assert pd.isna(deepest.iloc[0])
+    assert pd.isna(deepest.iloc[1])
+    assert deepest.iloc[2] == "2024-01-02"
+    assert pd.isna(deepest.iloc[3])
+    assert deepest.iloc[4] == "2024-01-04"

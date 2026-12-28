@@ -32,6 +32,7 @@ from statsmodels.stats.diagnostic import (
 )
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 from statsmodels.stats.stattools import durbin_watson, jarque_bera
+from statsmodels.tools.eval_measures import meanabs, rmse
 from statsmodels.tools.sm_exceptions import InterpolationWarning
 from statsmodels.tsa.api import VAR
 from statsmodels.tsa.arima.model import ARIMA
@@ -840,9 +841,15 @@ def test_event_study():
     np.testing.assert_allclose(
         result["cumulative_abnormal_return"], abnormal.sum(), rtol=1e-9
     )
+    # var(CAR) = sigma^2 * (L2 + s'(X'X)^-1 s), s = (L2, sum of the event-window market returns) (MacKinlay, 1997)
+    design = sm.add_constant(market.iloc[estimation].to_numpy())
+    event_sum = np.array([len(abnormal), market.iloc[window].sum()])
+    car_variance = market_model.mse_resid * (
+        len(abnormal) + event_sum @ np.linalg.inv(design.T @ design) @ event_sum
+    )
     np.testing.assert_allclose(
         result["car_t_statistic"],
-        abnormal.sum() / np.sqrt(len(abnormal) * market_model.mse_resid),
+        abnormal.sum() / np.sqrt(car_variance),
         rtol=1e-9,
     )
 
@@ -1027,6 +1034,29 @@ def test_volatility_forecast():
     )
 
 
+def test_interval_score():
+    generator = np.random.default_rng(12)
+    actual = pd.Series(generator.normal(0, 2, 500))
+    lower = pd.Series(generator.normal(-2, 1, 500))
+    upper = lower + generator.gamma(2, 1, 500)
+
+    # The interval score is 2 / alpha times the sum of the quantile losses of the two bounds, the
+    # quantiles alpha / 2 and 1 - alpha / 2 (Gneiting and Raftery, 2007, section 6).
+    def quantile_loss(quantile, bound):
+        error = actual - bound
+        return np.where(error >= 0, quantile * error, (quantile - 1) * error)
+
+    for alpha in (0.05, 0.2, 0.5):
+        losses = quantile_loss(alpha / 2, lower) + quantile_loss(1 - alpha / 2, upper)
+        np.testing.assert_allclose(
+            forecast_evaluation_model.get_interval_score(
+                actual, lower, upper, confidence=1 - alpha
+            ),
+            np.mean(2 / alpha * losses),
+            rtol=1e-9,
+        )
+
+
 def test_out_of_sample_validation():
     generator = np.random.default_rng(11)
     series = pd.Series(np.log(np.arange(1, 300) + 5.0) + generator.normal(0, 0.02, 299))
@@ -1051,3 +1081,14 @@ def test_out_of_sample_validation():
     np.testing.assert_allclose(
         result["MAE"], np.mean(np.abs(holdout.to_numpy() - forecast)), rtol=1e-9
     )
+
+    # The relative measures of Hyndman and Koehler (2006), from the errors of statsmodels.
+    naive = np.full(len(holdout), series.iloc[split - 1])
+    for name, measure in (("RMSE", rmse), ("MAE", meanabs)):
+        naive_error = measure(holdout.to_numpy(), naive)
+        np.testing.assert_allclose(result[f"Naive {name}"], naive_error, rtol=1e-9)
+        np.testing.assert_allclose(
+            result[f"Relative {name}"],
+            measure(holdout.to_numpy(), forecast) / naive_error,
+            rtol=1e-9,
+        )

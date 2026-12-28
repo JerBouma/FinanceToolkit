@@ -26,6 +26,7 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 
 from financetoolkit.mcp_server.auth.setup_steps_model import render_full_steps
 from financetoolkit.mcp_server.setup.setup_model import get_global_env_path
+from financetoolkit.utilities import plan_model
 from financetoolkit.utilities.logger_model import get_logger
 
 logger = get_logger()
@@ -287,7 +288,7 @@ ol.steps li { margin-bottom: 10px; }
     <div class="fact"><strong>Free</strong><span>hosted, MIT-licensed</span></div>
     <div class="fact"><strong>Your key</strong><span>encrypted, never stored</span></div>
   </div>
-  <div class="ask"><small>For example, ask:</small><p>Analyze ASML: how have its margins, return on invested capital and free cash flow developed over the last five years, how does its valuation compare with Applied Materials, and what does a discounted cash flow model say it is worth?</p></div>
+  <div class="ask"><small>For example, ask:</small><p>Analyze Alphabet (GOOGL): how have its margins, return on invested capital and free cash flow developed over the last five years, how does its valuation compare with Amazon, and what does a discounted cash flow model say it is worth?</p></div>
 </section>
 <h2>Add it to your assistant</h2>
 <p class="sub">Nothing to install. The first time your assistant uses it, a page asks for your <a href="https://www.jeroenbouma.com/fmp">FMP API key</a>, once.</p>
@@ -376,7 +377,7 @@ label span { color: var(--muted); font-weight: 400; }
     <div class="field">
       <label for="fmp_api_key">FMP API key</label>
       <div class="input-wrapper"><input class="key-input" type="password" id="fmp_api_key" name="fmp_api_key" placeholder="Paste your key" required autocomplete="current-password" spellcheck="false"><button type="button" class="toggle-btn" id="toggleBtn" aria-label="Show or hide the key"><svg class="i icon-visible" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i icon-hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></svg></button></div>
-      <p class="hint">No key yet? <a href="https://www.jeroenbouma.com/fmp" target="_blank" rel="noopener noreferrer">Get one with 15% off</a>; the free plan is enough to try it.</p>
+      <p class="hint">No key yet? <a href="https://www.jeroenbouma.com/fmp" target="_blank" rel="noopener noreferrer">Get one with 15% off</a>; the free plan covers $free_tickers well-known tickers (such as $free_examples); any other company needs a paid plan.</p>
     </div>
     <div class="trust">
       <div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Your key is encrypted into the token your assistant keeps. The server doesn&rsquo;t store it.</span></div>
@@ -1393,6 +1394,8 @@ def register_auth_routes(mcp: Any) -> None:
             client_name=html.escape(name or "MCP Client"),
             redirect_host=html.escape(redirect_host),
             script=AUTHORIZE_SCRIPT,
+            free_tickers=len(plan_model.FREE_PLAN_TICKERS),
+            free_examples=plan_model.FREE_PLAN_EXAMPLES,
             redirect_uri=html.escape(redirect_uri, quote=True),
             code_challenge=html.escape(code_challenge, quote=True),
             code_challenge_method=html.escape(code_challenge_method, quote=True),

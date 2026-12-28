@@ -5,7 +5,7 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
-from financetoolkit.utilities.statistics_model import drop_non_finite
+from financetoolkit.utilities.statistics_model import drop_non_finite, shift_periods
 
 
 def get_log_of_total_assets(
@@ -246,7 +246,7 @@ def get_negative_income_indicator(
     Notes:
     - Periods without a current or prior net income (such as the first `lag` periods) are NaN.
     """
-    net_income_prior = net_income.shift(lag, axis=1)
+    net_income_prior = shift_periods(net_income, lag)
     negative_income = (net_income < 0) & (net_income_prior < 0)
 
     return negative_income.astype(float).where(
@@ -284,7 +284,7 @@ def get_change_in_net_income_ratio(
       O-Score (i.e. lowers the probability of bankruptcy), reflected by CHIN's negative coefficient.
     - The first `lag` periods are NaN since there is no prior period to compare against.
     """
-    net_income_prior = net_income.shift(lag, axis=1)
+    net_income_prior = shift_periods(net_income, lag)
 
     return (net_income - net_income_prior) / (net_income.abs() + net_income_prior.abs())
 

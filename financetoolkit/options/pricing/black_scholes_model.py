@@ -10,6 +10,7 @@ from scipy.optimize import brentq
 from scipy.special import log_ndtr, ndtr
 
 from financetoolkit.options.helpers import (
+    align_labelled_inputs,
     validate_numeric_inputs,
     validate_positive_inputs,
 )
@@ -29,7 +30,18 @@ _GAUSS_LEGENDRE = {
 }
 
 
+def _apply_limit(result, mask, limit):
+    """Keep the labels of the price or d1 when replacing its limiting values."""
+    values = np.where(mask, limit, result)
+    if isinstance(result, pd.Series):
+        return pd.Series(values, index=result.index, name=result.name)
+    if isinstance(result, pd.DataFrame):
+        return pd.DataFrame(values, index=result.index, columns=result.columns)
+    return float(values) if np.ndim(values) == 0 else values
+
+
 @np.errstate(divide="ignore", invalid="ignore")
+@align_labelled_inputs
 def get_d1(
     stock_price: float | pd.Series | np.ndarray,
     strike_price: float | pd.Series | np.ndarray,
@@ -66,21 +78,24 @@ def get_d1(
     # Without any uncertainty left (no volatility or no time) the price ends up exactly at
     # the forward, so d1 is the limit +inf or -inf on either side of the strike and 0 at it,
     # which prices every option at its discounted intrinsic value instead of 0 / 0 = NaN.
-    riskless = np.asarray(spread) == 0
-    if np.any(riskless):
+    if np.any(np.asarray(spread) == 0):
+        riskless = np.asarray(spread, dtype=float) == 0
         moneyness = np.asarray(log_forward_moneyness, dtype=float)
+        # log(0 / 0) is also NaN. Keep the zero limit for two actual zeros,
+        # but do not give a contract missing from one input an at-the-money d1.
+        if np.isnan(moneyness).any():
+            both_zero = (np.asarray(stock_price, dtype=float) == 0) & (
+                np.asarray(strike_price, dtype=float) == 0
+            )
+            riskless = riskless & (~np.isnan(moneyness) | both_zero)
         limit = np.where(moneyness > 0, np.inf, np.where(moneyness < 0, -np.inf, 0.0))
-        values = np.where(riskless, limit, np.asarray(d1, dtype=float))
-        if isinstance(d1, pd.Series):
-            return pd.Series(values, index=d1.index, name=d1.name)
-        if isinstance(d1, pd.DataFrame):
-            return pd.DataFrame(values, index=d1.index, columns=d1.columns)
-        return float(values) if np.ndim(values) == 0 else values
+        return _apply_limit(d1, riskless, limit)
 
     return d1
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@align_labelled_inputs
 def get_d2(
     d1: float | pd.Series | np.ndarray,
     volatility: float | pd.Series | np.ndarray,
@@ -103,6 +118,7 @@ def get_d2(
     return d1 - volatility * np.sqrt(time_to_expiration)
 
 
+@align_labelled_inputs
 def get_black_scholes(
     stock_price: float | pd.Series | np.ndarray,
     strike_price: float | pd.Series | np.ndarray,
@@ -162,9 +178,8 @@ def get_black_scholes(
 
     # At expiration the option is worth its intrinsic value. The formula gets there for
     # every price except the strike itself, where d1 is 0 / 0.
-    at_expiration = np.asarray(time_to_expiration) <= 0
-
-    if np.any(at_expiration):
+    if np.any(np.asarray(time_to_expiration) <= 0):
+        at_expiration = np.asarray(time_to_expiration, dtype=float) <= 0
         intrinsic_value = np.maximum(
             (
                 (strike_price - stock_price)
@@ -173,14 +188,14 @@ def get_black_scholes(
             ),
             0,
         )
-        value = np.where(at_expiration, intrinsic_value, value)
-
-        if np.ndim(value) == 0:
-            value = float(value)
+        return _apply_limit(
+            value, at_expiration, np.asarray(intrinsic_value, dtype=float)
+        )
 
     return value
 
 
+@align_labelled_inputs
 def get_implied_volatility(
     market_price: float,
     stock_price: float,
@@ -261,6 +276,7 @@ def get_implied_volatility(
     return brentq(objective, MINIMUM_IMPLIED_VOLATILITY, MAXIMUM_IMPLIED_VOLATILITY)
 
 
+@align_labelled_inputs
 def get_put_call_parity(
     stock_price: float | pd.Series,
     strike_price: float | pd.Series,
@@ -356,6 +372,7 @@ def get_put_call_parity(
     return forward_differential
 
 
+@align_labelled_inputs
 def get_put_call_parity_gap(
     strike_price: float | np.ndarray,
     time_to_expiration: float | np.ndarray,
@@ -404,6 +421,7 @@ def get_put_call_parity_gap(
     )
 
 
+@align_labelled_inputs
 def get_garman_kohlhagen(
     stock_price: float | pd.Series,
     strike_price: float | pd.Series,
@@ -494,6 +512,7 @@ def get_garman_kohlhagen(
     )
 
 
+@align_labelled_inputs
 def get_black_76(
     forward_price: float | pd.Series | np.ndarray,
     strike_price: float | pd.Series | np.ndarray,
@@ -604,6 +623,7 @@ def get_black_76(
     )
 
 
+@align_labelled_inputs
 def get_black_76_implied_volatility(
     market_price: float,
     forward_price: float,
@@ -677,6 +697,7 @@ def get_black_76_implied_volatility(
     )
 
 
+@align_labelled_inputs
 def get_binary_option(
     stock_price: float | pd.Series,
     strike_price: float | pd.Series,
@@ -1548,6 +1569,7 @@ def _bjerksund_stensland_1993_call(
 
 
 @np.errstate(divide="ignore", invalid="ignore", over="ignore", under="ignore")
+@align_labelled_inputs
 def get_bjerksund_stensland(
     stock_price: float | np.ndarray,
     strike_price: float | np.ndarray,
@@ -1888,6 +1910,7 @@ def _haug_haug_lewis(
 
 
 @np.errstate(divide="ignore", invalid="ignore")
+@align_labelled_inputs
 def get_black_scholes_cash_dividends(
     stock_price: float | np.ndarray,
     strike_price: float | np.ndarray,

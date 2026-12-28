@@ -26,6 +26,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import Icon
 from starlette.middleware.cors import CORSMiddleware
 
+from financetoolkit import fmp_model
 from financetoolkit.cache import policy_model
 from financetoolkit.mcp_server.analytics import analytics_model
 from financetoolkit.mcp_server.auth.auth_model import (
@@ -314,6 +315,12 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
             else frozenset()
         ),
     )
+
+    # A hosted server keeps no FinancialModelingPrep data on disk or between users, but one
+    # session's calculations ask for the same statements and prices of a company again and
+    # again: those are kept in memory for fifteen minutes, per API key.
+    if _cache_mode == "shared":
+        fmp_model.keep_recent_responses()
 
     mcp = FastMCP(
         name="Finance Toolkit",

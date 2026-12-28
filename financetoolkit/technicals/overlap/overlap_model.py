@@ -1758,7 +1758,8 @@ def get_volume_weighted_average_price(
             every day, a session VWAP on intraday data), "weekly" (the start of every week), "monthly" (the
             start of every month), "quarterly" (the start of every quarter), "yearly" (the start of every year),
             or a date such as "2024-08-05" for the VWAP from that date on, missing before it. An anchor
-            without a timezone uses the timezone of the price index. Defaults to None,
+            without a timezone is read in the timezone of the price index, and one with a timezone is converted to it,
+            or to UTC for an index without one (as intraday data is). Defaults to None,
             which takes the rolling `window`.
 
     Returns:
@@ -1802,7 +1803,13 @@ def get_volume_weighted_average_price(
                 f"date, not {anchor}."
             ) from error
         if dates.tz is not None and start.tzinfo is None:
-            start = start.tz_localize(dates.tz)
+            # Where the clock skips or repeats midnight, the day starts at its first instant.
+            start = start.tz_localize(
+                dates.tz, ambiguous=True, nonexistent="shift_forward"
+            )
+        elif dates.tz is None and start.tzinfo is not None:
+            # An index without a timezone holds UTC times, as intraday data does.
+            start = start.tz_convert("UTC").tz_localize(None)
         groups = np.where(dates >= start, 0.0, np.nan)
 
     # A period without a price or volume adds nothing to the sums, and is itself missing.

@@ -277,6 +277,23 @@ def test_price_units_and_exchange_rates():
     assert get_base_currency({}, {"VTI": 1.0}) == "USD"
 
 
+def test_base_currency_ignores_tickers_without_a_currency():
+    # A missing currency (NaN in a pandas column, or None) is no currency: the rest decide,
+    # and USD is the answer when none is known (portfolio_model.get_base_currency).
+    assert (
+        get_base_currency(
+            {"VTI": np.nan, "IEGA.AS": "EUR"},
+            {"VTI": 0.9, "IEGA.AS": 0.1},
+        )
+        == "EUR"
+    )
+    assert get_base_currency({"VTI": np.nan}, {"VTI": 1.0}) == "USD"
+    assert (
+        get_base_currency({"VTI": None, "IEGA.AS": "EUR"}, {"VTI": 0.9, "IEGA.AS": 0.1})
+        == "EUR"
+    )
+
+
 def test_convert_prices_divides_by_the_units_and_the_rate_of_the_day():
     days = pd.period_range("2023-01-02", "2023-01-06", freq="D")
     prices = pd.DataFrame(
@@ -459,6 +476,9 @@ def test_a_price_of_zero_is_accepted():
         ("0,125", 0.125),
         ("4,5", 4.5),
         ("1.234", 1.234),
+        ("+1,5", 1.5),
+        ("+1,234.56", 1234.56),
+        ("+1.234,56", 1234.56),
     ],
 )
 def test_numbers_with_thousands_separators_are_read(text, number):
@@ -516,7 +536,18 @@ def test_duplicates_in_another_case_are_merged(tmp_path):
         (["1,500", "1,234,567"], [1500.0, 1234567.0]),
         (["1,500", "2,5"], [1.5, 2.5]),
         (["1.234,56", "2,500"], [1234.56, 2.5]),
+        (["1.234,56", "2.500", "-1.500"], [1234.56, 2500.0, -1500.0]),
+        (["1.234.567", "2.500"], [1234567.0, 2500.0]),
+        (["12,5", "2.500", "0.125"], [12.5, 2500.0, 0.125]),
+        # "1234,500" and "0,125" cannot hold a thousands comma, so their comma is decimal
+        # and a dot in the same column separates thousands.
+        (["1234,500", "2.500"], [1234.5, 2500.0]),
+        (["0,125", "2.500"], [0.125, 2500.0]),
+        (["2,500", "1.234"], [2.5, 1.234]),
+        (["1,234.50", "1.234"], [1234.5, 1.234]),
         (["2,500", float("nan"), 3.0], [2.5, float("nan"), 3.0]),
+        (["+1,500", "1,234.50"], [1500.0, 1234.5]),
+        (["+12,5", "2.500"], [12.5, 2500.0]),
     ],
 )
 def test_a_column_reads_its_separators_once(column, numbers):
@@ -703,3 +734,69 @@ def test_transactions_with_a_time_are_in_the_order_they_were_made():
     assert dataset["Price"].tolist() == [129.41, 177.83, 182.01]
     assert dataset.attrs["ordered_by_time"]
     assert not _format(data.assign(Date=data["Date"].str[:10])).attrs["ordered_by_time"]
+
+
+def test_a_semicolon_file_with_decimal_commas_on_some_rows_is_read(tmp_path):
+    from financetoolkit.portfolio.helpers import read_excel
+
+    location = tmp_path / "transactions.csv"
+    location.write_text(
+        "Date;Price\n2024-01-02;650\n2024-01-03;1150,50\n2024-01-04;650,40\n"
+    )
+
+    assert read_excel(str(location))["Price"].tolist() == ["650", "1150,50", "650,40"]
+
+
+def test_a_file_with_an_uppercase_extension_is_read(tmp_path):
+    from financetoolkit.portfolio.helpers import read_excel
+
+    location = tmp_path / "transactions.CSV"
+    location.write_text("Date,Price\n2024-01-02,650.40\n")
+
+    assert read_excel(str(location))["Price"].tolist() == [650.40]
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (["00,125", "2.500"], [0.125, 2500.0]),
+        # A comma separating thousands elsewhere in the column keeps the dot decimal.
+        (["1,234.50", "0,125", "2.500"], [1234.5, 125.0, 2.5]),
+    ],
+)
+def test_a_leading_zero_reads_as_a_decimal_comma_only_without_other_evidence(
+    values, expected
+):
+    from financetoolkit.portfolio.helpers import convert_column_to_float
+
+    assert convert_column_to_float(pd.Series(values)).tolist() == expected
+
+
+def test_an_uppercase_extension_is_found_in_a_file_and_a_folder(tmp_path):
+    from financetoolkit.portfolio.portfolio_model import read_portfolio_dataset
+
+    location = tmp_path / "transactions.CSV"
+    location.write_text(
+        "Date,Name,Ticker,Price,Volume,Currency,Costs\n2024-01-02,Apple,AAPL,185.64,2,USD,-1\n"
+    )
+
+    for source in (str(location), str(tmp_path)):
+        dataset = read_portfolio_dataset(
+            excel_location=[source],
+            adjust_duplicates=False,
+            date_column=["Date"],
+            date_format_options=["%Y-%m-%d"],
+            name_columns=["Name"],
+            ticker_columns=["Ticker"],
+            price_columns=["Price"],
+            volume_columns=["Volume"],
+            currency_columns=["Currency"],
+            costs_columns=["Costs"],
+            column_mapping={
+                column.lower(): column
+                for column in ["Date", "Name", "Price", "Volume", "Costs", "Currency"]
+            }
+            | {"identifier": "Ticker"},
+        )[0]
+
+        assert len(dataset) == 1

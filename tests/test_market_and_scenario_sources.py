@@ -509,6 +509,36 @@ def test_long_run_asset_returns_require_accepting_the_licence(monkeypatch):
     assert real.loc[pd.Period("2020", "Y"), "Germany"] == pytest.approx(0.0, abs=1e-4)
 
 
+def test_long_run_dataset_keeps_the_text_variables_as_published(monkeypatch):
+    from financetoolkit.economics.sources import macrohistory_model
+
+    data = pd.DataFrame(
+        {
+            "year": [2019.0, 2020.0, 2019.0, 2020.0],
+            "country": ["USA", "USA", "Germany", "Germany"],
+            "iso": ["USA", "USA", "DEU", "DEU"],
+            "eq_tr": [0.30, 0.20, 0.25, 0.04],
+            "peg_type": ["PEG", "FLOAT", "BASE", "PEG"],
+        }
+    )
+    buffer = io.BytesIO()
+    data.to_stata(buffer, write_index=False)
+    monkeypatch.setattr(
+        macrohistory_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(content=buffer.getvalue()),
+    )
+
+    dataset = macrohistory_model.get_dataset()
+
+    # The peg type is text in the file: it is kept, not turned into missing values.
+    assert dataset.loc[pd.Period("2020", "Y"), ("peg_type", "United States")] == "FLOAT"
+    assert dataset.loc[pd.Period("2019", "Y"), ("peg_type", "Germany")] == "BASE"
+    assert dataset.loc[pd.Period("2020", "Y"), ("eq_tr", "Germany")] == pytest.approx(
+        0.04
+    )
+
+
 def test_millennium_data_names_second_columns_by_their_unit(monkeypatch):
     from financetoolkit import Economics
     from financetoolkit.economics.sources import boe_model
@@ -787,3 +817,22 @@ def test_an_unpublished_eex_year_is_a_warning(monkeypatch, caplog):
 
     assert [record.levelname for record in caplog.records] == ["WARNING"]
     assert "auctions of 2021, 2022 (the EEX has not published" in caplog.text
+
+
+def test_macrohistory_numbers_with_a_stray_entry_stay_numbers():
+    from financetoolkit.economics.sources import macrohistory_model
+
+    column = pd.Series([1.5, "n/a", 2.5, None], dtype=object)
+
+    result = macrohistory_model._numeric_or_text(column)
+
+    assert result.iloc[0] == 1.5 and result.iloc[2] == 2.5
+    assert result.iloc[[1, 3]].isna().all()
+
+
+def test_macrohistory_text_variable_stays_as_published():
+    from financetoolkit.economics.sources import macrohistory_model
+
+    column = pd.Series(["PEG", "BASE", "USD", None], dtype=object)
+
+    assert macrohistory_model._numeric_or_text(column) is column

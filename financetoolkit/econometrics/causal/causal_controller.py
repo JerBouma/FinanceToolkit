@@ -239,9 +239,9 @@ class CausalEconometrics:
         - hat(delta) = (mean(y_{treated,post}) - mean(y_{treated,pre})) - (mean(y_{control,post}) - mean(y_{control,pre}))
 
         Where $$y_{i,t}$$ is the return of ticker i on date t, $$Treated_i$$ is 1 for the treated tickers and 0 for the
-        control tickers, and $$Post_t$$ is 1 on or after the event date and 0 before it. The coefficient $$delta$$ of the
-        Treated x Post interaction is the treatment effect, equal to the difference of the four group means in the
-        second line.
+        control tickers, and $$Post_t$$ is 1 on or after the event date and 0 before it. The coefficient $$delta$$ of
+        the Treated x Post interaction is the treatment effect, equal to the change in the average return of the treated
+        tickers from before to after the event minus that of the control tickers.
 
         With returns as the outcome, $$delta$$ is the change in the average return per period after the event, not the
         price impact around it, which an event study measures. The estimate rests on parallel trends, so the first
@@ -958,12 +958,16 @@ class CausalEconometrics:
         - AR_t = R_t - (hat(alpha) + hat(beta) * R_{m,t})
         - CAR = sum(t=-`pre_event_days`..`post_event_days`, AR_t)
         - L = `pre_event_days` + `post_event_days` + 1
-        - t = CAR / sqrt(L * hat(sigma)^2)
+        - var(CAR) = hat(sigma)^2 * (L + L^2 / N + (sum(R_{m,t}) - L * mean(R_m))^2 / S_m)
+        - t = CAR / sqrt(var(CAR))
         - hat(sigma)^2 = sum(hat(epsilon_t)^2) / (N - 2)
+        - S_m = sum((R_{m,t} - mean(R_m))^2)
 
         Where $$R_t$$ is the stock's return, $$R_{m,t}$$ the market return, $$alpha$$ and $$beta$$ the market model's
         coefficients, $$AR_t$$ the abnormal return on day t of the event window, L the number of days in the event window,
-        $$hat(sigma)^2$$ the residual variance of the estimation window and N the number of days in the estimation window.
+        N the number of days in the estimation window, $$hat(sigma)^2$$ the residual variance of the estimation window and
+        $$S_m$$ the sum of squared deviations of the estimation-window market returns. The variance includes the
+        estimation error of alpha and beta, which the abnormal returns of the event window share (MacKinlay, 1997).
         The t-statistic follows a Student-t distribution with $$N - 2$$ degrees of freedom.
 
         A positive CAR means the stock rose more around the event than its relation with the market explains, a
@@ -1039,8 +1043,8 @@ class CausalEconometrics:
         |                                |    Value |
         |:-------------------------------|---------:|
         | Cumulative Abnormal Return     |   0.2041 |
-        | CAR t-statistic                |   1.9464 |
-        | CAR p-value                    |   0.0527 |
+        | CAR t-statistic                |   1.868  |
+        | CAR p-value                    |   0.0629 |
         | Alpha                          |   0.0018 |
         | Beta                           |   2.0762 |
         | Estimation Window Observations | 250      |

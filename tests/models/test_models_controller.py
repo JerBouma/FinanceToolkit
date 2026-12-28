@@ -2998,6 +2998,286 @@ def test_get_rule_of_40(recorder, models_module):
         models_module.get_rule_of_40(margin="operating")
 
 
+def test_get_sales_efficiency(recorder, models_module):
+    recorder.capture(models_module.get_sales_efficiency())
+    recorder.capture(models_module.get_sales_efficiency(growth=True))
+
+    result = models_module.get_sales_efficiency(rounding=10)
+    # Microsoft in 2023, in billions: revenue from 198.270 to 211.915, 21.825 of selling and
+    # marketing expenses in 2022 and a cost of goods sold of 65.863.
+    microsoft = result.loc["MSFT"]["2023"]
+    assert microsoft["Magic Number"] == pytest.approx(0.6252, abs=1e-4)
+    assert microsoft["Payback Period"] == pytest.approx(27.85, abs=0.005)
+    # Apple reports its selling and marketing expenses only within the SG&A (0 in the data).
+    assert result.loc["AAPL"].loc[["Magic Number", "Payback Period"]].isna().all().all()
+
+
+def test_the_sales_efficiency_between_two_quarters_by_hand(caplog):
+    models = synthetic_models(
+        {
+            "Revenue": {
+                "FLAT": [100.0, 100.0],
+                "GROW": [100.0, 110.0],
+                "LUMPED": [100.0, 110.0],
+                "SHRINK": [100.0, 95.0],
+            },
+            "Cost of Goods Sold": {
+                "FLAT": [20.0, 20.0],
+                "GROW": [20.0, 22.0],
+                "LUMPED": [20.0, 22.0],
+                "SHRINK": [20.0, 19.0],
+            },
+            "Selling and Marketing Expenses": {
+                "FLAT": [50.0, 50.0],
+                "GROW": [50.0, 60.0],
+                "LUMPED": [0.0, 0.0],
+                "SHRINK": [50.0, 50.0],
+            },
+        }
+    )
+    latest = models.get_sales_efficiency(trailing=1).iloc[:, -1].unstack()
+
+    # 10 * 4 / 50, and not 0.67 on the expenses of the same quarter (60) or 0.2 without
+    # annualizing. The gross profit of 40 * 0.8 a year earns the 50 back in 18.75 months.
+    assert latest.loc["GROW", "Magic Number"] == pytest.approx(0.8)
+    assert latest.loc["GROW", "Payback Period"] == pytest.approx(18.75)
+    # Revenue that does not grow never earns the expenses back.
+    assert latest.loc["SHRINK", "Magic Number"] == pytest.approx(-0.4)
+    assert latest.loc["FLAT", "Magic Number"] == pytest.approx(0)
+    assert latest.loc[["SHRINK", "FLAT"], "Payback Period"].isna().all()
+    # Expenses that are not reported are unknown, not zero, and the ticker is named.
+    assert latest.loc["LUMPED", ["Magic Number", "Payback Period"]].isna().all()
+    assert "expenses data is available for LUMPED in" in caplog.text
+
+
+def test_the_sales_efficiency_compares_whole_years_of_quarters():
+    # Every quarter of the second year is 10 above the first, with a strong fourth quarter.
+    revenue = [100.0, 100.0, 100.0, 180.0, 110.0, 110.0, 110.0, 190.0]
+    items = {
+        "Revenue": {"A": revenue},
+        "Cost of Goods Sold": {"A": [value * 0.2 for value in revenue]},
+        "Selling and Marketing Expenses": {"A": [10.0, 20.0, 20.0, 30.0] + [40.0] * 4},
+    }
+    models = synthetic_models(items)
+
+    # 520 against 480 a year on 80 of expenses in the first year, as on yearly data.
+    result = models.get_sales_efficiency().loc["A"]
+    assert result.loc["Magic Number"].dropna().index.astype(str).tolist() == ["2020Q4"]
+    assert result.loc["Magic Number"].iloc[-1] == pytest.approx(0.5)
+    assert result.loc["Payback Period"].iloc[-1] == pytest.approx(30)
+    years = {
+        row: {"A": [sum(values["A"][:4]), sum(values["A"][4:])]}
+        for row, values in items.items()
+    }
+    yearly = synthetic_models(years, quarterly=False).get_sales_efficiency().loc["A"]
+    assert yearly.iloc[:, -1].tolist() == pytest.approx(result.iloc[:, -1].tolist())
+
+    # Between two quarters the season dominates: 80 * 4 / 40 and before that -70 * 4 / 30.
+    quarters = models.get_sales_efficiency(trailing=1).loc["A"].loc["Magic Number"]
+    assert quarters["2020Q4"] == pytest.approx(8)
+    assert quarters["2020Q1"] == pytest.approx(-70 * 4 / 30)
+    # Two quarters against the two before: (300 - 220) * 2 / 80.
+    halves = models.get_sales_efficiency(trailing=2).loc["A"].loc["Magic Number"]
+    assert halves["2020Q4"] == pytest.approx(2)
+
+
+def test_the_sales_efficiency_leaves_out_quarters_that_are_not_reported():
+    models = synthetic_models(growing_company())
+    # 3% growth a quarter of 250 times four on 15 of expenses, with a gross margin of 40%.
+    complete = models.get_sales_efficiency(trailing=1).loc["A"]
+    assert complete.loc["Magic Number"].iloc[-1] == pytest.approx(2)
+    assert complete.loc["Payback Period"].iloc[-1] == pytest.approx(15)
+
+    # Half a year of growth is not taken for the growth of one quarter.
+    columns = models._income_statement.columns
+    models._income_statement = models._income_statement.loc[
+        :, columns[columns.quarter.isin([2, 4])]
+    ]
+    half_yearly = models.get_sales_efficiency(trailing=1).loc["A"]
+    assert half_yearly.loc[["Magic Number", "Payback Period"]].isna().all().all()
+
+
+def test_get_calculated_billings(recorder, models_module):
+    recorder.capture(models_module.get_calculated_billings())
+    recorder.capture(models_module.get_calculated_billings(growth=True))
+
+    # Microsoft in 2023, in billions: revenue of 211.915 and deferred revenue from 45.538 current
+    # and 2.870 non-current to 50.901 and 2.912.
+    microsoft = models_module.get_calculated_billings().loc["MSFT"]["2023"]
+    assert microsoft["Deferred Revenue"] == pytest.approx(53.813e9)
+    assert microsoft["Calculated Billings"] == pytest.approx(217.320e9)
+
+
+# Five quarters with a strong fourth one, on deferred revenue that is mostly current.
+BILLINGS_QUARTERS = {
+    "Revenue": {"A": [100.0, 110.0, 120.0, 130.0, 140.0]},
+    "Deferred Revenue": {"A": [50.0, 45.0, 40.0, 90.0, 80.0]},
+    "Deferred Revenue Non Current": {"A": [10.0, 10.0, 15.0, 20.0, 25.0]},
+}
+
+
+def test_the_calculated_billings_of_quarters_add_up_to_the_year():
+    models = synthetic_models(BILLINGS_QUARTERS)
+
+    # Total deferred revenue of 60, 55, 55, 110 and 105, so 110 - 5, 120 + 0, 130 + 55, 140 - 5.
+    quarters = models.get_calculated_billings(trailing=1).loc["A"]
+    billings = quarters.loc["Calculated Billings"]
+    assert np.isnan(billings.iloc[0])
+    assert billings.iloc[1:].tolist() == pytest.approx([105, 120, 185, 135])
+
+    # The year is 500 of revenue and a deferred revenue from 60 to 105: 545, the four together.
+    year = models.get_calculated_billings().loc["A"]
+    assert year.loc["Calculated Billings"].dropna().tolist() == pytest.approx([545])
+    assert year.loc["Revenue"].iloc[-1] == pytest.approx(500)
+
+    yearly = synthetic_models(
+        {
+            "Revenue": {"A": [400.0, 500.0]},
+            "Deferred Revenue": {"A": [50.0, 80.0]},
+            "Deferred Revenue Non Current": {"A": [10.0, 25.0]},
+        },
+        quarterly=False,
+    ).get_calculated_billings()
+    assert yearly.loc[("A", "Calculated Billings")].iloc[-1] == pytest.approx(545)
+
+
+def test_the_calculated_billings_leave_out_a_quarter_that_is_not_reported():
+    models = synthetic_models(BILLINGS_QUARTERS)
+    columns = models._income_statement.columns
+    models._income_statement = models._income_statement[columns.delete(2)]
+    models._balance_sheet_statement = models._balance_sheet_statement[columns.delete(2)]
+
+    # Without 2019Q3 the change to 2019Q4 is that of half a year and not of the quarter.
+    billings = models.get_calculated_billings(trailing=1).loc[
+        ("A", "Calculated Billings")
+    ]
+    assert np.isnan(billings["2019Q4"])
+    assert billings["2020Q1"] == pytest.approx(135)
+    # A year of revenue that misses a quarter is not a year.
+    result = models.get_calculated_billings()
+    assert "Calculated Billings" not in result.dropna().index.get_level_values(1)
+
+
+def test_the_calculated_billings_without_reported_deferred_revenue(caplog):
+    models = synthetic_models(
+        {
+            "Revenue": {"LUMPED": [100.0] * 3, "NEW": [100.0] * 3},
+            "Deferred Revenue": {"LUMPED": [0.0] * 3, "NEW": [0.0, 30.0, 40.0]},
+            "Deferred Revenue Non Current": {"LUMPED": [0.0] * 3, "NEW": [0.0] * 3},
+        },
+        quarterly=False,
+    )
+    billings = models.get_calculated_billings().xs("Calculated Billings", level=1)
+
+    # A deferred revenue of 0 is unknown: no billings equal to the revenue, and none of 130 for
+    # the first year it is reported. A non-current part of 0 next to a current one is just 0.
+    assert billings.loc["LUMPED"].isna().all()
+    assert np.isnan(billings.loc["NEW", "2011"])
+    assert billings.loc["NEW", "2012"] == pytest.approx(110)
+    assert "No deferred revenue data is available for LUMPED, NEW in" in caplog.text
+
+
+def test_get_cash_runway(recorder, models_module):
+    recorder.capture(models_module.get_cash_runway())
+    recorder.capture(models_module.get_cash_runway(include_capital_expenditure=True))
+
+    # Microsoft in 2023, in billions: 34.704 of cash, 76.552 of short term investments and an operating
+    # cash flow of 87.582, so 7.2985 a month comes in and there is no runway.
+    microsoft = models_module.get_cash_runway().loc["MSFT"]["2023"]
+    assert microsoft["Cash and Short Term Investments"] == pytest.approx(111.256e9)
+    assert microsoft["Monthly Cash Burn"] == pytest.approx(-7.2985e9)
+    assert np.isnan(microsoft["Cash Runway"])
+
+
+# Five quarters of a company that uses 30, 60, 30, 90 and 60 of cash, or 6 more each quarter with
+# its capital expenditure.
+RUNWAY_QUARTERS = {
+    "Cash and Short Term Investments": {"A": [400.0, 340.0, 310.0, 220.0, 160.0]},
+    "Operating Cash Flow": {"A": [-30.0, -60.0, -30.0, -90.0, -60.0]},
+    "Free Cash Flow": {"A": [-36.0, -66.0, -36.0, -96.0, -66.0]},
+}
+
+
+def test_the_cash_runway_by_hand():
+    models = synthetic_models(RUNWAY_QUARTERS)
+
+    # A quarter has three months: 400 / 10, 340 / 20, 310 / 10, 220 / 30 and 160 / 20.
+    quarters = models.get_cash_runway(trailing=1).loc["A"]
+    assert quarters.loc["Monthly Cash Burn"].tolist() == [10, 20, 10, 30, 20]
+    assert quarters.loc["Cash Runway"].tolist() == pytest.approx(
+        [40, 17, 31, 22 / 3, 8]
+    )
+
+    # The year uses 210 and then 240, so 17.5 and 20 a month: 220 / 17.5 and 160 / 20.
+    year = models.get_cash_runway().loc["A"]
+    assert year.loc["Cash Runway"].iloc[:3].isna().all()
+    assert year.loc["Cash Runway"].iloc[3:].tolist() == pytest.approx([88 / 7, 8])
+
+    # With the capital expenditure the last year uses 264, so 22 a month.
+    free = models.get_cash_runway(include_capital_expenditure=True).loc["A"]
+    assert free.loc["Cash Runway"].iloc[-1] == pytest.approx(160 / 22)
+
+    yearly = synthetic_models(
+        {
+            "Cash and Short Term Investments": {"A": [220.0, 160.0]},
+            "Operating Cash Flow": {"A": [-210.0, -240.0]},
+        },
+        quarterly=False,
+    )
+    assert yearly.get_cash_runway().loc[("A", "Cash Runway")].tolist() == pytest.approx(
+        [88 / 7, 8]
+    )
+    # Two years use 450, so 18.75 a month.
+    assert yearly.get_cash_runway(trailing=2).loc[("A", "Cash Runway")].iloc[
+        -1
+    ] == pytest.approx(160 / 18.75)
+
+
+def test_the_cash_runway_leaves_out_a_quarter_that_is_not_reported():
+    models = synthetic_models(RUNWAY_QUARTERS)
+    columns = models._cash_flow_statement.columns.delete(2)
+    models._cash_flow_statement = models._cash_flow_statement[columns]
+    models._balance_sheet_statement = models._balance_sheet_statement[columns]
+
+    # Without 2019Q3 no four quarters in a row are left; single quarters are unaffected.
+    assert "Cash Runway" not in models.get_cash_runway().dropna(
+        how="all"
+    ).index.get_level_values(1)
+    quarters = models.get_cash_runway(trailing=1).loc[("A", "Cash Runway")]
+    assert quarters["2020Q1"] == pytest.approx(8)
+
+
+def test_the_cash_runway_without_a_burn_or_a_reported_balance(caplog):
+    models = synthetic_models(
+        {
+            "Cash and Short Term Investments": {
+                "BURNS": [240.0, 120.0],
+                "EARNS": [240.0, 300.0],
+                "UNKNOWN": [0.0, 120.0],
+            },
+            "Operating Cash Flow": {
+                "BURNS": [0.0, -120.0],
+                "EARNS": [-120.0, 60.0],
+                "UNKNOWN": [-120.0, -120.0],
+            },
+        },
+        quarterly=False,
+    )
+    runway = models.get_cash_runway().xs("Cash Runway", level=1)
+
+    # No infinite runway without a cash flow, no negative one when cash comes in and none of 0
+    # months for a balance that is not reported.
+    assert np.isnan(runway.loc["BURNS", "2010"])
+    assert np.isnan(runway.loc["EARNS", "2011"])
+    assert np.isnan(runway.loc["UNKNOWN", "2010"])
+    assert runway["2011"].dropna().to_dict() == {"BURNS": 12, "UNKNOWN": 12}
+    assert runway.loc["EARNS", "2010"] == 24
+    assert (
+        "No cash and short term investments data is available for UNKNOWN in"
+        in caplog.text
+    )
+
+
 def test_get_owner_earnings(recorder, models_module):
     recorder.capture(models_module.get_owner_earnings())
     recorder.capture(models_module.get_owner_earnings(method="greenwald"))
@@ -4263,3 +4543,316 @@ def test_latest_rate_names_an_earlier_period(models_module, caplog):
     caplog.clear()
     models_module._latest_rate(rates.fillna(0.07), "weighted average cost of capital")
     assert "is not available" not in caplog.text
+
+
+def _company_with_changing_growth(length):
+    """The growing company with a growth that changes per item and period, with every item it lacks."""
+    starts = {
+        row: values["A"][0]
+        for row, values in growing_company().items()
+        if row != "Weighted Average Shares Diluted"
+    } | {
+        "Total Equity": 500,
+        "Total Shareholder Equity": 490,
+        "Preferred Stock": 5,
+        "Net Receivables": 40,
+        "Prepaids": 5,
+        "Accounts Payable": 30,
+        "Gross Property, Plant and Equipment": 450,
+        "Interest Expense": 4,
+        "Selling, General and Administrative Expenses": 30,
+        "Change in Working Capital": -3,
+        "Dividends Paid": -5,
+        "Common Stock Issued": 1,
+        "Long Term Debt Issued": 1,
+        "Weighted Average Shares": 10,
+        "Weighted Average Shares Diluted": 10,
+        "EPS": 2.5,
+        "EPS Diluted": 2.4,
+    }
+    periods = np.arange(length)
+    return {
+        row: {"A": start * GROWTH**periods * (1 + 0.1 * np.sin(1.3 * periods + number))}
+        for number, (row, start) in enumerate(starts.items())
+    }
+
+
+def _with_unreported_periods(items, quarterly, unreported):
+    """
+    The models of a company on its own, whose statements leave out the periods it did not report,
+    and those of the same company next to one that did report them, where they are empty.
+    """
+    result = []
+    for left_out in (True, False):
+        models = synthetic_models(items, quarterly=quarterly)
+        models._period_prices = lambda models=models: pd.DataFrame(
+            100.0, index=models._tickers, columns=models._income_statement.columns
+        )
+        statement = models._income_statement
+        unreported = pd.PeriodIndex(unreported, freq=statement.columns.freq)
+        reported = ~statement.columns.isin(unreported)
+        statement = statement.loc[:, reported]
+        if not left_out:
+            statement = statement.reindex(columns=models._income_statement.columns)
+        models._income_statement = statement
+        models._balance_sheet_statement = statement
+        models._cash_flow_statement = statement
+        result.append(models)
+    return result
+
+
+UNREPORTED_PERIODS = {
+    "a year": (False, ["2020"]),
+    "a quarter": (True, ["2021Q2"]),
+    "half-yearly": (
+        True,
+        [f"{year}Q{quarter}" for year in range(2019, 2025) for quarter in (1, 3)],
+    ),
+}
+
+
+@pytest.mark.parametrize("unreported", UNREPORTED_PERIODS)
+@pytest.mark.parametrize(
+    ("method", "arguments"),
+    [
+        ("get_accrual_components", {}),
+        ("get_accrual_quality", {"window": 5}),
+        ("get_accrual_quality", {"method": "mcnichols", "window": 7}),
+        ("get_accounting_conservatism", {"years": 1}),
+        ("get_accruals_ratio", {}),
+        ("get_beneish_m_score", {}),
+        ("get_earnings_consistency", {"window": 3}),
+        ("get_capitalized_research_and_development", {"amortization_years": 2}),
+        ("get_cash_flow_return_on_investment", {}),
+        ("get_dechow_f_score", {}),
+        ("get_discretionary_accruals", {}),
+        ("get_earnings_attributes", {"window": 3}),
+        ("get_earnings_attributes", {"method": "leuz", "window": 3}),
+        ("get_fundamental_growth_rate", {}),
+        ("get_graham_criteria", {}),
+        ("get_montier_c_score", {}),
+        ("get_ohlson_o_score", {}),
+        ("get_owner_earnings", {"method": "greenwald"}),
+        ("get_piotroski_score", {}),
+        ("get_return_on_incremental_invested_capital", {}),
+        ("get_return_on_incremental_invested_capital", {"years": 2}),
+        ("get_rule_of_40", {}),
+        ("get_sustainable_growth_rate", {}),
+    ],
+)
+def test_a_company_scores_the_same_on_its_own_as_next_to_others(
+    method, arguments, unreported
+):
+    """
+    A period that a company does not report is left out of its statements when it is on its own
+    and empty next to a company that does report it, which must not change its results.
+    """
+    quarterly, periods = UNREPORTED_PERIODS[unreported]
+    alone, next_to_others = _with_unreported_periods(
+        _company_with_changing_growth(24 if quarterly else 20), quarterly, periods
+    )
+
+    result = getattr(alone, method)(**arguments).astype(float)
+    expected = getattr(next_to_others, method)(**arguments).astype(float)
+
+    # On its own a half-yearly reporter has no trailing year, so some results are empty.
+    assert unreported == "half-yearly" or result.notna().any(axis=None)
+    pd.testing.assert_frame_equal(result, expected.reindex(columns=result.columns))
+
+
+def test_a_missing_year_is_not_taken_for_a_year_of_growth():
+    # Revenue of 100, 110, a year that is not reported, 132 and 165.
+    alone, _ = _with_unreported_periods(
+        {
+            "Revenue": {"A": [100, 110, 120, 132, 165]},
+            "Free Cash Flow": {"A": [10, 11, 12, 13.2, 16.5]},
+        },
+        quarterly=False,
+        unreported=["2012"],
+    )
+    score = alone.get_rule_of_40().loc["A"]
+
+    assert score.loc["Revenue Growth", "2011"] == pytest.approx(0.1)
+    # 132 / 110 - 1 = 20% is the growth of two years.
+    assert np.isnan(score.loc["Revenue Growth", "2013"])
+    assert np.isnan(score.loc["Rule of 40 Score", "2013"])
+    # The margin needs no earlier year, and 2014 has its year before again: 165 / 132 - 1.
+    assert score.loc["Free Cash Flow Margin", "2013"] == pytest.approx(0.1)
+    assert score.loc["Revenue Growth", "2014"] == pytest.approx(0.25)
+    assert score.loc["Rule of 40 Score", "2014"] == pytest.approx(0.35)
+
+
+def test_a_missing_quarter_keeps_the_invested_capital_of_a_year_before():
+    # An invested capital of 150 in 2019Q1 that grows by 10 a quarter, without 2020Q2.
+    quarters = 16
+    items = _company_with_changing_growth(quarters)
+    items["Total Equity"] = {"A": [100.0 + 10 * quarter for quarter in range(quarters)]}
+    items["Total Debt"] = {"A": [50.0] * quarters}
+    items["Cash and Short Term Investments"] = {"A": [0.0] * quarters}
+    alone, _ = _with_unreported_periods(items, quarterly=True, unreported=["2020Q2"])
+
+    # The opening capital of the year to 2020Q4 is that of 2019Q4, 150 + 3 * 10. Four reported
+    # quarters back is 2019Q3, with 170.
+    growth = alone.get_fundamental_growth_rate().loc["A"]
+    assert growth.loc["Invested Capital", "2020Q4"] == pytest.approx(180)
+
+    # Up to 2021Q4 the opening capital grew from 180 in 2019Q4 to 220 in 2020Q4.
+    incremental = alone.get_return_on_incremental_invested_capital().loc["A"]
+    assert incremental.loc["Invested Capital", "2021Q4"] == pytest.approx(220)
+    assert incremental.loc["Change in Invested Capital", "2021Q4"] == pytest.approx(40)
+    # Over two years up to 2022Q2 it grew from 160 in 2019Q2 to 240 in 2021Q2, which does not
+    # need the missing quarter in between.
+    incremental = alone.get_return_on_incremental_invested_capital(years=2).loc["A"]
+    assert incremental.loc["Change in Invested Capital", "2022Q2"] == pytest.approx(80)
+
+
+def test_a_missing_year_of_research_and_development_leaves_its_asset_out():
+    # Written off over two years, the asset holds this year's expense and half of last year's,
+    # and the amortization is half of each of the two years before.
+    alone, _ = _with_unreported_periods(
+        _company_with_changing_growth(6)
+        | {"Research and Development Expenses": {"A": [100, 60, 50, 80, 40, 20]}},
+        quarterly=False,
+        unreported=["2012"],
+    )
+    capitalized = alone.get_capitalized_research_and_development(
+        amortization_years=2
+    ).loc["A"]
+
+    # 2015: 20 + 40 / 2 = 40 and (40 + 80) / 2 = 60, while 2013 and 2014 need the missing 2012.
+    assert capitalized.loc["Research Asset", "2015"] == pytest.approx(40)
+    amortization = capitalized.loc["Amortization of Research Asset"]
+    assert amortization["2015"] == pytest.approx(60)
+    assert amortization[["2013", "2014"]].isna().all()
+
+
+def test_the_residual_income_after_a_missing_year_has_no_beginning_book_value():
+    balance = pd.read_pickle("tests/datasets/balance_dataset.pickle")
+    equity = balance.loc[("MSFT", "Total Shareholder Equity")]
+    models = _offline_toolkit().models
+    models._balance_sheet_statement = models._balance_sheet_statement.drop(
+        columns=pd.Period("2021", "Y")
+    )
+
+    book_value = models.get_residual_income(market_risk_premium=0.05).loc[
+        ("MSFT", "Book Value of Equity")
+    ]
+
+    assert np.isnan(book_value["2022"])
+    assert book_value["2023"] == pytest.approx(equity["2022"])
+
+
+def test_the_mohanram_score_compares_calendar_years():
+    # Its signals compare a company with the median of the others, so it takes several.
+    rng = np.random.default_rng(3)
+    items = {
+        row: {
+            ticker: list(values["A"] * rng.uniform(0.8, 1.2, len(values["A"])))
+            for ticker in "ABC"
+        }
+        for row, values in _company_with_changing_growth(20).items()
+    }
+    left_out, empty = _with_unreported_periods(items, False, ["2020"])
+
+    result = left_out.get_mohanram_g_score()
+    assert result["2022"].notna().any(axis=None)
+    pd.testing.assert_frame_equal(result, empty.get_mohanram_g_score()[result.columns])
+
+
+def test_the_quality_score_compares_calendar_years(monkeypatch):
+    from financetoolkit.models.quality import (  # noqa: PLC0415
+        quality_controller,
+        quality_model,
+    )
+
+    items = {
+        row: {ticker: values["A"] * scale for scale, ticker in enumerate("ABC", 1)}
+        for row, values in _company_with_changing_growth(8).items()
+    }
+    measures = []
+
+    def keep_measures(components):
+        measures.append(components)
+        return components["Growth"]
+
+    monkeypatch.setattr(quality_model, "get_quality_minus_junk", keep_measures)
+    for models in _with_unreported_periods(items, False, ["2015"]):
+        periods = models._income_statement.columns
+        scores = pd.concat(
+            {
+                (ticker, score): pd.Series(1.0, index=periods)
+                for ticker in "ABC"
+                for score in ("Ohlson O-Score", "Altman Z-Score")
+            }
+        ).unstack()
+        beta = pd.DataFrame(1.0, index=periods, columns=list("ABC"))
+        monkeypatch.setattr(quality_controller, "get_beta", lambda *_, beta=beta: beta)
+        models._benchmark_name = "Benchmark"
+        models._within_historical_data = {
+            "yearly": pd.DataFrame(
+                columns=pd.MultiIndex.from_product([["Return"], [*"ABC", "Benchmark"]])
+            )
+        }
+        models.get_ohlson_o_score = lambda scores=scores, **_: scores
+        models.get_altman_z_score = lambda scores=scores, **_: scores
+        models.get_quality_score(growth_years=2)
+
+    alone, next_to_others = measures
+    for component, name in [
+        ("Growth", "Gross Margin"),
+        ("Payout", "Low Equity Issuance"),
+    ]:
+        result = alone[component][name]
+        assert result.notna().any(axis=None)
+        pd.testing.assert_frame_equal(
+            result, next_to_others[component][name][result.columns]
+        )
+
+
+def test_the_quality_score_leaves_out_years_that_are_not_reported(monkeypatch):
+    """
+    The five-year volatility and the changes of the quality score count calendar years, so a year
+    no ticker reports gives the same scores whether its column is missing or empty.
+    """
+    company = _company_with_changing_growth(20)
+    items = {
+        row: {
+            ticker: [
+                value * (1 + 0.05 * position * (i % 3))
+                for i, value in enumerate(values["A"])
+            ]
+            for position, ticker in enumerate(("A", "B", "C"))
+        }
+        for row, values in company.items()
+    }
+    scores = []
+    for models in _with_unreported_periods(items, False, ["2020"]):
+        columns = pd.period_range("2010", periods=20, freq="Y")
+        days = pd.MultiIndex.from_product([columns, range(20)])
+        noise = np.random.default_rng(1).normal(0, 0.1, (len(days), 4))
+        models._within_historical_data = {
+            "yearly": {
+                "Return": pd.DataFrame(
+                    noise, index=days, columns=["A", "B", "C", "Benchmark"]
+                )
+            }
+        }
+        models._benchmark_name = "Benchmark"
+        zeros = pd.DataFrame(
+            0.0,
+            index=pd.MultiIndex.from_product(
+                [["A", "B", "C"], ["Ohlson O-Score", "Altman Z-Score"]]
+            ),
+            columns=columns,
+        )
+        monkeypatch.setattr(
+            models, "get_ohlson_o_score", lambda zeros=zeros, **_: zeros
+        )
+        monkeypatch.setattr(
+            models, "get_altman_z_score", lambda zeros=zeros, **_: zeros
+        )
+        scores.append(models.get_quality_score().astype(float))
+
+    alone, next_to_others = scores
+    assert alone.notna().any(axis=None)
+    pd.testing.assert_frame_equal(alone, next_to_others[alone.columns])

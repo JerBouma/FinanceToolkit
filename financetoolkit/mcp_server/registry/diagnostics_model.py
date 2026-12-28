@@ -59,7 +59,14 @@ FMP_OFFER_PATTERN = re.compile(
     rf"{re.escape(FMP_SIGNUP_LINK)}|affiliate link", re.IGNORECASE
 )
 SENTENCE_END_PATTERN = re.compile(r"(?<=[.;!?])\s+|\n+")
-FMP_PLAN_NOTE = "A higher plan of FinancialModelingPrep gives access to this data."
+# Where a plan stops an answer, the way to a higher plan: the sign-in page that asked for the key
+# appears only once, when the assistant connects, so how to sign in with a new key is told here, in one
+# sentence that replaces the package's "consider upgrading" advice.
+FMP_PLAN_NOTE = (
+    "A higher plan of FinancialModelingPrep covers this; to sign in with its new key, "
+    "remove the Finance Toolkit connector and add it again."
+)
+UPGRADE_ADVICE_PATTERN = re.compile(r"\bupgrad\w*", re.IGNORECASE)
 FMP_KEY_NOTE = "A FinancialModelingPrep API key gives access to this data."
 PLAN_WORDS_PATTERN = re.compile(r"\b(?:plan|subscription|upgrad\w*)\b", re.IGNORECASE)
 KEY_WORDS_PATTERN = re.compile(r"\b(?:api[ _]?key|key)\b", re.IGNORECASE)
@@ -102,8 +109,9 @@ def shorten_reason(reason: str, maximum: int = MAXIMUM_REASON_LENGTH) -> str:
 def without_fmp_offer(message: str) -> str:
     """
     A message of the package as an answer of the server gives it: without the sentences that
-    offer a FinancialModelingPrep key or plan with the sign-up link, and with a plain sentence
-    on what a key or a higher plan gives access to when only those sentences said so.
+    offer a FinancialModelingPrep key or plan with the sign-up link. A message about a plan ends
+    with a plain sentence on what a higher plan covers instead of the advice to upgrade, and one
+    that only mentioned a key in the offer gets a sentence on what a key gives access to.
 
     Args:
         message (str): The logged message.
@@ -123,9 +131,13 @@ def without_fmp_offer(message: str) -> str:
     left_out = " ".join(
         sentence for sentence in sentences if FMP_OFFER_PATTERN.search(sentence)
     )
+
     text = " ".join(kept)
 
-    if PLAN_WORDS_PATTERN.search(left_out) and not PLAN_WORDS_PATTERN.search(text):
+    if PLAN_WORDS_PATTERN.search(message):
+        kept = [
+            sentence for sentence in kept if not UPGRADE_ADVICE_PATTERN.search(sentence)
+        ]
         kept.append(FMP_PLAN_NOTE)
     elif KEY_WORDS_PATTERN.search(left_out) and not KEY_WORDS_PATTERN.search(text):
         kept.append(FMP_KEY_NOTE)
@@ -425,6 +437,15 @@ VALUE_NOTE_PATTERN = re.compile(
     r"|^The Total of the basket leaves out\b"
 )
 
+# The warning for a request FinancialModelingPrep left without data (fmp_model.report_unanswered_request):
+# an answer that needs several statements, prices and yields logs one per request and symbol, which the
+# notes take together per reason.
+UNANSWERED_NOTE_PATTERN = re.compile(
+    r"^No data is available for Financial Modeling Prep's (?P<endpoint>\S+) request"
+    r"(?: of (?P<symbol>\S+))?: (?P<reason>.+), so what it holds is missing from the answer\.$"
+)
+
+
 # The warning an option chain of one expiry logs when it cannot be retrieved
 # (yfinance_model.get_option_chain): an analysis over every expiry logs one per expiry,
 # which the notes take together per ticker.
@@ -485,6 +506,56 @@ def _expiry_notes_per_ticker(notes: list[str]) -> list[str]:
 EMPTY_ANSWER_PATTERN = re.compile(r"^No bubble episode is found for\b")
 
 
+def _unanswered_requests_together(notes: list[str]) -> list[str]:
+    """
+    The notes of the requests FinancialModelingPrep left without data for the same reason taken
+    together, in the place of the first: one note that names every endpoint with its symbols, so
+    an answer that took many requests from a limited plan is not a list of them. A reason that
+    holds one request stays as it is.
+
+    Args:
+        notes (list[str]): The notes.
+
+    Returns:
+        list[str]: The notes, with one per reason for the requests left without data.
+    """
+    requests: dict[str, dict[str, list[str]]] = {}
+    counts: dict[str, int] = {}
+
+    for note in notes:
+        if match := UNANSWERED_NOTE_PATTERN.match(note):
+            symbols = requests.setdefault(match["reason"], {}).setdefault(
+                match["endpoint"], []
+            )
+            counts[match["reason"]] = counts.get(match["reason"], 0) + 1
+            if match["symbol"]:
+                symbols.append(match["symbol"])
+
+    combined: list[str] = []
+    for note in notes:
+        match = UNANSWERED_NOTE_PATTERN.match(note)
+        if match is None:
+            combined.append(note)
+            continue
+        reason = match["reason"]
+        if reason not in requests:
+            continue
+        endpoints = requests.pop(reason)
+        if counts[reason] == 1:
+            combined.append(note)
+            continue
+        parts = [
+            f"{endpoint} ({', '.join(symbols)})" if symbols else endpoint
+            for endpoint, symbols in endpoints.items()
+        ]
+        combined.append(
+            f"No data is available for Financial Modeling Prep's requests: {reason}, so what it holds is "
+            f"missing from the answer unless Yahoo Finance gave it. Requests without data: {'; '.join(parts)}."
+        )
+
+    return combined
+
+
 def missing_data_notes(
     messages: list[str] | None, qualifiers: list[str] | None = None
 ) -> list[str]:
@@ -516,7 +587,7 @@ def missing_data_notes(
         ):
             notes.append(first_line)
 
-    return _expiry_notes_per_ticker(notes)
+    return _expiry_notes_per_ticker(_unanswered_requests_together(notes))
 
 
 def summarize_reasons(
@@ -575,7 +646,6 @@ def summarize_reasons(
         if first_line not in reasons:
             reasons.append(first_line)
 
-        if len(reasons) == MAXIMUM_REASONS:
-            break
+    reasons = _unanswered_requests_together(reasons)[:MAXIMUM_REASONS]
 
     return " | ".join(reasons) if reasons else None

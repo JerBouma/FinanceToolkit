@@ -566,7 +566,7 @@ class GreeksOptions:
         underlying asset's price.
 
         Note that the delta of a call option is always between 0 and $$e^(-q * t)$$, while the delta of a put option
-        is always between -e^(-q * t) and 0. Without a dividend yield those bounds collapse to the familiar
+        is always between $$-e^(-q * t)$$ and 0. Without a dividend yield those bounds collapse to the familiar
         0 to 1 and -1 to 0.
 
         Delta is read as the hedge ratio: a call with a delta of 0.6 moves about $0.60 for a $1 move in the stock,

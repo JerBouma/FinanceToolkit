@@ -96,7 +96,8 @@ def get_lintner_dividend_model(
     Returns:
         pd.Series: The Intercept, Earnings Coefficient, Speed of Adjustment, Target Payout Ratio,
         R Squared and Observations of the least-squares fit. Fewer than four years with both a
-        dividend and earnings, or a speed of adjustment of zero, give NaN values.
+        dividend and earnings give NaN values. The Target Payout Ratio is NaN when the speed of
+        adjustment is zero or less, or the earnings coefficient negative, as there is no target then.
 
     References:
     - Lintner, J. (1956). "Distribution of Incomes of Corporations Among Dividends, Retained
@@ -136,7 +137,12 @@ def get_lintner_dividend_model(
             intercept,
             earnings_coefficient,
             speed,
-            earnings_coefficient / speed if speed != 0 else np.nan,
+            # Only a positive speed towards a payout of zero or more gives a target a company can aim for.
+            (
+                earnings_coefficient / speed
+                if speed > 0 and earnings_coefficient >= 0
+                else np.nan
+            ),
             (
                 1 - (residuals @ residuals) / (total @ total)
                 if total @ total > 0

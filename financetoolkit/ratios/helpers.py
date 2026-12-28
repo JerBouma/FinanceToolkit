@@ -1,5 +1,6 @@
 """Ratios Helper Module"""
 
+import ast
 import re
 
 import numpy as np
@@ -313,7 +314,7 @@ def expected_change(values: pd.DataFrame, year: int) -> pd.DataFrame:
 
 # The parts of a custom ratio's formula besides names: operators, the longest first, and numbers.
 FORMULA_OPERATOR = re.compile(r"\*\*|//|==|!=|>=|<=|[-+*/%<>()]")
-FORMULA_NUMBER = re.compile(r"(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?(?!\w)")
+FORMULA_NUMBER = re.compile(r"(\d+(_\d+)*(\.\d*)?|\.\d+)([eE][-+]?\d+)?(?!\w)")
 
 
 def read_formula(formula: str, names: set[str]) -> list[tuple[str, str]]:
@@ -345,15 +346,18 @@ def read_formula(formula: str, names: set[str]) -> list[tuple[str, str]]:
             (
                 name
                 for name in longest_first
-                if rest.startswith(name)
+                if rest.startswith(name.strip())
                 # What follows starts something else: an operator or, after spaces, nothing.
-                and re.match(r"\s*($|\*|/|[-+%<>=!()])", rest[len(name) :])
+                and re.match(r"\s*($|\*|/|[-+%<>=!()])", rest[len(name.strip()) :])
             ),
             None,
         )
-        if name:
-            kind, text = "name", name
-        elif number := FORMULA_NUMBER.match(rest):
+        if name is not None:
+            # The name as it is known, also when that has spaces around it.
+            parts.append(("name", name))
+            position += len(name.strip())
+            continue
+        if number := FORMULA_NUMBER.match(rest):
             kind, text = "number", number.group()
         elif operator := FORMULA_OPERATOR.match(rest):
             kind, text = "operator", operator.group()
@@ -365,6 +369,32 @@ def read_formula(formula: str, names: set[str]) -> list[tuple[str, str]]:
         position += len(text)
 
     return parts
+
+
+def is_calculation(parts: list[tuple[str, str]]) -> bool:
+    """
+    Whether the parts of a formula (see `read_formula`) form a calculation: every name is known
+    and the operators have something on both sides. "Net Income / Revenue" does, "Net Income %"
+    and "Net Profit Margin (%)" do not.
+
+    Args:
+        parts (list[tuple[str, str]]): The kind and text of every part.
+
+    Returns:
+        bool: True when the parts can be calculated.
+    """
+    if any(kind == "unknown" for kind, _ in parts):
+        return False
+    try:
+        expression = ast.parse(
+            " ".join("x" if kind == "name" else text for kind, text in parts),
+            mode="eval",
+        )
+    except SyntaxError:
+        return False
+
+    # "Revenue (Net Income)" reads as a function call, which no formula has.
+    return not any(isinstance(node, ast.Call) for node in ast.walk(expression))
 
 
 def get_formula_names(names: set[str]) -> set[str]:
@@ -381,11 +411,14 @@ def get_formula_names(names: set[str]) -> set[str]:
     Returns:
         set[str]: The names without those that read as a formula.
     """
+    # A ratio can have a number as its name, which a formula reads as that number.
+    names = {name for name in names if isinstance(name, str) and name.strip()}
+
     return names - {
         name
         for name in names
         if FORMULA_OPERATOR.search(name)
-        and all(kind != "unknown" for kind, _ in read_formula(name, names - {name}))
+        and is_calculation(read_formula(name, names - {name}))
     }
 
 

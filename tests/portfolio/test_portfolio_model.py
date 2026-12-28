@@ -552,6 +552,9 @@ def test_duplicates_in_another_case_are_merged(tmp_path):
         (["2,500", float("nan"), 3.0], [2.5, float("nan"), 3.0]),
         (["+1,500", "1,234.50"], [1500.0, 1234.5]),
         (["+12,5", "2.500"], [12.5, 2500.0]),
+        # A number that shows its thousands separator says more than any that does not.
+        (["1,234.56", "2,500", "3,75", "4,25"], [1234.56, 2500.0, 3.75, 4.25]),
+        (["1.234.567", "0.5", "12.5", "2.500"], [1234567.0, 0.5, 12.5, 2500.0]),
         # A decimal point anywhere makes the comma one of thousands.
         (["12.5", "2,500"], [12.5, 2500.0]),
         (["0.5", "2,500"], [0.5, 2500.0]),

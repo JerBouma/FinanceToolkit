@@ -212,9 +212,11 @@ def convert_column_to_float(column: pd.Series) -> pd.Series:
     numbers = [clean_number(value) for value in column if isinstance(value, str)]
     notation = None
 
-    # A leading zero ("0,125") only rules out thousands, which is less than what any other number
-    # says, so these numbers decide when the rest does not.
+    # A number with several separators ("1,234.56") shows how thousands are written, so these
+    # decide first. A leading zero ("0,125") only rules out thousands, which is less than what
+    # any other number says, so these decide when the rest does not.
     for sample in (
+        [number for number in numbers if number.count(",") + number.count(".") > 1],
         [number for number in numbers if not number.lstrip("+-").startswith("0")],
         numbers,
     ):

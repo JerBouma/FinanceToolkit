@@ -1144,13 +1144,6 @@ class Ratios:
         # only spells that out for the type checker.
         custom_ratios_dict = custom_ratios_dict or {}
 
-        custom_ratios = pd.DataFrame(
-            np.nan,
-            index=pd.MultiIndex.from_product(
-                [self._tickers, custom_ratios_dict.keys()]
-            ),
-            columns=self._balance_sheet_statement.columns,
-        )
         financials = pd.concat(
             [
                 self._balance_sheet_statement,
@@ -1160,6 +1153,13 @@ class Ratios:
             ]
         )
         financials = financials[~financials.index.duplicated(keep="first")]
+        custom_ratios = pd.DataFrame(
+            np.nan,
+            index=pd.MultiIndex.from_product(
+                [self._tickers, custom_ratios_dict.keys()]
+            ),
+            columns=financials.columns,
+        )
         existing_names = set(financials.index.get_level_values(1))
 
         names = get_formula_names(existing_names | set(custom_ratios_dict))

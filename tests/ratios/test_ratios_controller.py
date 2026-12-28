@@ -3618,3 +3618,44 @@ def test_a_custom_ratio_with_a_broken_formula(ratios_module, formula):
 
     with pytest.raises(InvalidArgumentError, match="The formula of Broken"):
         module.collect_custom_ratios(custom_ratios_dict={"Broken": formula})
+
+
+def test_custom_ratios_take_any_name(ratios_module):
+    result = copy.deepcopy(ratios_module).collect_custom_ratios(
+        custom_ratios_dict={
+            "Net Income %": "Net Income / Revenue * 100",
+            "Above Five": "Net Income % - 5",
+            "Margin (%)": "Net Income % / 1",
+            "Half": "Margin (%) / 2",
+            "Quick Assets ": "Revenue * 1",
+            "Quick Half": "(Quick Assets) / 2",
+            2020: "Revenue / Revenue * 1_000",
+        },
+        rounding=10,
+    )
+
+    def values(name):
+        return result.xs(name, level=1)
+
+    assert values("Net Income %").notna().any().any()
+    assert np.allclose(values("Above Five"), values("Net Income %") - 5, equal_nan=True)
+    assert np.allclose(values("Half") * 2, values("Net Income %"), equal_nan=True)
+    assert np.allclose(
+        values("Quick Half") * 2, values("Quick Assets "), equal_nan=True
+    )
+    assert set(values(2020).stack().dropna()) == {1000.0}
+
+
+def test_custom_ratios_cover_the_periods_of_every_statement(ratios_module):
+    module = copy.deepcopy(ratios_module)
+    expected = module.collect_custom_ratios(
+        custom_ratios_dict={"Margin": "Net Income / Revenue"}
+    )
+    module._balance_sheet_statement = module._balance_sheet_statement.iloc[:, :-1]
+
+    pd.testing.assert_frame_equal(
+        module.collect_custom_ratios(
+            custom_ratios_dict={"Margin": "Net Income / Revenue"}
+        ),
+        expected,
+    )

@@ -276,7 +276,10 @@ def merge_frames(
     Combine a newly fetched frame with what the cache already holds.
 
     Where the two overlap the incoming values win, because they come from a more
-    recent call to the source and therefore reflect any revision or restatement.
+    recent call to the source and therefore reflect any revision or restatement. A
+    column or line item the incoming frame does not carry at all is not a revision:
+    the cached values in it are kept, where a missing value the incoming frame does
+    carry still wins over the cached one.
     Within the replaced range the incoming frame is the whole answer of the source,
     so a date it no longer holds (a removed bar, a corrected date) is dropped from
     the existing frame rather than kept beside the new data. An empty incoming frame
@@ -330,6 +333,32 @@ def merge_frames(
     # Axes mixing dates and labels are not orderable; keep concatenation order.
     with contextlib.suppress(TypeError):
         merged = merged.sort_index(axis=sort_axis)
+
+    if (
+        isinstance(existing, pd.DataFrame)
+        and isinstance(incoming, pd.DataFrame)
+        and not (
+            incoming.index.equals(existing.index)
+            and incoming.columns.equals(existing.columns)
+        )
+        and not (
+            existing.index.has_duplicates
+            or existing.columns.has_duplicates
+            or incoming.index.has_duplicates
+            or incoming.columns.has_duplicates
+        )
+    ):
+        # The concatenation above replaces a whole row or column, so a refetch that
+        # carries fewer columns or line items than the cache would erase the rest
+        # for every date it touches. Cells the incoming frame never supplied are
+        # filled back from the cache; a missing value it did supply is kept.
+        supplied = pd.DataFrame(
+            True, index=incoming.index, columns=incoming.columns
+        ).reindex(index=merged.index, columns=merged.columns, fill_value=False)
+        merged = merged.where(
+            supplied | merged.notna(),
+            existing.reindex(index=merged.index, columns=merged.columns),
+        )
 
     return tidy_date_axis(merged, date_axis)
 

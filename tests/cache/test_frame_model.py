@@ -218,3 +218,41 @@ def test_merge_frames_keeps_labels_that_are_no_dates_in_the_replaced_range():
     assert merged.loc["Revenue", "2021"] == 5.0
     assert merged.loc["Revenue", "2020"] == 1.0
     assert "Notes" in merged.columns
+
+
+def test_merge_frames_keeps_columns_the_incoming_frame_does_not_carry():
+    """Test that a refetch without a column does not erase the cached values in it."""
+    index = pd.to_datetime(["2024-01-01", "2024-01-02"])
+    existing = pd.DataFrame(
+        {"Close": [10.0, 11.0], "Volume": [100.0, 200.0]}, index=index
+    )
+    incoming = pd.DataFrame({"Close": [10.5]}, index=index[:1])
+
+    merged = frame_model.merge_frames(existing, incoming)
+
+    assert merged["Close"].tolist() == [10.5, 11.0]
+    assert merged["Volume"].tolist() == [100.0, 200.0]
+
+
+def test_merge_frames_keeps_rows_the_incoming_frame_does_not_carry():
+    """Test that a statement refetch with fewer line items keeps the cached ones."""
+    existing = pd.DataFrame(
+        {pd.Period("2024", freq="Y"): [1.0, 2.0]}, index=["Revenue", "Costs"]
+    )
+    incoming = pd.DataFrame({pd.Period("2024", freq="Y"): [1.5]}, index=["Revenue"])
+
+    merged = frame_model.merge_frames(existing, incoming, date_axis=1)
+
+    assert merged.iloc[:, 0].tolist() == [1.5, 2.0]
+
+
+def test_merge_frames_lets_an_incoming_missing_value_win():
+    """Test that a value the source withdrew stays withdrawn, not resurrected."""
+    index = pd.to_datetime(["2024-01-01"])
+    existing = pd.DataFrame({"Close": [10.0], "Volume": [100.0]}, index=index)
+    incoming = pd.DataFrame({"Close": [10.5], "Volume": [np.nan]}, index=index)
+
+    merged = frame_model.merge_frames(existing, incoming)
+
+    assert merged["Close"].tolist() == [10.5]
+    assert merged["Volume"].isna().all()

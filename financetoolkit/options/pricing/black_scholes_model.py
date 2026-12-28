@@ -1169,7 +1169,11 @@ def _american_call_binomial_value(
     discount = np.exp(-risk_free_rate * time_delta)
 
     # The prices at the last step, from all down moves to all up moves.
-    prices = stock_price * down**steps * (up / down) ** np.arange(steps + 1)
+    # Through the logarithm, as the powers on their own overflow at a high volatility.
+    prices = stock_price * np.exp(
+        cost_of_carry * time_to_expiration
+        + volatility * np.sqrt(time_delta) * (2 * np.arange(steps + 1) - steps)
+    )
     values = np.maximum(prices - strike_price, 0.0)
 
     for _ in range(steps):

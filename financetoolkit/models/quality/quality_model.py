@@ -215,7 +215,7 @@ def get_mohanram_g_score(
         "G2 Cash Flow Return on Assets": above_median(
             operating_cash_flow / beginning_assets
         ),
-        "G3 Cash Flow above Net Income": (operating_cash_flow > net_income).astype(
+        "G3 Cash Flow above Net Income": (operating_cash_flow - net_income > 0).astype(
             float
         ),
         "G4 Earnings Variability": below_median(
@@ -1077,8 +1077,8 @@ def get_graham_criteria(
     return {
         "Adequate Size": known(revenue >= minimum_revenue, revenue),
         "Strong Financial Condition": known(
-            (total_current_assets >= 2 * total_current_liabilities)
-            & (long_term_debt <= working_capital),
+            (total_current_assets - 2 * total_current_liabilities >= 0)
+            & (working_capital - long_term_debt >= 0),
             total_current_assets,
             total_current_liabilities,
             long_term_debt,
@@ -1090,7 +1090,7 @@ def get_graham_criteria(
             years(dividends_paid, 20), lambda frame: frame != 0
         ),
         "Earnings Growth": known(
-            recent_earnings >= past_earnings + abs(past_earnings) / 3,
+            recent_earnings - (past_earnings + abs(past_earnings) / 3) >= 0,
             recent_earnings,
             past_earnings,
         ),

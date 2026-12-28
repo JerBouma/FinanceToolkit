@@ -1,4 +1,6 @@
 """WACC Model Tests""" ""
+import itertools
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -411,3 +413,48 @@ def test_cost_of_equity_by_capm_by_hand():
     )
 
     assert cost.iloc[0] == pytest.approx(0.09)
+
+
+def test_weighted_average_cost_of_capital_takes_any_input_as_a_constant():
+    """One number for every company gives what the same number per company gives."""
+    periods, companies = ["2020", "2021"], ["A", "B"]
+    constants = {
+        "share_price": 10.0,
+        "total_shares_outstanding": 5.0,
+        "interest_expense": 1.0,
+        "total_debt": 20.0,
+        "risk_free_rate": 0.02,
+        "beta": 1.2,
+        "benchmark_returns": 0.08,
+        "income_tax_expense": 3.0,
+        "income_before_tax": 12.0,
+    }
+    labelled = {
+        name: pd.DataFrame(value, index=companies, columns=periods)
+        for name, value in constants.items()
+    }
+    labelled["beta"] = labelled["beta"].T
+    for name in ("risk_free_rate", "benchmark_returns"):
+        labelled[name] = pd.Series(constants[name], index=periods)
+    expected = wacc_model.get_weighted_average_cost_of_capital(**labelled).sort_index()
+
+    for count in range(1, len(constants)):
+        for names in itertools.combinations(constants, count):
+            inputs = labelled | {name: constants[name] for name in names}
+            if not any(
+                isinstance(value, pd.DataFrame)
+                for name, value in inputs.items()
+                if name != "beta"
+            ):
+                continue
+            result = wacc_model.get_weighted_average_cost_of_capital(**inputs)
+            pd.testing.assert_frame_equal(
+                result.sort_index(), expected, check_names=False, obj=str(names)
+            )
+
+
+def test_the_tax_rate_takes_a_constant_profit():
+    tax = pd.Series({"A": 3.0, "B": 0.0})
+
+    assert wacc_model.get_corporate_tax_rate(tax, 12.0).tolist() == [0.25, 0.0]
+    assert wacc_model.get_corporate_tax_rate(tax, -12.0).tolist() == [0.0, 0.0]

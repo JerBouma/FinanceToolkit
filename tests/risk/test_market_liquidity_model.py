@@ -1127,3 +1127,14 @@ def test_the_invariance_illiquidity_of_the_benchmark_stock_is_one():
 
     assert invariance.iloc[0] == pytest.approx(1)
     assert abs(market_liquidity_model.INVARIANCE_BENCHMARK_SCALE - 4641.59) < 0.01
+
+
+def test_the_share_turnover_matches_tickers_by_label():
+    days = pd.period_range("2024-01-01", periods=60, freq="D")
+    volume = pd.DataFrame({"A": 1.0, "B": 2.0}, index=days)
+    shares = pd.DataFrame({"B": 10.0, "A": 10.0}, index=days)
+
+    turnover = market_liquidity_model.get_share_turnover(volume, shares, "monthly")
+
+    assert turnover["A"].tolist() == pytest.approx([3.1, 2.9])
+    assert turnover["B"].tolist() == pytest.approx([6.2, 5.8])

@@ -810,7 +810,8 @@ def get_justified_price_to_earnings(
         pd.Series | pd.DataFrame: The justified P/E. NaN where the growth rate is at or above
         the rate of return, where the model has no finite value.
     """
-    spread = (rate_of_return - growth_rate).where(rate_of_return > growth_rate)
+    spread = rate_of_return - growth_rate
+    spread = spread.where(spread > 0)
     if leading:
         return payout_ratio / spread
     return payout_ratio * (1 + growth_rate) / spread
@@ -840,7 +841,8 @@ def get_justified_price_to_book(
         pd.Series | pd.DataFrame: The justified P/B. NaN where the growth rate is at or above
         the rate of return, where the model has no finite value.
     """
-    spread = (rate_of_return - growth_rate).where(rate_of_return > growth_rate)
+    spread = rate_of_return - growth_rate
+    spread = spread.where(spread > 0)
     return (return_on_equity - growth_rate) / spread
 
 

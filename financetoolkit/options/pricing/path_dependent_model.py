@@ -66,7 +66,7 @@ def _expected_term(
     """
     The expectation $$E(exp(a * Y) * N(alpha + beta * Y) * I_c)$$ of a normal variable Y with the given
     mean m and variance v, with $$I_c$$ 1 when $$eta * Y > eta * c$$ and 0 otherwise, the building block of the
-    partial-time barriers and lookbacks, whose value at an intermediate date is a sum of such terms of the
+    partial-time lookbacks, whose value at an intermediate date is a sum of such terms of the
     log stock price. The formula is as follows:
 
     - E = exp(a * m + a^2 * v / 2) * M((alpha + beta * (m + a * v)) / sqrt(1 + beta^2 * v),
@@ -1532,61 +1532,6 @@ def get_double_barrier_option(
     return value if value.ndim else float(value)
 
 
-def _barrier_terms(
-    stock_price_power: str,
-    sign: int,
-    direction: int,
-    strike_price: float,
-    barrier: float,
-    risk_free_rate: float,
-    cost_of_carry: float,
-    volatility: float,
-    time_to_expiration: float,
-) -> list[tuple[float, float, float, float]]:
-    """
-    A term A, B, C or D of Reiner and Rubinstein (1991) (see `exotics_model._barrier_term`) as
-    a sum of terms coefficient * S^a * N(α + β ln S) of the log stock price, so that its
-    expectation at a future date has a closed form (see _expected_term).
-    """
-    root_time = volatility * np.sqrt(time_to_expiration)
-    mu = (cost_of_carry - 0.5 * volatility**2) / volatility**2
-    carry_discount = np.exp((cost_of_carry - risk_free_rate) * time_to_expiration)
-    discount = np.exp(-risk_free_rate * time_to_expiration)
-    log_strike = np.log(strike_price)
-    log_barrier = np.log(barrier)
-    offset = (1 + mu) * root_time
-
-    if stock_price_power in ("A", "B"):
-        level = log_strike if stock_price_power == "A" else log_barrier
-        intercept = -level / root_time + offset
-        return [
-            (sign * carry_discount, 1.0, sign * intercept, sign / root_time),
-            (
-                -sign * strike_price * discount,
-                0.0,
-                sign * (intercept - root_time),
-                sign / root_time,
-            ),
-        ]
-
-    level = 2 * log_barrier - log_strike if stock_price_power == "C" else log_barrier
-    intercept = level / root_time + offset
-    return [
-        (
-            sign * carry_discount * barrier ** (2 * (mu + 1)),
-            1.0 - 2 * (mu + 1),
-            direction * intercept,
-            -direction / root_time,
-        ),
-        (
-            -sign * strike_price * discount * barrier ** (2 * mu),
-            -2 * mu,
-            direction * (intercept - root_time),
-            -direction / root_time,
-        ),
-    ]
-
-
 # The Reiner and Rubinstein (1991) knock-out without rebate as a combination of their terms
 # A, B, C and D, by put option, barrier direction and whether the strike lies beyond the barrier.
 _KNOCK_OUT_COMBINATIONS: dict[tuple[bool, str, bool], dict[str, int]] = {
@@ -1599,55 +1544,6 @@ _KNOCK_OUT_COMBINATIONS: dict[tuple[bool, str, bool], dict[str, int]] = {
     (True, "up", True): {"B": 1, "D": -1},
     (True, "up", False): {"A": 1, "C": -1},
 }
-
-
-def _knock_out_terms(
-    put_option: bool,
-    barrier_direction: str,
-    strike_price: float,
-    barrier: float,
-    risk_free_rate: float,
-    cost_of_carry: float,
-    volatility: float,
-    time_to_expiration: float,
-) -> list[tuple[float, float, float, float]]:
-    """
-    The Reiner and Rubinstein (1991) knock-out price without rebate as terms of the log stock
-    price, for a stock price on the side of the barrier where the option is alive.
-    """
-    sign = -1 if put_option else 1
-    direction = 1 if barrier_direction == "down" else -1
-    beyond = np.asarray(strike_price > barrier)
-
-    # The weight of each term where the strike lies beyond the barrier and where it does
-    # not, so that an array of strikes on both sides takes its combination per strike.
-    terms = []
-    for name in "ABCD":
-        weight = np.where(
-            beyond,
-            _KNOCK_OUT_COMBINATIONS[(put_option, barrier_direction, True)].get(name, 0),
-            _KNOCK_OUT_COMBINATIONS[(put_option, barrier_direction, False)].get(
-                name, 0
-            ),
-        )
-        if not weight.any():
-            continue
-        weight = weight if weight.ndim else int(weight)
-        terms.extend(
-            (weight * coefficient, power, intercept, slope)
-            for coefficient, power, intercept, slope in _barrier_terms(
-                name,
-                sign,
-                direction,
-                strike_price,
-                barrier,
-                risk_free_rate,
-                cost_of_carry,
-                volatility,
-                time_to_expiration,
-            )
-        )
-    return terms
 
 
 def get_partial_time_barrier_option(
@@ -1671,23 +1567,23 @@ def get_partial_time_barrier_option(
 
     With $$t_1$$ the end (start window) or the start (end window) of the watched period,
     $$Y = ln(S(t_1))$$ normal with mean $$ln(S) + (b - sigma^2 / 2) * t_1$$ and variance $$sigma^2 * t_1$$,
-    $$h = ln(H / S)$$, $$I_Y$$ 1 when $$eta * Y > eta * ln(H)$$ and 0 otherwise and $$I_R$$ 1 when
-    $$eta * (Y + 2 * h) > eta * ln(H)$$ and 0 otherwise, the formula is as follows:
+    and $$I_Y$$ 1 when $$eta * Y > eta * ln(H)$$ and 0 otherwise, the formula is as follows:
 
-    - Start Window Knock Out = exp(-r * t_1) * (E(BS(S(t_1)) * I_Y) - (H / S)^(2 * mu) * E(BS(S(t_1) * (H / S)^2) *
-      I_R))
+    - Start Window Knock Out = exp(-r * t_1) * E(BS(S(t_1)) * P(Y) * I_Y)
+    - P(Y) = 1 - exp(-2 * ln(H / S) * (ln(H) - Y) / (sigma^2 * t_1))
     - End Window Knock Out = exp(-r * t_1) * E(RR(S(t_1)) * I_Y)
-    - mu = (b - sigma^2 / 2) / sigma^2
     - Knock In = Black Scholes - Knock Out
 
-    Where BS is the Black-Scholes price over T - t1 and RR the knock-out of Reiner and
-    Rubinstein (1991) over T - t1 (see `exotics_model.get_barrier_option`)
-    and η = 1 for a down barrier and -1 for an up barrier. The second term of the start window
-    removes, by the reflection principle, the paths that cross the barrier before t1. Both
-    prices are sums of terms S(t1)^a * N(α + β ln S(t1)), of which the expectations are closed
-    form with the bivariate normal distribution (correlation √(t1 / T) between the price at t1
-    and at T), the form in which Heynen and Kat give them. In the end window the option is
-    knocked out when the stock price is beyond the barrier at t1 (Heynen and Kat's type B2).
+    Where BS is the Black-Scholes price over T - t1, RR the knock-out of Reiner and
+    Rubinstein (1991) over T - t1 (see `exotics_model.get_barrier_option`), P(Y) the
+    probability that a path from S to S(t1) did not touch the barrier on the way (that of a
+    Brownian bridge) and η = 1 for a down barrier and -1 for an up barrier. Heynen and Kat
+    write both expectations in closed form with the bivariate normal distribution, where the
+    paths that touched the barrier are a power of H / S times a probability. At a low
+    volatility that power grows without bound while the probability vanishes, so the
+    expectations are integrated numerically here, which gives the same prices and stays exact
+    there. In the end window the option is knocked out when the stock price is beyond the
+    barrier at t1 (Heynen and Kat's type B2).
 
     Referenced against:
     - QuantLib, AnalyticPartialTimeBarrierOptionEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_partial_time_barrier_option_engine.html
@@ -1824,71 +1720,89 @@ def _partial_time_barrier_values(
         dtype=float,
     )
     direction = 1 if barrier_direction == "down" else -1
-    breached = direction * stock_price <= direction * barrier
-    sign = -1 if put_option else 1
-    cost_of_carry = risk_free_rate - dividend_yield
-    mu = (cost_of_carry - 0.5 * volatility**2) / volatility**2
-    log_barrier = np.log(barrier)
 
-    if barrier_window == "start":
-        if breached:
-            knock_out = np.zeros(time_to_expiration.shape)
-        else:
-            middle = window_share * time_to_expiration
-            remaining = time_to_expiration - middle
-            mean = np.log(stock_price) + (cost_of_carry - 0.5 * volatility**2) * middle
-            variance = volatility**2 * middle
-            root_time = volatility * np.sqrt(remaining)
-            intercept = (
-                (cost_of_carry + 0.5 * volatility**2) * remaining - np.log(strike_price)
-            ) / root_time
-            black_scholes = [
-                (
-                    sign * np.exp((cost_of_carry - risk_free_rate) * remaining),
-                    1.0,
-                    sign * intercept,
-                    sign / root_time,
-                ),
-                (
-                    -sign * strike_price * np.exp(-risk_free_rate * remaining),
-                    0.0,
-                    sign * (intercept - root_time),
-                    sign / root_time,
-                ),
-            ]
-            reflection = 2 * np.log(barrier / stock_price)
-            knock_out = np.exp(-risk_free_rate * middle) * (
-                _expected_value(black_scholes, mean, variance, direction, log_barrier)
-                - (barrier / stock_price) ** (2 * mu)
-                * _expected_value(
-                    black_scholes,
-                    mean + reflection,
-                    variance,
-                    direction,
-                    log_barrier,
-                )
-            )
+    if barrier_window == "start" and direction * stock_price <= direction * barrier:
+        knock_out = np.zeros(time_to_expiration.shape)
+        return knock_out if knock_type == "out" else vanilla
+
+    # The log stock price at the time t1 the window ends (start) or begins (end).
+    change = time_to_expiration * (
+        window_share if barrier_window == "start" else 1 - window_share
+    )
+    remaining = time_to_expiration - change
+    log_stock = np.log(stock_price)
+    log_barrier = np.log(barrier)
+    mean = log_stock + (risk_free_rate - dividend_yield - 0.5 * volatility**2) * change
+    variance = volatility**2 * change
+    deviation = np.sqrt(variance)
+
+    # The integral runs over the prices on the live side of the barrier, within nine standard
+    # deviations of where the density and the density times the price are centred. It is split
+    # there and around the strike and the barrier, where the option bends within the deviation
+    # of the remaining life, so every piece is smooth.
+    lower, upper = mean - 9 * deviation, mean + variance + 9 * deviation
+    if direction == 1:
+        lower = np.maximum(lower, log_barrier)
     else:
-        start = (1 - window_share) * time_to_expiration
-        mean = np.log(stock_price) + (cost_of_carry - 0.5 * volatility**2) * start
-        variance = volatility**2 * start
-        knock_out = np.exp(-risk_free_rate * start) * _expected_value(
-            _knock_out_terms(
-                put_option,
-                barrier_direction,
-                strike_price,
-                barrier,
-                risk_free_rate,
-                cost_of_carry,
-                volatility,
-                time_to_expiration - start,
-            ),
+        upper = np.minimum(upper, log_barrier)
+    bend = 6 * volatility * np.sqrt(remaining)
+    log_strike = np.log(strike_price)
+    edges = np.stack(
+        np.broadcast_arrays(
+            lower,
+            mean - 3 * deviation,
             mean,
-            variance,
-            direction,
-            log_barrier,
+            mean + variance,
+            mean + variance + 3 * deviation,
+            log_strike - bend,
+            log_strike,
+            log_strike + bend,
+            log_barrier + direction * bend,
+            upper,
+        ),
+        axis=-1,
+    )
+    edges = np.sort(
+        np.clip(edges, lower[:, None], np.maximum(lower, upper)[:, None]), axis=-1
+    )
+    half_width = 0.5 * np.diff(edges, axis=-1)[..., None]
+    log_price = edges[:, :-1, None] + half_width * (_LEGENDRE_NODES + 1)
+
+    # The value at t1 for each price: a regular option after a start window, where the paths
+    # that crossed the barrier before are left out by the probability of a Brownian bridge not
+    # to touch it, and a regular barrier option at the start of an end window.
+    arguments = {
+        "stock_price": np.exp(log_price),
+        "strike_price": strike_price[:, None, None],
+        "risk_free_rate": risk_free_rate,
+        "volatility": volatility,
+        "time_to_expiration": remaining[:, None, None],
+        "dividend_yield": dividend_yield,
+        "put_option": put_option,
+    }
+    if barrier_window == "start":
+        value = get_black_scholes(**arguments) * -np.expm1(
+            -2
+            * (log_barrier - log_stock)
+            * (log_barrier - log_price)
+            / variance[:, None, None]
+        )
+    else:
+        value = get_barrier_option(
+            **arguments,
+            barrier=barrier,
+            barrier_direction=barrier_direction,
+            knock_type="out",
         )
 
+    density = np.exp(
+        -0.5 * ((log_price - mean[:, None, None]) / deviation[:, None, None]) ** 2
+    ) / (deviation[:, None, None] * np.sqrt(2 * np.pi))
+    knock_out = np.exp(-risk_free_rate * change) * np.sum(
+        # A piece without width (no price is left on the live side) has no value.
+        np.where(half_width > 0, half_width * _LEGENDRE_WEIGHTS * density * value, 0.0),
+        axis=(1, 2),
+    )
     knock_out = np.minimum(np.maximum(knock_out, 0.0), vanilla)
 
     return knock_out if knock_type == "out" else vanilla - knock_out

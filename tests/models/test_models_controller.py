@@ -4856,3 +4856,12 @@ def test_the_quality_score_leaves_out_years_that_are_not_reported(monkeypatch):
     alone, next_to_others = scores
     assert alone.notna().any(axis=None)
     pd.testing.assert_frame_equal(alone, next_to_others[alone.columns])
+
+
+def test_monte_carlo_rates_that_work_for_no_company_are_refused(models_module):
+    from financetoolkit.utilities.error_model import InvalidArgumentError
+
+    with pytest.raises(InvalidArgumentError, match="below the perpetual growth rate"):
+        models_module.get_monte_carlo_intrinsic_valuation(
+            perpetual_growth_rate=0.09, weighted_average_cost_of_capital=0.05
+        )

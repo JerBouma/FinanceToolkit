@@ -2121,6 +2121,8 @@ def calculate_each(
             measure,
             " and ".join(name) if isinstance(name, tuple) else name,
             error,
+            # So the MCP server also says what its answer lacks.
+            extra=logger_model.QUALIFIES_ANSWER,
         )
 
     return results

@@ -10,6 +10,9 @@ from scipy.special import binom
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.value_at_risk import evar_model
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
+
+logger = get_logger()
 
 # The smallest tail probability of the Tail Gini's discretization, the same as Riskfolio-Lib's (Cajas, 2021).
 TAIL_GINI_SMALLEST_ALPHA = 0.0001
@@ -540,7 +543,7 @@ def get_l_moment_risk_measure(
             "The maximum weight times the number of L-moments must be at least 1."
         )
 
-    infeasible: list[ValueError] = []
+    infeasible: dict[int, ValueError] = {}
 
     def weigh(samples: np.ndarray) -> np.ndarray:
         try:
@@ -550,7 +553,7 @@ def get_l_moment_risk_measure(
         except InvalidArgumentError:
             raise
         except ValueError as error:
-            infeasible.append(error)
+            infeasible[samples.shape[1]] = error
             return np.full(len(samples), np.nan)
 
         return np.sort(samples, axis=1) @ weights
@@ -561,8 +564,16 @@ def get_l_moment_risk_measure(
 
     # A few returns can be too few for the constraints, which leaves only that value empty;
     # constraints nothing meets are a mistake in the call.
-    if infeasible and not np.any(pd.notna(result)):
-        raise InvalidArgumentError(str(infeasible[0]))
+    if infeasible:
+        reason = str(infeasible[max(infeasible)])
+        if not np.any(pd.notna(result)):
+            raise InvalidArgumentError(reason)
+        logger.warning(
+            "The L-moment risk measure is empty where there are %s or fewer returns. %s",
+            max(infeasible),
+            reason,
+            extra=QUALIFIES_ANSWER,
+        )
 
     return result
 

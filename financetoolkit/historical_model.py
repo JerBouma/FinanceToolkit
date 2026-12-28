@@ -991,8 +991,12 @@ def fill_non_trading_days(
         filled_data["Volume"] = filled_data["Volume"].mask(filled, 0).to_numpy()
 
     if "Dividends" in filled_data.columns:
-        # A dividend is paid once, on its own ex-date.
-        filled_data["Dividends"] = filled_data["Dividends"].mask(filled, 0).to_numpy()
+        # A dividend is paid once, on its own ex-date. Dividends that could not be retrieved
+        # are unknown on every date, so they stay NaN rather than 0.
+        known = historical_data["Dividends"].notna().any()
+        filled_data["Dividends"] = (
+            filled_data["Dividends"].mask(filled & known, 0).to_numpy()
+        )
 
     return filled_data
 

@@ -1439,6 +1439,7 @@ def test_calculate_each_leaves_out_only_the_names_without_a_result(caplog):
 
     assert result == {"A": "AA", "C": "CC"}
     assert "No sign bias test for B, which is left out: it has no data." in caplog.text
+    assert caplog.records[-1].qualifies_answer
 
 
 def test_calculate_each_raises_when_nothing_has_a_result_or_the_call_is_wrong(

@@ -8949,8 +8949,6 @@ class ValuationModels:
             # Summed on the calendar periods before the NaNs are dropped, so that a missing
             # period does not stretch a trailing sum over more periods than `trailing`.
             history = cash_flows.loc[ticker].dropna()
-            if history.empty:
-                raise ValueError("it has no cash flow.")
             values = intrinsic_model.get_monte_carlo_intrinsic_value(
                 cash_flow=float(history.iloc[-1]),
                 growth_rate=growth[ticker],  # type: ignore[arg-type]
@@ -8983,7 +8981,14 @@ class ValuationModels:
                 ),
             }
 
-        rows = calculate_each(self._tickers, simulate, "simulated intrinsic value")
+        with_cash_flow = [
+            ticker for ticker in self._tickers if cash_flows.loc[ticker].notna().any()
+        ]
+        try:
+            rows = calculate_each(with_cash_flow, simulate, "simulated intrinsic value")
+        except ValueError as error:
+            # Rates that work for none of the companies are a mistake in the call.
+            raise InvalidArgumentError(str(error)) from error
 
         return apply_rounding(
             pd.DataFrame(rows).T, rounding if rounding is not None else self._rounding

@@ -754,6 +754,13 @@ def test_fill_non_trading_days_pays_a_dividend_once():
 
     assert filled[("Dividends", "STOCK")].tolist() == [0.5, 0.0, 0.0, 0.0]
 
+    # Dividends that could not be retrieved stay unknown.
+    prices[("Dividends", "STOCK")] = float("nan")
+    filled = historical_model.fill_non_trading_days(prices)
+
+    assert filled[("Dividends", "STOCK")].isna().all()
+    assert filled[("Dividends", "COIN")].eq(0).all()
+
 
 def test_calculate_period_average_gives_carried_values_no_weight():
     days = pd.period_range("2024-01-01", periods=33, freq="D")

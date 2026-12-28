@@ -297,7 +297,7 @@ def test_owa_weights_match_riskfolio():
     )
 
 
-def test_the_l_moment_risk_of_too_few_returns_is_empty_for_that_ticker_only():
+def test_the_l_moment_risk_of_too_few_returns_is_empty_for_that_ticker_only(caplog):
     returns = pd.DataFrame(
         {"LONG": np.random.default_rng(1).normal(0, 0.01, 250), "SHORT": np.nan}
     )
@@ -309,5 +309,6 @@ def test_the_l_moment_risk_of_too_few_returns_is_empty_for_that_ticker_only():
         dispersion_model.get_l_moment_risk_measure(returns["LONG"])
     )
     assert np.isnan(result["SHORT"])
+    assert "empty where there are 4 or fewer returns" in caplog.text
     with pytest.raises(InvalidArgumentError, match="No L-moment weights"):
         dispersion_model.get_l_moment_risk_measure(returns[["SHORT"]])

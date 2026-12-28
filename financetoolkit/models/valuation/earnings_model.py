@@ -64,6 +64,8 @@ def get_normalized_earnings(
 
 # Three coefficients need more observations than that to leave a residual to fit on.
 LINTNER_MINIMUM_OBSERVATIONS = 4
+# A speed of adjustment below this is rounding noise, not a speed.
+LINTNER_MINIMUM_SPEED = 1e-8
 
 
 def get_lintner_dividend_model(
@@ -137,10 +139,11 @@ def get_lintner_dividend_model(
             intercept,
             earnings_coefficient,
             speed,
-            # Only a positive speed towards a payout of zero or more gives a target a company can aim for.
+            # Only a positive speed towards a payout of zero or more gives a target a company can aim for. A steady
+            # dividend leaves a speed of rounding noise around zero, which is no speed at all.
             (
                 earnings_coefficient / speed
-                if speed > 0 and earnings_coefficient >= 0
+                if speed > LINTNER_MINIMUM_SPEED and earnings_coefficient >= 0
                 else np.nan
             ),
             (

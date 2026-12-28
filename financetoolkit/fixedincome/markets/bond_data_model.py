@@ -363,7 +363,7 @@ def get_bill_measures(years_to_maturity: float, yield_to_maturity: float) -> dic
     - Convexity = (P(y + 0.0001) + P(y - 0.0001) - 2 * P) / (P * 0.0001^2)
 
     where the modified duration is -dP/dy / P, $$DV_01$$ is the DV01, P is `get_bill_price`, y the bond-equivalent yield
-    and t the days to maturity divided by 365.
+    and t the days to maturity divided by the days in the year (365 or 366).
 
     The units follow the bond functions of `bond_model`: P is the price per 100 of face value, so the
     Dollar Duration is the change in that price, per 100 of face value, for a one percentage point change

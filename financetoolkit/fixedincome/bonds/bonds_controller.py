@@ -520,7 +520,7 @@ class BondsFixedIncome(MarketsFixedIncome):
 
             - Years to Maturity: counted on the bond's actual coupon dates, in actual days
                 for Treasuries (actual/actual) and on the 30/360 Bond Basis for corporate
-                bonds; a bill counts its days on a 365-day year.
+                bonds; a bill counts its days on the year following the price date (365 or 366 days).
             - Accrued Interest: the coupon earned since the previous coupon date.
             - Yield to Maturity: the rate that discounts the coupons and principal to the
                 price plus the accrued interest, compounded twice a year.
@@ -959,7 +959,8 @@ class BondsFixedIncome(MarketsFixedIncome):
         actual coupon dates.
         - A Treasury bill pays once, at maturity, and is priced on its bond-equivalent yield, simple interest up to
         half a year, rather than as a semi-annual bond: its Macaulay Duration is its maturity t (days to maturity
-        divided by 365) and its Modified Duration $$t / (1 + YTM * t)$$ up to half a year.
+        divided by the 365 or 366 days following the price date) and its Modified
+        Duration $$t / (1 + YTM * t)$$ up to half a year.
         - The Macaulay Duration is returned in the column "Macaulay's Duration".
         - The Effective Duration shifts the yield to maturity by 0.01 down and up. It reprices the fixed cash flows,
         so for a callable bond it does not include the embedded option, which needs a model that values the option.
@@ -2069,7 +2070,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         The bond-equivalent yield (BEY) restates the yield of a Treasury bill on a basis that is
         comparable to coupon-bearing notes and bonds. Bills are quoted on a discount-yield basis,
         which understates the return an investor earns because it is computed on face value rather
-        than the (lower) purchase price, and uses a 360-day rather than a 365-day year. The prices
+        than the (lower) purchase price, and uses a 360-day rather than a full year. The prices
         are the U.S. Treasury's daily FedInvest prices.
 
         The formula for the bond-equivalent yield is as follows:

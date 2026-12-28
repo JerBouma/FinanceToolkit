@@ -6,7 +6,7 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
-from financetoolkit.models.helpers import broadcast_scalar, least_squares_coefficients
+from financetoolkit.models.helpers import align_inputs, least_squares_coefficients
 from financetoolkit.performance import performance_model
 from financetoolkit.ratios import profitability_model, valuation_model
 from financetoolkit.utilities.dataframe_model import concat_frames
@@ -121,8 +121,9 @@ def get_corporate_tax_rate(
     profit nor shielded by the interest (Damodaran, Investment Valuation). The rate is 0 rather
     than the undefined or sign-flipped ratio of a tax benefit to a loss.
     """
-    if np.isscalar(income_before_tax) and not np.isscalar(income_tax_expense):
-        income_before_tax = broadcast_scalar(income_before_tax, income_tax_expense)
+    income_tax_expense, income_before_tax = align_inputs(
+        income_tax_expense, income_before_tax
+    )
 
     # Clip the effective tax rate to [0, 1]: a negative rate (a tax benefit on a profit) or a rate above 1 (tax above the profit) is not a marginal rate a tax shield or NOPAT can use.  # noqa: E501
     corporate_tax_rate = np.clip(
@@ -233,26 +234,8 @@ def get_weighted_average_cost_of_capital(
         cost_of_equity = cost_of_equity.T
     market_value_debt = total_debt if market_value_debt is None else market_value_debt
 
-    # Every constant takes the labels of the companies and periods here, once, so what follows
-    # works the same whichever inputs are a single number.
-    company_inputs = (
-        share_price,
-        total_shares_outstanding,
-        interest_expense,
-        total_debt,
-        income_tax_expense,
-        income_before_tax,
-        market_value_debt,
-        cost_of_debt,
-    )
-    labelled = [
-        value
-        for value in (*company_inputs, cost_of_equity)
-        if isinstance(value, pd.Series | pd.DataFrame)
-    ]
-    reference = next(
-        (value for value in labelled if isinstance(value, pd.DataFrame)), labelled[0]
-    )
+    # Every input takes the companies and periods here, once, so what follows works the same
+    # whichever inputs are a constant or hold one value per company or period.
     (
         share_price,
         total_shares_outstanding,
@@ -262,19 +245,18 @@ def get_weighted_average_cost_of_capital(
         income_before_tax,
         market_value_debt,
         cost_of_debt,
-    ) = (
-        (
-            broadcast_scalar(value, reference)
-            if value is not None and np.isscalar(value)
-            else value
-        )
-        for value in company_inputs
+        cost_of_equity,
+    ) = align_inputs(
+        share_price,
+        total_shares_outstanding,
+        interest_expense,
+        total_debt,
+        income_tax_expense,
+        income_before_tax,
+        market_value_debt,
+        cost_of_debt,
+        cost_of_equity,
     )
-    if np.isscalar(cost_of_equity) or (
-        isinstance(reference, pd.DataFrame) and isinstance(cost_of_equity, pd.Series)
-    ):
-        # A cost of equity without companies (one beta) holds for each of them.
-        cost_of_equity = broadcast_scalar(1.0, reference) * cost_of_equity
 
     # Calculate the Market Value of Equity
     market_value_equity = valuation_model.get_market_cap(

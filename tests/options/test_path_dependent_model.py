@@ -960,3 +960,31 @@ def test_partial_time_barrier_at_a_low_volatility():
     )
 
     assert value == pytest.approx(8.624120174512848, abs=1e-8)
+
+
+@pytest.mark.parametrize("volatility", [2.5, 6.0, 15.0])
+def test_partial_time_barrier_at_a_very_high_volatility(volatility):
+    """A regular call is worth the stock, and nearly all paths end below a down barrier."""
+    for window, share in (("end", 0.05), ("start", 0.5), ("end", 0.9)):
+        for direction, barrier in (("down", 85.0), ("up", 115.0)):
+            for put_option in (False, True):
+                arguments = (100.0, np.array([60.0, 100.0]), barrier, 0.05, volatility)
+                arguments += (30.0, 0.0, put_option, direction)
+                out, knock_in = (
+                    path_dependent_model.get_partial_time_barrier_option(
+                        *arguments, knock_type, window, share
+                    )
+                    for knock_type in ("out", "in")
+                )
+                vanilla = black_scholes_model.get_black_scholes(
+                    100.0,
+                    np.array([60.0, 100.0]),
+                    0.05,
+                    volatility,
+                    30.0,
+                    0.0,
+                    put_option,
+                )
+                assert np.isfinite(out).all()
+                assert (out >= 0).all()
+                assert out + knock_in == pytest.approx(vanilla)

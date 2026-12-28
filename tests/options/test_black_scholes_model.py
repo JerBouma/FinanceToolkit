@@ -737,8 +737,8 @@ def test_theta_is_the_change_per_calendar_day_of_the_black_scholes_price(
 
 
 def test_an_american_call_at_a_negative_rate_stays_finite_at_a_high_volatility():
-    value = black_scholes_model.get_bjerksund_stensland(
-        100.0, 60.0, -0.01, 2.5, 30.0, 0.0
-    )
-
-    assert value == pytest.approx(100.0, abs=1e-6)
+    for volatility in (2.5, 5.0, 20.0):
+        value = black_scholes_model.get_bjerksund_stensland(
+            100.0, 60.0, -0.01, volatility, 30.0, 0.0
+        )
+        assert value == pytest.approx(100.0, abs=1e-6)

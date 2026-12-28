@@ -782,3 +782,14 @@ def test_the_justified_multiples_match_companies_by_label(function):
     )
     # The growth of B is above its rate of return.
     assert np.isnan(result.loc["B", "2024"])
+
+
+def test_the_justified_multiples_take_a_growth_rate_per_company():
+    rate = pd.DataFrame(0.1, index=["A", "B"], columns=["2023", "2024"])
+    growth = pd.Series({"A": 0.02, "B": 0.05})
+    ratio = pd.Series({"A": 0.4, "B": 0.4})
+
+    result = intrinsic_model.get_justified_price_to_earnings(ratio, rate, growth)
+
+    assert result.loc["A"].tolist() == pytest.approx([0.4 * 1.02 / 0.08] * 2)
+    assert result.loc["B"].tolist() == pytest.approx([0.4 * 1.05 / 0.05] * 2)

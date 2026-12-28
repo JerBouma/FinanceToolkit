@@ -1752,6 +1752,8 @@ def _partial_time_barrier_values(
             lower,
             mean - 3 * deviation,
             mean,
+            mean + 3 * deviation,
+            mean + variance - 3 * deviation,
             mean + variance,
             mean + variance + 3 * deviation,
             log_strike - bend,
@@ -1771,9 +1773,14 @@ def _partial_time_barrier_values(
     # The value at t1 for each price: a regular option after a start window, where the paths
     # that crossed the barrier before are left out by the probability of a Brownian bridge not
     # to touch it, and a regular barrier option at the start of an end window.
+    # Prices above the current one are scaled back to it, together with the strike and the
+    # barrier, as an option on twice the price with twice the strike is worth twice as much;
+    # the scale returns in the density, so no price runs out of range.
+    log_scale = np.maximum(log_price - log_stock, 0.0)
+    scale = np.exp(-np.minimum(log_scale, 600.0))
     arguments = {
-        "stock_price": np.exp(log_price),
-        "strike_price": strike_price[:, None, None],
+        "stock_price": np.exp(np.maximum(log_price - log_scale, -600.0)),
+        "strike_price": strike_price[:, None, None] * scale,
         "risk_free_rate": risk_free_rate,
         "volatility": volatility,
         "time_to_expiration": remaining[:, None, None],
@@ -1790,13 +1797,14 @@ def _partial_time_barrier_values(
     else:
         value = get_barrier_option(
             **arguments,
-            barrier=barrier,
+            barrier=barrier * scale,
             barrier_direction=barrier_direction,
             knock_type="out",
         )
 
     density = np.exp(
-        -0.5 * ((log_price - mean[:, None, None]) / deviation[:, None, None]) ** 2
+        log_scale
+        - 0.5 * ((log_price - mean[:, None, None]) / deviation[:, None, None]) ** 2
     ) / (deviation[:, None, None] * np.sqrt(2 * np.pi))
     knock_out = np.exp(-risk_free_rate * change) * np.sum(
         # A piece without width (no price is left on the live side) has no value.

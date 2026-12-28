@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
+from financetoolkit.models.helpers import align_inputs
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
@@ -810,6 +811,9 @@ def get_justified_price_to_earnings(
         pd.Series | pd.DataFrame: The justified P/E. NaN where the growth rate is at or above
         the rate of return, where the model has no finite value.
     """
+    payout_ratio, rate_of_return, growth_rate = align_inputs(
+        payout_ratio, rate_of_return, growth_rate
+    )
     spread = rate_of_return - growth_rate
     spread = spread.where(spread > 0)
     if leading:
@@ -841,6 +845,9 @@ def get_justified_price_to_book(
         pd.Series | pd.DataFrame: The justified P/B. NaN where the growth rate is at or above
         the rate of return, where the model has no finite value.
     """
+    return_on_equity, rate_of_return, growth_rate = align_inputs(
+        return_on_equity, rate_of_return, growth_rate
+    )
     spread = rate_of_return - growth_rate
     spread = spread.where(spread > 0)
     return (return_on_equity - growth_rate) / spread

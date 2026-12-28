@@ -403,8 +403,8 @@ class BondsFixedIncome(MarketsFixedIncome):
         selection["Coupon"] = selection["Coupon"].fillna(0.0)
         selection["Years to Maturity"] = [
             (
-                # A bill pays no coupon and counts its days on a 365-day year, as the
-                # Treasury's bond-equivalent yield does.
+                # A bill pays no coupon and counts its days on a 365-day year. A price date is
+                # no issue date, so the Treasury's 366-day year does not come in.
                 (pd.Timestamp(maturity) - pd.Timestamp(price_date)).days / 365
                 if security_type == "Bill"
                 # A bond that matured by its price date has no years left.

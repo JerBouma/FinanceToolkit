@@ -479,6 +479,10 @@ def test_a_price_of_zero_is_accepted():
         ("+1,5", 1.5),
         ("+1,234.56", 1234.56),
         ("+1.234,56", 1234.56),
+        ("\u22124.587,24", -4587.24),
+        ("1\u2019234.56", 1234.56),
+        ("1\u202f234,56", 1234.56),
+        ("1.5e-3", 0.0015),
     ],
 )
 def test_numbers_with_thousands_separators_are_read(text, number):
@@ -548,6 +552,12 @@ def test_duplicates_in_another_case_are_merged(tmp_path):
         (["2,500", float("nan"), 3.0], [2.5, float("nan"), 3.0]),
         (["+1,500", "1,234.50"], [1500.0, 1234.5]),
         (["+12,5", "2.500"], [12.5, 2500.0]),
+        # A number that shows its thousands separator says more than any that does not.
+        (["1,234.56", "2,500", "3,75", "4,25"], [1234.56, 2500.0, 3.75, 4.25]),
+        (["1.234.567", "0.5", "12.5", "2.500"], [1234567.0, 0.5, 12.5, 2500.0]),
+        # A decimal point anywhere makes the comma one of thousands.
+        (["12.5", "2,500"], [12.5, 2500.0]),
+        (["0.5", "2,500"], [0.5, 2500.0]),
     ],
 )
 def test_a_column_reads_its_separators_once(column, numbers):
@@ -760,8 +770,9 @@ def test_a_file_with_an_uppercase_extension_is_read(tmp_path):
     "values, expected",
     [
         (["00,125", "2.500"], [0.125, 2500.0]),
-        # A comma separating thousands elsewhere in the column keeps the dot decimal.
-        (["1,234.50", "0,125", "2.500"], [1234.5, 125.0, 2.5]),
+        # A comma separating thousands elsewhere in the column keeps the dot decimal, while a
+        # thousands group never starts with a zero.
+        (["1,234.50", "0,125", "2.500"], [1234.5, 0.125, 2.5]),
     ],
 )
 def test_a_leading_zero_reads_as_a_decimal_comma_only_without_other_evidence(
@@ -800,3 +811,30 @@ def test_an_uppercase_extension_is_found_in_a_file_and_a_folder(tmp_path):
         )[0]
 
         assert len(dataset) == 1
+
+
+@pytest.mark.parametrize("separators", [(",", "."), (".", ","), (" ", ","), ("'", ".")])
+def test_a_column_written_in_one_notation_reads_back(separators):
+    """Whatever the notation, a column with one number that shows it reads back exactly."""
+    from financetoolkit.portfolio.helpers import convert_column_to_float
+
+    thousands, decimal = separators
+    generator = np.random.default_rng(11)
+    numbers = [1234.5, *generator.uniform(-2e6, 2e6, 200).round(3)]
+    numbers += [float(number) for number in generator.integers(-5000, 5000, 200)]
+    written = [
+        f"{number:,.3f}".rstrip("0")
+        .rstrip(".")
+        .translate(str.maketrans({",": thousands, ".": decimal}))
+        for number in numbers
+    ]
+
+    assert convert_column_to_float(pd.Series(written)).tolist() == numbers
+
+
+def test_text_that_is_no_number_is_refused():
+    from financetoolkit.portfolio.helpers import convert_to_float
+
+    for text in ("1,23,456", "1.234,5.6", "12a", ""):
+        with pytest.raises(ValueError, match="Cannot convert"):
+            convert_to_float(text)

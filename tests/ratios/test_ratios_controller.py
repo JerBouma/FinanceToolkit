@@ -3527,3 +3527,135 @@ def test_custom_ratio_named_after_an_item_reads_that_item(ratios_module):
             result.xs(name, level=1).to_numpy(dtype=float),
             revenue[result.columns].to_numpy(dtype=float) * 2,
         )
+
+
+def test_every_available_name_can_be_used_in_a_custom_ratio(ratios_module):
+    module = copy.deepcopy(ratios_module)
+    names = module.collect_custom_ratios(options=True)
+    assert {"Price-to-Book", "Debt-to-Equity Ratio"} < set(names)
+
+    result = module.collect_custom_ratios(
+        custom_ratios_dict={f"Custom {name}": f"{name} * 1" for name in names},
+        rounding=10,
+    )
+    figures = pd.concat(
+        [
+            module._balance_sheet_statement,
+            module._income_statement,
+            module._cash_flow_statement,
+            module._all_ratios,
+        ]
+    )
+    figures = figures[~figures.index.duplicated()].replace([np.inf, -np.inf], np.nan)
+
+    for name in names:
+        pd.testing.assert_frame_equal(
+            result.xs(f"Custom {name}", level=1),
+            figures.xs(name, level=1).reindex(["AAPL", "MSFT"]).astype(float),
+            check_names=False,
+            check_freq=False,
+            atol=1e-9,
+            obj=name,
+        )
+
+
+def test_custom_ratios_named_after_their_formula(ratios_module):
+    result = copy.deepcopy(ratios_module).collect_custom_ratios(
+        custom_ratios_dict={
+            "Revenue / Net Income": "Revenue / Net Income",
+            "Margin as %": "Net Income/Revenue*1e2",
+            "Double Margin": "Margin as % * 2",
+            "Constant": "(1 + 1) / 4",
+        },
+        rounding=8,
+    )
+
+    assert np.allclose(
+        result.xs("Revenue / Net Income", level=1)
+        * result.xs("Double Margin", level=1),
+        200,
+        atol=1e-4,
+        equal_nan=True,
+    )
+    assert result.xs("Constant", level=1).eq(0.5).all().all()
+
+
+def test_a_custom_ratio_with_an_unknown_name_is_empty(ratios_module, caplog):
+    module = copy.deepcopy(ratios_module)
+    module.collect_custom_ratios(custom_ratios_dict={"Earlier": "Revenue * 1"})
+
+    result = module.collect_custom_ratios(
+        custom_ratios_dict={
+            "Misspelled": "Revenues / Net Income",
+            "Builds on it": "Misspelled + 1",
+            "Works": "Revenue / Revenue",
+        }
+    )
+
+    assert "Revenues in the formula Revenues / Net Income" in caplog.text
+    # Nothing of an earlier call is returned and an empty ratio is no 0.
+    assert set(result.index.get_level_values(1)) == {
+        "Misspelled",
+        "Builds on it",
+        "Works",
+    }
+    assert result.xs("Misspelled", level=1).isna().all().all()
+    assert result.xs("Builds on it", level=1).isna().all().all()
+    assert result.xs("Works", level=1).notna().any().any()
+
+
+@pytest.mark.parametrize("formula", ["Revenue +", "(Revenue / 2", "Revenue 5 ()"])
+def test_a_custom_ratio_with_a_broken_formula(ratios_module, formula):
+    module = copy.deepcopy(ratios_module)
+    if "5" in formula:
+        assert (
+            module.collect_custom_ratios(custom_ratios_dict={"Broken": formula})
+            .isna()
+            .all()
+            .all()
+        )
+        return
+
+    with pytest.raises(InvalidArgumentError, match="The formula of Broken"):
+        module.collect_custom_ratios(custom_ratios_dict={"Broken": formula})
+
+
+def test_custom_ratios_take_any_name(ratios_module):
+    result = copy.deepcopy(ratios_module).collect_custom_ratios(
+        custom_ratios_dict={
+            "Net Income %": "Net Income / Revenue * 100",
+            "Above Five": "Net Income % - 5",
+            "Margin (%)": "Net Income % / 1",
+            "Half": "Margin (%) / 2",
+            "Quick Assets ": "Revenue * 1",
+            "Quick Half": "(Quick Assets) / 2",
+            2020: "Revenue / Revenue * 1_000",
+        },
+        rounding=10,
+    )
+
+    def values(name):
+        return result.xs(name, level=1)
+
+    assert values("Net Income %").notna().any().any()
+    assert np.allclose(values("Above Five"), values("Net Income %") - 5, equal_nan=True)
+    assert np.allclose(values("Half") * 2, values("Net Income %"), equal_nan=True)
+    assert np.allclose(
+        values("Quick Half") * 2, values("Quick Assets "), equal_nan=True
+    )
+    assert set(values(2020).stack().dropna()) == {1000.0}
+
+
+def test_custom_ratios_cover_the_periods_of_every_statement(ratios_module):
+    module = copy.deepcopy(ratios_module)
+    expected = module.collect_custom_ratios(
+        custom_ratios_dict={"Margin": "Net Income / Revenue"}
+    )
+    module._balance_sheet_statement = module._balance_sheet_statement.iloc[:, :-1]
+
+    pd.testing.assert_frame_equal(
+        module.collect_custom_ratios(
+            custom_ratios_dict={"Margin": "Net Income / Revenue"}
+        ),
+        expected,
+    )

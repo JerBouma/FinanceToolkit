@@ -52,7 +52,9 @@ def print_menu() -> None:
     text.append("  6  ", style="bold cyan")
     text.append("Devin Desktop (Windsurf)\n")
     text.append("  7  ", style="bold cyan")
-    text.append("GitHub Copilot (global)\n\n")
+    text.append("GitHub Copilot (global)\n")
+    text.append("  9  ", style="bold cyan")
+    text.append("Rovo CLI\n\n")
     text.append("  8  ", style="yellow")
     text.append("Remove configuration\n")
     text.append("  0  ", style="dim")
@@ -137,6 +139,11 @@ def get_gemini_config_path() -> pathlib.Path:
         pathlib.Path: Absolute path to ``~/.gemini/settings.json``.
     """
     return pathlib.Path.home() / ".gemini" / "settings.json"
+
+
+def get_rovo_config_path() -> pathlib.Path:
+    """Return the standalone Rovo CLI's default personal MCP configuration path."""
+    return pathlib.Path.home() / ".rovo" / "mcp.json"
 
 
 def get_devin_config_path() -> pathlib.Path:
@@ -230,6 +237,7 @@ _CLIENT_CONFIG: dict[str, tuple] = {
     "gemini": (get_gemini_config_path, "mcpServers", "Gemini"),
     "devin": (get_devin_config_path, "mcpServers", "Devin Desktop (Windsurf)"),
     "copilot": (get_copilot_config_path, "mcpServers", "GitHub Copilot (global)"),
+    "rovo": (get_rovo_config_path, "mcpServers", "Rovo CLI"),
     # VS Code and Cursor are workspace-local, so paths resolve at call time.
     "vscode": (None, "servers", "VS Code"),
     "cursor": (None, "mcpServers", "Cursor"),
@@ -669,6 +677,7 @@ def remove_all_configs(target_dir: pathlib.Path) -> None:
         ("Gemini", get_gemini_config_path(), "mcpServers"),
         ("Devin Desktop (Windsurf)", get_devin_config_path(), "mcpServers"),
         ("GitHub Copilot (global)", get_copilot_config_path(), "mcpServers"),
+        ("Rovo CLI", get_rovo_config_path(), "mcpServers"),
     ]
 
     found: list[tuple[str, pathlib.Path, str]] = []
@@ -726,7 +735,12 @@ def remove_all_configs(target_dir: pathlib.Path) -> None:
 
 
 def _write_global_client_config(
-    config_path: pathlib.Path, display_name: str, api_key: str, fred_api_key: str
+    config_path: pathlib.Path,
+    display_name: str,
+    api_key: str,
+    fred_api_key: str,
+    *,
+    transport: str | None = None,
 ) -> None:
     """
     Add the Finance Toolkit MCP server entry to a client's global ``mcpServers`` file.
@@ -745,6 +759,7 @@ def _write_global_client_config(
         fred_api_key (str): Optional FRED API key. When non-empty the key is
             embedded directly in the config; unlocks a handful of US-only
             economic indicators and is free to obtain.
+        transport: Explicit transport for clients that use this field.
     """
     config_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -765,12 +780,20 @@ def _write_global_client_config(
             return
 
     existing.setdefault("mcpServers", {})
-    existing["mcpServers"]["finance-toolkit"] = _uvx_server_entry(
-        api_key or None, fred_api_key or None
-    )
+    entry = _uvx_server_entry(api_key or None, fred_api_key or None)
+    if transport:
+        entry["transport"] = transport
+    existing["mcpServers"]["finance-toolkit"] = entry
 
     write_private_file(config_path, json.dumps(existing, indent=2) + "\n")
     ok(f"{display_name} config written to [dim cyan]{config_path}[/]")
+
+
+def write_rovo_config(api_key: str, fred_api_key: str = "") -> None:
+    """Register Finance Toolkit in Rovo CLI's personal MCP configuration."""
+    _write_global_client_config(
+        get_rovo_config_path(), "Rovo CLI", api_key, fred_api_key, transport="stdio"
+    )
 
 
 def write_gemini_config(api_key: str, fred_api_key: str = "") -> None:
@@ -858,7 +881,7 @@ def write_client_config_uvx(
     Args:
         client: Canonical client name — one of ``"claude-desktop"``,
             ``"claude-code"``, ``"vscode"``, ``"cursor"``, ``"gemini"``,
-            ``"devin"``, ``"copilot"``.
+            ``"devin"``, ``"copilot"``, ``"rovo"``.
         target_dir: Workspace root / cwd used to resolve workspace-local paths
             (``.vscode/mcp.json``, ``.cursor/mcp.json``).
         overwrite: When ``True``, silently replace an existing entry.
@@ -869,6 +892,9 @@ def write_client_config_uvx(
             economic indicators and is free to obtain.
     """
     entry = _uvx_server_entry(api_key or None, fred_api_key or None)
+
+    if client == "rovo":
+        entry["transport"] = "stdio"
 
     if client in ("vscode", "cursor"):
         if client == "vscode":

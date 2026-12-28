@@ -593,6 +593,8 @@ To run the server on your own machine instead, one command finds your clients' c
 uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup
 ```
 
+For [Rovo CLI](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta), choose **9** in the wizard or append `--client rovo` to the command above. This targets the default personal file `~/.rovo/mcp.json`. If you use a custom MCP path, configure it manually instead.
+
 The [local guides](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients) show how to add it by hand. To see answers before setting anything up, try the [Playground](https://www.jeroenbouma.com/projects/mcp-chat?server=ft).
 
 # Questions & Answers

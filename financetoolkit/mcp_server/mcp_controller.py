@@ -689,7 +689,7 @@ def setup() -> None:
 
     The setup contains the following optional arguments:
 
-    --client {claude-desktop,claude-code,vscode,cursor,gemini,devin,copilot}
+    --client {claude-desktop,claude-code,vscode,cursor,gemini,devin,copilot,rovo}
         Configure a single client without opening the interactive menu.
     --overwrite
         Silently overwrite an existing configuration.  Without this flag the
@@ -711,12 +711,13 @@ def setup() -> None:
             "gemini",
             "devin",
             "copilot",
+            "rovo",
         ],
         metavar="CLIENT",
         help=(
             "Configure a specific client non-interactively. "
             "Choices: claude-desktop, claude-code, vscode, cursor, gemini, devin "
-            "(Devin Desktop / Windsurf), copilot (GitHub Copilot, global)."
+            "(Devin Desktop / Windsurf), copilot (GitHub Copilot, global), rovo (Rovo CLI)."
         ),
     )
     parser.add_argument(
@@ -895,6 +896,7 @@ def _setup_interactive() -> None:
         "5": ("Gemini", setup_model.write_gemini_config),
         "6": ("Devin Desktop (Windsurf)", setup_model.write_devin_config),
         "7": ("GitHub Copilot (global)", setup_model.write_copilot_config),
+        "9": ("Rovo CLI", setup_model.write_rovo_config),
     }
 
     # Filter only valid numeric choices from input
@@ -905,7 +907,7 @@ def _setup_interactive() -> None:
         setup_model.err("No valid options selected.")
         return
 
-    needs_global_env = any(c in to_process for c in ("2", "3", "4", "5", "6", "7"))
+    needs_global_env = any(c in to_process for c in ("2", "3", "4", "5", "6", "7", "9"))
     if (
         api_key
         and needs_global_env

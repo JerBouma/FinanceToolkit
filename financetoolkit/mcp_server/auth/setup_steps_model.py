@@ -15,8 +15,9 @@ SERVER_URL_CODE = '<code class="url">$url</code>'
 # The steps behind each card of the hosted server.
 HOSTED_STEPS = {
     "chatgpt": (
-        "ChatGPT adds custom MCP servers as plugins. Whether you can add one depends on your plan, and "
-        "in a Business or Enterprise workspace an admin may need to allow it.",
+        "To add the server by hand instead of through the plugin directory. Whether you can add a custom "
+        "plugin depends on your plan, and in a Business or Enterprise workspace an admin may need to "
+        "allow it.",
         [
             'Open <a href="https://chatgpt.com/plugins">Plugins</a>, click the <b>+</b> button and select '
             "<b>Add custom MCP server</b>.",

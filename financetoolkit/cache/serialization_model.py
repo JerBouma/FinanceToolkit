@@ -182,7 +182,21 @@ def _encode_index(index: pd.Index) -> dict[str, Any]:
             "name": _encode(index.name),
         }
 
-    return {"kind": "index", "name": _encode(index.name), **_encode_array(index.array)}
+    encoded = {
+        "kind": "index",
+        "name": _encode(index.name),
+        **_encode_array(index.array),
+    }
+
+    # A date or duration axis carries its frequency beside its values, and a frame
+    # read back without it is not the frame that was stored. Only a frequency its
+    # string form reproduces exactly is stored, so a custom calendar is left out
+    # rather than read back as a different one.
+    if isinstance(index, pd.DatetimeIndex | pd.TimedeltaIndex) and index.freq:
+        if pd.tseries.frequencies.to_offset(index.freqstr) == index.freq:
+            encoded["freq"] = index.freqstr
+
+    return encoded
 
 
 def _decode_index(encoded: dict[str, Any]) -> pd.Index:
@@ -205,11 +219,16 @@ def _decode_index(encoded: dict[str, Any]) -> pd.Index:
         return pd.RangeIndex(*encoded["range"], name=_decode(encoded["name"]))
 
     array = _decode_array(encoded)
+    name = _decode(encoded["name"])
+    frequency = encoded.get("freq")
+
+    if frequency:
+        # Payloads stored before the frequency was kept have no such entry.
+        index_type = pd.TimedeltaIndex if array.dtype.kind == "m" else pd.DatetimeIndex
+        return index_type(array, dtype=array.dtype, name=name, freq=frequency)
 
     # The dtype is passed on, or strings in an object index would become the str dtype.
-    return pd.Index(
-        array, dtype=array.dtype, name=_decode(encoded["name"]), tupleize_cols=False
-    )
+    return pd.Index(array, dtype=array.dtype, name=name, tupleize_cols=False)
 
 
 def _encode(value: Any) -> Any:

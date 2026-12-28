@@ -202,3 +202,19 @@ def test_pickled_cache_entries_are_ignored_and_replaced(tmp_path):
 
     assert_frame_equal(plan.cached_frame("AAPL"), frame)
     assert not plan.missing
+
+
+def test_a_datetime_index_keeps_its_frequency():
+    """Test that a cached daily frame comes back with its business-day frequency."""
+    frame = pd.DataFrame(
+        {"Close": [1.0, 2.0, 3.0]},
+        index=pd.date_range("2024-01-01", periods=3, freq="B", name="Date"),
+    )
+    series = pd.Series(
+        [1.0, 2.0],
+        index=pd.timedelta_range("1D", periods=2, freq="D"),
+        name="Age",
+    )
+
+    assert_frame_equal(round_trip(frame), frame)
+    assert_series_equal(round_trip(series), series)

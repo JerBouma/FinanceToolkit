@@ -560,7 +560,7 @@ class Ratios:
         return 4 if self._quarterly else None
 
     def _get_share_prices(
-        self, begin: str, end: str, show_daily: bool = False
+        self, begin: str | None = None, end: str | None = None, show_daily: bool = False
     ) -> pd.DataFrame:
         """
         Returns the traded close of the tickers, as used by every price-based ratio.
@@ -577,8 +577,9 @@ class Ratios:
         calendar period is used.
 
         Args:
-            begin (str): The first period (or date) to return.
-            end (str): The last period to return; daily prices run up to the latest date.
+            begin (str | None, optional): The first period (or date) to return. Defaults to None, the first one.
+            end (str | None, optional): The last period to return; daily prices run up to the latest date.
+                Defaults to None, the last one.
             show_daily (bool, optional): Whether to return daily prices (dates as index) instead
                 of period-end prices (tickers as index, periods as columns). Defaults to False.
 
@@ -7185,8 +7186,7 @@ class Ratios:
             return balance.loc[:, row, :].reindex_like(revenue)
 
         income_before_tax = flow("Income Before Tax")
-        periods = pd.PeriodIndex(self._historical_data.index)
-        share_prices = self._get_share_prices(str(periods[0]), str(periods[-1]))
+        share_prices = self._get_share_prices()
 
         fundamental_signals = efficiency_model.get_fundamental_signals(
             inventory=stock("Inventory"),
@@ -22154,12 +22154,10 @@ class Ratios:
         Returns:
             tuple[pd.DataFrame, pd.DataFrame]: The share prices and the dividends per share.
         """
-        periods = pd.PeriodIndex(self._historical_data.index)
-
         # The close on the day every price-based period ratio takes: the end of each
         # ticker's fiscal period, so the yield covers the same months as the statements
         # and the price-to-earnings ratio of that column.
-        share_prices = self._get_share_prices(str(periods[0]), str(periods[-1]))
+        share_prices = self._get_share_prices()
         periods = pd.PeriodIndex(share_prices.columns)
 
         daily_dates = (
@@ -22179,8 +22177,13 @@ class Ratios:
             .cumsum()
         )
         closes = daily["Close"].reindex(columns=self._tickers_without_portfolio)
-        first_prices = closes.apply(lambda close: close.first_valid_index())
-        last_prices = closes.apply(lambda close: close.last_valid_index())
+        # Built per ticker, as apply on a frame without rows returns a frame instead of a date each.
+        first_prices = pd.Series(
+            {ticker: closes[ticker].first_valid_index() for ticker in closes}
+        )
+        last_prices = pd.Series(
+            {ticker: closes[ticker].last_valid_index() for ticker in closes}
+        )
 
         label_ends = pd.Series(
             periods.to_timestamp(how="end").normalize(), index=periods
@@ -22198,6 +22201,9 @@ class Ratios:
         window_months = (3 if self._quarterly else 12) * window
 
         dividends = pd.DataFrame(np.nan, index=share_prices.index, columns=periods)
+
+        if periods.empty:
+            return share_prices, dividends
 
         for ticker in share_prices.index:
             first_price = first_prices.get(ticker)

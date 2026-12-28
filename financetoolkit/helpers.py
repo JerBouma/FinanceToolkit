@@ -2139,11 +2139,16 @@ def calculate_per_window(
             ]
         )
         dates = column.index[window - 1 :]
-        results[series] = (
-            pd.DataFrame(measures, index=dates)
-            if measures and isinstance(measures[0], pd.Series)
-            else pd.Series(measures, index=dates, dtype=float)
-        ).reindex(data.index)
+
+        if measures and isinstance(measures[0], pd.Series):
+            result = pd.DataFrame(measures, index=dates)
+        elif data.empty and isinstance(empty := function(values, **kwargs), pd.Series):
+            # Without any window the function of no values names the statistics.
+            result = pd.DataFrame(columns=empty.index, index=dates, dtype=float)
+        else:
+            result = pd.Series(measures, index=dates, dtype=float)
+
+        results[series] = result.reindex(data.index)
 
     if window is None:
         if any(isinstance(result, pd.Series) for result in results.values()):
@@ -2159,6 +2164,77 @@ def calculate_per_window(
 
     return combined.reindex(
         columns=pd.MultiIndex.from_product([outputs, list(results)])
+    )
+
+
+def concat_periods(
+    results: list,
+    index: pd.Index | None = None,
+    columns: pd.Index | None = None,
+    **concat_options,
+) -> pd.DataFrame:
+    """
+    Concatenates the results of a calculation per period, giving an empty frame instead of
+    an error when no period has a result, such as for a date range without data.
+
+    Args:
+        results (list): The result of every period with data.
+        index (pd.Index | None, optional): The index of the frame without results. Defaults
+            to None, which gives no rows.
+        columns (pd.Index | None, optional): The columns of the frame without results.
+            Defaults to None, which gives no columns.
+        **concat_options: The arguments of `pd.concat`, such as `axis` and `keys`.
+
+    Returns:
+        pd.DataFrame: The concatenated results, or an empty float frame.
+    """
+    if results:
+        return pd.concat(results, **concat_options)
+
+    return pd.DataFrame(index=index, columns=columns, dtype=float)
+
+
+def periods_to_rows(results: dict, returns: pd.DataFrame) -> pd.DataFrame:
+    """
+    Puts the results of a calculation per period below each other, a row per period. A date
+    range without data has no periods to take the columns from, so those of the returns
+    are kept.
+
+    Args:
+        results (dict): The result of every period, keyed by the period.
+        returns (pd.DataFrame): The data of the calculation, with (period, date) as index.
+
+    Returns:
+        pd.DataFrame: The results with the periods as index, or an empty float frame with
+        the columns of the data.
+    """
+    if results:
+        return pd.DataFrame(results).T
+
+    return pd.DataFrame(
+        index=returns.index.get_level_values(0)[:0],
+        columns=returns.columns,
+        dtype=float,
+    )
+
+
+def empty_statistics(returns: pd.DataFrame, *levels: Iterable) -> pd.DataFrame:
+    """
+    The result of statistics per period and ticker for a date range without data: no
+    periods, with the (ticker, ..., statistic) columns the periods would have.
+
+    Args:
+        returns (pd.DataFrame): The data of the calculation, with (period, date) as index
+            and the tickers as columns.
+        *levels (Iterable): The names of every column level below the tickers.
+
+    Returns:
+        pd.DataFrame: The empty float frame.
+    """
+    return pd.DataFrame(
+        index=returns.index.get_level_values(0)[:0],
+        columns=pd.MultiIndex.from_product([returns.columns, *levels]),
+        dtype=float,
     )
 
 

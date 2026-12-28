@@ -1000,6 +1000,24 @@ class ValuationModels:
             trailing,
         )
         premium = market_return.sub(risk_free, axis=0)
+
+        if risk_free.dropna().empty:
+            return pd.DataFrame(
+                index=pd.MultiIndex.from_arrays([[], []], names=[None, "Debt Ratio"]),
+                columns=[
+                    "Beta",
+                    "Cost of Equity",
+                    "Interest Expense",
+                    "Interest Coverage Ratio",
+                    "Rating",
+                    "Pre-tax Cost of Debt",
+                    "Tax Rate",
+                    "After-tax Cost of Debt",
+                    "Weighted Average Cost of Capital",
+                    "Optimal",
+                ],
+            )
+
         premium = (
             premium.ffill().iloc[-1]
             if isinstance(premium, pd.DataFrame)
@@ -6134,6 +6152,9 @@ class ValuationModels:
             )
         if method == "walter":
             return self._walter_values(dividends_per_share, rate_of_return, rounding)
+
+        if dividends_per_share.index.empty:
+            return pd.DataFrame(columns=self._tickers, dtype=float)
 
         # The rate of return and growth rate are annual, so each projection step is one year: four quarters ahead with quarterly data.  # noqa: E501
         step = 4 if self._quarterly else 1

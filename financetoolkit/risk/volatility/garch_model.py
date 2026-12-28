@@ -10,6 +10,7 @@ import pandas as pd
 from scipy import integrate, optimize, special
 from scipy.stats import qmc
 
+from financetoolkit.helpers import concat_periods
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
     check_option,
@@ -723,7 +724,12 @@ def get_garch(
                 if not period_data.dropna(how="all").empty:
                     period_data_list.append(period_data)
 
-            garch = pd.concat(period_data_list, axis=0)
+            garch = concat_periods(
+                period_data_list,
+                returns.index.get_level_values(1)[:0],
+                returns.columns,
+                axis=0,
+            )
 
             return garch
         return _apply_per_column(
@@ -836,7 +842,7 @@ def get_garch_forecast(
                 if not period_data.dropna(how="all").empty:
                     period_data_list.append(period_data)
 
-            garch_forecast = pd.concat(period_data_list, axis=1)
+            garch_forecast = concat_periods(period_data_list, axis=1)
 
             return garch_forecast
 
@@ -1103,7 +1109,12 @@ def get_gjr_garch(
                 if not period_data.dropna(how="all").empty:
                     period_data_list.append(period_data)
 
-            gjr_garch = pd.concat(period_data_list, axis=0)
+            gjr_garch = concat_periods(
+                period_data_list,
+                returns.index.get_level_values(1)[:0],
+                returns.columns,
+                axis=0,
+            )
 
             return gjr_garch
         return _apply_per_column(
@@ -1216,7 +1227,7 @@ def get_gjr_garch_forecast(
                 if not period_data.dropna(how="all").empty:
                     period_data_list.append(period_data)
 
-            gjr_garch_forecast = pd.concat(period_data_list, axis=1)
+            gjr_garch_forecast = concat_periods(period_data_list, axis=1)
 
             return gjr_garch_forecast
 
@@ -1438,7 +1449,12 @@ def get_egarch(
                 if not period_data.dropna(how="all").empty:
                     period_data_list.append(period_data)
 
-            egarch = pd.concat(period_data_list, axis=0)
+            egarch = concat_periods(
+                period_data_list,
+                returns.index.get_level_values(1)[:0],
+                returns.columns,
+                axis=0,
+            )
 
             return egarch
         return _apply_per_column(
@@ -1690,7 +1706,7 @@ def get_egarch_forecast(
                 if not period_data.dropna(how="all").empty:
                     period_data_list.append(period_data)
 
-            egarch_forecast = pd.concat(period_data_list, axis=1)
+            egarch_forecast = concat_periods(period_data_list, axis=1)
 
             return egarch_forecast
 
@@ -4055,8 +4071,10 @@ def get_garch_family(
                 )
                 for sub_period in returns.index.get_level_values(0).unique()
             ]
-            return pd.concat(
+            return concat_periods(
                 [period for period in periods if not period.dropna(how="all").empty],
+                returns.index.get_level_values(1)[:0],
+                returns.columns,
                 axis=0,
             )
         return _apply_per_column(returns, get_garch_family, **arguments)
@@ -4184,7 +4202,7 @@ def get_garch_family_forecast(
                 ]
                 if not period_data.dropna(how="all").empty:
                     period_data_list.append(period_data)
-            return pd.concat(period_data_list, axis=1)
+            return concat_periods(period_data_list, axis=1)
         return _apply_per_column(
             returns, get_garch_family_forecast, forecast=True, **arguments
         )

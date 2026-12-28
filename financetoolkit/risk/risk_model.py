@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
+from financetoolkit.helpers import concat_periods, periods_to_rows
 from financetoolkit.risk.helpers import get_days_per_period, get_observed_span
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -141,7 +142,8 @@ def apply_to_stacked_windows(
     Returns:
         pd.Series | pd.DataFrame: The rolling values with time as index.
     """
-    values = returns.to_numpy(dtype=float).reshape(len(returns), -1)
+    columns = 1 if returns.ndim == 1 else returns.shape[1]
+    values = returns.to_numpy(dtype=float).reshape(len(returns), columns)
     rolling_values = np.full(values.shape, np.nan)
 
     # Column by column, so only one column's windows are held in memory at a time.
@@ -210,7 +212,7 @@ def apply_to_observations(
         return np.float64(function(values[np.newaxis, :])[0])
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
-            return pd.DataFrame(
+            return periods_to_rows(
                 {
                     period: apply_to_observations(
                         period_returns.droplevel(0),
@@ -218,8 +220,9 @@ def apply_to_observations(
                         minimum_observations=minimum_observations,
                     )
                     for period, period_returns in returns.groupby(level=0, sort=False)
-                }
-            ).T
+                },
+                returns,
+            )
 
         return returns.apply(
             apply_to_observations,
@@ -308,7 +311,9 @@ def get_max_drawdown(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        max_drawdown = pd.concat(period_data_list, axis=1)
+        max_drawdown = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return max_drawdown.T
 
@@ -673,7 +678,9 @@ def get_skewness(
                 if not period_data.empty:
                     period_data_list.append(period_data)
 
-            skewness = pd.concat(period_data_list, axis=1)
+            skewness = concat_periods(
+                period_data_list, returns.columns, periods[:0], axis=1
+            )
 
             return skewness.T
         return returns.aggregate(get_skewness)
@@ -735,7 +742,9 @@ def get_kurtosis(
                 if not period_data.empty:
                     period_data_list.append(period_data)
 
-            kurtosis = pd.concat(period_data_list, axis=1)
+            kurtosis = concat_periods(
+                period_data_list, returns.columns, periods[:0], axis=1
+            )
 
             return kurtosis.T
         return returns.aggregate(get_kurtosis, fisher=fisher)
@@ -1052,7 +1061,9 @@ def get_conditional_drawdown_at_risk(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        conditional_drawdown_at_risk = pd.concat(period_data_list, axis=1)
+        conditional_drawdown_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return conditional_drawdown_at_risk.T
 
@@ -1133,6 +1144,10 @@ def _drawdown_trough(
     `get_max_drawdown_duration`/`get_max_drawdown_recovery_time`'s DataFrame path
     (values shape (`n_rows`, `n_cols`)).
     """
+    # A range without rows counts as one row without returns, which gives NaN.
+    if not len(values):
+        values = np.full((1, values.shape[1]), np.nan)
+
     computed = (
         values
         if method == "level"
@@ -1223,7 +1238,9 @@ def get_max_drawdown_duration(
                 if not period_data.empty:
                     period_data_list.append(period_data)
 
-            max_drawdown_duration = pd.concat(period_data_list, axis=1)
+            max_drawdown_duration = concat_periods(
+                period_data_list, returns.columns, periods[:0], axis=1
+            )
 
             return max_drawdown_duration.T
 
@@ -1338,7 +1355,9 @@ def get_max_drawdown_recovery_time(
                 if not period_data.empty:
                     period_data_list.append(period_data)
 
-            max_drawdown_recovery_time = pd.concat(period_data_list, axis=1)
+            max_drawdown_recovery_time = concat_periods(
+                period_data_list, returns.columns, periods[:0], axis=1
+            )
 
             return max_drawdown_recovery_time.T
 
@@ -1427,7 +1446,11 @@ def get_drawdown_series(returns: pd.DataFrame, recovery: bool = False) -> pd.Dat
     values = returns.to_numpy(dtype=float)
     has_return = ~np.isnan(values)
     # The row before the first return holds the close that return is measured from.
-    start = np.maximum(has_return.argmax(axis=0) - 1, 0).astype(float)
+    # argmax fails without rows, where every column is without returns (see below).
+    first_return = (
+        has_return.argmax(axis=0) if len(values) else np.zeros(values.shape[1])
+    )
+    start = np.maximum(first_return - 1, 0).astype(float)
     start[~has_return.any(axis=0)] = np.inf
 
     wealth, peak = get_wealth_and_peak(returns)
@@ -1702,7 +1725,9 @@ def get_downside_deviation(
                 if not period_data.empty:
                     period_data_list.append(period_data)
 
-            downside_deviation = pd.concat(period_data_list, axis=1)
+            downside_deviation = concat_periods(
+                period_data_list, returns.columns, periods[:0], axis=1
+            )
 
             return downside_deviation.T
 
@@ -2243,7 +2268,13 @@ def get_hill_estimator(
                     valid_periods.append(sub_period)
 
             # Keyed on the sub-period, since every sub-period contributes a whole frame of statistics rather than the single row the other functions in this module return -- concatenating without the keys would drop the period labels entirely.  # noqa: E501
-            return pd.concat(period_data_list, keys=valid_periods, axis=0)
+            return concat_periods(
+                period_data_list,
+                pd.MultiIndex.from_arrays([periods[:0], []]),
+                returns.columns,
+                keys=valid_periods,
+                axis=0,
+            )
 
         return pd.DataFrame(
             {

@@ -470,14 +470,17 @@ def get_drawdown_statistics(returns: pd.DataFrame) -> pd.DataFrame:
     table = risk_model.get_drawdown_table(returns, top=len(returns)).infer_objects()
     grouped = table.groupby(level=0, sort=False)
     recovered = table[table["Recovery"].notna()].groupby(level=0, sort=False)
-    observations = returns.count()
+    # NaN rather than 0 for a column without returns, which has no deviation to divide.
+    observations = returns.count().replace(0, np.nan)
 
     statistics = pd.DataFrame(
         {
             "Drawdowns": grouped.size(),
             "Average Drawdown": grouped["Drawdown"].mean(),
             "Drawdown Deviation": np.sqrt(
-                (table["Drawdown"] ** 2).groupby(level=0, sort=False).sum()
+                (table["Drawdown"].astype(float) ** 2)
+                .groupby(level=0, sort=False)
+                .sum()
                 / observations
             ),
             "Average To Trough": grouped["To Trough"].mean(),

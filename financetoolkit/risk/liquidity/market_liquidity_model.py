@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from financetoolkit.helpers import concat_periods
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.helpers import (
     apply_per_column,
@@ -150,10 +151,9 @@ def get_amihud_illiquidity(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        if not period_data_list:
-            return pd.DataFrame(index=periods[:0], columns=returns.columns, dtype=float)
-
-        illiquidity = pd.concat(period_data_list, axis=1)
+        illiquidity = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return illiquidity.T
 
@@ -235,7 +235,13 @@ def get_roll_spread(
                     period_data_list.append(period_data)
                     valid_periods.append(sub_period)
 
-            return pd.concat(period_data_list, keys=valid_periods, axis=0)
+            return concat_periods(
+                period_data_list,
+                pd.MultiIndex.from_arrays([periods[:0], []]),
+                close_prices.columns,
+                keys=valid_periods,
+                axis=0,
+            )
 
         return pd.DataFrame(
             {
@@ -855,7 +861,7 @@ def get_share_turnover(
     )
     turnover = turnover.where(complete)
 
-    if rolling:
+    if rolling and len(turnover):
         # A period without any trading day in the data (a halt) is a row of its own, so a window always spans `rolling` periods and one that holds such a period is NaN.  # noqa: E501
         full_range = pd.period_range(
             turnover.index.min(),

@@ -694,8 +694,9 @@ def get_swiss_army_knife_filter(
 
     # The steady state of a constant first price: the filter's gain at zero frequency times that price.
     gain = c0 * (b0 + b1 + b2) / (1 - a1 - a2)
-    price_1 = price_2 = price[0]
-    filter_1 = filter_2 = gain * price[0]
+    first_price = price[0] if len(price) else np.nan
+    price_1 = price_2 = first_price
+    filter_1 = filter_2 = gain * first_price
 
     for t, value in enumerate(price):
         result[t] = (

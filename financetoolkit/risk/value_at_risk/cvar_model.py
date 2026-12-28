@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from financetoolkit.helpers import concat_periods
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.value_at_risk import var_model
 from financetoolkit.utilities.error_model import (
@@ -143,7 +144,9 @@ def get_cvar_gaussian(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 
@@ -277,7 +280,9 @@ def get_cvar_studentt(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 
@@ -328,7 +333,9 @@ def get_cvar_laplace(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 
@@ -381,7 +388,9 @@ def get_cvar_logistic(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 
@@ -468,7 +477,9 @@ def get_cvar_cornish_fisher(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 
@@ -584,7 +595,9 @@ def get_cvar_evt(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 

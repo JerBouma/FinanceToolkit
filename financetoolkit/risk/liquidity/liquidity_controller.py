@@ -2370,7 +2370,8 @@ class LiquidityRisk:
         market = pd.DataFrame.from_dict(rows, orient="index", dtype=float)
 
         if with_shares:
-            shares = self._daily_shares(volume).ffill().iloc[-1]
+            # The last row, which without any trading day has no value (NaN) per ticker.
+            shares = self._daily_shares(volume).ffill().tail(1).max()
             market["Shares Outstanding"] = shares.where(shares > 0)
             missing = list(market.index[market["Shares Outstanding"].isna()])
             if missing:

@@ -534,7 +534,10 @@ def get_financial_data(
                     keep_refused_ticker(refused_key, "PREMIUM QUERY PARAMETER")
 
                 return outside_plan(recent_key, "PREMIUM QUERY PARAMETER")
-            if "Exclusive Endpoint" in error_message:
+            if (
+                "Exclusive Endpoint" in error_message
+                or "Restricted Endpoint" in error_message
+            ):
                 return outside_plan(recent_key, "EXCLUSIVE ENDPOINT")
             if "Special Endpoint" in error_message:
                 return outside_plan(recent_key, "SPECIAL ENDPOINT")
@@ -1398,24 +1401,33 @@ def get_historical_data(
     adjusted_data = None
     adjusted_failed = False
 
-    try:
-        adjusted_data = get_financial_data(
-            url=adjusted_data_url,
-            sleep_timer=sleep_timer,
-            raw=True,
-            user_subscription=user_subscription,
-        )
+    # An index, currency pair, coin or commodity pays no dividends: its adjusted close is its
+    # close, and neither is requested.
+    pays_dividends = not currencies_model.is_index_or_pair(ticker)
 
-        adjusted_data = pd.DataFrame(adjusted_data).set_index("date")
-        adjusted_data.index = pd.to_datetime(adjusted_data.index).to_period(freq="D")
-        adjusted_data = adjusted_data[~adjusted_data.index.duplicated(keep="first")]
+    if pays_dividends:
+        try:
+            adjusted_data = get_financial_data(
+                url=adjusted_data_url,
+                sleep_timer=sleep_timer,
+                raw=True,
+                user_subscription=user_subscription,
+            )
 
-        historical_data["Adj Close"] = adjusted_data["adjClose"]
-    except (HTTPError, KeyError, ValueError, URLError, RemoteDisconnected) as error:
-        incomplete = not isinstance(
-            error, (KeyError, ValueError)
-        ) or _failed_temporarily(adjusted_data)
-        adjusted_failed = True
+            adjusted_data = pd.DataFrame(adjusted_data).set_index("date")
+            adjusted_data.index = pd.to_datetime(adjusted_data.index).to_period(
+                freq="D"
+            )
+            adjusted_data = adjusted_data[~adjusted_data.index.duplicated(keep="first")]
+
+            historical_data["Adj Close"] = adjusted_data["adjClose"]
+        except (HTTPError, KeyError, ValueError, URLError, RemoteDisconnected) as error:
+            incomplete = not isinstance(
+                error, (KeyError, ValueError)
+            ) or _failed_temporarily(adjusted_data)
+            adjusted_failed = True
+            historical_data["Adj Close"] = historical_data["Close"]
+    else:
         historical_data["Adj Close"] = historical_data["Close"]
 
     historical_data = historical_data[
@@ -1425,7 +1437,9 @@ def get_historical_data(
     # Without every dividend in the range, a dividend-adjusted close rebuilt from the close would leave out the missing payments (all of them when the request failed), so FMP's adjusted close is kept instead.  # noqa: E501
     dividends_complete = True
 
-    if include_dividends:
+    if include_dividends and not pays_dividends:
+        historical_data["Dividends"] = 0
+    elif include_dividends:
         dividends = None
 
         try:
@@ -2262,7 +2276,8 @@ def get_profile(
 
     # Checks if any errors are in the dataset and if this is the case, reports them
     profile_dict = error_model.check_for_error_messages(
-        dataset_dictionary=profile_dict, user_subscription=user_subscription
+        dataset_dictionary=profile_dict,
+        user_subscription=user_subscription,
     )
 
     if profile_dict:
@@ -2374,7 +2389,8 @@ def get_quote(
 
     # Checks if any errors are in the dataset and if this is the case, reports them
     quote_dict = error_model.check_for_error_messages(
-        dataset_dictionary=quote_dict, user_subscription=user_subscription
+        dataset_dictionary=quote_dict,
+        user_subscription=user_subscription,
     )
 
     # A ticker the source does not know comes back empty, and is left out rather than
@@ -2705,7 +2721,8 @@ def get_dividend_calendar(
 
     # Checks if any errors are in the dataset and if this is the case, reports them
     dividend_calendar_dict = error_model.check_for_error_messages(
-        dataset_dictionary=dividend_calendar_dict, user_subscription=user_subscription
+        dataset_dictionary=dividend_calendar_dict,
+        user_subscription=user_subscription,
     )
 
     if dividend_calendar_dict:
@@ -3832,7 +3849,10 @@ def get_stock_splits(
     _require_fmp_api_key(api_key)
 
     return _collect_per_ticker_frames(
-        worker, ticker_list, "stock splits", user_subscription
+        worker,
+        ticker_list,
+        "stock splits",
+        user_subscription,
     )
 
 

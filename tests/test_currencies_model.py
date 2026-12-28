@@ -429,6 +429,16 @@ def test_determine_currencies_single_period():
         ("EURUSD", "EURUSD", "EURUSD=X"),
         ("BTC-USD", "BTCUSD", "BTC-USD"),
         ("ETH-BTC", "ETHBTC", "ETH-BTC"),
+        ("BTCUSD", "BTCUSD", "BTC-USD"),
+        # Yahoo Finance's XAU-USD is a token rather than gold.
+        ("XAUUSD", "XAUUSD", "XAUUSD"),
+        ("XAU-USD", "XAUUSD", "XAUUSD"),
+        ("SOLEUR", "SOLEUR", "SOL-EUR"),
+        ("CLUSD", "CLUSD", "CL=F"),
+        ("CL=F", "CL=F", "CL=F"),
+        # Yahoo Finance's ARB-USD is another token (ARbit).
+        ("ARBUSD", "ARBUSD", "ARB11841-USD"),
+        ("ARB-USD", "ARBUSD", "ARB11841-USD"),
         # Share classes and other symbols are left alone.
         ("BRK-B", "BRK-B", "BRK-B"),
         ("AAPL", "AAPL", "AAPL"),

@@ -5,6 +5,8 @@ __docformat__ = "google"
 from datetime import datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
+from financetoolkit import currencies_model
+
 # The tickers the Free plan of FinancialModelingPrep covers, as its documentation lists them under the
 # limitations of the symbol parameter. Every endpoint refuses any other ticker on that plan, so a request
 # for one is never made. Starter covers the US exchanges and Premium adds the UK and Canada.
@@ -158,6 +160,21 @@ FREE_PLAN_LIST_ENDPOINTS = frozenset(
 )
 FREE_PLAN_LIST_PREFIXES = ("/stable/historical-price-eod/",)
 
+# The endpoints among them that also answer an index, currency pair, coin or commodity on the Free plan
+# (^GSPC, EURUSD, BTCUSD, GCUSD). Not every one is included (^TNX, GBPJPY and CLUSD are refused) and no list of
+# them is published, so they are requested and a refusal is kept per endpoint.
+FREE_PLAN_MARKET_ENDPOINTS = frozenset(
+    {
+        "/stable/historical-price-eod/full",
+        "/stable/quote",
+        "/stable/stock-price-change",
+    }
+)
+
+# The Treasury yields behind the risk-free rate, which the Free plan refuses. Every session needs them, so they
+# are not requested on it.
+FREE_PLAN_REFUSED_INDICES = frozenset({"^IRX", "^FVX", "^TNX", "^TYX"})
+
 # The endpoints the Free plan does not include, each with the cheapest plan that does, as FinancialModelingPrep's
 # pricing table lists them (sixteen of them were also refused for a Free key). A request to one is never made on
 # a key known to be on the Free plan. "paid" is an endpoint a Free key was refused that the table does not list.
@@ -213,6 +230,12 @@ FREE_PLAN_RESTRICTED_ENDPOINTS = {
     "/stable/funds/disclosure": "Ultimate",
     "/stable/funds/disclosure-holders-latest": "Ultimate",
     "/stable/governance-executive-compensation-benchmark": "Premium",
+    "/stable/historical-chart/15min": "Starter",
+    "/stable/historical-chart/1hour": "Starter",
+    "/stable/historical-chart/1min": "Premium",
+    "/stable/historical-chart/30min": "Starter",
+    "/stable/historical-chart/4hour": "Starter",
+    "/stable/historical-chart/5min": "Starter",
     "/stable/historical-dow-jones": "Premium",
     "/stable/historical-dowjones-constituent": "Premium",
     "/stable/historical-nasdaq": "Premium",
@@ -365,9 +388,18 @@ def follows_free_plan_list(url: str) -> bool:
         url (str): The request URL.
 
     Returns:
-        bool: True for the statements, prices, quotes, ratios, estimates and other endpoints limited to that list.
+        bool: True for the statements, prices, quotes, ratios, estimates and other endpoints limited to that
+            list, except for the price and quote of an index, currency pair, coin or commodity.
     """
     path = urlparse(url).path
+    symbol = parse_qs(urlparse(url).query).get("symbol", [""])[0]
+
+    if (
+        path in FREE_PLAN_MARKET_ENDPOINTS
+        and symbol.upper() not in FREE_PLAN_REFUSED_INDICES
+        and currencies_model.is_index_or_pair(symbol)
+    ):
+        return False
 
     return path in FREE_PLAN_LIST_ENDPOINTS or path.startswith(FREE_PLAN_LIST_PREFIXES)
 

@@ -293,11 +293,51 @@ def get_quote_currency(symbol: str) -> str | None:
     return None
 
 
+def is_index_or_pair(symbol: str) -> bool:
+    """
+    Returns whether a symbol is an index (^GSPC), currency pair (EURUSD), coin (BTC-USD) or
+    commodity (GCUSD) rather than a share or fund, so it pays no dividends.
+
+    Args:
+        symbol (str): The symbol, as FinancialModelingPrep or Yahoo Finance writes it.
+
+    Returns:
+        bool: Whether the symbol is an index, currency pair, coin or commodity.
+    """
+    return symbol.startswith("^") or get_quote_currency(symbol) is not None
+
+
+# The spot price of a precious metal (XAUUSD) is no coin, although Yahoo Finance lists tokens
+# under these names (XAU-USD); it has the futures only (GC=F).
+PRECIOUS_METAL_CODES = ("XAU", "XAG", "XPT", "XPD")
+
+# The coins Yahoo Finance lists under another symbol, as their own names another token there
+# (ARB-USD is ARbit, not Arbitrum) or nothing at all.
+YAHOO_FINANCE_COINS = {
+    "APT": "APT21794",
+    "ARB": "ARB11841",
+    "COMP": "COMP5692",
+    "GRT": "GRT6719",
+    "HYPE": "HYPE32196",
+    "IMX": "IMX10603",
+    "JUP": "JUP29210",
+    "MNT": "MNT27075",
+    "PEPE": "PEPE24478",
+    "POL": "POL28321",
+    "STX": "STX4847",
+    "SUI": "SUI20947",
+    "TAO": "TAO22974",
+    "TON": "TON11419",
+    "TRUMP": "TRUMP35336",
+    "UNI": "UNI7083",
+}
+
+
 def to_yahoo_finance_symbol(symbol: str) -> str:
     """
-    Writes a FinancialModelingPrep currency pair as Yahoo Finance writes it: EURUSD
-    becomes EURUSD=X. A crypto pair such as BTCUSD cannot be told apart from a share
-    ticker reliably, so it, and any other symbol, is returned unchanged.
+    Writes a FinancialModelingPrep currency pair, coin or commodity as Yahoo Finance writes
+    it: EURUSD becomes EURUSD=X, BTCUSD becomes BTC-USD and CLUSD becomes CL=F. Any other
+    symbol, such as a share, is returned unchanged.
 
     Args:
         symbol (str): The symbol, e.g. "EURUSD".
@@ -305,12 +345,33 @@ def to_yahoo_finance_symbol(symbol: str) -> str:
     Returns:
         str: The symbol as Yahoo Finance writes it.
     """
+    # Imported when first used: fmp_model imports this module.
+    from financetoolkit.fmp_model import FUTURES_SYMBOLS  # noqa: PLC0415
+
     upper = symbol.strip().upper()
 
-    if is_currency_pair(upper) and not upper.endswith("=X"):
+    if "=" in upper:
+        return symbol
+
+    if is_currency_pair(upper):
         return f"{upper}=X"
 
-    return symbol
+    for future, commodity in FUTURES_SYMBOLS.items():
+        if commodity == upper:
+            return future
+
+    quote_currency = get_quote_currency(upper)
+
+    if quote_currency is None:
+        return symbol
+
+    pair = to_financial_modeling_prep_symbol(upper)
+    coin = pair.removesuffix(quote_currency)
+
+    if coin in PRECIOUS_METAL_CODES:
+        return pair
+
+    return f"{YAHOO_FINANCE_COINS.get(coin, coin)}-{quote_currency}"
 
 
 def get_fx_ticker(base_currency: str, quote_currency: str) -> str:

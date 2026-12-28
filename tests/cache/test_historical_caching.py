@@ -315,6 +315,54 @@ def test_intraday_data_is_cached(cache, monkeypatch):
     assert len(calls) == 1
 
 
+def test_cached_intraday_bars_outlast_a_failed_request(cache, monkeypatch, caplog):
+    """Yahoo Finance's few days do not take the place of a longer cached history."""
+
+    def hourly(start, end):
+        return pd.DataFrame(
+            dict.fromkeys(("Open", "High", "Low", "Close", "Volume"), 1.0),
+            index=pd.period_range(start=start, end=end, freq="h").asfreq("min"),
+        )
+
+    answers = {"fmp": hourly}
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_intraday_data",
+        lambda start, end, **_: answers["fmp"](start, end),
+    )
+    monkeypatch.setattr(historical_model, "get_bar_timezone", lambda **_: "UTC")
+    monkeypatch.setattr(
+        historical_model.yfinance_model,
+        "get_intraday_data",
+        lambda start, end, **_: hourly("2024-01-09", end),
+    )
+
+    def run(end):
+        data, _ = historical_model.get_historical_data(
+            tickers=["AAPL"],
+            api_key="test-key",
+            start="2024-01-01",
+            end=end,
+            interval="1hour",
+            return_column="Close",
+            show_errors=False,
+            cache=cache,
+        )
+        return data
+
+    run("2024-01-10")
+    answers["fmp"] = lambda *_: pd.DataFrame(columns=["LIMIT REACH"])
+
+    assert str(run("2024-01-12").index[0]).startswith("2024-01-01")
+    assert "could not be updated by Financial Modeling Prep" in caplog.text
+    assert {entry["source"] for entry in cache.get_contents()} == {
+        "FinancialModelingPrep"
+    }
+
+    # The part Yahoo Finance has more bars of than the cache comes from Yahoo Finance.
+    assert str(run("2024-02-20").index[-1]).startswith("2024-02-20")
+
+
 def bars(start, end):
     """Synthetic daily bars for the requested range."""
     return pd.DataFrame(

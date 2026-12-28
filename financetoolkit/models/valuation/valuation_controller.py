@@ -3219,9 +3219,11 @@ class ValuationModels:
         - The fit needs at least four years with a dividend change and earnings, and gives a stable
           estimate only with ten or more, so a `start_date` well before today is needed. A company
           that pays no dividend gives a speed of zero and no target payout.
+        - There is no Target Payout Ratio when the speed of adjustment is zero or less or the earnings
+          coefficient negative, since the ratio of the two would not be a payout the company aims for.
         - A dividend that grows by a steady amount each year, whatever the earnings do, ends up in the
-          Intercept with a speed of adjustment near zero, and then the Target Payout Ratio ($$b / c$$) has
-          no meaning, as for JNJ and KO below; a low R Squared says the model does not describe the
+          Intercept with a speed of adjustment near zero and no Target Payout Ratio, as for JNJ and KO
+          below; a low R Squared says the model does not describe the
           company's dividend policy.
 
         As an example:
@@ -3243,8 +3245,8 @@ class ValuationModels:
 
         |     |   Intercept |   Earnings Coefficient |   Speed of Adjustment |   Target Payout Ratio |   R Squared |   Observations |
         |:----|------------:|-----------------------:|----------------------:|----------------------:|------------:|---------------:|
-        | JNJ | 4.99995e+08 |                -0.0008 |                0.007  |               -0.1091 |      0.0214 |             21 |
-        | KO  | 2.2009e+08  |                 0.0044 |               -0.009  |               -0.4907 |      0.1177 |             21 |
+        | JNJ | 4.99995e+08 |                -0.0008 |                0.007  |                       |      0.0214 |             21 |
+        | KO  | 2.2009e+08  |                 0.0044 |               -0.009  |                       |      0.1177 |             21 |
         | PG  | 4.97458e+08 |                 0.0137 |                0.0482 |                0.2843 |      0.138  |             21 |
         """
         dividends = -calendar_periods(

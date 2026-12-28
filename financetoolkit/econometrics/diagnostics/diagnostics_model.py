@@ -1861,16 +1861,16 @@ def get_level_significance(
       the latest one belongs to.
     - Last Above Level: the last date s < T with x(s) > level.
     - Last At Or Below Level: the last date s < T with x(s) <= level.
-    - Observations Above Level: the number of $$s <= T$$ with x(s) > level.
-    - Observations At Or Below Level: the number of $$s <= T$$ with x(s) <= level.
+    - Observations Above Level: the number of s <= T with x(s) > level.
+    - Observations At Or Below Level: the number of s <= T with x(s) <= level.
 
     With bins $$b_1$$ to $$b_k$$ in ascending order, the observations are counted per range between
     them:
 
-    - Observations At Or Below $$b_1$$: the number of $$s <= T$$ with $$x(s) <= b_1$$.
-    - Observations Above $$b_i$$ To $$b_{i+1}$$: the number of $$s <= T$$ with $$x(s) > b_i$$ and
+    - Observations At Or Below $$b_1$$: the number of s <= T with $$x(s) <= b_1$$.
+    - Observations Above $$b_i$$ To $$b_{i+1}$$: the number of s <= T with $$x(s) > b_i$$ and
       $$x(s) <= b_{i+1}$$.
-    - Observations Above $$b_k$$: the number of $$s <= T$$ with $$x(s) > b_k$$.
+    - Observations Above $$b_k$$: the number of s <= T with $$x(s) > b_k$$.
 
     The ranges hold every observation, the latest included, so the counts add up to
     the Observations: a distribution of the series over the bins, such as how many days the

@@ -115,8 +115,8 @@ class SignificanceEconometrics:
         - Above Level Since: the first date of the run above the level the latest value is in.
         - Last Above Level: the last date s < T with x(s) > level.
         - Last At Or Below Level: the last date s < T with x(s) <= level.
-        - Observations Above Level: the number of $$s <= T$$ with x(s) > level.
-        - Observations At Or Below Level: the number of $$s <= T$$ with x(s) <= level.
+        - Observations Above Level: the number of s <= T with x(s) > level.
+        - Observations At Or Below Level: the number of s <= T with x(s) <= level.
 
         An earlier value equal to the latest one counts as half (the percentile rank), so a policy rate that has not
         changed for years sits in the middle of its own ties. Highest Since is NaN when no earlier value was as high,

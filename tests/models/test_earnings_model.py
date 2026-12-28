@@ -74,3 +74,14 @@ def test_lintner_model_matches_a_least_squares_fit_and_needs_four_years():
     )
     assert short.drop("Observations").isna().all()
     assert short["Observations"] == 3  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e10])
+def test_lintner_model_gives_no_target_for_a_steadily_growing_dividend(scale):
+    dividends = pd.Series(np.arange(10.0, 31.0)) * scale
+
+    for seed in range(50):
+        earnings = pd.Series(np.random.default_rng(seed).uniform(80, 200, 21)) * scale
+        fit = earnings_model.get_lintner_dividend_model(dividends, earnings)
+
+        assert np.isnan(fit["Target Payout Ratio"])

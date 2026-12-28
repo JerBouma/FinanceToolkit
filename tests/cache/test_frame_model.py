@@ -256,3 +256,19 @@ def test_merge_frames_lets_an_incoming_missing_value_win():
 
     assert merged["Close"].tolist() == [10.5]
     assert merged["Volume"].isna().all()
+
+
+def test_merge_frames_keeps_the_same_cells_with_and_without_a_replaced_range():
+    """Test that the stored frame holds what the merge of the same frames returns."""
+    index = pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-03"])
+    existing = pd.DataFrame(
+        {"Close": [10.0, 11.0, 12.0], "Volume": [1.0, 2.0, 3.0]}, index=index
+    )
+    incoming = pd.DataFrame({"Close": [10.5, 11.5]}, index=index[:2])
+
+    stored = frame_model.merge_frames(
+        existing, incoming, replaced=(date(2024, 1, 1), date(2024, 1, 2))
+    )
+
+    pd.testing.assert_frame_equal(stored, frame_model.merge_frames(existing, incoming))
+    assert stored["Volume"].tolist() == [1.0, 2.0, 3.0]

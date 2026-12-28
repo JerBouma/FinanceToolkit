@@ -26,6 +26,10 @@ def test_published_data_names_its_publishers():
     assert _answer_sources("toolkit", "get_income_statement", RETRIEVED) == expected
     assert _answer_sources("toolkit", "get_historical_data", RETRIEVED) == expected
     assert _answer_sources("discovery", "get_stock_screener", RETRIEVED) == expected
+    for method_name in ["get_energy_intensity", "get_homicide_rate"]:
+        assert _answer_sources("economics", method_name, {policy_model.EUROSTAT}) == [
+            "Eurostat"
+        ]
     # The formula in the docstring is the publisher's own.
     assert _answer_sources(
         "economics", "get_economic_policy_uncertainty", {policy_model.FRED}

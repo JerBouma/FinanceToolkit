@@ -282,7 +282,8 @@ def merge_frames(
     carry still wins over the cached one.
     Within the replaced range the incoming frame is the whole answer of the source,
     so a date it no longer holds (a removed bar, a corrected date) is dropped from
-    the existing frame rather than kept beside the new data. An empty incoming frame
+    the existing frame rather than kept beside the new data. On a date it does hold,
+    the columns it does not carry are kept. An empty incoming frame
     leaves the existing one as it is, since an empty answer can be a rate limit.
     The result is sorted along the date axis so the merged frame is
     indistinguishable from one fetched in a single request.
@@ -292,7 +293,7 @@ def merge_frames(
         incoming (pd.DataFrame | pd.Series): The newly fetched frame.
         date_axis (int): 0 when the index holds the dates, 1 when the columns do.
         replaced (Interval | None): The inclusive range the incoming frame answers in
-            full, whose existing dates are dropped first. Labels that are not dates are
+            full, whose existing dates that it does not hold are dropped. Labels that are not dates are
             kept. Defaults to None, which drops nothing.
 
     Returns:
@@ -319,6 +320,9 @@ def merge_frames(
                     within.append(False)
             within = np.asarray(within, dtype=bool)
 
+        # Only the dates the answer no longer holds are dropped. Those it does hold stay,
+        # so the cells it does not carry are kept, the same as without a replaced range.
+        within &= ~np.asarray(axis.isin(get_date_axis(incoming, date_axis)))
         existing = existing.loc[~within] if date_axis == 0 else existing.loc[:, ~within]
 
     if date_axis == 1:

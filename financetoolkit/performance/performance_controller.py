@@ -2356,13 +2356,15 @@ class Performance:
         files, compounded into quarters, years or the whole range, and the daily and weekly returns from the
         daily files.
 
-        The formula for the return of a period and the cumulative return is as follows:
+        The formulas for a factor return, the return of a period and the cumulative return are as follows:
 
+        - Factor Return = Return of Long Side - Return of Short Side
         - Period Return = prod(i=1..N, 1 + Return_i) - 1
         - Cumulative Return = prod(j=1..M, 1 + Period Return_j)
 
-        Where N is the number of monthly returns in the quarter, year or whole range (or of daily returns in the
-        week) and M the number of periods so far.
+        Where each side of a factor is a portfolio, or an average of portfolios, that Ken French forms, the short side
+        of the market factor being the one-month Treasury bill, N is the number of monthly returns in the quarter, year
+        or whole range (or of daily returns in the week) and M the number of periods so far.
 
         A positive factor return means the stocks with much of the characteristic did better than those with little
         of it over that period, and a negative one that the premium ran the other way. A single month or year says

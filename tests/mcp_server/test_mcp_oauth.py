@@ -384,7 +384,7 @@ def test_a_browser_opening_the_mcp_url_gets_the_setup_page() -> None:
     # The one place to set the server up: a card per assistant with its link and logo, the
     # URL, and the setup guide for every other client, on a page without scripts.
     for link in (
-        "https://chatgpt.com/plugins",
+        "https://chatgpt.com/plugins/plugin_asdk_app_6b23ddd0d210819196d330324292a37e",
         "https://claude.ai/directory/financetoolkit",
         "https://gemini.google.com",
         "https://grok.com/connectors",

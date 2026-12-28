@@ -293,8 +293,8 @@ ol.steps li { margin-bottom: 10px; }
 <h2>Add it to your assistant</h2>
 <p class="sub">Nothing to install. The first time your assistant uses it, a page asks for your <a href="https://www.jeroenbouma.com/fmp">FMP API key</a>, once.</p>
 <div class="big">
-<div class="card chatgpt"><div class="head"><span class="plate">$logo_openai</span><div><strong>ChatGPT</strong><span>As a custom plugin</span></div></div><ol><li>Open Plugins, click <b>+</b> and choose <b>Add custom MCP server</b></li><li>Paste <code class="url">$url</code></li><li>Choose <b>OAuth</b> and create it as a plugin</li></ol><a class="btn" href="https://chatgpt.com/plugins">Open ChatGPT plugins <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
-        + render_full_steps("chatgpt")
+<div class="card chatgpt"><div class="head"><span class="plate">$logo_openai</span><div><strong>ChatGPT</strong><span>From the plugin directory</span></div></div><p>The Finance Toolkit is in ChatGPT&rsquo;s plugin directory. Open it, add the plugin and enter your FMP API key.</p><a class="btn" href="https://chatgpt.com/plugins/plugin_asdk_app_6b23ddd0d210819196d330324292a37e">Add to ChatGPT <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
+        + render_full_steps("chatgpt", "Or add it by hand as a custom plugin")
         + """</div>
 <div class="card claude"><div class="head"><span class="plate">$logo_claude</span><div><strong>Claude</strong><span>Claude.ai, Desktop and mobile</span></div></div><p>The Finance Toolkit is in Claude&rsquo;s connector directory. Open it, click <b>Connect</b> and enter your FMP API key.</p><a class="btn" href="https://claude.ai/directory/financetoolkit">Connect in Claude <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
         + render_full_steps("claude", "Or add it by hand as a custom connector")

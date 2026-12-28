@@ -1,6 +1,6 @@
 # ChatGPT plugin
 
-The package that is uploaded to ChatGPT's plugin directory. It holds no server of its own: `mcp.json` connects to the hosted Finance Toolkit server at `https://financetoolkit.jeroenbouma.com/mcp`, and each user signs in there with their own Financial Modeling Prep API key.
+The package behind the [Finance Toolkit in ChatGPT's plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6b23ddd0d210819196d330324292a37e). It holds no server of its own: `mcp.json` connects to the hosted Finance Toolkit server at `https://financetoolkit.jeroenbouma.com/mcp`, and each user signs in there with their own Financial Modeling Prep API key.
 
 ## Contents
 

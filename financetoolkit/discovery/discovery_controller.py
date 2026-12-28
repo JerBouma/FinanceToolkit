@@ -638,10 +638,11 @@ class Discovery:
         Get the shares float of every company: the number of shares available for trading next to the shares
         outstanding.
 
-        The shares float is the number of a company's shares that are available for trading. Financial Modeling Prep
-        publishes it for every company it covers, next to the number of shares outstanding and the date of the
-        figures. The free float is the share of the outstanding shares that is available for trading, as a decimal
-        (0.85 is 85%).
+        The shares float is the number of a company's shares that are available for trading.
+
+        Financial Modeling Prep publishes the shares float for every company it covers, next to the number of shares
+        outstanding and the date of the figures. The free float is the share of the outstanding shares that is available
+        for trading, as a decimal (0.85 is 85%).
 
         A free float of one means every outstanding share can trade, and a lower value means part of the company is
         held by holders who do not trade it, such as a controlling owner, so the traded part is a smaller share of the
@@ -1399,11 +1400,12 @@ class Discovery:
         """
         Get the members of the S&P 500, the NASDAQ 100 or the Dow Jones Industrial Average, today or on a past date.
 
-        The constituents of an index are the companies it holds. Financial Modeling Prep publishes them for the S&P
-        500, the NASDAQ 100 and the Dow Jones Industrial Average, each member with its sector, sub-sector,
-        headquarters, the date it was added, its CIK and its founding year. Loaded into a Toolkit, the symbols make up
-        the whole index, for example to measure market breadth from every constituent or to rank them by relative
-        strength.
+        The constituents of an index are the companies it holds.
+
+        Financial Modeling Prep publishes the constituents for the S&P 500, the NASDAQ 100 and the Dow Jones Industrial
+        Average, each member with its sector, sub-sector, headquarters, the date it was added, its CIK and its founding
+        year. Loaded into a Toolkit, the symbols make up the whole index, for example to measure market breadth from every
+        constituent or to rank them by relative strength.
 
         Today's members alone bias any history computed from them: the companies removed from the index since, often
         after falling behind, are left out (survivorship bias), the more so the further back it goes. The members on a
@@ -2998,10 +3000,6 @@ class Discovery:
         its industry, relevered at its own debt-to-equity ratio, than from a regression on its own noisy returns, and
         its multiples and margins read best next to those of its industry.
 
-        Damodaran computes the averages from the financial statements and prices of all listed companies (about 6,000
-        in the United States and 48,000 globally) at the start of each year, and publishes them every January. The
-        figures are therefore a snapshot at the start of the current year and do not change during it.
-
         The averages come in eight datasets: betas, total betas, cost of capital, margins, price to earnings, price to
         book, price to sales and enterprise value multiples.
 
@@ -3070,6 +3068,9 @@ class Discovery:
             - Damodaran, A. (2012). Investment Valuation: Tools and Techniques for
               Determining the Value of Any Asset (3rd ed.). Wiley.
             - Damodaran, A. (2002). Estimating Risk Parameters. NYU Stern Working Paper.
+            - Damodaran computes its industry averages from the financial statements and prices of all listed companies
+              (about 6,000 in the United States and 48,000 globally) at the start of each year, and publishes them every
+              January. The figures are therefore a snapshot at the start of the current year and do not change during it.
 
         As an example:
 
@@ -3182,21 +3183,16 @@ class Discovery:
         """
         Get the earnings releases of all companies in a date range, reported and expected.
 
-        The earnings calendar of Financial Modeling Prep holds the earnings releases of all companies in a date range:
-        the reported and estimated earnings per share (EPS) and revenue, with the company name, the exchange of the
-        listing and the company's market capitalisation in US dollars. Companies release their earnings every quarter,
-        and analysts estimate the EPS and revenue beforehand. Upcoming releases only have the estimates, so the calendar
-        also shows which companies report in the coming days. `Toolkit.get_earnings_calendar` is the counterpart for the
-        tickers of a Toolkit instance, over their full history.
+        The earnings calendar of Financial Modeling Prep holds the earnings releases of all companies in a date range: the
+        reported and estimated earnings per share (EPS) and revenue, with the company name, the exchange of the listing
+        and the company's market capitalisation in US dollars. Companies release their earnings every quarter, and
+        analysts estimate the EPS and revenue beforehand. Upcoming releases only have the estimates, so the calendar also
+        shows which companies report in the coming days.
 
         A week holds thousands of releases, most of them of small companies, and every listing of a company appears
         (Cisco in New York, Frankfurt and Hong Kong). The largest reporters stand out once only the primary listing of
         each company (its most traded one) is kept and the releases are sorted by market cap, or once a minimum market
         cap is set.
-
-        The EPS and revenue figures are in the currency the source reports them in for each listing, which is the
-        reporting currency for some listings and the trading currency for others (Richemont's estimated revenue is in
-        euros in Zurich and in US dollars for its depositary receipt), so they are not converted or used for ranking.
 
         A release whose reported EPS is above the estimate beat the analysts' expectation, one below it missed, and one
         equal to it was in line, while an upcoming release has only the estimate, so the reported figure stays empty
@@ -3246,6 +3242,12 @@ class Discovery:
             - The country filter uses the country of the company, so it also keeps a company's listings abroad.
             - The source returns at most 4,000 releases per request, so a range that holds more is retrieved in parts,
               one request each; a long range takes many.
+            - The EPS and revenue figures are in the currency the source reports them in for each listing, which is the
+              reporting currency for some listings and the trading currency for others (Richemont's estimated revenue is
+              in euros in Zurich and in US dollars for its depositary receipt), so they are not converted or used for
+              ranking.
+            - `Toolkit.get_earnings_calendar` is the counterpart for the tickers of a Toolkit instance, over their full
+              history.
 
         As an example:
 

@@ -71,16 +71,6 @@ class EnvironmentEconomics:
         history and with the targets countries set themselves, many of which are defined on other bases. The share depends
         on natural endowments, such as rivers for hydropower, as much as on policy.
 
-        Primary energy counts wind, solar and hydro at the electricity they produce, while fuels count at their full heat
-        content, most of which is lost when they are burned to make electricity; the International Energy Agency's energy
-        balances follow this physical energy content method. A unit of renewable electricity therefore weighs less in the
-        share than the fossil fuel it replaces, so the share understates the role of renewables in electricity or in final
-        energy use. Solid biofuels such as wood count as renewable whether or not the forests regrow, and in low-income
-        countries traditional biomass can give a high share without any modern renewable capacity. Imported electricity
-        and fuels shift the share without any change in what is consumed.
-
-        Close relatives are the carbon footprint, the carbon price and the climate scenario.
-
         For more information, see the following sources:
 
         - OECD, Renewable energy: https://www.oecd.org/en/data/indicators/renewable-energy.html
@@ -118,6 +108,17 @@ class EnvironmentEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Renewable Energy Percentage.
+
+        Notes:
+        - In the renewable energy share, primary energy counts wind, solar and hydro at the electricity they produce,
+          while fuels count at their full heat content, most of which is lost when they are burned to make electricity;
+          the International Energy Agency's energy balances follow this physical energy content method. A unit of
+          renewable electricity therefore weighs less in the share than the fossil fuel it replaces, so the share
+          understates the role of renewables in electricity or in final energy use. Solid biofuels such as wood count as
+          renewable whether or not the forests regrow, and in low-income countries traditional biomass can give a high
+          share without any modern renewable capacity. Imported electricity and fuels shift the share without any change
+          in what is consumed.
+        - Close relatives are the carbon footprint, the carbon price and the climate scenario.
 
         As an example:
 
@@ -1787,23 +1788,17 @@ class EnvironmentEconomics:
         under a climate transition. Central banks and supervisors use these scenarios for climate stress tests. They run
         yearly from 2022 to 2050 for around fifty countries and regions.
 
-        Each scenario combines two models. An integrated assessment model (REMIND-MAgPIE, GCAM or MESSAGEix-GLOBIOM)
-        projects the energy system, emissions and the carbon price. NiGEM, the macroeconometric model of the National
-        Institute of Economic and Social Research, then translates the scenario into GDP, inflation, interest rates,
-        equity prices, exchange rates and energy prices. NiGEM separates the transition risk (the policies and
-        technologies of the move to a low-carbon economy), the physical risk (the damage of climate change) and both
-        together, the combined risk.
+        The variables come in the units of the NGFS. GDP, domestic demand, exports and imports are in billions of 2017 PPP
+        US dollars, equity prices are an index with 2017 = 100 and the effective exchange rate is an index. The oil price
+        is in US dollars per barrel, the gas and coal prices in US dollars per barrel of oil equivalent, and rates are
+        decimal fractions (0.041 for 4.1%). The carbon price comes from the integrated assessment model of the scenario:
+        US dollars of 2010 per tonne of CO2 for the world and the model's regions, every five years to 2100 (every ten
+        years after 2060 for some models).
 
-        The variables come in the units of the NGFS. GDP, domestic demand, exports and imports are in billions of 2017
-        PPP US dollars, equity prices are an index with 2017 = 100 and the effective exchange rate is an index. The oil
-        price is in US dollars per barrel, the gas and coal prices in US dollars per barrel of oil equivalent, and rates
-        are decimal fractions (0.041 for 4.1%). The carbon price comes from the integrated assessment model itself: US
-        dollars of 2010 per tonne of CO2 for the world and the model's regions, every five years to 2100 (every ten years after 2060 for some models).
-
-        A level is the NiGEM baseline, a world without further climate change and policy (the Baseline scenario), with
-        the scenario's deviation applied. The deviation from the baseline shows the effect of the scenario itself:
-        relative for levels (-0.034 for 3.4% lower GDP) and in decimal points for rates (0.0094 for 0.94 percentage
-        points higher).
+        A level is the baseline of NiGEM, the macroeconomic model of the scenarios, a world without further climate change
+        and policy (the Baseline scenario), with the scenario's deviation applied. The deviation from the baseline shows
+        the effect of the scenario itself: relative for levels (-0.034 for 3.4% lower GDP) and in decimal points for rates
+        (0.0094 for 0.94 percentage points higher).
 
         Also known as: NGFS scenarios, climate stress test scenarios, transition risk,
         physical risk, carbon price path.
@@ -1853,6 +1848,12 @@ class EnvironmentEconomics:
         - The data is the Phase 5 vintage (November 2024), hosted by IIASA. The NGFS licence allows commercial use
           with attribution but not the redistribution of substantial parts, so it is retrieved when needed rather than
           stored with the Finance Toolkit.
+        - Each scenario combines two models. An integrated assessment model (REMIND-MAgPIE, GCAM or MESSAGEix-GLOBIOM)
+          projects the energy system, emissions and the carbon price. NiGEM, the macroeconometric model of the National
+          Institute of Economic and Social Research, then translates the scenario into GDP, inflation, interest rates,
+          equity prices, exchange rates and energy prices. NiGEM separates the transition risk (the policies and
+          technologies of the move to a low-carbon economy), the physical risk (the damage of climate change) and both
+          together, the combined risk.
 
         As an example:
 

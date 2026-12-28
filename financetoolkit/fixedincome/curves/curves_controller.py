@@ -927,17 +927,11 @@ class CurvesFixedIncome:
 
         - Yield Curve Spread = Long-Term Yield - Short-Term Yield
 
-        Where both yields are the par yields of the government bond yield curve, as the Treasury and
-        FRED (T10Y2Y, T10Y3M) calculate the spreads, interpolated linearly for a maturity the curve
-        does not quote. A maturity shorter than the shortest or longer than the longest the curve
-        quotes that day has no yield, so its spreads are empty (with a warning) rather than taken
-        from the nearest quoted maturity: the United Kingdom's curve starts at 5 years and has no
-        2-year yield, and the Bank of Canada quotes its bills only on Wednesdays, so its daily
-        "10Y-3M" is empty on the other days, while the weekly and monthly history take the last
-        yield of each maturity in the week or month. They keep the source's quote convention: for
-        the United States bond-equivalent yields, compounded twice a year beyond a year and simple
-        interest for the bill maturities up to half a year, so a spread against a bill yield mixes
-        the two conventions, as the published spreads do.
+        Where both yields are the par yields of the government bond yield curve, as the Treasury and FRED (T10Y2Y, T10Y3M)
+        calculate the spreads, interpolated linearly for a maturity the curve does not quote. The yields keep the source's
+        quote convention: for the United States bond-equivalent yields, compounded twice a year beyond a year and simple
+        interest for the bill maturities up to half a year, so a spread against a bill yield mixes the two conventions, as
+        the published spreads do.
 
         A butterfly measures the curvature of the curve instead: twice how far the yield of a middle
         maturity (the body) lies above the average yield of a short and a long maturity (the wings),
@@ -1020,6 +1014,11 @@ class CurvesFixedIncome:
           ("10Y-2Y"), for the history of the slope; for yields of your own, use
           `yieldcurve_model.get_yield_curve_spread`.
         - With `middle_maturity` the butterflies are calculated instead of the spreads.
+        - For the yield curve spread, a maturity shorter than the shortest or longer than the longest the curve quotes
+          that day has no yield, so its spreads are empty (with a warning) rather than taken from the nearest quoted
+          maturity: the United Kingdom's curve starts at 5 years and has no 2-year yield, and the Bank of Canada quotes
+          its bills only on Wednesdays, so its daily "10Y-3M" is empty on the other days, while the weekly and monthly
+          history take the last yield of each maturity in the week or month.
 
         As an example:
 
@@ -1771,11 +1770,8 @@ class CurvesFixedIncome:
 
         The U.S. Department of the Treasury publishes the par yield curve every day.
 
-        The Treasury derives the curve with a monotone convex method from indicative bid-side price quotations for the
-        most recently auctioned bills, notes and bonds, which the Federal Reserve Bank of New York collects at or near
-        3:30 PM each trading day. Every maturity is read from that fitted curve, also where no security of exactly that
-        maturity exists. These are par yields: the coupons at which a new Treasury of each maturity would price at par.
-        They are bond-equivalent yields, compounded twice a year like the coupons, returned as decimals.
+        The rates are par yields: the coupons at which a new Treasury of each maturity would price at par. They are
+        bond-equivalent yields, compounded twice a year like the coupons, returned as decimals.
 
         The shape of the curve is read as the market's view of the economy and of monetary policy: a rising curve when
         rates are expected to rise or investors ask a premium for lending longer, an inverted one (short above long
@@ -1850,6 +1846,10 @@ class CurvesFixedIncome:
 
             The rates are decimal fractions, so they feed straight into the bond-pricing methods
             above. Multiply by 100 to recover the published Treasury figures.
+        - The Treasury derives the par yield curve with a monotone convex method from indicative bid-side price quotations
+          for the most recently auctioned bills, notes and bonds, which the Federal Reserve Bank of New York collects at
+          or near 3:30 PM each trading day. Every maturity is read from that fitted curve, also where no security of
+          exactly that maturity exists.
 
         Returns:
             pd.DataFrame: A DataFrame containing the Treasury par yield curve rates, as decimals,
@@ -2135,21 +2135,12 @@ class CurvesFixedIncome:
         are discounted with, and what forward rates and the curve models (Nelson-Siegel, Vasicek) are
         built on. Bootstrapping recovers them from the par yields one maturity at a time.
 
-        Maturities up to one year are treasury bills, which pay no coupon, so their yield
-        only needs converting to annual compounding: US bill yields are bond-equivalent
-        yields (simple interest up to half a year), Canadian bill yields simple interest on a
-        365-day year and Swedish bill yields simple interest on a 360-day year. Beyond that the
-        par yields are interpolated linearly to every coupon date and each discount factor
-        follows from the earlier ones:
+        Beyond a year the par yields are interpolated linearly to every coupon date and each discount factor follows from
+        the earlier ones:
 
         - P(t_n) = (1 - c / f * sum(i=1..n-1, P(t_i))) / (1 + c / f)
 
-        Where c is the par yield of maturity $$t_n$$ and f the coupons per year (two, and one for
-        Sweden and Norway). The curves of the Euro Area and Germany are estimated as
-        zero-coupon curves by the ECB and the Bundesbank, which publish them continuously
-        compounded; they are converted to annual compounding like the others. A
-        curve needs a maturity of a year or less to start from, so the United Kingdom,
-        Norway and Australia (and Canada before its bill yields start) are not covered.
+        Where c is the par yield of maturity $$t_n$$ and f the coupons per year (two, and one for Sweden and Norway).
 
         How the curve is read between the quoted maturities is a choice (Hagan and West,
         2006). With linear par interpolation the par yields are interpolated linearly to every
@@ -2230,6 +2221,14 @@ class CurvesFixedIncome:
         - QuantLib's convex monotone forward curve is taken without forced positivity, quadraticity 0 and
           monotonicity 1. The monotone cubic sets the slope to zero at a local extremum of the zero rates, where
           QuantLib applies Hyman's extended filter.
+        - In the zero-coupon curve, maturities up to one year are treasury bills, which pay no coupon, so their yield only
+          needs converting to annual compounding: US bill yields are bond-equivalent yields (simple interest up to half a
+          year), Canadian bill yields simple interest on a 365-day year and Swedish bill yields simple interest on a
+          360-day year.
+        - The curves of the Euro Area and Germany are estimated as zero-coupon curves by the ECB and the Bundesbank, which
+          publish them continuously compounded; they are converted to annual compounding like the others. A curve needs a
+          maturity of a year or less to start from, so the United Kingdom, Norway and Australia (and Canada before its
+          bill yields start) are not covered.
 
         As an example:
 
@@ -3076,11 +3075,6 @@ class CurvesFixedIncome:
         for the nominal curve from 1961 (maturities of 1 to 30 years) and the TIPS (real) curve from 1999 (2 to 20
         years, Gürkaynak, Sack and Wright, 2010).
 
-        The Board fits the Svensson (1994) curve to the prices of off-the-run Treasury notes and bonds, leaving out
-        bills and the most recently issued securities whose liquidity premium distorts their yields, so the curve
-        is smooth and free of the quirks of single bonds. The real curve is fitted the same way to TIPS. Unlike a
-        curve bootstrapped from the Treasury's par yields of the day, it has history back to 1961.
-
         The Board publishes the zero-coupon yields continuously compounded; they are returned annually compounded,
         like the other zero-coupon curves of the Finance Toolkit. The formula for the conversion is as follows:
 
@@ -3143,6 +3137,10 @@ class CurvesFixedIncome:
         - A curve is fitted only to the maturities the securities of the day span, so the longest maturities start later
           (the 10-year point in 1971, the 20-year point in 1981 and the 30-year point in 1985). The Board notes that the
           curves are a staff research product rather than an official statistical release.
+        - The Federal Reserve Board fits the Svensson (1994) curve to the prices of off-the-run Treasury notes and bonds,
+          leaving out bills and the most recently issued securities whose liquidity premium distorts their yields, so the
+          curve is smooth and free of the quirks of single bonds. The real curve is fitted the same way to TIPS. Unlike a
+          curve bootstrapped from the Treasury's par yields of the day, it has history back to 1961.
 
         As an example:
 
@@ -3230,11 +3228,6 @@ class CurvesFixedIncome:
 
         Where $$beta_0$$ to $$beta_3$$ are Beta 0 to Beta 3 and $$tau_1$$ and $$tau_2$$ are Tau 1 and Tau 2.
 
-        When Tau 1 and Tau 2 are close, the two curvature loadings nearly coincide, so the fit can give Beta 2 and
-        Beta 3 large values of opposite sign (with the level moving into Beta 1): the curve they describe, and the
-        yields, are unaffected, but single parameters are then hard to read on their own. The Board notes that the
-        parameters are a staff research product rather than an official statistical release.
-
         Read the parameters together rather than one at a time, since the yields they produce at fixed maturities are
         the figure to compare across days. A change in the number of parameters over time is a change in the model, not
         in the market.
@@ -3277,6 +3270,11 @@ class CurvesFixedIncome:
         - The yields of whole years, annually compounded, come from the Federal Reserve yield curve.
         - The Board updates the files every week. Weekly and monthly periods take the parameters of the last day of
           each period.
+        - In the Svensson parameters, when Tau 1 and Tau 2 are close, the two curvature loadings nearly coincide, so the
+          fit can give Beta 2 and Beta 3 large values of opposite sign (with the level moving into Beta 1): the curve they
+          describe, and the yields, are unaffected, but single parameters are then hard to read on their own. The Federal
+          Reserve Board notes that the parameters are a staff research product rather than an official statistical
+          release.
 
         As an example:
 
@@ -3353,10 +3351,8 @@ class CurvesFixedIncome:
         risk adjustment); beyond it each curve converges to the ultimate forward rate (UFR), as Solvency II
         prescribes, so long maturities reflect the regulatory assumption more than market prices.
 
-        Four curves are published: the basic spot curve, the spot curve with the volatility adjustment, and
-        the basic curve after the upward and downward interest rate shocks of the Solvency II standard
-        formula. Insurers that are allowed to apply the volatility adjustment discount with that curve, and
-        the shocked curves give the interest rate risk capital requirement of the standard formula.
+        Four curves are published: the basic spot curve, the spot curve with the volatility adjustment, and the basic
+        curve after the upward and downward interest rate shocks of the Solvency II standard formula.
 
         Read a rate as the one the insurer discounts with, so a difference from a market curve at a long maturity
         reflects the ultimate forward rate rather than market pricing: beyond the last liquid point the curve is built
@@ -3409,6 +3405,8 @@ class CurvesFixedIncome:
         - Every value is a decimal fraction (0.0358 for 3.58%), at the end of the month the release is for.
         - EIOPA's page links the releases from January 2023; each is a separate file, so only the months between the
           start and end date are downloaded, and a release is cached for a year since it does not change.
+        - Insurers that are allowed to apply the volatility adjustment discount with the volatility-adjusted curve,
+          and the shocked curves give the interest rate risk capital requirement of the standard formula.
 
         As an example:
 
@@ -3534,12 +3532,6 @@ class CurvesFixedIncome:
         same equities; a negative one follows a fall and frees capital. Read it with the EIOPA risk-free rates, the
         other market input of the standard formula, to see how the market moved the capital requirements of insurers.
 
-        The adjustment applies only to insurers on the standard formula, not to those with an approved internal model,
-        and only to the equity risk charge, with other charges (such as for strategic participations or long-term equity
-        investments) set differently. It is based on one index for all of Europe, so it moves with the broad market
-        rather than with an insurer's own holdings. As a three-year average, AI lags: after a long rally the adjustment
-        stays positive even when prices have started to fall.
-
         For more information, see the following source:
 
         - European Union, Commission Delegated Regulation (EU) 2015/35 (Solvency II), Article 172:
@@ -3578,6 +3570,11 @@ class CurvesFixedIncome:
         - Every value is a decimal fraction (0.0771 for 7.71%). Weekly and monthly periods take the value on the last
           day of each period, which is the value insurers apply at that reporting date.
         - Related measures: the EIOPA risk-free rate.
+        - The symmetric adjustment applies only to insurers on the standard formula, not to those with an approved
+          internal model, and only to the equity risk charge, with other charges (such as for strategic participations or
+          long-term equity investments) set differently. It is based on one index for all of Europe, so it moves with the
+          broad market rather than with an insurer's own holdings. As a three-year average, AI lags: after a long rally
+          the adjustment stays positive even when prices have started to fall.
 
         As an example:
 

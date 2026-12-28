@@ -188,23 +188,14 @@ class PricesEconomics:
         The Consumer Price Index (CPI) measures the average change in the prices consumers pay for a basket of goods and
         services. Its change is the inflation rate: when the index rises, the same money buys less.
 
-        The national statistics offices publish it, and every country comes from its most current source. Eurostat
-        publishes the harmonised index (HICP, 2015 = 100) for the euro area and the European Economic Area, the Office
-        for National Statistics the CPI of the United Kingdom (2015 = 100) and the Statistics Bureau of Japan that of
-        Japan (from 2015, on its latest base). The Bank for International Settlements (BIS) republishes the national
-        indices of every other country (2010 = 100). Its US index is the CPI-U of the Bureau of Labor Statistics (BLS)
-        rebased to 2010 = 100, which the BIS publishes a few days after the BLS; the months the BLS has published since
-        are added to it, so a release appears the same day.
-
-        The OECD is an alternative source for monthly or quarterly data, with a base year that varies per country. Yearly
-        data comes from the Global Macro Database (GMDB), with 2015 = 100. Its yearly index is chained across currency
-        reforms and redenominations, in today's currency.
+        The national statistics offices publish it, and every country comes from its most current source. Eurostat,
+        the Office for National Statistics and the yearly Global Macro Database index to 2015 = 100, the Bank for
+        International Settlements to 2010 = 100, Japan to its latest base and the US components (BLS) to 1982-84 =
+        100.
 
         Next to all items, the basket can be the core index (all items less energy and food; Eurostat also leaves out
         alcohol and tobacco) or a component: energy, food (Eurostat includes alcohol and tobacco, the BLS does not),
-        goods, services and, for the United States, shelter. These are monthly, from Eurostat for the euro area and the
-        European Economic Area and from the BLS for the United States (the CPI-U, not seasonally adjusted, 1982-84 = 100,
-        with the full history through FRED). Other countries have all items only.
+        goods, services and, for the United States, shelter.
 
         The base year differs between countries, so compare the changes rather than the levels. The cumulative index
         divides every country's index by its value in the first period of the date range: the growth of 1 in prices since
@@ -287,6 +278,18 @@ class PricesEconomics:
           construction) and the hyperinflations (prices rising more than tenfold in a year), after which the yearly
           average still rises sharply even when a currency reform ended them within the year.
         - In the cumulative index, a country without data in the first period starts from its own first period.
+        - Eurostat publishes the harmonised index (HICP, 2015 = 100) for the euro area and the European Economic Area, the
+          Office for National Statistics the CPI of the United Kingdom (2015 = 100) and the Statistics Bureau of Japan
+          that of Japan (from 2015, on its latest base). The Bank for International Settlements (BIS) republishes the
+          national indices of every other country (2010 = 100). Its US index is the CPI-U of the Bureau of Labor
+          Statistics (BLS) rebased to 2010 = 100, which the BIS publishes a few days after the BLS; the months the BLS has
+          published since are added to it, so a release appears the same day.
+        - The OECD is an alternative source for monthly or quarterly data, with a base year that varies per country.
+          Yearly data comes from the Global Macro Database (GMDB), with 2015 = 100. Its yearly index is chained across
+          currency reforms and redenominations, in today's currency.
+        - The components of the Consumer Price Index are monthly, from Eurostat for the euro area and the European
+          Economic Area and from the BLS for the United States (the CPI-U, not seasonally adjusted, 1982-84 = 100, with
+          the full history through FRED). Other countries have all items only.
 
         As an example:
 
@@ -440,30 +443,14 @@ class PricesEconomics:
         The inflation rate is the percentage change in the Consumer Price Index (CPI): how fast the prices consumers pay
         for goods and services rise.
 
-        Statistical offices publish the inflation rate monthly as the annual rate of change, the change in prices over
-        the last twelve months.
-
-        Every country comes from its most current source, each republishing the national consumer price index. Eurostat
-        publishes the harmonised index (HICP) for the euro area and the European Economic Area, including the flash
-        estimate at the end of the month itself. The Office for National Statistics publishes the CPI of the United
-        Kingdom and the Statistics Bureau of Japan that of Japan (from 2016). The Bank for International Settlements
-        (BIS) covers around sixty other countries, including the United States, China, India and Brazil, and the IMF
-        around a hundred more. The US index of the BIS is the CPI-U of the Bureau of Labor Statistics (BLS) rebased to
-        2010 = 100, which the BIS publishes a few days after the BLS; the months the BLS has published since are added to
-        it, so a release appears the same day. Yearly data comes from the Global Macro Database (GMDB), whose yearly
-        index is chained across currency reforms and redenominations, in today's currency.
+        Every country comes from its most current source, each republishing the national consumer price index.
 
         Next to all items, the inflation can be that of the core index (all items less energy and food; Eurostat also
         leaves out alcohol and tobacco) or of a component: energy, food (Eurostat includes alcohol and tobacco, the BLS
-        does not), goods, services and, for the United States, shelter. These are monthly, from Eurostat for the euro
-        area and the European Economic Area and from the BLS for the United States (the CPI-U, not seasonally adjusted,
-        1982-84 = 100, with the full history through FRED). Other countries have all items only.
+        does not), goods, services and, for the United States, shelter.
 
         A horizon annualizes the inflation over fewer months, such as the three and six-month annualized rates of the
-        inflation momentum. It needs seasonally adjusted indices: the PCE indices
-        and, for all items and the core index, the seasonally adjusted US CPI-U of the BLS (with the full history through
-        FRED). Other countries publish indices that are not seasonally adjusted, whose seasonal pattern the annualization
-        would compound, so they are left out with a warning.
+        inflation momentum.
 
         The monthly rate is the annual rate of change for every month, the yearly rate the Global Macro Database's annual
         figure and the annualized rate the change over a horizon of h months. The formula is as follows:
@@ -477,10 +464,8 @@ class PricesEconomics:
 
         The rate is a decimal fraction (0.041166 for 4.1166%), like every other rate in the Finance Toolkit.
 
-        Core inflation leaves out the prices of energy and food. Year-on-year rates react to base
-        effects: a large price jump a year earlier lowers today's rate once it drops out of the comparison. The Eurostat
-        figures are the harmonised index (HICP), which differs from national CPIs, for example in leaving out the costs
-        of owner-occupied housing.
+        Core inflation leaves out the prices of energy and food. Year-on-year rates react to base effects: a large price
+        jump a year earlier lowers today's rate once it drops out of the comparison.
 
         For more information, see the following source:
 
@@ -576,6 +561,25 @@ class PricesEconomics:
           their behalf (such as medical care paid by insurers and the government), with weights that follow spending
           each month, so it usually runs a few tenths of a percentage point below CPI inflation (U.S. Bureau of Economic
           Analysis, NIPA Handbook, chapter 5, "Personal Consumption Expenditures").
+        - Statistical offices publish the inflation rate monthly as the annual rate of change, the change in prices over
+          the last twelve months.
+        - Eurostat publishes the harmonised index (HICP) for the euro area and the European Economic Area, including the
+          flash estimate at the end of the month itself. The Office for National Statistics publishes the CPI of the
+          United Kingdom and the Statistics Bureau of Japan that of Japan (from 2016). The Bank for International
+          Settlements (BIS) covers around sixty other countries, including the United States, China, India and Brazil, and
+          the IMF around a hundred more. The US index of the BIS is the CPI-U of the Bureau of Labor Statistics (BLS)
+          rebased to 2010 = 100, which the BIS publishes a few days after the BLS; the months the BLS has published since
+          are added to it, so a release appears the same day. Yearly data comes from the Global Macro Database (GMDB),
+          whose yearly index is chained across currency reforms and redenominations, in today's currency.
+        - The components of the inflation rate are monthly, from Eurostat for the euro area and the European Economic Area
+          and from the BLS for the United States (the CPI-U, not seasonally adjusted, 1982-84 = 100, with the full history
+          through FRED). Other countries have all items only.
+        - The annualized inflation rate of a horizon needs seasonally adjusted indices: the PCE indices and, for all items
+          and the core index, the seasonally adjusted US CPI-U of the BLS (with the full history through FRED). Other
+          countries publish indices that are not seasonally adjusted, whose seasonal pattern the annualization would
+          compound, so they are left out with a warning.
+        - The Eurostat inflation figures are the harmonised index (HICP), which differs from national CPIs, for example in
+          leaving out the costs of owner-occupied housing.
 
         As an example:
 
@@ -1012,19 +1016,9 @@ class PricesEconomics:
         output. It measures cost pressure upstream of the Consumer Price Index (CPI), as far as producers pass rising
         input costs on to their customers.
 
-        Each country's headline index comes monthly from its official publisher:
-
-        - Eurostat for the euro area, the European Union and around 35 European countries:
-          the industrial producer prices on the domestic market (industry except
-          construction, sewerage and waste management), indexed to 100 in 2021.
-        - The Bureau of Labor Statistics for the United States: the PPI for final demand,
-          indexed to 100 in November 2009, with the full history through FRED, which republishes it.
-        - The Bank of Japan for Japan: the Corporate Goods Price Index (domestic), indexed
-          to 100 in 2020, from 1960.
-
-        China is not included: the National Bureau of Statistics of China publishes its producer prices as changes rather
-        than as an index, and its database refuses automated requests. Its monthly year-on-year figure is in
-        the economic calendar.
+        Each country's headline index comes monthly from its official publisher: Eurostat (2021 = 100) for the euro area,
+        the European Union and other European countries, the Bureau of Labor Statistics (November 2009 = 100) for the
+        United States and the Bank of Japan (2020 = 100) for Japan.
 
         None of the indices is seasonally adjusted, so changes are best taken year over year (the growth over a lag of 12
         on monthly data), as decimals (0.057 for 5.7%). The base year differs per country, so compare growth rather than
@@ -1083,6 +1077,17 @@ class PricesEconomics:
         Notes:
         - The BLS API returns about the last three years; with a FRED API key the full history comes from FRED.
         - Quarterly and yearly values are the average of the months, for complete periods only.
+        - The headline producer price index of each publisher:
+          - Eurostat for the euro area, the European Union and around 35 European countries:
+            the industrial producer prices on the domestic market (industry except
+            construction, sewerage and waste management), indexed to 100 in 2021.
+          - The Bureau of Labor Statistics for the United States: the PPI for final demand,
+            indexed to 100 in November 2009, with the full history through FRED, which republishes it.
+          - The Bank of Japan for Japan: the Corporate Goods Price Index (domestic), indexed
+            to 100 in 2020, from 1960.
+        - China is not part of the producer price index: the National Bureau of Statistics of China publishes its producer
+          prices as changes rather than as an index, and its database refuses automated requests. Its monthly year-on-year
+          figure is in the economic calendar.
 
         As an example:
 
@@ -1169,15 +1174,9 @@ class PricesEconomics:
         sell abroad. Together with the Import Price Index it gives the terms of trade, and it shows how much of a
         currency move or a foreign price shock exporters pass on.
 
-        Each country's index comes monthly from its official publisher:
-
-        - Eurostat for the euro area, the European Union and around 35 European countries:
-          the industrial producer prices on the non-domestic market (industry except
-          construction, sewerage and waste management), indexed to 100 in 2021. For the euro area these
-          include sales to other members.
-        - The Bureau of Labor Statistics for the United States: the export price index of
-          all commodities, indexed to 100 in 2000, with the full history through FRED.
-        - The Bank of Japan for Japan: the export price index in yen, indexed to 100 in 2020, from 1960.
+        Each country's index comes monthly from its official publisher: Eurostat (2021 = 100) for the euro area, the
+        European Union and other European countries, the Bureau of Labor Statistics (2000 = 100) for the United States and
+        the Bank of Japan (2020 = 100) for Japan.
 
         None of the indices is seasonally adjusted, so changes are best taken year over year (the growth over a lag of 12
         on monthly data), as decimals (0.057 for 5.7%). The base year differs per country, so compare growth rather than
@@ -1232,6 +1231,14 @@ class PricesEconomics:
         Notes:
         - The BLS API returns about the last three years; with a FRED API key the full history comes from FRED.
         - Quarterly and yearly values are the average of the months, for complete periods only.
+        - The export price index of each publisher:
+          - Eurostat for the euro area, the European Union and around 35 European countries:
+            the industrial producer prices on the non-domestic market (industry except
+            construction, sewerage and waste management), indexed to 100 in 2021. For the euro area these
+            include sales to other members.
+          - The Bureau of Labor Statistics for the United States: the export price index of
+            all commodities, indexed to 100 in 2000, with the full history through FRED.
+          - The Bank of Japan for Japan: the export price index in yen, indexed to 100 in 2020, from 1960.
 
         As an example:
 
@@ -1318,14 +1325,9 @@ class PricesEconomics:
         shows how foreign price shocks and currency moves reach the domestic economy, ahead of the Producer and Consumer
         Price Indices.
 
-        Each country's index comes monthly from its official publisher:
-
-        - Eurostat for the euro area, the European Union and around 20 European countries:
-          the import prices of industrial products (mining, manufacturing and energy
-          supply), indexed to 100 in 2021. For the euro area these include imports from other members.
-        - The Bureau of Labor Statistics for the United States: the import price index of
-          all commodities, indexed to 100 in 2000, with the full history through FRED.
-        - The Bank of Japan for Japan: the import price index in yen, indexed to 100 in 2020, from 1960.
+        Each country's index comes monthly from its official publisher: Eurostat (2021 = 100) for the euro area, the
+        European Union and other European countries, the Bureau of Labor Statistics (2000 = 100) for the United States and
+        the Bank of Japan (2020 = 100) for Japan.
 
         None of the indices is seasonally adjusted, so changes are best taken year over year (the growth over a lag of 12
         on monthly data), as decimals (0.057 for 5.7%). The base year differs per country, so compare growth rather than
@@ -1380,6 +1382,13 @@ class PricesEconomics:
         Notes:
         - The BLS API returns about the last three years; with a FRED API key the full history comes from FRED.
         - Quarterly and yearly values are the average of the months, for complete periods only.
+        - The import price index of each publisher:
+          - Eurostat for the euro area, the European Union and around 20 European countries:
+            the import prices of industrial products (mining, manufacturing and energy
+            supply), indexed to 100 in 2021. For the euro area these include imports from other members.
+          - The Bureau of Labor Statistics for the United States: the import price index of
+            all commodities, indexed to 100 in 2000, with the full history through FRED.
+          - The Bank of Japan for Japan: the import price index in yen, indexed to 100 in 2020, from 1960.
 
         As an example:
 
@@ -1518,12 +1527,9 @@ class PricesEconomics:
         - Terms of Trade = Export Price Index / Import Price Index * 100
 
         The export and import price indices are those of the export price index and the import price index, monthly from
-        each country's official publisher. Eurostat covers the euro area, the European Union and around 35 European
-        countries (the industrial producer prices on the non-domestic market over the import prices of industrial
-        products, both 2021 = 100), the Bureau of Labor Statistics the United States (the export and import price indices
-        of all commodities, 2000 = 100) and the Bank of Japan Japan (in yen, 2020 = 100). Both indices of a country have
-        the same base year, so the terms of trade are 100 in that year. They cover goods (for Eurostat industrial goods),
-        not services.
+        each country's official publisher: Eurostat (2021 = 100), the Bureau of Labor Statistics for the United States
+        (2000 = 100) and the Bank of Japan for Japan (2020 = 100). Both indices of a country have the same base year, so
+        the terms of trade are 100 in that year. They cover goods (for Eurostat industrial goods), not services.
 
         A value above 100 means export prices have risen relative to import prices since the base year, so a unit of
         exports buys more imports, and a fall below 100 costs real income even when output is unchanged. The terms of
@@ -1590,6 +1596,10 @@ class PricesEconomics:
         - The BLS indices cover the last three years without a FRED API key.
         - The indices are not seasonally adjusted, which matters little for their ratio.
         - Quarterly and yearly values are the ratio of the averages of the months, for complete periods only.
+        - For the terms of trade, Eurostat covers the euro area, the European Union and around 35 European countries (the
+          industrial producer prices on the non-domestic market over the import prices of industrial products, both 2021 =
+          100), the Bureau of Labor Statistics the United States (the export and import price indices of all commodities,
+          2000 = 100) and the Bank of Japan Japan (in yen, 2020 = 100).
 
         As an example:
 
@@ -1678,19 +1688,13 @@ class PricesEconomics:
         Property Prices Indices) manual. The real index is the nominal index divided by the consumers' expenditure
         deflator of each country from the OECD national accounts database, so it shows house prices after inflation.
 
-        The OECD publishes both indices, seasonally adjusted, and is the only source with quarterly data. Annual data
-        comes from the Global Macro Database (GMDB), unless the OECD is chosen as the source. China's index comes from
-        the Bank for International Settlements instead: the National Bureau of Statistics' prices of newly built homes in
-        70 cities (nominal, or deflated by consumer prices), rebased to 2015 = 100. The OECD's own index for China kept
-        rising while these prices fell. All indices are based on 2015 = 100.
+        All indices are based on 2015 = 100.
 
         Two of the OECD's analytical house price indicators value housing against fundamentals. The price-to-income ratio
         sets house prices against the nominal disposable income per head, and the price-to-rent ratio sets them against
         rents, the housing counterpart of a price-earnings ratio. Both are indices with 2015 = 100, so a value of 120
-        means housing is 20% more expensive relative to incomes or rents than in 2015, and a ratio far above its
-        long-term average means housing is expensive against its own history. They cover the OECD's members and some
-        partner countries, quarterly or annual,
-        and not the countries of the GMDB or the BIS.
+        means housing is 20% more expensive relative to incomes or rents than in 2015, and a ratio far above its long-term
+        average means housing is expensive against its own history.
 
         The formula for each ratio is as follows, with Income Index the nominal disposable income per head index:
 
@@ -1763,6 +1767,13 @@ class PricesEconomics:
           takes the annual data from the OECD.
         - The ratios are the columns Price-to-Income Ratio and Price-to-Rent Ratio, from the OECD dataflow
           `DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES`.
+        - The OECD publishes both house price indices, seasonally adjusted, and is the only source with quarterly data.
+          Annual data comes from the Global Macro Database (GMDB), unless the OECD is chosen as the source. China's index
+          comes from the Bank for International Settlements instead: the National Bureau of Statistics' prices of newly
+          built homes in 70 cities (nominal, or deflated by consumer prices), rebased to 2015 = 100. The OECD's own index
+          for China kept rising while these prices fell.
+        - The price-to-income and price-to-rent ratios cover the OECD's members and some partner countries, quarterly or
+          annual, and not the countries of the GMDB or the BIS.
 
         As an example:
 
@@ -2021,20 +2032,18 @@ class PricesEconomics:
         Get the year-on-year growth of commercial real estate prices of around twenty economies: how the prices of
         offices, retail, industrial and apartment buildings change.
 
-        Commercial real estate prices are the prices of offices, retail, industrial and apartment buildings, as distinct
-        from residential house prices (see the house prices, a different asset class and market). Their year-on-year
-        growth shows how this market moves.
+        Commercial real estate prices are the prices of offices, retail, industrial and apartment buildings, as
+        distinct from residential house prices (see the house prices, a different asset class and market). Their
+        year-on-year growth, in nominal terms, shows how this market moves.
 
         The prices come from the commercial property price indices the Bank for International Settlements collects from
         national sources, for around twenty economies: the euro area, the United States (from 1945), Japan, Denmark, the
-        Netherlands, Germany, France, Spain and around ten more. Per country the index is a nominal one of commercial
-        property, preferably of all commercial property in the whole country. The United Arab Emirates and Argentina publish
-        prices per square metre rather than an index, so they have no column. When a FRED API key is set on the Economics
-        class, the United States comes from FRED's series sourced from the IMF's Financial Soundness Indicators instead.
+        Netherlands, Germany, France, Spain and around ten more.
 
-        These are transaction-based indices rather than the appraisal-smoothed indices of institutional benchmarks such
-        as the NCREIF Property Index, which is not freely available anywhere. Appraisals lag and smooth market values
-        (Geltner, 1993), so expect more volatility and less autocorrelation than an appraisal-based series would show.
+        The commercial property price indices are transaction-based indices rather than the appraisal-smoothed indices of
+        institutional benchmarks such as the NCREIF Property Index, which is not freely available anywhere. Appraisals lag
+        and smooth market values (Geltner, 1993), so expect more volatility and less autocorrelation than an
+        appraisal-based series would show.
 
         The growth is over a year, so a positive value means commercial property costs more than a year earlier. The
         national indices differ in method and coverage, so the direction of the growth is more comparable across
@@ -2081,6 +2090,12 @@ class PricesEconomics:
         Returns:
             pd.DataFrame: The quarterly change in commercial real estate prices on a year
             earlier, as a decimal fraction, with a column per country.
+
+        Notes:
+        - Per country the commercial property price index is a nominal one of commercial property, preferably of all
+          commercial property in the whole country. The United Arab Emirates and Argentina publish prices per square metre
+          rather than an index, so they have no column. When a FRED API key is set on the Economics class, the United
+          States comes from FRED's series sourced from the IMF's Financial Soundness Indicators instead.
 
         As an example:
 
@@ -2160,11 +2175,8 @@ class PricesEconomics:
         Get the World Bank's monthly commodity prices from 1960 (The Pink Sheet): the average price of each month in
         US dollars of around seventy commodities.
 
-        The World Bank's Pink Sheet is the monthly history of commodity prices from 1960: the average price of each
-        month, in US dollars, of around seventy commodities. Among them are crude oil (Brent, WTI, Dubai), natural gas,
-        coal, gold, silver, platinum, copper, aluminum, iron ore, nickel, zinc, grains, softs and fertilizers. Futures
-        prices from exchanges reach back to 2000 at most, which leaves out the commodity booms and busts of the 1970s and
-        1980s, such as gold's peak of January 1980 and the oil shocks.
+        The World Bank's Pink Sheet is the monthly history of commodity prices from 1960: the average price of each month,
+        in US dollars, of around seventy commodities.
 
         Deflated with a country's prices, the prices are in real terms: in the money of the latest month of that
         country's consumer price index up to the end date, so that the gold price of 1980
@@ -2172,9 +2184,7 @@ class PricesEconomics:
 
         The prices can also be in another currency than the US dollar, such as the euro, the pound sterling, the yen, the
         Swiss franc or the renminbi. Each month's average price is converted at the average exchange rate of the same
-        month, so that both cover the same days. The rates come from the Bank for International Settlements (BIS), which
-        publishes the monthly averages of around 130 currencies against the US dollar from the central banks (the euro as
-        the euro area series, from June 1974). The same units then hold in that currency (euros per barrel, euro cents
+        month, so that both cover the same days. The same units then hold in that currency (euros per barrel, euro cents
         per sheet of plywood), except for the Natural gas index, which is not converted.
 
         The formula is as follows, with $$CPI_Latest$$ the index of the latest month:
@@ -2273,6 +2283,13 @@ class PricesEconomics:
         - Prices that are both converted and deflated are converted first and deflated after, so the deflating country
           is the country whose money the currency is: euros deflated with the Euro Area give prices in euros of the
           latest month of the euro area consumer price index.
+        - The commodities of the World Bank's Pink Sheet include crude oil (Brent, WTI, Dubai), natural gas, coal, gold,
+          silver, platinum, copper, aluminum, iron ore, nickel, zinc, grains, softs and fertilizers. Futures prices from
+          exchanges reach back to 2000 at most, which leaves out the commodity booms and busts of the 1970s and 1980s,
+          such as gold's peak of January 1980 and the oil shocks.
+        - The exchange rates to convert commodity prices come from the Bank for International Settlements (BIS), which
+          publishes the monthly averages of around 130 currencies against the US dollar from the central banks (the euro
+          as the euro area series, from June 1974).
 
         As an example:
 

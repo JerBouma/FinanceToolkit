@@ -135,7 +135,9 @@ class CommoditiesEconomics:
 
         A futures curve shows the prices the market sets today for delivery of a commodity in each of the coming months.
         Each point is the daily closing (settlement) price of one dated contract, such as crude oil's December 2026 and
-        January 2027 contracts, rather than a single continuous or spot price. The prices come from Yahoo Finance.
+        January 2027 contracts, rather than a single continuous or spot price.
+
+        The prices come from Yahoo Finance.
 
         The shape of the curve, contango or backwardation, is what a single spot price series cannot reveal. It is what a
         Schwartz-Smith (2000) two-factor commodity price model needs to back out the term structure of the convenience
@@ -144,9 +146,7 @@ class CommoditiesEconomics:
         The curve can be read in two ways. By default each column is a contract listed today, so a past date shows how
         those contracts traded then, not the curve as it stood that day. The generic curve instead takes the positions on
         each day's curve: the front (the nearest contract that has not expired on that day), +1, +2 and so on, rolling to
-        the next contract the day after the front's last trading day. These are the generic or nearby series, CL1, CL2
-        and so on in Bloomberg notation. A position is a rank on the curve, not a constant maturity: the front's time to
-        expiry shortens each day and jumps at the roll, as no price is interpolated.
+        the next contract the day after the front's last trading day.
 
         For more information, see the following source:
 
@@ -206,6 +206,9 @@ class CommoditiesEconomics:
           about as many months back as there are contracts.
         - The growth is the change of each column over the lag in trading days: that of a contract or, on the generic
           curve, that of a position, which compares two contracts across a roll.
+        - The positions of the generic futures curve are the generic or nearby series, CL1, CL2 and so on in Bloomberg
+          notation. A position is a rank on the curve, not a constant maturity: the front's time to expiry shortens each
+          day and jumps at the roll, as no price is interpolated.
 
         As an example:
 

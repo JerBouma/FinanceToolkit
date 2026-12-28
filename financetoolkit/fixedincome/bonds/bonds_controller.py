@@ -516,25 +516,9 @@ class BondsFixedIncome(MarketsFixedIncome):
         or bond maturing closest to 2, 3, 5, 7, 10, 20 and 30 years after the price date, which is
         the latest issue of that maturity or one that matures a few months earlier.
 
-        The fields are:
-
-            - Years to Maturity: counted on the bond's actual coupon dates, in actual days
-                for Treasuries (actual/actual) and on the 30/360 Bond Basis for corporate
-                bonds; a bill counts its days on the year following the price date (365 or 366 days).
-            - Accrued Interest: the coupon earned since the previous coupon date.
-            - Yield to Maturity: the rate that discounts the coupons and principal to the
-                price plus the accrued interest, compounded twice a year.
-            - Current Yield: the annual coupon divided by the price.
-            - Macaulay's Duration: the weighted average time to receive the cash flows.
-            - Modified Duration: Macaulay's duration divided by 1 + YTM / 2.
-            - Effective Duration: the price change of a 1% move in the yield up and down.
-            - Dollar Duration: the modified duration times the full price, divided by 100.
-            - DV01: the price change, per 100 of par, of a one basis point move in the yield.
-            - Convexity: the second derivative of the price to the yield, divided by the price.
-            - Present Value: the clean price of the cash flows discounted with the Treasury
-                zero-coupon curve of the price date.
-            - Z-Spread: the spread over that zero-coupon curve that prices the bond at its
-                market price.
+        The fields are the years to maturity, accrued interest, yield to maturity (compounded twice a year), current
+        yield, Macaulay, modified, effective and dollar duration, DV01 (per 100 of par), convexity, present value and
+        Z-spread.
 
         The sums run over the remaining payment times t in years, with coupons of $$100 * Coupon / 2$$
         and the principal repaid with the last coupon. The formula for the bond statistics is as follows:
@@ -547,17 +531,16 @@ class BondsFixedIncome(MarketsFixedIncome):
         - Convexity = (Dirty Price(YTM + 0.0001) + Dirty Price(YTM - 0.0001) - 2 * Dirty Price) / (Dirty Price * 0.0001^2)
         - Price = sum(Cash Flow(t) / (1 + (Spot Rate(t) + Z Spread) / 2)^(2 * t)) - Accrued Interest
 
-        Where the Dirty Price is the Price plus the Accrued Interest, the Z Spread is the spread that solves the equation
-        of the Price and $$DV_01$$ is the DV01. The Present Value is the right-hand side of that equation with a Z Spread
-        of 0, and the Current Yield, Modified Duration and Dollar Duration are those of the fields above. Spot $$Rate(t)$$
-        is the Treasury zero-coupon rate, restated from annual to semi-annual compounding, interpolated linearly between
-        the bills and the half-yearly coupon dates of the bootstrap, on which every par bond of the par yield curve prices
-        at par.
+        Where the Dirty Price is the Price plus the Accrued Interest, the Z Spread is the spread that solves the
+        equation of the Price and $$DV_01$$ is the DV01. The Present Value is the right-hand side of that equation
+        with a Z Spread of 0, and the Current Yield is the annual coupon divided by the price, the Modified Duration
+        Macaulay's duration divided by 1 + YTM / 2 and the Dollar Duration the Modified Duration times the Dirty
+        Price, divided by 100. Spot $$Rate(t)$$ is the Treasury zero-coupon rate, restated from annual to semi-annual
+        compounding, interpolated linearly between the bills and the half-yearly coupon dates of the bootstrap, on
+        which every par bond of the par yield curve prices at par.
 
-        Bills pay no coupon and their yield is the bond-equivalent yield, simple interest up to half a year, so their
-        durations and convexity follow from that pricing: a modified duration of $$t / (1 + YTM * t)$$ up to half a year
-        rather than $$t / (1 + YTM / 2)$$. TIPS are priced on their inflation-adjusted principal, so their yield is a real
-        yield and they have no present value or Z-spread on the nominal curve.
+        TIPS are priced on their inflation-adjusted principal, so their yield is a real yield and they have no present
+        value or Z-spread on the nominal curve.
 
         Also known as: bond data, fixed income statistics, bond analytics.
 
@@ -604,6 +587,27 @@ class BondsFixedIncome(MarketsFixedIncome):
         - For a bond described by its coupon, maturity and yield or price, the bond analytics gives these statistics
           (apart from the curve measures, which `bond_model.get_bond_price_from_curve` and `bond_model.get_z_spread`
           give).
+        - Bills pay no coupon and their yield is the bond-equivalent yield, simple interest up to half a year, so their
+          durations and convexity follow from that pricing: a modified duration of $$t / (1 + YTM * t)$$ up to half a year
+          rather than $$t / (1 + YTM / 2)$$.
+        - The fields of the bond statistics:
+          - Years to Maturity: counted on the bond's actual coupon dates, in actual days
+              for Treasuries (actual/actual) and on the 30/360 Bond Basis for corporate
+              bonds; a bill counts its days on the year following the price date (365 or 366 days).
+          - Accrued Interest: the coupon earned since the previous coupon date.
+          - Yield to Maturity: the rate that discounts the coupons and principal to the
+              price plus the accrued interest, compounded twice a year.
+          - Current Yield: the annual coupon divided by the price.
+          - Macaulay's Duration: the weighted average time to receive the cash flows.
+          - Modified Duration: Macaulay's duration divided by 1 + YTM / 2.
+          - Effective Duration: the price change of a 1% move in the yield up and down.
+          - Dollar Duration: the modified duration times the full price, divided by 100.
+          - DV01: the price change, per 100 of par, of a one basis point move in the yield.
+          - Convexity: the second derivative of the price to the yield, divided by the price.
+          - Present Value: the clean price of the cash flows discounted with the Treasury
+              zero-coupon curve of the price date.
+          - Z-Spread: the spread over that zero-coupon curve that prices the bond at its
+              market price.
 
         As an example:
 

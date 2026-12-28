@@ -73,24 +73,11 @@ class StabilityEconomics:
         The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) dates these crises in the style of Reinhart
         and Rogoff, as a yearly binary series rather than a continuous economic one: 1 marks a year in which a country was
         in a sovereign debt crisis and 0 a year in which it was not, and the year is blank where the GMDB has no record.
-        Reinhart and Rogoff (2009) define a default as the failure to pay principal or interest on the due date or within
-        the grace period, and count a restructuring, the rescheduling of debt on terms less favourable to creditors than
-        the original ones, as a default too. A crisis can last several years, from the default until the debt is settled.
 
         The dummy shows where crises cluster, in time and across countries, and serves as the event to study what comes
         before and after a default. Reinhart and Rogoff (2011) find that banking crises often precede or accompany
         sovereign debt crises, as governments take over the debts of banks and see revenue fall in the recession. A
         country's record compares with its own history and with countries of a similar income level.
-
-        A dummy treats a small missed payment and a deep restructuring with large losses for creditors the same, and says
-        nothing about the size of the haircut or of the debt involved. Datings differ across chronologies, in which
-        defaults count (external debt only, or domestic debt as well, which Reinhart and Rogoff include) and in when a
-        crisis ends, so the same country can show different crisis years in different sources. Inflating debt away or
-        forcing domestic banks to hold government bonds reduces the real value of debt without a formal default and is not
-        counted. Recent years are filled in with a lag.
-
-        Close relatives are the banking crisis and currency crisis indicators, the government debt to GDP ratio, the
-        government debt dynamics, the government interest expenditure to revenue ratio and the long-term interest rate.
 
         For more information, see the following sources:
 
@@ -136,6 +123,18 @@ class StabilityEconomics:
         Notes:
         - The crisis dating stops short of the present and ends in a different year per country (2017 for Argentina,
           for example), so the years after it are NaN rather than 0.
+        - Reinhart and Rogoff (2009) define a sovereign default as the failure to pay principal or interest on the due
+          date or within the grace period, and count a restructuring, the rescheduling of debt on terms less favourable to
+          creditors than the original ones, as a default too. A crisis can last several years, from the default until the
+          debt is settled.
+        - The sovereign debt crisis dummy treats a small missed payment and a deep restructuring with large losses for
+          creditors the same, and says nothing about the size of the haircut or of the debt involved. Datings differ
+          across chronologies, in which defaults count (external debt only, or domestic debt as well, which Reinhart and
+          Rogoff include) and in when a crisis ends, so the same country can show different crisis years in different
+          sources. Inflating debt away or forcing domestic banks to hold government bonds reduces the real value of debt
+          without a formal default and is not counted. Recent years are filled in with a lag.
+        - Close relatives are the banking crisis and currency crisis indicators, the government debt to GDP ratio, the
+          government debt dynamics, the government interest expenditure to revenue ratio and the long-term interest rate.
 
         As an example:
 
@@ -202,10 +201,7 @@ class StabilityEconomics:
         and Rogoff, as a yearly binary series rather than a continuous economic one: 1 marks a year in which a country was
         in a currency crisis and 0 a year in which it was not, and the year is blank where the GMDB has no record.
         Reinhart and Rogoff (2009) date a currency crash as an annual depreciation against the US dollar, or the relevant
-        anchor currency, of 15% or more. Other chronologies use larger thresholds combined with an acceleration of the
-        depreciation: Frankel and Rose (1996) count a depreciation of at least 25% that is also an increase of at least
-        10% in the rate of depreciation, and Laeven and Valencia (2020) one of at least 30% that is also at least 10
-        percentage points above the year before.
+        anchor currency, of 15% or more.
 
         The dummy shows where crises cluster, in time and across countries, and serves as the event to study what comes
         before and after a collapse. Kaminsky and Reinhart (1999) find that currency crises often follow the start of
@@ -259,6 +255,10 @@ class StabilityEconomics:
         Notes:
         - The crisis dating stops short of the present and ends in a different year per country, so the years after
           it are NaN rather than 0.
+        - Other chronologies use larger thresholds combined with an acceleration of the depreciation: Frankel and Rose
+          (1996) count a depreciation of at least 25% that is also an increase of at least 10% in the rate of
+          depreciation, and Laeven and Valencia (2020) one of at least 30% that is also at least 10 percentage points
+          above the year before.
         - A threshold on the depreciation alone counts any large fall, including steady depreciations in countries with
           high inflation that are not crises in the usual sense, which is why other chronologies add the acceleration
           condition. It misses attacks that a central bank defends with reserves or sharp rate rises, and the
@@ -330,12 +330,6 @@ class StabilityEconomics:
         The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) dates these crises in the style of Reinhart
         and Rogoff, as a yearly binary series rather than a continuous economic one: 1 marks a year in which a country was
         in a systemic banking crisis and 0 a year in which it was not, and the year is blank where the GMDB has no record.
-        Reinhart and Rogoff (2009) date a banking crisis by events: bank runs that lead to the closure, merger or public
-        takeover of financial institutions, or, without runs, the closure, merger, takeover or large-scale government
-        assistance of an important financial institution that marks the start of a string of similar outcomes. Laeven and
-        Valencia (2020) require both significant signs of distress in the banking system and significant policy
-        intervention, such as extensive liquidity support, large guarantees or nationalisations, which gives a stricter,
-        policy-based dating.
 
         The dummy shows where crises cluster, in time and across countries, and serves as the event to study what comes
         before and after a banking crisis. Kaminsky and Reinhart (1999) find that banking crises often precede currency
@@ -343,15 +337,6 @@ class StabilityEconomics:
         precede or accompany sovereign debt crises, as governments take over the debts of banks. The record compares with
         the country's own history and with that of countries with similar financial systems, and alongside the credit to
         GDP gap, the leading signal of credit booms.
-
-        Dating by events depends on when interventions become visible, so the start of a crisis can be dated late, after
-        problems built up for years, and its end is uncertain. A dummy treats a crisis in a few banks the same as the
-        collapse of the whole system and says nothing about its fiscal cost or the loss of output. Chronologies differ on
-        which episodes count as systemic and on their years, so the same country can show different crisis years in
-        different sources, and recent years are filled in with a lag.
-
-        Close relatives are the sovereign debt crisis and currency crisis indicators, the credit to GDP gap, the credit to
-        GDP ratio, the debt service ratio and the financial stress indices.
 
         For more information, see the following sources:
 
@@ -400,6 +385,19 @@ class StabilityEconomics:
         Notes:
         - The crisis dating stops short of the present and ends in a different year per country, so the years after
           it are NaN rather than 0.
+        - Reinhart and Rogoff (2009) date a systemic banking crisis by events: bank runs that lead to the closure, merger
+          or public takeover of financial institutions, or, without runs, the closure, merger, takeover or large-scale
+          government assistance of an important financial institution that marks the start of a string of similar
+          outcomes. Laeven and Valencia (2020) require both significant signs of distress in the banking system and
+          significant policy intervention, such as extensive liquidity support, large guarantees or nationalisations,
+          which gives a stricter, policy-based dating.
+        - Dating a banking crisis by events depends on when interventions become visible, so the start of a crisis can be
+          dated late, after problems built up for years, and its end is uncertain. A dummy treats a crisis in a few banks
+          the same as the collapse of the whole system and says nothing about its fiscal cost or the loss of output.
+          Chronologies differ on which episodes count as systemic and on their years, so the same country can show
+          different crisis years in different sources, and recent years are filled in with a lag.
+        - Close relatives are the sovereign debt crisis and currency crisis indicators, the credit to GDP gap, the credit
+          to GDP ratio, the debt service ratio and the financial stress indices.
 
         As an example:
 
@@ -1231,21 +1229,8 @@ class StabilityEconomics:
         scenario, as regulators publish them for their stress tests. They are the stresses banks and insurers are tested
         against, and serve as calibration and validation targets for scenario generators.
 
-        Two authorities publish them:
-        - The Federal Reserve: its supervisory stress test, quarterly over 13 quarters. For
-          the United States: real and nominal GDP and disposable income growth,
-          unemployment, CPI inflation, the 3-month, 5-year and 10-year Treasury rates, the
-          BBB corporate yield, the mortgage and prime rate, the Dow Jones Total Stock Market
-          Index, house and commercial real estate price indices and the VIX; for the euro
-          area, developing Asia, Japan and the United Kingdom: GDP growth, inflation and the
-          dollar exchange rate. The historic scenario holds the history of the same
-          variables from 1976. Each year's test is published in February, from 2025.
-        - The European Systemic Risk Board (ESRB): the macro-financial scenario it designs
-          for the EU-wide bank stress test of the EBA, yearly over three years: GDP growth,
-          inflation, unemployment, residential and commercial real estate prices and
-          long-term rates for every EU member and the main other economies, stock prices by
-          region, commodity prices, iTraxx credit spreads and euro exchange rates. The
-          historic scenario holds the starting point. Only the latest exercise is available.
+        Two authorities publish them: the Federal Reserve for its supervisory stress test, quarterly over 13 quarters, and
+        the European Systemic Risk Board (ESRB) for the EU-wide bank stress test of the EBA, yearly over three years.
 
         The Federal Reserve's growth and inflation variables (GDP, disposable income and CPI, and the international GDP
         growth and inflation) are annualized quarter-on-quarter rates, as the Federal Reserve publishes them, so a "Real
@@ -1293,6 +1278,21 @@ class StabilityEconomics:
         Notes:
         - The year of the Federal Reserve's test defaults to the latest.
         - The columns are per country (or region, index, commodity or currency pair) and variable.
+        - The variables of each stress test scenario:
+          - The Federal Reserve: its supervisory stress test, quarterly over 13 quarters. For
+            the United States: real and nominal GDP and disposable income growth,
+            unemployment, CPI inflation, the 3-month, 5-year and 10-year Treasury rates, the
+            BBB corporate yield, the mortgage and prime rate, the Dow Jones Total Stock Market
+            Index, house and commercial real estate price indices and the VIX; for the euro
+            area, developing Asia, Japan and the United Kingdom: GDP growth, inflation and the
+            dollar exchange rate. The historic scenario holds the history of the same
+            variables from 1976. Each year's test is published in February, from 2025.
+          - The European Systemic Risk Board (ESRB): the macro-financial scenario it designs
+            for the EU-wide bank stress test of the EBA, yearly over three years: GDP growth,
+            inflation, unemployment, residential and commercial real estate prices and
+            long-term rates for every EU member and the main other economies, stock prices by
+            region, commodity prices, iTraxx credit spreads and euro exchange rates. The
+            historic scenario holds the starting point. Only the latest exercise is available.
 
         As an example:
 
@@ -1498,11 +1498,14 @@ class StabilityEconomics:
         contribution of credit, equity valuation, safe assets, funding and volatility, and of the United States,
         other advanced economies and emerging markets.
 
-        The OFR Financial Stress Index measures how stressed global financial markets are, daily from 2000. The Office of
-        Financial Research builds it from 33 financial market variables (yield spreads, valuation measures, interest
-        rates, implied and realized volatilities) with a dynamic factor model, which weights each variable by how it
-        moves with the others, measured against its own history. Zero is average stress, a positive value stress above
-        average and a negative value stress below it. The index peaked at 29 in October 2008 and at 10 in March 2020.
+        The OFR Financial Stress Index measures how stressed global financial markets are, daily from 2000.
+
+        The Office of Financial Research builds it from 33 financial market variables (yield spreads, valuation measures,
+        interest rates, implied and realized volatilities) with a dynamic factor model, which weights each variable by how
+        it moves with the others, measured against its own history.
+
+        Zero is average stress, a positive value stress above average and a negative value stress below it. The index
+        peaked at 29 in October 2008 and at 10 in March 2020.
 
         The index is the sum of the contributions of its five categories, and also of its three regions. The formula is
         as follows:
@@ -1632,10 +1635,12 @@ class StabilityEconomics:
         leverage subindexes.
 
         The Chicago Fed National Financial Conditions Index (NFCI) measures how tight or loose US financial conditions
-        are, weekly from 1971. It is a weighted average of 105 measures of financial activity in money, debt and equity
-        markets and the traditional and shadow banking systems, estimated with a dynamic factor model. It is scaled to an
-        average of zero and a standard deviation of one since 1971: positive values are financial conditions tighter than
-        average, negative values looser than average.
+        are, weekly from 1971.
+
+        The NFCI is a weighted average of 105 measures of financial activity in money, debt and equity markets and the
+        traditional and shadow banking systems, estimated with a dynamic factor model. It is scaled to an average of zero
+        and a standard deviation of one since 1971: positive values are financial conditions tighter than average,
+        negative values looser than average.
 
         The adjusted index (ANFCI) removes from each measure the part explained by economic activity and inflation, so a
         positive value is conditions tighter than the state of the economy implies. The subindexes cover volatility and
@@ -1897,10 +1902,11 @@ class StabilityEconomics:
         terrorism and tensions between states, monthly from 1985 (or 1900), with its threats and acts and the share
         of articles about each of 44 countries.
 
-        The Geopolitical Risk (GPR) index of Caldara and Iacoviello measures how much leading newspapers write about
-        wars, terrorism and tensions between states, monthly from 1985, or from 1900 for the historical index. It counts
-        the articles of ten US, British and Canadian newspapers (three for the historical index) that mention adverse
-        geopolitical events or risks in eight categories, as a share of all articles.
+        The Geopolitical Risk (GPR) index of Caldara and Iacoviello measures how much leading newspapers write about wars,
+        terrorism and tensions between states, monthly from 1985, or from 1900 for the historical index.
+
+        The GPR index counts the articles of ten US, British and Canadian newspapers (three for the historical index) that
+        mention adverse geopolitical events or risks in eight categories, as a share of all articles.
 
         The threats index covers war threats, peace threats, military buildups, nuclear threats and terror threats; the
         acts index the beginning and escalation of wars and terror acts. The share per country counts the articles that

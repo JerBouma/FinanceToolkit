@@ -173,12 +173,6 @@ class SwapsFixedIncome(MarketsFixedIncome):
         calendar (a regular 30/360 schedule). The value of a basis point on the fixed rate (PV01) of
         a swap is Annuity * Notional * 0.0001.
 
-        The default curve is EIOPA's risk-free rate term structure, which EIOPA derives from
-        the swap rates of each currency (for the euro, swap rates minus a credit risk
-        adjustment) and publishes at each month end. The government curve is the zero-coupon
-        curve of the government bond yield curve of the day, whose par rates are those of
-        government bonds rather than swaps.
-
         For more information, see the following books:
 
         - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 7.
@@ -239,6 +233,10 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The number of fixed payments a year m is `fixed_frequency`.
         - To value a swap of your own, with a fixed rate, a current fixing and its DV01, use
           `swap_model.get_swap_value`.
+        - The default curve of the swap rate is EIOPA's risk-free rate term structure, which EIOPA derives from the swap
+          rates of each currency (for the euro, swap rates minus a credit risk adjustment) and publishes at each month
+          end. The government curve is the zero-coupon curve of the government bond yield curve of the day, whose par
+          rates are those of government bonds rather than swaps.
 
         As an example:
 
@@ -656,10 +654,6 @@ class SwapsFixedIncome(MarketsFixedIncome):
         market day count of US dollar and euro rates, or 365 on ACT/365. The FRA rate is
         simple interest on that day count.
 
-        The default curve is the zero-coupon curve of the government bond yield curve of the
-        day, whose bills price the first months. The EIOPA curve is EIOPA's swap-based
-        risk-free rate term structure of the last month end, which starts at 1 year.
-
         Read the FRA rate as the simple rate fixed today for the period, which is the rate the loan would pay: the
         agreement settles the difference between it and the floating rate at the start. A rate above the current short
         rate means the curve rises over that period, and it is simple interest on the day count, so compare it with
@@ -709,6 +703,9 @@ class SwapsFixedIncome(MarketsFixedIncome):
           forward rates rather than market FRA quotes.
         - The government zero-coupon curve is calculated as in the zero coupon curve.
         - The value of a FRA of your own follows from `forward_model.get_forward_rate_agreement`.
+        - The default curve of the FRA rate is the zero-coupon curve of the government bond yield curve of the day, whose
+          bills price the first months. The EIOPA curve is EIOPA's swap-based risk-free rate term structure of the last
+          month end, which starts at 1 year.
 
         As an example:
 
@@ -1010,11 +1007,6 @@ class SwapsFixedIncome(MarketsFixedIncome):
         period when T is not a whole number of half years). The swap rate is priced on the
         annually compounded US dollar zero curve of the bond's Price Date.
 
-        The default curve is EIOPA's US dollar risk-free rate term structure, which EIOPA
-        derives from US dollar swap rates, of the last month end on or before each bond's Price
-        Date. The government curve is the Treasury zero-coupon curve, which makes the I-spread
-        a spread over the Treasury par curve, close to the G-Spread.
-
         Also known as: interpolated spread, I-spread, spread over swaps, swap spread of a bond.
 
         Read the I-spread as the yield a bond pays over the swap rate of its own maturity: a wider value means more
@@ -1076,6 +1068,10 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - Requires a FinancialModelingPrep API key for the holdings.
         - The Yield to Maturity comes from the bond universe and the Swap $$Rate(T)$$ from the swap rate.
         - For a bond and curve of your own, use `swap_model.get_i_spread`.
+        - The default curve of the I-spread is EIOPA's US dollar risk-free rate term structure, which EIOPA derives from
+          US dollar swap rates, of the last month end on or before each bond's Price Date. The government curve is the
+          Treasury zero-coupon curve, which makes the I-spread a spread over the Treasury par curve, close to the
+          G-Spread.
 
         As an example:
 
@@ -1156,14 +1152,6 @@ class SwapsFixedIncome(MarketsFixedIncome):
         currency, and $$r_country(T)$$ and $$r_base(T)$$ are the annually compounded zero rates of the two
         currencies at the tenor T in years (a month is a twelfth of a year).
 
-        The spot rates are the daily exchange rates against the US dollar the Bank for
-        International Settlements compiles. The default curves are EIOPA's risk-free rate term
-        structures, which EIOPA derives from the swap rates of each currency and publishes at each
-        month end for the euro and about 20 other currencies; they start at 1 year, so a shorter
-        tenor uses the 1-year zero rate. The government curves are the zero-coupon curves of the
-        government bond yield curves of the date, whose bills price the first months, for the
-        countries that have one.
-
         A forward below the spot means the country's rates are below the base country's, so its currency is at a forward
         premium, and a forward above the spot means the reverse. The forward points carry that interest rate gap over
         the tenor. The rates here are covered interest parity values, not traded forwards, so a traded forward that
@@ -1222,6 +1210,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The spot rate is that of the last day with a rate on or before the date.
         - The government zero-coupon curves are calculated as in the zero coupon curve.
         - The value of a forward you hold follows from `forward_model.get_fx_forward_rate`.
+        - The spot rates of the FX forwards are the daily exchange rates against the US dollar the Bank for International
+          Settlements compiles. The default curves are EIOPA's risk-free rate term structures, which EIOPA derives from
+          the swap rates of each currency and publishes at each month end for the euro and about 20 other currencies; they
+          start at 1 year, so a shorter tenor uses the 1-year zero rate. The government curves are the zero-coupon curves
+          of the government bond yield curves of the date, whose bills price the first months, for the countries that have
+          one.
 
         As an example:
 

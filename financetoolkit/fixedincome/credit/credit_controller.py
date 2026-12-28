@@ -87,13 +87,10 @@ class CreditFixedIncome:
         credit risk of corporate bonds once the embedded options are taken out.
 
         ICE Data Indices calculates the ICE BofA Option-Adjusted Spreads and FRED (Federal Reserve Bank of St. Louis)
-        republishes them.
+        republishes them. The spreads are semi-annually compounded, as decimals.
 
-        The Option-Adjusted Spread (OAS) of a bond is the constant spread over the Treasury curve at which a model of
-        its embedded options, discounting its possible cash flows, reproduces the bond's market price. ICE adds it to
-        the semi-annually compounded forward rates of the Treasury curve (ICE Bond Index Methodologies), so it is a
-        semi-annually compounded spread. The spread of an index is the average of the spreads of its bonds, weighted by
-        their market value.
+        The Option-Adjusted Spread (OAS) of a bond is the constant spread over the Treasury curve at which a model of its
+        embedded options, discounting its possible cash flows, reproduces the bond's market price.
 
         A spread is the corporate credit compensation over Treasuries in that rating or maturity bucket, so a wider
         value means investors ask more for that risk. It is not the yield gap of any one bond, and the buckets' members
@@ -128,6 +125,10 @@ class CreditFixedIncome:
             `start_date` earlier than that returns fewer rows rather than an error, and the example
             below falls out of that window over time. Go to the ICE source directly for longer
             histories.
+
+            - ICE adds the option-adjusted spread to the semi-annually compounded forward rates of the Treasury curve (ICE
+              Bond Index Methodologies), so it is a semi-annually compounded spread. The option-adjusted spread of an
+              index is the average of the spreads of its bonds, weighted by their market value.
 
         Returns:
             pd.DataFrame: A DataFrame containing the Option Adjusted Spread as decimal fractions, like
@@ -208,22 +209,13 @@ class CreditFixedIncome:
         ICE Data Indices calculates the ICE BofA effective yields and FRED (Federal Reserve Bank of St. Louis)
         republishes them.
 
-        The investment grade indices hold US dollar corporate bonds publicly issued in the US domestic market with an
-        investment grade rating, based on the average of Moody's, S&P and Fitch, at least one year to final maturity, a
-        fixed coupon schedule and a minimum amount outstanding; the high yield indices those rated below investment
-        grade. The maturity indices split the investment grade index by remaining maturity (1-3, 3-5, 5-7, 7-10, 10-15
-        and more than 15 years), the rating indices by rating (AAA, AA, A and BBB, and for high yield BB, B and CCC and
-        lower).
-
         The formula for the effective yield is as follows:
 
         - Effective Yield = sum(i=1..N, w_i * y_i)
 
         Where $$y_i$$ is the yield of each of the N bonds in the index and $$w_i$$ its weight by market capitalisation, so
         it is an index-level yield of the corporate bond market segment rather than a statistic derived from any single
-        bond's coupon. ICE states each bond's yield in conventional terms, compounded at the bond's coupon frequency (ICE
-        Bond Index Methodologies): twice a year for the US indices, so their effective yields compound semi-annually like
-        Treasury yields. The yields are decimals.
+        bond's coupon. The yields are decimals and compound semi-annually, like Treasury yields.
 
         The effective yield moves with Treasury yields and with credit spreads: the option-adjusted spread of the same
         indices is the part above Treasuries, so a rise in the effective yield with an unchanged spread is a rate move,
@@ -278,6 +270,15 @@ class CreditFixedIncome:
           high yield, the yield to worst of the same indices is the more conservative figure. The index changes
           composition every month as bonds enter and leave, so a change in yield can come from a change in its maturity
           or rating mix.
+        - The ICE BofA investment grade indices hold US dollar corporate bonds publicly issued in the US domestic market
+          with an investment grade rating, based on the average of Moody's, S&P and Fitch, at least one year to final
+          maturity, a fixed coupon schedule and a minimum amount outstanding; the high yield indices those rated below
+          investment grade. The ICE BofA maturity indices split the investment grade index by remaining maturity (1-3,
+          3-5, 5-7, 7-10, 10-15 and more than 15 years), the rating indices by rating (AAA, AA, A and BBB, and for high
+          yield BB, B and CCC and lower).
+        - ICE states the yield of each bond in conventional terms, compounded at the bond's coupon frequency (ICE Bond
+          Index Methodologies): twice a year for the US indices, so their effective yields compound semi-annually like
+          Treasury yields.
 
         Returns:
             pd.DataFrame: A DataFrame containing the ICE BofA Effective Yield
@@ -355,14 +356,6 @@ class CreditFixedIncome:
         ICE Data Indices calculates the ICE BofA total return indices and FRED (Federal Reserve Bank of St. Louis)
         republishes them.
 
-        The investment grade indices hold US dollar corporate bonds publicly issued in the US domestic market with an
-        investment grade rating, based on the average of Moody's, S&P and Fitch, at least one year to final maturity, a
-        fixed coupon schedule and a minimum amount outstanding; the high yield indices hold those rated below investment
-        grade, by rating category. The bonds are weighted by their market value and the index is rebalanced at the end
-        of every month, with coupons received during the month held as cash until then. The maturity indices split the
-        investment grade index by remaining maturity (1-3, 3-5, 5-7, 7-10, 10-15 and more than 15 years), the rating
-        indices split it by rating (AAA, AA, A and BBB, and for high yield BB, B and CCC and lower).
-
         The formula for the total return index is as follows:
 
         - Index_t = Index_{t-1} * (1 + Return_t)
@@ -418,6 +411,14 @@ class CreditFixedIncome:
           they are downgraded out of their rating category or fall below a year to maturity, so a rating index sells its
           fallen angels after their price has already dropped, which lowers its return compared with holding the bonds.
           The index values are levels, comparable only as returns over the same dates.
+        - The ICE BofA investment grade indices hold US dollar corporate bonds publicly issued in the US domestic market
+          with an investment grade rating, based on the average of Moody's, S&P and Fitch, at least one year to final
+          maturity, a fixed coupon schedule and a minimum amount outstanding; the high yield indices hold those rated
+          below investment grade, by rating category. The bonds are weighted by their market value and the index is
+          rebalanced at the end of every month, with coupons received during the month held as cash until then. The
+          maturity indices split the investment grade index by remaining maturity (1-3, 3-5, 5-7, 7-10, 10-15 and more
+          than 15 years), the rating indices split it by rating (AAA, AA, A and BBB, and for high yield BB, B and CCC and
+          lower).
 
         Returns:
             pd.DataFrame: A DataFrame containing the ICE BofA Total Return, as an index level rather
@@ -503,11 +504,8 @@ class CreditFixedIncome:
         - Yield to Worst = min(Yield to Maturity, Yield to Call)
 
         Where the Yield to Call is the yield if the issuer redeems the bond at each date and price its call schedule
-        allows, the lowest of them counting. The index yield to worst is the market-value weighted average over the
-        bonds in the index. The investment grade indices hold US dollar corporate bonds publicly issued in the US
-        domestic market with an investment grade rating, based on the average of Moody's, S&P and Fitch, and the high
-        yield indices those rated below investment grade; the maturity indices split the investment grade index by
-        remaining maturity, the rating indices by rating.
+        allows, the lowest of them counting. The index yield to worst is the market-value weighted average over the bonds
+        in the index.
 
         US corporate bonds pay their coupons twice a year, and the series state every index in the same semi-annual
         terms, so the yields are compounded twice a year, as decimals.
@@ -563,6 +561,10 @@ class CreditFixedIncome:
           rates, which the yield to worst replaces with a single worst case; the option-adjusted spread of the same
           indices values the call option with a model instead. Elton, Gruber, Agrawal and Mann (2001) show that most of
           the spread over Treasuries is not compensation for expected defaults, which a yield does not show.
+        - The ICE BofA investment grade indices hold US dollar corporate bonds publicly issued in the US domestic market
+          with an investment grade rating, based on the average of Moody's, S&P and Fitch, and the high yield indices
+          those rated below investment grade; the maturity indices split the investment grade index by remaining maturity,
+          the rating indices by rating.
 
         Returns:
             pd.DataFrame: A DataFrame containing the ICE BofA Yield to Worst. The FRED series are
@@ -892,18 +894,14 @@ class CreditFixedIncome:
         spread factor outside the United States, where corporate bond indices by rating
         (iBoxx, ICE BofA) are licensed data.
 
-        Corporate bond yields are what companies pay to borrow in the bond market. The central
-        banks of several countries publish them freely, by rating where they split them and with
-        long histories, which makes them the input for a credit spread factor outside the United
-        States, where corporate bond indices by rating (iBoxx, ICE BofA) are licensed data:
+        Corporate bond yields are what companies pay to borrow in the bond market.
 
-        - Germany: the average yield on debt securities outstanding of non-MFI corporations
-          the Bundesbank publishes monthly from 1957 (monthly averages), all ratings
-          together ("All ratings").
-        - Australia: the yields of non-financial corporate bonds rated A and BBB with a
-          target tenor of 3, 5, 7 and 10 years the Reserve Bank of Australia publishes from
-          2005 (end of month), e.g. "BBB 10Y".
-        - United States: Moody's seasoned Aaa and Baa corporate bond yields, from 1919.
+        The central banks of several countries publish them freely, by rating where they split them and with long
+        histories, which makes them the input for a credit spread factor outside the United States, where corporate bond
+        indices by rating (iBoxx, ICE BofA) are licensed data.
+
+        The yields cover Germany (all ratings together), Australia (A and BBB) and the United States (Moody's Aaa and
+        Baa).
 
         The yields can also be expressed as spreads over government bonds: for Germany over the
         yield on public debt securities outstanding (from 1956), for Australia over the Australian
@@ -964,6 +962,14 @@ class CreditFixedIncome:
         - The United States requires a FRED API key (the `fred_api_key` of the FixedIncome class); see
           the Moody's corporate bond yields for daily data.
         - The yields are decimal fractions (0.0446 for 4.46%), with one column per country and rating.
+        - The corporate bond yields of each country:
+          - Germany: the average yield on debt securities outstanding of non-MFI corporations
+            the Bundesbank publishes monthly from 1957 (monthly averages), all ratings
+            together ("All ratings").
+          - Australia: the yields of non-financial corporate bonds rated A and BBB with a
+            target tenor of 3, 5, 7 and 10 years the Reserve Bank of Australia publishes from
+            2005 (end of month), e.g. "BBB 10Y".
+          - United States: Moody's seasoned Aaa and Baa corporate bond yields, from 1919.
 
         As an example:
 
@@ -1088,13 +1094,6 @@ class CreditFixedIncome:
         likely a rating is to be upgraded, downgraded or to default. It is the input of rating
         migration and default models, such as the Jarrow-Lando-Turnbull model.
 
-        The matrices come from CEREP, the central repository where every credit rating agency
-        registered in the European Union reports its ratings to ESMA, published twice a
-        year with periods from 1989. It covers the global ratings of agencies such as S&P,
-        Moody's, Fitch, DBRS and Scope, for corporates (non-financial, financial and
-        insurance), sovereigns, structured finance and covered bonds, in each agency's own
-        rating scale.
-
         By default the matrix is withdrawal-adjusted: ratings withdrawn during the period are left out, so each row sums
         to 1. The matrix compares the rating at the start of the period with the rating at its
         end, so a default that was followed by a new rating within the period (as after a
@@ -1162,6 +1161,11 @@ class CreditFixedIncome:
         - The withdrawals can be kept as a separate "Withdrawals" column, and the counts can be returned instead of
           the probabilities.
         - Related measures: the default rates.
+        - The rating transition matrices come from CEREP, the central repository where every credit rating agency
+          registered in the European Union reports its ratings to ESMA, published twice a year with periods from 1989. It
+          covers the global ratings of agencies such as S&P, Moody's, Fitch, DBRS and Scope, for corporates
+          (non-financial, financial and insurance), sovereigns, structured finance and covered bonds, in each agency's own
+          rating scale.
 
         As an example:
 
@@ -1638,8 +1642,7 @@ class CreditFixedIncome:
         option-adjusted spread of maturity $$T_i$$, compounded twice a year as ICE adds it to the semi-annual Treasury
         rates (an option-adjusted spread is a Z-spread once the call options are taken out), $$P(t) = (1 + r(t))^(-t)$$
         the discount factor of the annually compounded US Treasury zero-coupon curve, $$t_k$$ the semi-annual coupon dates
-        and R the recovery rate. The default integral is exact on the grid of the curve, hazard rate and coupon dates
-        (ISDA CDS Standard Model). The credit triangle λ ≈ s / (1 - R) is its first-order version.
+        and R the recovery rate.
 
         Spreads also pay for liquidity and the uncertainty of losses, so these risk-neutral
         survival probabilities are below those of the default rates observed.
@@ -1701,6 +1704,8 @@ class CreditFixedIncome:
           (investment grade), each taken at its middle: 2, 4, 6, 8.5 and 12.5 years, and 20 years for 15+ years. By
           rating, each rating index (AAA to CCC and lower) has a single spread and so a flat hazard rate, bootstrapped
           from a par bond of 7 years; the hazard rate moves by less than 0.2% between 5 and 10 years.
+        - The default integral of the survival curve is exact on the grid of the curve, hazard rate and coupon dates (ISDA
+          CDS Standard Model). The credit triangle λ ≈ s / (1 - R) is its first-order version.
 
         As an example:
 
@@ -1766,11 +1771,6 @@ class CreditFixedIncome:
         pays a spread each year, and receives the loss on default. The CDS-equivalent spreads are
         the par spreads of credit default swaps on the survival curves the ICE BofA option-adjusted
         spreads imply, which turns the spreads of US corporate bonds into CDS spreads.
-
-        The swaps follow the ISDA CDS Standard Model: the premium is paid quarterly on an
-        ACT/360 basis, the premium accrued since the last payment is paid on default, and the
-        protection pays ($$1 - R$$) of the notional at the time of default. The par spread is the
-        premium at which both legs are worth the same.
 
         The formula for the CDS spread is as follows:
 
@@ -1842,6 +1842,9 @@ class CreditFixedIncome:
         - The integrals are exact on the grid of the curve, hazard rate and premium dates, as in the standard model. The
           spreads are discounted on the Treasury curve, the curve the option-adjusted spreads are measured over, rather
           than the swap curve dealers use, and the protection starts today without the standard model's step-in day.
+        - The credit default swaps follow the ISDA CDS Standard Model: the premium is paid quarterly on an ACT/360 basis,
+          the premium accrued since the last payment is paid on default, and the protection pays ($$1 - R$$) of the
+          notional at the time of default. The par spread is the premium at which both legs are worth the same.
 
         As an example:
 
@@ -2082,10 +2085,8 @@ class CreditFixedIncome:
         - Fitted S_{i,t} = exp(beta * DD_{i,t} + gamma^T * Z_{i,t} + sigma^2 / 2)
         - EBP_t = mean(S_{i,t} - Fitted S_{i,t})
 
-        Where $$sigma$$ is the standard deviation of the regression errors $$epsilon$$. The Federal Reserve Board updates
-        the series monthly from 1973, with the probability of a recession over the next twelve months that a probit model
-        of the premium and other financial indicators implies (Favara, Gilchrist, Lewis and Zakrajšek, 2016). The spread
-        and premium are decimals, the probability a fraction.
+        Where $$sigma$$ is the standard deviation of the regression errors $$epsilon$$. The spread and premium are
+        decimals, the recession probability that comes with them a fraction.
 
         A rising premium means investors demand more for credit risk than default expectations justify, a sign that the
         risk-bearing capacity of lenders is shrinking; Gilchrist and Zakrajšek find that it predicts lower employment
@@ -2137,6 +2138,9 @@ class CreditFixedIncome:
           covers US non-financial companies only, so stress among banks or abroad shows only through its effect on US
           corporate bonds. The premium is a residual, so it absorbs anything the model leaves out, such as liquidity in
           the bond market, not only risk appetite.
+        - The Federal Reserve Board updates the excess bond premium monthly from 1973, with the probability of a recession
+          over the next twelve months that a probit model of the premium and other financial indicators implies (Favara,
+          Gilchrist, Lewis and Zakrajšek, 2016).
 
         As an example:
 
@@ -2197,10 +2201,6 @@ class CreditFixedIncome:
 
         The European Central Bank publishes the cost of borrowing monthly from 2003 for the euro area and every member.
 
-        The ECB builds it from its MFI interest rate statistics: the banks of every member report the rates on the new
-        loans they grant each month, by maturity and size, and the composite weighs the rates of these loan categories
-        by their new business volumes into one rate per country.
-
         The formula for the composite cost of borrowing is as follows:
 
         - Cost of Borrowing = sum(k=1..K, w_k * r_k)
@@ -2257,6 +2257,9 @@ class CreditFixedIncome:
           loan is higher. A change in the mix of loans, such as more short-term borrowing when short rates are low,
           moves the composite without any change in the price of a given loan. It is unlike euro area corporate bond
           indices, which are licensed data, in that it is freely available.
+        - The ECB builds the composite cost of borrowing from its MFI interest rate statistics: the banks of every member
+          report the rates on the new loans they grant each month, by maturity and size, and the composite weighs the
+          rates of these loan categories by their new business volumes into one rate per country.
 
         As an example:
 
@@ -2334,8 +2337,7 @@ class CreditFixedIncome:
 
         The ranking against its own history makes the CISS a relative measure: a value of 0.5 means stress is high
         compared with the past of the series, not that half of a crisis has occurred, and a new extreme can only push it
-        towards 1. It measures stress in prices, not in balance sheets, so a build-up of risk in quiet markets shows as
-        low stress until prices react.
+        towards 1.
 
         For more information, see the following sources:
 
@@ -2382,6 +2384,8 @@ class CreditFixedIncome:
           indicators are comparable. The segments are then combined as in portfolio theory, weighting them by their
           correlations over time: when the segments are stressed at the same time, the index rises far more than when
           one segment is stressed alone. The result is a number between 0 (calm) and 1 (crisis).
+        - The CISS measures stress in prices, not in balance sheets, so a build-up of risk in quiet markets shows as low
+          stress until prices react.
 
         As an example:
 

@@ -10,7 +10,7 @@ from scipy.special import binom
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.value_at_risk import evar_model
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
-from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
+from financetoolkit.utilities.logger_model import get_logger
 
 logger = get_logger()
 
@@ -543,13 +543,12 @@ def get_l_moment_risk_measure(
             "The maximum weight times the number of L-moments must be at least 1."
         )
 
+    settings = (order, method, risk_aversion, max_weight)
     infeasible: dict[int, ValueError] = {}
 
     def weigh(samples: np.ndarray) -> np.ndarray:
         try:
-            weights = get_owa_l_moment_crm_weights(
-                samples.shape[1], order, method, risk_aversion, max_weight
-            )
+            weights = get_owa_l_moment_crm_weights(samples.shape[1], *settings)
         except InvalidArgumentError:
             raise
         except ValueError as error:
@@ -565,14 +564,20 @@ def get_l_moment_risk_measure(
     # A few returns can be too few for the constraints, which leaves only that value empty;
     # constraints nothing meets are a mistake in the call.
     if infeasible:
-        reason = str(infeasible[max(infeasible)])
         if not np.any(pd.notna(result)):
-            raise InvalidArgumentError(reason)
+            raise InvalidArgumentError(str(infeasible[max(infeasible)]))
+        # Some value was calculated, so a number of returns that is enough exists.
+        enough = max(infeasible) + 1
+        while True:
+            try:
+                get_owa_l_moment_crm_weights(enough, *settings)
+                break
+            except ValueError:
+                enough += 1
         logger.warning(
-            "The L-moment risk measure is empty where there are %s or fewer returns. %s",
-            max(infeasible),
-            reason,
-            extra=QUALIFIES_ANSWER,
+            "The L-moment risk measure is empty where there are fewer than %s returns, which its "
+            "weights need with these settings; method='crra' needs no minimum.",
+            enough,
         )
 
     return result

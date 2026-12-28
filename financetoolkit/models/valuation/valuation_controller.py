@@ -8943,12 +8943,25 @@ class ValuationModels:
             "weighted average cost of capital",
             self._latest_weighted_average_cost_of_capital,
         )
+        # Rates of the caller that leave no company with a value are a mistake in the call; a
+        # rate from a company's own data only leaves out that company.
+        if (
+            weighted_average_cost_of_capital is not None
+            and perpetual_growth_rate is not None
+            and all(wacc[ticker] <= perpetual[ticker] for ticker in self._tickers)
+        ):
+            raise InvalidArgumentError(
+                "The Weighted Average Cost of Capital must be greater than the Perpetual Growth "
+                "Rate: lower the growth rate or raise the discount rate."
+            )
         cash_flows = self._valuation_cash_flows(cash_flow_type, trailing)
 
         def simulate(ticker: str) -> dict[str, float]:
             # Summed on the calendar periods before the NaNs are dropped, so that a missing
             # period does not stretch a trailing sum over more periods than `trailing`.
             history = cash_flows.loc[ticker].dropna()
+            if history.empty:
+                raise ValueError("it has no cash flow.")
             values = intrinsic_model.get_monte_carlo_intrinsic_value(
                 cash_flow=float(history.iloc[-1]),
                 growth_rate=growth[ticker],  # type: ignore[arg-type]
@@ -8981,14 +8994,7 @@ class ValuationModels:
                 ),
             }
 
-        with_cash_flow = [
-            ticker for ticker in self._tickers if cash_flows.loc[ticker].notna().any()
-        ]
-        try:
-            rows = calculate_each(with_cash_flow, simulate, "simulated intrinsic value")
-        except ValueError as error:
-            # Rates that work for none of the companies are a mistake in the call.
-            raise InvalidArgumentError(str(error)) from error
+        rows = calculate_each(self._tickers, simulate, "simulated intrinsic value")
 
         return apply_rounding(
             pd.DataFrame(rows).T, rounding if rounding is not None else self._rounding

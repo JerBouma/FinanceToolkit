@@ -309,6 +309,6 @@ def test_the_l_moment_risk_of_too_few_returns_is_empty_for_that_ticker_only(capl
         dispersion_model.get_l_moment_risk_measure(returns["LONG"])
     )
     assert np.isnan(result["SHORT"])
-    assert "empty where there are 4 or fewer returns" in caplog.text
+    assert "empty where there are fewer than 22 returns" in caplog.text
     with pytest.raises(InvalidArgumentError, match="No L-moment weights"):
         dispersion_model.get_l_moment_risk_measure(returns[["SHORT"]])

@@ -15,6 +15,7 @@ from scipy.stats import linregress
 from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.econometrics.least_squares_model import fit_least_squares
+from financetoolkit.helpers import concat_periods, periods_to_rows
 from financetoolkit.performance.helpers import (
     get_benchmark_frame,
     get_newey_west_lags,
@@ -3167,14 +3168,15 @@ def get_average_largest_drawdown(
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             periods = returns.index.get_level_values(0).unique()
 
-            return pd.DataFrame(
+            return periods_to_rows(
                 {
                     sub_period: get_average_largest_drawdown(
                         returns.loc[sub_period], largest_drawdowns, method
                     )
                     for sub_period in periods
-                }
-            ).T
+                },
+                returns,
+            )
 
         return pd.Series(
             {
@@ -3347,7 +3349,9 @@ def get_burke_drawdown_measure(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        burke_drawdown_measure = pd.concat(period_data_list, axis=1)
+        burke_drawdown_measure = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return burke_drawdown_measure.T
 
@@ -4209,7 +4213,9 @@ def get_gain_to_pain_ratio(
                 if not period_data.empty:
                     period_data_list.append(period_data)
 
-            gain_to_pain_ratio = pd.concat(period_data_list, axis=1)
+            gain_to_pain_ratio = concat_periods(
+                period_data_list, returns.columns, periods[:0], axis=1
+            )
 
             return gain_to_pain_ratio.T
 
@@ -4700,6 +4706,10 @@ def get_return_statistics_table(
     if returns.index.nlevels != MULTI_PERIOD_INDEX_LEVELS:
         return statistics_of(returns)
 
+    if returns.empty:
+        # The statistics of no returns name the columns of the rows that are not there.
+        return statistics_of(returns.droplevel(0)).stack().to_frame().T.iloc[:0]
+
     statistics = {
         sub_period: statistics_of(returns.loc[sub_period]).stack()
         for sub_period in returns.index.get_level_values(0).unique()
@@ -4775,14 +4785,15 @@ def get_kelly_criterion(
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
-            return pd.DataFrame(
+            return periods_to_rows(
                 {
                     sub_period: get_kelly_criterion(
                         returns.loc[sub_period], method, fraction
                     )
                     for sub_period in returns.index.get_level_values(0).unique()
-                }
-            ).T
+                },
+                returns,
+            )
 
         return returns.apply(get_kelly_criterion, method=method, fraction=fraction)
 
@@ -5346,8 +5357,12 @@ def get_capm_residuals(
         period_residuals_list.append(period_residuals)
 
     # pd.concat rebuilds the Multi Index; partial .loc is unreliable under CoW.
-    return pd.concat(
-        period_residuals_list, keys=periods, names=excess_returns.index.names
+    return concat_periods(
+        period_residuals_list,
+        excess_returns.index[:0],
+        excess_returns.columns,
+        keys=periods,
+        names=excess_returns.index.names,
     )
 
 
@@ -5979,7 +5994,19 @@ def get_rachev_ratio(
         right_tail_expected_shortfall / left_tail_expected_shortfall
     )
 
-    if isinstance(rachev_ratio, pd.Series | pd.DataFrame):
+    # A value per column without a single one keeps its columns, as without any returns.
+    # Rolling values are per date, where rows without one are dropped.
+    tickers_without_values = (
+        isinstance(rachev_ratio, pd.Series)
+        and isinstance(returns, pd.DataFrame)
+        and not window
+        and rachev_ratio.isna().all()
+    )
+
+    if (
+        isinstance(rachev_ratio, pd.Series | pd.DataFrame)
+        and not tickers_without_values
+    ):
         return rachev_ratio.dropna(how="all")
 
     return rachev_ratio
@@ -6894,6 +6921,14 @@ def get_sharpe_ratio_difference_test(
         )
 
     if excess_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
+        if excess_returns.empty:
+            # The test of no returns names the columns of the rows that are not there.
+            return (
+                test(excess_returns.droplevel(0), benchmark_excess_returns.droplevel(0))
+                .to_frame()
+                .T.iloc[:0]
+            )
+
         return pd.DataFrame(
             {
                 period: test(
@@ -7445,14 +7480,15 @@ def get_beta_fragility_heuristic(
     if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
         frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
 
-        return pd.DataFrame(
+        return periods_to_rows(
             {
                 period: get_beta_fragility_heuristic(
                     frame.loc[period], benchmark_returns.loc[period]
                 )
                 for period in frame.index.get_level_values(0).unique()
-            }
-        ).T.rename_axis(frame.index.names[0])
+            },
+            frame,
+        ).rename_axis(frame.index.names[0])
 
     if isinstance(returns, pd.DataFrame):
         return pd.Series(
@@ -9098,7 +9134,7 @@ def get_variability_weighted_return(
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
-            return pd.DataFrame(
+            return periods_to_rows(
                 {
                     sub_period: get_variability_weighted_return(
                         returns.loc[sub_period],
@@ -9107,8 +9143,9 @@ def get_variability_weighted_return(
                         maximum_deviation,
                     )
                     for sub_period in returns.index.get_level_values(0).unique()
-                }
-            ).T
+                },
+                returns,
+            )
 
         return pd.Series(
             {
@@ -9502,6 +9539,10 @@ def get_backtest_statistics_table(
 
     if returns.index.nlevels != MULTI_PERIOD_INDEX_LEVELS:
         return statistics_of(returns)
+
+    if returns.empty:
+        # The statistics of no returns name the columns of the rows that are not there.
+        return statistics_of(returns.droplevel(0)).stack().to_frame().T.iloc[:0]
 
     return pd.DataFrame(
         {

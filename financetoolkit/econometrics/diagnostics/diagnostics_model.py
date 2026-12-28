@@ -15,6 +15,7 @@ from financetoolkit.econometrics.least_squares_model import (
     get_kolmogorov_survival,
     get_lagged_values,
 )
+from financetoolkit.helpers import concat_periods
 from financetoolkit.risk.volatility import garch_model
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
@@ -155,7 +156,13 @@ def get_arch_lm_test(
                     period_data_list.append(period_data)
                     valid_periods.append(sub_period)
 
-            return pd.concat(period_data_list, keys=valid_periods, axis=0)
+            return concat_periods(
+                period_data_list,
+                pd.MultiIndex.from_arrays([periods[:0], []]),
+                returns.columns,
+                keys=valid_periods,
+                axis=0,
+            )
 
         return pd.DataFrame(
             {
@@ -276,7 +283,13 @@ def get_jarque_bera_test(returns: pd.Series | pd.DataFrame) -> pd.Series | pd.Da
                     period_data_list.append(period_data)
                     valid_periods.append(sub_period)
 
-            return pd.concat(period_data_list, keys=valid_periods, axis=0)
+            return concat_periods(
+                period_data_list,
+                pd.MultiIndex.from_arrays([periods[:0], []]),
+                returns.columns,
+                keys=valid_periods,
+                axis=0,
+            )
 
         return pd.DataFrame(
             {
@@ -427,7 +440,13 @@ def get_ljung_box_test(
                     period_data_list.append(period_data)
                     valid_periods.append(sub_period)
 
-            return pd.concat(period_data_list, keys=valid_periods, axis=0)
+            return concat_periods(
+                period_data_list,
+                pd.MultiIndex.from_arrays([periods[:0], []]),
+                returns.columns,
+                keys=valid_periods,
+                axis=0,
+            )
 
         return pd.DataFrame(
             {
@@ -607,7 +626,13 @@ def get_variance_ratio_test(
                     period_data_list.append(period_data)
                     valid_periods.append(sub_period)
 
-            return pd.concat(period_data_list, keys=valid_periods, axis=0)
+            return concat_periods(
+                period_data_list,
+                pd.MultiIndex.from_arrays([periods[:0], []]),
+                returns.columns,
+                keys=valid_periods,
+                axis=0,
+            )
 
         return pd.DataFrame(
             {
@@ -1004,7 +1029,27 @@ def get_cusum_test(
                     period_data_list.append(period_data)
                     valid_periods.append(sub_period)
 
-            return pd.concat(period_data_list, keys=valid_periods, axis=0)
+            # A path keeps its (period, date) rows and (statistic, column) columns, a test its (period, statistic) rows.  # noqa: E501
+            empty_index = (
+                returns.index[:0]
+                if time_series
+                else pd.MultiIndex.from_arrays([periods[:0], []])
+            )
+            empty_columns = (
+                get_cusum_test(
+                    returns.droplevel(0).iloc[:0], method, time_series
+                ).columns
+                if time_series
+                else returns.columns
+            )
+
+            return concat_periods(
+                period_data_list,
+                empty_index,
+                empty_columns,
+                keys=valid_periods,
+                axis=0,
+            )
 
         result = pd.concat(
             {

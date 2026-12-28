@@ -272,6 +272,9 @@ def trailing_within_periods(
         pd.DataFrame | pd.Series: The same data, with each period's rows covering the trailing
         periods (calendar periods, so a gap in the data is not filled from earlier periods).
     """
+    if within.empty:
+        return within
+
     period_level = within.index.get_level_values(0)
     return pd.concat(
         {

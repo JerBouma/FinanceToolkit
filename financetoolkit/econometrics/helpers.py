@@ -9,6 +9,7 @@ from types import ModuleType
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import concat_periods
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The synthetic benchmark series, excluded unless `include_benchmark=True`.
@@ -244,11 +245,13 @@ def run_per_series(
     if data.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
         periods = data.index.get_level_values(0).unique()
 
-        return pd.concat(
+        return concat_periods(
             [
                 run_per_series(data.loc[period], function, **kwargs)
                 for period in periods
             ],
+            pd.MultiIndex.from_arrays([periods[:0], []]),
+            data.columns,
             keys=periods,
             axis=0,
         )

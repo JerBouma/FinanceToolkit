@@ -5,6 +5,7 @@ import pandas as pd
 from scipy import optimize, stats
 from scipy.optimize import brentq
 
+from financetoolkit.helpers import concat_periods, periods_to_rows
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.helpers import as_float
 from financetoolkit.risk.volatility import garch_model
@@ -229,7 +230,9 @@ def get_var_gaussian(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 
@@ -1011,7 +1014,9 @@ def get_var_evt(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 
@@ -1125,7 +1130,9 @@ def get_var_studentt(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 
@@ -1203,7 +1210,9 @@ def get_var_cornish_fisher(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 
@@ -1629,14 +1638,15 @@ def get_var_garch(
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             periods = returns.index.get_level_values(0).unique()
-            return pd.DataFrame(
+            return periods_to_rows(
                 {
                     sub_period: get_var_garch(
                         returns.loc[sub_period], alpha, **arguments
                     )
                     for sub_period in periods
-                }
-            ).T
+                },
+                returns,
+            )
 
         values = {
             column: get_var_garch(returns[column], alpha, **arguments)

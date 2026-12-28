@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.econometrics.testing import hypothesis_testing_model
-from financetoolkit.helpers import LazyDict, handle_portfolio
+from financetoolkit.helpers import LazyDict, empty_statistics, handle_portfolio
 from financetoolkit.performance import (
     characteristics_model,
     factor_data_model,
@@ -2009,9 +2009,18 @@ class Performance:
             dataset=fama_and_french_dataset, period=period, correlation=False
         )
 
-        merged_df = fama_and_french_period.merge(
-            returns, left_index=True, right_index=True
+        # Returns without rows have no index names to merge on.
+        merged_df = (
+            fama_and_french_period.merge(returns, left_index=True, right_index=True)
+            if len(returns)
+            else pd.DataFrame()
         )
+
+        if merged_df.empty:
+            self._factor_asset_correlations = empty_statistics(
+                returns, factors_to_calculate
+            )
+            return self._factor_asset_correlations
 
         factor_correlations: dict = {}
 
@@ -2946,9 +2955,62 @@ class Performance:
             fama_and_french_dataset, period, correlation=False
         )
 
-        merged_df = fama_and_french_period.merge(
-            returns, left_index=True, right_index=True
+        # Returns without rows have no index names to merge on.
+        merged_df = (
+            fama_and_french_period.merge(returns, left_index=True, right_index=True)
+            if len(returns)
+            else pd.DataFrame()
         )
+
+        if merged_df.empty:
+            empty = pd.Series(index=pd.PeriodIndex([], freq="D"), dtype=float)
+            factor_data = fama_and_french_dataset[factors_to_calculate].iloc[:0]
+
+            if method == "multi":
+                levels = [
+                    performance_model.get_fama_and_french_model_multi(
+                        excess_returns=empty,
+                        factor_dataset=factor_data,
+                        show_full_results=show_full_results,
+                    )[0].keys()
+                ]
+                residual_columns = returns.columns
+            else:
+                statistics = performance_model.get_fama_and_french_model_single(
+                    excess_returns=empty, factor=factor_data[factors_to_calculate[0]]
+                )[0]
+                levels = [
+                    factors_to_calculate,
+                    [*statistics, "Factor Value", "Residuals"],
+                ]
+                residual_columns = pd.MultiIndex.from_product(
+                    [factors_to_calculate, returns.columns]
+                )
+
+            self._fama_and_french_model = empty_statistics(returns, *levels)
+
+            if include_daily_residuals:
+                self._fama_and_french_residuals = pd.DataFrame(
+                    index=returns.index.get_level_values(1)[:0],
+                    columns=residual_columns,
+                    dtype=float,
+                )
+                return self._fama_and_french_model, self._fama_and_french_residuals
+
+            return finalize_dataset(
+                dataset=self._fama_and_french_model,
+                start_date=self._start_date,
+                end_date=self._end_date,
+                default_rounding=self._rounding,
+                growth=growth,
+                lag=lag,
+                rounding=rounding,
+                standardize=standardize,
+                axis="rows",
+                row_slice=True,
+                transform=transform,
+            )
+
         factor_scores: dict = {}
         daily_residuals: dict = {}
 
@@ -3455,7 +3517,37 @@ class Performance:
             carhart_dataset, period, correlation=False
         )
 
-        merged_df = carhart_period.merge(returns, left_index=True, right_index=True)
+        # Returns without rows have no index names to merge on.
+        merged_df = (
+            carhart_period.merge(returns, left_index=True, right_index=True)
+            if len(returns)
+            else pd.DataFrame()
+        )
+
+        if merged_df.empty:
+            statistics = performance_model.get_fama_and_french_model_multi(
+                excess_returns=pd.Series(dtype=float),
+                factor_dataset=carhart_dataset[factors_to_calculate].iloc[:0],
+                show_full_results=show_full_results,
+            )[0]
+            self._carhart_four_factor_model = empty_statistics(
+                returns, statistics.keys()
+            )
+
+            return finalize_dataset(
+                dataset=self._carhart_four_factor_model,
+                start_date=self._start_date,
+                end_date=self._end_date,
+                default_rounding=self._rounding,
+                growth=growth,
+                lag=lag,
+                rounding=rounding,
+                standardize=standardize,
+                axis="rows",
+                row_slice=True,
+                transform=transform,
+            )
+
         factor_scores: dict = {}
 
         # The first index level repeats once per row, so it has to be de-duplicated before iterating or every period is regressed once per day it contains.  # noqa: E501
@@ -7755,6 +7847,13 @@ class Performance:
         }
         bull_bear_beta = pd.concat(bull_bear_beta, axis=1)
 
+        if excess_return.empty:
+            no_returns = pd.Series(dtype=float)
+            statistics = performance_model.get_bull_bear_beta(
+                no_returns, no_returns, no_returns, 1
+            )
+            bull_bear_beta = empty_statistics(excess_return, statistics.keys())
+
         # The rows without values are dropped, so a period too short for either side would otherwise give an empty result without a reason.  # noqa: E501
         if not bull_bear_beta.empty and bull_bear_beta.isna().all().all():
             # Quarterly and yearly periods are already the longest, so only a longer date range adds days to them.  # noqa: E501
@@ -8497,8 +8596,17 @@ class Performance:
             for ticker in excess_return.columns
         }
 
+        risk_decomposition = pd.concat(risk_decomposition, axis=1)
+
+        if excess_return.empty:
+            no_returns = pd.Series(dtype=float)
+            statistics = performance_model.get_risk_decomposition(
+                no_returns, no_returns, 1
+            )
+            risk_decomposition = empty_statistics(excess_return, statistics.keys())
+
         return finalize_dataset(
-            dataset=pd.concat(risk_decomposition, axis=1),
+            dataset=risk_decomposition,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
@@ -8668,8 +8776,19 @@ class Performance:
                 ticker_results, orient="index"
             )
 
+        capital_market_line = pd.concat(capital_market_line, axis=1)
+
+        if returns.empty:
+            no_returns = pd.Series(dtype=float)
+            statistics = performance_model.get_capital_market_line(
+                no_returns, no_returns, no_returns
+            )
+            capital_market_line = empty_statistics(
+                returns, [*statistics.keys(), "Regression Epsilon"]
+            )
+
         return finalize_dataset(
-            dataset=pd.concat(capital_market_line, axis=1),
+            dataset=capital_market_line,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
@@ -10241,7 +10360,11 @@ class Performance:
                 self._start_date,
                 self._end_date,
             )
-            return pd.DataFrame()
+            return performance_model.get_return_statistics_table(
+                returns.iloc[:0],
+                periods_per_year=np.nan,
+                confidence_level=confidence_level,
+            ).iloc[:0]
 
         # The returns in a year: the daily returns within each period, or the returns of
         # `period` over the whole history (the daily returns of each ticker's own calendar).
@@ -12043,6 +12166,11 @@ class Performance:
             )
 
         market_timing_model = pd.concat(regression_results, axis=1)
+
+        if excess_return.empty:
+            no_returns = pd.Series(dtype=float)
+            statistics = timing_model(no_returns, no_returns)[0]
+            market_timing_model = empty_statistics(excess_return, statistics.keys())
 
         return finalize_dataset(
             dataset=market_timing_model,
@@ -16034,7 +16162,12 @@ class Performance:
                 self._start_date,
                 self._end_date,
             )
-            return pd.DataFrame()
+            return performance_model.get_backtest_statistics_table(
+                returns.iloc[:0],
+                performance_model.get_strategy_risk,
+                frequency=np.nan,
+                target_sharpe_ratio=target_sharpe_ratio,
+            ).iloc[:0]
 
         # The bets in a year: the daily returns within each period, or the returns of `period`
         # over the whole history (the daily returns of each ticker's own calendar).

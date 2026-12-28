@@ -126,7 +126,8 @@ def get_relative_strength(
     """
     relative = prices.div(benchmark_prices, axis=0)
     # The first value of each column, as the backfilled first row holds it.
-    relative = relative / relative.bfill().iloc[0]
+    if len(relative):
+        relative = relative / relative.bfill().iloc[0]
     mansfield = relative / relative.rolling(window).mean() - 1
     return relative, mansfield
 

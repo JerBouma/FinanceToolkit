@@ -5,6 +5,7 @@ import pandas as pd
 from scipy.optimize import brentq
 from scipy.special import logsumexp
 
+from financetoolkit.helpers import concat_periods
 from financetoolkit.risk import risk_model
 from financetoolkit.utilities.error_model import InvalidArgumentError, validate_alpha
 
@@ -70,7 +71,9 @@ def get_evar_gaussian(
             if not period_data.empty:
                 period_data_list.append(period_data)
 
-        value_at_risk = pd.concat(period_data_list, axis=1)
+        value_at_risk = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        )
 
         return value_at_risk.T
 

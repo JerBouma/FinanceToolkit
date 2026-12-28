@@ -132,6 +132,16 @@ def determine_within_dataset(
 
     period_symbol = WITHIN_PERIOD_TRANSLATION[period]
 
+    if correlation and dataset.empty:
+        # Grouping no rows gives no matrices to index by (period, factor).
+        return pd.DataFrame(
+            index=pd.MultiIndex.from_arrays(
+                [pd.PeriodIndex([], freq=period_symbol), []]
+            ),
+            columns=dataset.columns,
+            dtype=float,
+        )
+
     if correlation:
         within_historical_data = dataset_new.groupby(
             pd.Grouper(
@@ -221,8 +231,10 @@ def get_rolling_factor_slope(
         if isinstance(excess_returns, pd.Series)
         else excess_returns
     )
-    periods = pd.period_range(
-        frame.index.min(), frame.index.max(), freq=frame.index.freq
+    periods = (
+        pd.period_range(frame.index.min(), frame.index.max(), freq=frame.index.freq)
+        if len(frame)
+        else frame.index
     )
     frame = frame.reindex(periods)
     factor_values = factors.reindex(periods).to_numpy(dtype=float)

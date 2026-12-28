@@ -1008,7 +1008,12 @@ def finalize_dataset(
             if with_data.any()
             else dataset.iloc[0:0]
         )
-    elif dropna:
+    elif dropna and not (
+        # A value per ticker over the whole range: without any value the tickers stay.
+        isinstance(dataset, pd.Series)
+        and not apply_slice
+        and dataset.isna().all()
+    ):
         dataset = dataset.dropna(how="all", axis=0)
 
     return dataset

@@ -34,6 +34,9 @@ def _forecast_index(
     index: pd.PeriodIndex, period: str, time_steps: int
 ) -> pd.PeriodIndex:
     """The periods after the last return, continuing its period (business days for daily)."""
+    if not len(index):
+        return index
+
     period_symbol = {
         "daily": "B",
         "weekly": "W",
@@ -1540,6 +1543,16 @@ class VolatilityRisk:
 
         returns = self._historical_data[period]["Return"].dropna(how="all")
         measure = self._get_realized_measure(method, period)
+
+        if returns.empty:
+            # No last return to simulate from: no steps, the columns of every ticker.
+            quantiles = garch_model.SIMULATION_QUANTILES
+            statistics = ["Mean", *(f"{quantile:.0%}" for quantile in quantiles)]
+            return pd.DataFrame(
+                index=returns.index,
+                columns=pd.MultiIndex.from_product([returns.columns, statistics]),
+                dtype=float,
+            )
 
         simulation = pd.concat(
             {

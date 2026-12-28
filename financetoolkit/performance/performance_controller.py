@@ -11,7 +11,12 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.econometrics.testing import hypothesis_testing_model
-from financetoolkit.helpers import LazyDict, empty_statistics, handle_portfolio
+from financetoolkit.helpers import (
+    LazyDict,
+    empty_statistics,
+    handle_portfolio,
+    mask_non_trading_days,
+)
 from financetoolkit.performance import (
     characteristics_model,
     factor_data_model,
@@ -13914,7 +13919,9 @@ class Performance:
         """
         check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
 
-        prices = self._historical_data["daily"]["Close"][self._tickers_with_returns]
+        prices = mask_non_trading_days(self._historical_data["daily"], "Close")[
+            self._tickers_with_returns
+        ]
         high_ratio = characteristics_model.get_52_week_high_ratio(prices, window=window)
 
         return finalize_dataset(

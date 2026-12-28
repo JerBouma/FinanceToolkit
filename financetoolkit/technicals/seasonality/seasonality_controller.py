@@ -6,7 +6,7 @@ import calendar
 
 import pandas as pd
 
-from financetoolkit.helpers import get_non_trading_days
+from financetoolkit.helpers import calculate_each, get_non_trading_days
 from financetoolkit.technicals.helpers import (
     calculate_per_ticker,
     get_observations_per_year,
@@ -313,29 +313,30 @@ class SeasonalityTechnicals:
             lambda prices: prices.pct_change(fill_method=None),
         ).loc[self._start_date : self._end_date]
 
-        effects = {}
-        for ticker in returns.columns:
-            if ticker == "Portfolio":
-                continue
+        def estimate(ticker: str) -> pd.DataFrame:
             values = returns[ticker].dropna()
             if effect == "day_of_week":
-                effects[ticker] = seasonality_model.get_day_of_week_effect(values, lags)
-            elif effect == "turn_of_month":
-                effects[ticker] = seasonality_model.get_calendar_effect(
-                    values,
+                return seasonality_model.get_day_of_week_effect(values, lags)
+            days, name = (
+                (
                     seasonality_model.get_turn_of_month_days(
                         values.index, days_before, days_after
                     ),
                     "Turn of Month",
-                    lags,
                 )
-            else:
-                effects[ticker] = seasonality_model.get_calendar_effect(
-                    values,
+                if effect == "turn_of_month"
+                else (
                     seasonality_model.get_pre_holiday_days(values.index),
                     "Pre-Holiday",
-                    lags,
                 )
+            )
+            return seasonality_model.get_calendar_effect(values, days, name, lags)
+
+        effects = calculate_each(
+            [ticker for ticker in returns.columns if ticker != "Portfolio"],
+            estimate,
+            "calendar effect",
+        )
 
         calendar_effects = pd.concat(effects, axis=1).swaplevel(0, 1, axis=1)
 

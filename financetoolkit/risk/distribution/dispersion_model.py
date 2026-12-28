@@ -282,7 +282,8 @@ def get_owa_l_moment_crm_weights(
         or phi.max() > max_weight + tolerance
         or (differences @ phi).min() * observations**2 < -tolerance
     ):
-        raise InvalidArgumentError(
+        # Also depends on the number of returns, so not a mistake in the call by itself.
+        raise ValueError(
             "No L-moment weights meet the constraints: use a higher max_weight or order, "
             "or method='crra'."
         )
@@ -539,15 +540,31 @@ def get_l_moment_risk_measure(
             "The maximum weight times the number of L-moments must be at least 1."
         )
 
-    return risk_model.apply_to_observations(
-        returns,
-        lambda samples: np.sort(samples, axis=1)
-        @ get_owa_l_moment_crm_weights(
-            samples.shape[1], order, method, risk_aversion, max_weight
-        ),
-        window_size,
-        max(order, 2),
+    infeasible: list[ValueError] = []
+
+    def weigh(samples: np.ndarray) -> np.ndarray:
+        try:
+            weights = get_owa_l_moment_crm_weights(
+                samples.shape[1], order, method, risk_aversion, max_weight
+            )
+        except InvalidArgumentError:
+            raise
+        except ValueError as error:
+            infeasible.append(error)
+            return np.full(len(samples), np.nan)
+
+        return np.sort(samples, axis=1) @ weights
+
+    result = risk_model.apply_to_observations(
+        returns, weigh, window_size, max(order, 2)
     )
+
+    # A few returns can be too few for the constraints, which leaves only that value empty;
+    # constraints nothing meets are a mistake in the call.
+    if infeasible and not np.any(pd.notna(result)):
+        raise InvalidArgumentError(str(infeasible[0]))
+
+    return result
 
 
 def get_risk_range(

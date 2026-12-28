@@ -13,6 +13,7 @@ from financetoolkit.helpers import (
     calendar_periods,
     check_trailing,
     get_goodwill_and_intangible_assets,
+    mask_non_trading_days,
     slice_periods,
     trailing_sum,
 )
@@ -2135,7 +2136,13 @@ class DistressModels:
         daily_returns = self._historical_data["daily"]["Return"].reindex(
             columns=self._tickers
         )
-        volatility = daily_returns.rolling(252, min_periods=60).std() * (252**0.5)
+        volatility = options_model.get_trailing_volatility(
+            daily_returns,
+            observations_per_year=pd.Series(
+                credit_model.TRADING_DAYS, index=daily_returns.columns
+            ),
+            minimum_periods=60,
+        )
         equity_volatility = self._values_at_market_dates(volatility)
 
         # The risk free rate on that same day, and the period's rate where the daily rates do
@@ -2162,10 +2169,12 @@ class DistressModels:
         inputs = {
             "past_return": (
                 self._values_at_market_dates(
-                    (1 + daily_returns)
-                    .rolling(252, min_periods=200)
-                    .apply(np.prod, raw=True)
-                    - 1
+                    daily_returns.apply(
+                        lambda returns: (1 + returns.dropna())
+                        .rolling(credit_model.TRADING_DAYS, min_periods=200)
+                        .apply(np.prod, raw=True)
+                        - 1
+                    )
                 )
                 if method == "naive"
                 else None
@@ -2261,7 +2270,9 @@ class DistressModels:
 
         if method == "iterative":
             market_date = inputs["market_dates"].loc[ticker, period]
-            close = self._historical_data["daily"]["Close"][ticker].copy()
+            close = mask_non_trading_days(self._historical_data["daily"], "Close")[
+                ticker
+            ]
             rates = daily_risk_free.copy()
             for daily in (close, rates):
                 if isinstance(daily.index, pd.PeriodIndex):

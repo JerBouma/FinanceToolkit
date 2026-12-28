@@ -7,7 +7,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from financetoolkit.helpers import handle_portfolio
+from financetoolkit.helpers import calculate_each, handle_portfolio
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.helpers import check_rolling
 from financetoolkit.risk.volatility import garch_model, realized_volatility_model
@@ -1555,9 +1555,10 @@ class VolatilityRisk:
             )
 
         simulation = pd.concat(
-            {
+            calculate_each(
+                returns.columns,
                 # Each ticker is fitted on its own non-missing returns, see get_garch.
-                ticker: garch_model.get_garch_simulation(
+                lambda ticker: garch_model.get_garch_simulation(
                     returns[ticker].dropna().to_numpy(),
                     method=method,
                     distribution=distribution,
@@ -1574,9 +1575,9 @@ class VolatilityRisk:
                         if measure is not None
                         else None
                     ),
-                )
-                for ticker in returns.columns
-            },
+                ),
+                "GARCH simulation",
+            ),
             axis=1,
         )
         simulation.index = _forecast_index(returns.index, period, forecast_steps)

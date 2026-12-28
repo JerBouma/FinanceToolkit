@@ -33,11 +33,8 @@ from financetoolkit.econometrics.statistics.statistics_controller import (
     StatisticsEconometrics,
 )
 from financetoolkit.econometrics.testing.testing_controller import TestingEconometrics
-from financetoolkit.helpers import LazyDict
-from financetoolkit.risk.helpers import (
-    determine_within_historical_data,
-    mask_non_trading_days,
-)
+from financetoolkit.helpers import LazyDict, mask_non_trading_days
+from financetoolkit.risk.helpers import determine_within_historical_data
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,

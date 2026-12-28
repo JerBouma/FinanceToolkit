@@ -885,6 +885,8 @@ class Toolkit:
 
         # Initialization of Treasury Variables
         self._daily_treasury_data: pd.DataFrame = pd.DataFrame()
+        # The days the risk free rate was quoted on, before it is carried over the other trading days: the average rate of a period counts only these, so it does not change with the calendars of the tickers.  # noqa: E501
+        self._rate_quote_days: pd.Index | None = None
         self._weekly_treasury_data: pd.DataFrame = pd.DataFrame()
         self._monthly_treasury_data: pd.DataFrame = pd.DataFrame()
         self._quarterly_treasury_data: pd.DataFrame = pd.DataFrame()
@@ -3531,6 +3533,7 @@ class Toolkit:
                                 period=period,
                                 daily_data=self._daily_risk_free_rate,
                                 columns=RATE_COLUMNS,
+                                observed_days=self._rate_quote_days,
                             )
                             if not self._daily_risk_free_rate.empty
                             else pd.DataFrame()
@@ -10583,6 +10586,7 @@ class Toolkit:
             period=period,
             daily_data=self._daily_treasury_data.xs(risk_free_rate, level=1, axis=1),
             columns=yield_columns,
+            observed_days=self._rate_quote_days,
         )
 
         period_rate[yield_columns] = average_yield.reindex(period_rate.index)[
@@ -10643,6 +10647,8 @@ class Toolkit:
 
         semi_annual_rate = 2 * np.expm1(continuous_rate / 2)
         rate = pd.DataFrame({column: semi_annual_rate for column in RATE_COLUMNS})
+
+        self._rate_quote_days = rate.index
 
         # Carried over the trading days the euro bond market was closed, as the Treasury yields
         # are (see _align_treasury_data_to_trading_days).
@@ -10798,6 +10804,9 @@ class Toolkit:
         """
         if treasury_data.empty or self._daily_historical_data.empty:
             return treasury_data
+
+        if self._risk_free_rate not in EURO_RISK_FREE_RATES:
+            self._rate_quote_days = treasury_data.index
 
         trading_days = self._daily_historical_data.index
         trading_days = trading_days[

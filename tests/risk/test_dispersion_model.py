@@ -6,6 +6,7 @@ import pytest
 
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.distribution import dispersion_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # Twenty returns; the reference values below come from riskfolio-lib 7.4.1, skfolio and the
 # formulas of PerformanceAnalytics (R) on these returns.
@@ -294,3 +295,19 @@ def test_owa_weights_match_riskfolio():
         ],
         abs=1e-11,
     )
+
+
+def test_the_l_moment_risk_of_too_few_returns_is_empty_for_that_ticker_only():
+    returns = pd.DataFrame(
+        {"LONG": np.random.default_rng(1).normal(0, 0.01, 250), "SHORT": np.nan}
+    )
+    returns.loc[246:, "SHORT"] = [0.01, -0.02, 0.03, 0.01]
+
+    result = dispersion_model.get_l_moment_risk_measure(returns)
+
+    assert result["LONG"] == pytest.approx(
+        dispersion_model.get_l_moment_risk_measure(returns["LONG"])
+    )
+    assert np.isnan(result["SHORT"])
+    with pytest.raises(InvalidArgumentError, match="No L-moment weights"):
+        dispersion_model.get_l_moment_risk_measure(returns[["SHORT"]])

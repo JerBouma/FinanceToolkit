@@ -2059,6 +2059,73 @@ def get_non_trading_days(historical_data: pd.DataFrame, column: str) -> pd.DataF
     return ~has_return & after_first_price & up_to_last_return
 
 
+def mask_non_trading_days(historical_data: pd.DataFrame, column: str) -> pd.DataFrame:
+    """
+    The prices of a historical data frame on the dates each ticker traded.
+
+    A measure that counts or walks through prices (a window of 252 days, a daily range, a
+    price change) would count a carried-forward close as a day without a move, so the price
+    is NaN on the dates found by `get_non_trading_days`, as its Return is.
+
+    Args:
+        historical_data (pd.DataFrame): The historical data of one period with (column,
+            ticker) columns, including `column`.
+        column (str): The price column, e.g. "Close".
+
+    Returns:
+        pd.DataFrame: The prices, NaN on the dates the ticker did not trade.
+    """
+    return historical_data[column].mask(get_non_trading_days(historical_data, column))
+
+
+def calculate_each(
+    names: Iterable, calculate: Callable[[Any], Any], measure: str
+) -> dict:
+    """
+    Calculates a measure for each ticker (or pair of tickers) on its own, so that one whose
+    data cannot carry the calculation (no data, listed a few days ago, a price that never
+    moves) is left out with a warning and does not take the results of the others with it.
+
+    Args:
+        names (Iterable): The tickers, or the pairs of tickers as tuples.
+        calculate (Callable[[Any], Any]): Calculates the measure of one name.
+        measure (str): What is calculated, named in the warning, e.g. "sign bias test".
+
+    Returns:
+        dict: The result per name that has one.
+
+    Raises:
+        Exception: The error of the first name when none of them has a result, or of any
+            name with strict error handling. An InvalidArgumentError is a mistake in the
+            call and is always raised.
+    """
+    results: dict = {}
+    failures: dict = {}
+
+    for name in names:
+        try:
+            results[name] = calculate(name)
+        except error_model.InvalidArgumentError:
+            raise
+        except (ValueError, IndexError, KeyError, ZeroDivisionError) as error:
+            if error_model.use_strict_errors():
+                raise
+            failures[name] = error
+
+    if failures and not results:
+        raise next(iter(failures.values()))
+
+    for name, error in failures.items():
+        logger.warning(
+            "No %s for %s, which is left out: %s",
+            measure,
+            " and ".join(name) if isinstance(name, tuple) else name,
+            error,
+        )
+
+    return results
+
+
 def delay_embedding(values: np.ndarray, dimension: int, delay: int = 1) -> np.ndarray:
     """
     The delay embedding of a series (Takens, 1981): every row holds `dimension` values of

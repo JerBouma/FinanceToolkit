@@ -9,6 +9,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import calculate_each
 from financetoolkit.ratios import valuation_model
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.risk.dependence import copula_model, covar_model, systemic_model
@@ -449,10 +450,11 @@ class DependenceRisk:
                 result, rounding if rounding is not None else self._rounding
             )
 
-        results = {
-            (pair_a, pair_b): fit_functions[copula](returns[pair_a], returns[pair_b])
-            for pair_a, pair_b in ticker_pairs
-        }
+        results = calculate_each(
+            ticker_pairs,
+            lambda pair: fit_functions[copula](returns[pair[0]], returns[pair[1]]),
+            "copula",
+        )
 
         result_df = pd.DataFrame(results).T
         result_df.index.names = ["Ticker A", "Ticker B"]
@@ -633,17 +635,17 @@ class DependenceRisk:
             )
 
         simulation = pd.concat(
-            {
-                (pair_a, pair_b): self._simulate_copula_pair(
-                    pair_a,
-                    pair_b,
+            calculate_each(
+                ticker_pairs,
+                lambda pair: self._simulate_copula_pair(
+                    *pair,
                     returns,
                     fit_functions[copula],
                     simulate_functions[copula],
                     empirical_margins,
-                )
-                for pair_a, pair_b in ticker_pairs
-            },
+                ),
+                "copula",
+            ),
             axis=1,
         )
         simulation.columns.names = ["Ticker A", "Ticker B", None]
@@ -830,12 +832,13 @@ class DependenceRisk:
 
         # One row per pair: only the lowest-AIC family, which sorts first, is kept.
         comparison_df = pd.concat(
-            {
-                (pair_a, pair_b): self._compare_copula_pair(
-                    pair_a, pair_b, returns, fit_functions
-                ).iloc[[0]]
-                for pair_a, pair_b in ticker_pairs
-            }
+            calculate_each(
+                ticker_pairs,
+                lambda pair: self._compare_copula_pair(
+                    *pair, returns, fit_functions
+                ).iloc[[0]],
+                "copula",
+            )
         )
         comparison_df.index.names = ["Ticker A", "Ticker B", "Best Copula"]
         comparison_df = comparison_df.reset_index(level="Best Copula")

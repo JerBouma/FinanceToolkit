@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit import helpers
+from financetoolkit.utilities import error_model
 
 
 def test_enrich_historical_data_basic():
@@ -1425,3 +1426,38 @@ def test_slice_periods_sorts_periods_that_come_out_of_order():
     assert list(sliced.columns) == list(pd.PeriodIndex(["2021", "2022"], freq="Y"))
     assert sliced.iloc[0].tolist() == [1.0, 2.0]
     assert list(helpers.slice_periods(frame, None, None).columns) == sorted(periods)
+
+
+def test_calculate_each_leaves_out_only_the_names_without_a_result(caplog):
+    def calculate(name):
+        if name == "B":
+            raise ValueError("it has no data.")
+        return name * 2
+
+    with caplog.at_level("WARNING"):
+        result = helpers.calculate_each(["A", "B", "C"], calculate, "sign bias test")
+
+    assert result == {"A": "AA", "C": "CC"}
+    assert "No sign bias test for B, which is left out: it has no data." in caplog.text
+
+
+def test_calculate_each_raises_when_nothing_has_a_result_or_the_call_is_wrong(
+    monkeypatch,
+):
+    def without_data(name):
+        raise ValueError(f"{name} has no data.")
+
+    with pytest.raises(ValueError, match="A has no data"):
+        helpers.calculate_each(["A", "B"], without_data, "test")
+
+    def mistaken(name):
+        if name == "B":
+            raise error_model.InvalidArgumentError("alpha")
+        return 1
+
+    with pytest.raises(error_model.InvalidArgumentError):
+        helpers.calculate_each(["A", "B"], mistaken, "test")
+
+    monkeypatch.setenv("FINANCETOOLKIT_STRICT_ERRORS", "1")
+    with pytest.raises(ZeroDivisionError):
+        helpers.calculate_each([1, 0], lambda value: 1 / value, "test")

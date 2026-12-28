@@ -347,7 +347,10 @@ def get_trailing_volatility(
             .rolling(int(observations_per_year[ticker]), min_periods=minimum_periods)
             .std()
             * np.sqrt(observations_per_year[ticker])
-            for ticker in returns.columns
+            # A ticker without returns has no number of returns in a year either.
+            for ticker in returns.columns[
+                observations_per_year[returns.columns].notna()
+            ]
         },
         index=returns.index,
         columns=returns.columns,

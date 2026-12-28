@@ -7,7 +7,11 @@ from functools import cached_property
 
 import pandas as pd
 
-from financetoolkit.helpers import LazyDict, handle_portfolio
+from financetoolkit.helpers import (
+    LazyDict,
+    handle_portfolio,
+    mask_non_trading_days,
+)
 from financetoolkit.risk.dependence.dependence_controller import DependenceRisk
 from financetoolkit.risk.distribution.distribution_controller import DistributionRisk
 from financetoolkit.risk.drawdown.drawdown_controller import DrawdownRisk
@@ -15,7 +19,6 @@ from financetoolkit.risk.helpers import (
     check_rolling,
     determine_within_historical_data,
     get_risk_free_rate_per_ticker,
-    mask_non_trading_days,
 )
 from financetoolkit.risk.liquidity.liquidity_controller import LiquidityRisk
 from financetoolkit.risk.value_at_risk.value_at_risk_controller import ValueAtRiskRisk

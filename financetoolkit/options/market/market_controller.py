@@ -7,6 +7,7 @@ from functools import partial
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import mask_non_trading_days
 from financetoolkit.options import options_model
 from financetoolkit.options.helpers import (
     get_days_to_expiration,
@@ -1836,7 +1837,7 @@ class MarketOptions:
         if strike is not None and strike <= 0:
             raise InvalidArgumentError("The strike must be a positive volatility.")
 
-        prices = self._daily_historical["Adj Close"]
+        prices = mask_non_trading_days(self._daily_historical, "Adj Close")
 
         return self._per_expiry(
             lambda ticker, expiration_date, calls, puts, _, time, rate, __: (
@@ -2016,9 +2017,13 @@ class MarketOptions:
             if "Dividends" in self._daily_historical.columns.get_level_values(0)
             else None
         )
+        # The days of the option's life are the days the ticker traded.
+        traded_prices = mask_non_trading_days(
+            self._daily_historical, self._prices_column
+        )
         rows = {}
         for ticker in self._tickers:
-            history = self._prices[ticker].dropna()
+            history = traded_prices[ticker].dropna()
             if sale_date is None:
                 start = len(history) - 1 - days
             else:
@@ -2070,9 +2075,7 @@ class MarketOptions:
                 rebalancing_interval=rebalancing_days,
                 dividends=paid,
             ).iloc[0]
-            adjusted = self._daily_historical["Adj Close"][ticker].loc[
-                path.index[0] : path.index[-1]
-            ]
+            adjusted = self._daily_historical["Adj Close"][ticker].loc[path.index]
             rows[ticker] = {
                 "Start Date": str(date),
                 "Expiration Date": str(path.index[-1]),

@@ -736,3 +736,33 @@ def test_yahoo_finance_standing_in_for_treasury_yields_is_said_without_errors(
     )
     assert record.getMessage().startswith("The Treasury yields (^TNX) came from")
     assert getattr(record, "qualifies_answer", False)
+
+
+def test_fill_non_trading_days_pays_a_dividend_once():
+    index = pd.period_range("2024-01-05", periods=4, freq="D")
+    prices = pd.DataFrame(
+        {
+            ("Adj Close", "STOCK"): [100.0, None, None, 101.0],
+            ("Adj Close", "COIN"): [1.0, 2.0, 3.0, 4.0],
+            ("Dividends", "STOCK"): [0.5, None, None, 0.0],
+            ("Dividends", "COIN"): [0.0, 0.0, 0.0, 0.0],
+        },
+        index=index,
+    )
+
+    filled = historical_model.fill_non_trading_days(prices)
+
+    assert filled[("Dividends", "STOCK")].tolist() == [0.5, 0.0, 0.0, 0.0]
+
+
+def test_calculate_period_average_gives_carried_values_no_weight():
+    days = pd.period_range("2024-01-01", periods=33, freq="D")
+    quoted = days[[0, 1, 2]]
+    rate = pd.DataFrame({"Close": [0.01, 0.02, 0.06]}, index=quoted).reindex(days)
+
+    average = historical_model.calculate_period_average(
+        "monthly", rate.ffill(), observed_days=quoted
+    )
+
+    # February holds only carried values, which are then all there is to average.
+    assert average["Close"].tolist() == pytest.approx([0.03, 0.06])

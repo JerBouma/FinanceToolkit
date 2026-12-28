@@ -19,6 +19,7 @@ from financetoolkit.helpers import (
     get_goodwill_and_intangible_assets,
     handle_portfolio,
     leading_sum,
+    mask_non_trading_days,
     require_input,
     trailing_mean,
     trailing_sum,
@@ -28407,10 +28408,7 @@ class Ratios:
             raise ValueError(f"{metric} returned no data to sort the tickers on.")
         factor = next(iter(factors.values())).loc[self._start_date : self._end_date]
 
-        prices = self._daily_historical_data["Adj Close"]
-        daily_returns = self._daily_historical_data.get("Return")
-        if daily_returns is not None:
-            prices = factor_model.mask_non_trading_days(prices, daily_returns)
+        prices = mask_non_trading_days(self._daily_historical_data, "Adj Close")
         prices = factor_model.sample_by_period(
             prices.loc[:, prices.columns.isin(factor.columns)], period
         )

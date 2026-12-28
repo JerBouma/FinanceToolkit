@@ -8,7 +8,7 @@ import pandas as pd
 from financetoolkit.econometrics import data_model
 from financetoolkit.econometrics.diagnostics import diagnostics_model
 from financetoolkit.econometrics.helpers import get_observations_per_year
-from financetoolkit.helpers import split_values
+from financetoolkit.helpers import calculate_each, split_values
 from financetoolkit.risk import risk_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -263,8 +263,9 @@ class SignificanceEconometrics:
         )
 
         level_significance = pd.DataFrame(
-            {
-                series: diagnostics_model.get_level_significance(
+            calculate_each(
+                levels.columns,
+                lambda series: diagnostics_model.get_level_significance(
                     levels[series],
                     level=level,
                     difference=self._changes == "difference",
@@ -273,9 +274,9 @@ class SignificanceEconometrics:
                         if bins is not None
                         else None
                     ),
-                )
-                for series in levels.columns
-            }
+                ),
+                "level significance",
+            )
         ).T.infer_objects()
 
         return apply_rounding(
@@ -807,20 +808,26 @@ class SignificanceEconometrics:
 
         if runs or sign is not None:
             streaks = pd.concat(
-                {
-                    series: diagnostics_model.get_runs(levels[series], level=level)
-                    for series in levels.columns
-                },
+                calculate_each(
+                    levels.columns,
+                    lambda series: diagnostics_model.get_runs(
+                        levels[series], level=level
+                    ),
+                    "streaks",
+                ),
                 names=["Series", "Run"],
             )
             if sign is not None:
                 streaks = streaks[streaks["Sign"] == sign]
         else:
             streaks = pd.DataFrame(
-                {
-                    series: diagnostics_model.get_streaks(levels[series], level=level)
-                    for series in levels.columns
-                }
+                calculate_each(
+                    levels.columns,
+                    lambda series: diagnostics_model.get_streaks(
+                        levels[series], level=level
+                    ),
+                    "streaks",
+                )
             ).T.infer_objects()
 
         return apply_rounding(

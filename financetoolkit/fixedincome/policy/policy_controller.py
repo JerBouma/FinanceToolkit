@@ -45,13 +45,10 @@ class PolicyFixedIncome:
         one another. It answers what banks pay for term funding in euro, and with that what floating-rate mortgages,
         loans and derivatives across the euro area pay, as many of them reset to a Euribor rate plus a margin.
 
-        The European Money Markets Institute (EMMI) determines it every day with a hybrid methodology: each panel bank
-        contributes a rate per maturity from its own eligible transactions in the unsecured euro money market, the
-        volume-weighted average rate where it has enough of them, and otherwise from transactions in nearby maturities
-        or from earlier dates, and EMMI combines the contributions into the Euribor of that maturity. The European
-        Central Bank publishes the monthly averages of those fixings for 1, 3, 6 and 12 months, and the real
-        (inflation-adjusted) counterpart of the 3-month rate. Like other money market rates, Euribor is a simple annual
-        interest rate on an actual/360 day count, as a decimal.
+        The European Central Bank publishes the monthly averages of the daily Euribor fixings of the European Money
+        Markets Institute (EMMI) for 1, 3, 6 and 12 months, and the real (inflation-adjusted) counterpart of the 3-month
+        rate. Like other money market rates, Euribor is a simple annual interest rate on an actual/360 day count, as a
+        decimal.
 
         The longer maturities carry a term premium, but they also reflect where markets expect short rates to go, so the
         curve inverts when rate cuts are expected. Euribor follows the ECB's deposit facility rate closely, with the
@@ -103,6 +100,11 @@ class PolicyFixedIncome:
           whenever inflation runs above it, which tells more about the stance of monetary policy than the nominal rate
           does. The ECB rates and the Federal Reserve rates of the same module, and the corporate borrowing cost, are
           close relatives.
+        - The European Money Markets Institute (EMMI) determines Euribor every day with a hybrid methodology: each
+          panel bank contributes a rate per maturity from its own eligible transactions in the unsecured euro money
+          market, the volume-weighted average rate where it has enough of them, and otherwise from transactions in
+          nearby maturities or from earlier dates, and EMMI combines the contributions into the Euribor of that
+          maturity.
 
         As an example:
 

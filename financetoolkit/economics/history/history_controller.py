@@ -551,19 +551,8 @@ class HistoryEconomics(PricesEconomics):
         so they are more volatile and more correlated with equities than the appraisal-based returns of private funds,
         and they include the funds' fees.
 
-        The asset classes and the funds that track them, with the start of their history:
-        - "Private Equity": the Invesco Global Listed Private Equity ETF (PSP), from 2006.
-        - "Infrastructure": the iShares Global Infrastructure ETF (IGF), from 2007.
-        - "Hedge Funds": the IQ Hedge Multi-Strategy Tracker ETF (QAI), which replicates the
-          returns of hedge fund indices, from 2009.
-        - "Merger Arbitrage": the IQ Merger Arbitrage ETF (MNA), from 2009.
-        - "Private Credit": the VanEck BDC Income ETF (BIZD), business development companies
-          that lend to private companies, from 2013.
-        - "Real Estate": the Vanguard Real Estate ETF (VNQ), US REITs, from 2004.
-        - "Investment Grade Credit": the iShares iBoxx $ Investment Grade Corporate Bond ETF
-          (LQD), from 2002.
-        - "High Yield Credit": the iShares iBoxx $ High Yield Corporate Bond ETF (HYG), from
-          2007.
+        The asset classes are private equity, infrastructure, hedge funds, merger arbitrage, private credit, real estate,
+        investment grade credit and high yield credit.
 
         A return is the change of the dividend-adjusted price over each period, as a decimal, in US dollars. The prices
         come from FinancialModelingPrep when an API key is set on the Economics class and from Yahoo Finance otherwise.
@@ -616,6 +605,19 @@ class HistoryEconomics(PricesEconomics):
         - The proxies are listed funds, so their prices move daily with the market, and their correlation with equities
           partly reflects the listing and not only the underlying assets. Each proxy starts at its own date, so compare
           the returns over the period all of them cover.
+        - The asset classes and the funds that track them, with the start of their history:
+          - "Private Equity": the Invesco Global Listed Private Equity ETF (PSP), from 2006.
+          - "Infrastructure": the iShares Global Infrastructure ETF (IGF), from 2007.
+          - "Hedge Funds": the IQ Hedge Multi-Strategy Tracker ETF (QAI), which replicates the
+            returns of hedge fund indices, from 2009.
+          - "Merger Arbitrage": the IQ Merger Arbitrage ETF (MNA), from 2009.
+          - "Private Credit": the VanEck BDC Income ETF (BIZD), business development companies
+            that lend to private companies, from 2013.
+          - "Real Estate": the Vanguard Real Estate ETF (VNQ), US REITs, from 2004.
+          - "Investment Grade Credit": the iShares iBoxx $ Investment Grade Corporate Bond ETF
+            (LQD), from 2002.
+          - "High Yield Credit": the iShares iBoxx $ High Yield Corporate Bond ETF (HYG), from
+            2007.
 
         As an example:
 

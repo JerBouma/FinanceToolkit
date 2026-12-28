@@ -323,8 +323,9 @@ class ActivityEconomics:
         in qualitative rather than quantitative terms.
 
         The OECD publishes it as a harmonised, amplitude-adjusted index at monthly frequency, oscillating around a
-        long-run average of 100, for around 22 countries and aggregates. A reading
-        above 100 points to above-trend activity ahead and a reading below 100 to below-trend activity.
+        long-run average of 100, for around 22 countries and aggregates.
+
+        A reading above 100 points to above-trend activity ahead and a reading below 100 to below-trend activity.
 
         The CLI is read for its direction and turning points rather than its level: a reading below 100 that is still
         rising signals a recovery ahead, one above 100 that is falling a slowdown. The latest months are estimated from
@@ -588,8 +589,7 @@ class ActivityEconomics:
         - Real Retail Sales = Retail Sales * CPI_Latest / CPI
 
         The growth to read is the change from the month before or the year before, since the advance estimate is revised
-        in later releases and the latest month can change after publication. The series covers retail trade and food
-        services only, so it leaves out most spending on services, which is a large part of household consumption.
+        in later releases and the latest month can change after publication.
 
         For more information, see the following source:
 
@@ -647,6 +647,8 @@ class ActivityEconomics:
         - The consumer price index is not seasonally adjusted, so the real change is best read over 12 months (a lag
           of 12), and a month without a published index, such as October 2025 or a month whose index is not released
           yet, has no real value.
+        - The retail sales series covers retail trade and food services only, so it leaves out most spending on services,
+          which is a large part of household consumption.
 
         As an example:
 
@@ -884,23 +886,10 @@ class ActivityEconomics:
         to an economy producing below its potential. It moves with the business cycle alongside
         industrial production.
 
-        The two publishers measure it differently, so compare each country with its own history rather than levels
-        between the United States and Europe:
+        The Federal Reserve covers the United States (total industry, monthly) and Eurostat the euro area, the European
+        Union and around 30 European countries (manufacturing, quarterly).
 
-        - The Federal Reserve for the United States (G.17 release, the source of FRED's TCU
-          series): the capacity utilization of total industry (manufacturing, mining and
-          electric and gas utilities), monthly from 1967. It is computed rather than
-          surveyed, as the industrial production index over the Federal Reserve's index
-          of capacity, the sustainable maximum output, which it estimates from industry
-          capacity data and surveys of plant utilization.
-        - Eurostat for the euro area, the European Union and around 30 European countries:
-          the capacity utilization of manufacturing from the quarterly business survey of
-          the Joint Harmonised EU Programme of Business and Consumer Surveys (indicator
-          BS-ICU-PC), quarterly from 1980. It is surveyed: manufacturers answer at what
-          percentage of full capacity their company operates in the first month of the
-          quarter, so the value of a quarter is known in that month.
-
-        Both are seasonally adjusted and a decimal fraction of capacity (0.764 for 76.4%).
+        Both utilization rates are seasonally adjusted and a decimal fraction of capacity (0.764 for 76.4%).
 
         The formula of the Federal Reserve's rate is as follows:
 
@@ -960,6 +949,19 @@ class ActivityEconomics:
         Notes:
         - The rates are the publishers' own figures, published in percent and divided by 100 here.
         - The quarterly US value is the average of its three months, for complete quarters only.
+        - How each publisher measures capacity utilization:
+          - The Federal Reserve for the United States (G.17 release, the source of FRED's TCU
+            series): the capacity utilization of total industry (manufacturing, mining and
+            electric and gas utilities), monthly from 1967. It is computed rather than
+            surveyed, as the industrial production index over the Federal Reserve's index
+            of capacity, the sustainable maximum output, which it estimates from industry
+            capacity data and surveys of plant utilization.
+          - Eurostat for the euro area, the European Union and around 30 European countries:
+            the capacity utilization of manufacturing from the quarterly business survey of
+            the Joint Harmonised EU Programme of Business and Consumer Surveys (indicator
+            BS-ICU-PC), quarterly from 1980. It is surveyed: manufacturers answer at what
+            percentage of full capacity their company operates in the first month of the
+            quarter, so the value of a quarter is known in that month.
 
         As an example:
 
@@ -1361,20 +1363,11 @@ class ActivityEconomics:
         dates retrospectively from a broad set of indicators: real personal income less transfers, nonfarm payroll
         employment, real personal consumption expenditures, real manufacturing and trade sales, employment as measured by
         the household survey and industrial production, and on a quarterly basis real GDP and real gross domestic income.
-        It does not use the rule of thumb of two consecutive quarters of negative GDP growth. The series runs from the
-        month after a business cycle peak through the trough month, the way FRED builds its USREC series; FRED republishes
-        it, and without a FRED key it is built from the NBER's own dates.
+        It does not use the rule of thumb of two consecutive quarters of negative GDP growth.
 
         The series serves as the recession label to backtest whether other indicators lead, lag or coincide with
         recessions, from the yield curve slope to the Sahm rule, and to condition returns or other data on the phase of
         the cycle.
-
-        The dates are announced long after the fact: the Committee waits until there is no doubt, and its announcements
-        have come between four and 21 months after the turning point. A backtest that uses the indicator as if it were
-        known in real time therefore looks ahead, as the last months of the series stay 0 until a peak is announced. The
-        series is monthly and binary, so it does not show how deep a recession is, and a recession as short as the two
-        months of 2020 counts the same as a long one. It covers only the United States; other countries have their own
-        committees or none.
 
         For more information, see the following source:
 
@@ -1422,6 +1415,14 @@ class ActivityEconomics:
           USREC, which gives the same figures. When a FRED API key is set on the Economics class, it comes from FRED.
         - Close relatives are the Sahm rule, the yield curve recession probability, the yield curve slope, the nonfarm
           payrolls, the industrial production index and the real personal income.
+        - The NBER recession indicator runs from the month after a business cycle peak through the trough month, the way
+          FRED builds its USREC series; FRED republishes it, and without a FRED key it is built from the NBER's own dates.
+        - The NBER recession dates are announced long after the fact: the Committee waits until there is no doubt, and its
+          announcements have come between four and 21 months after the turning point. A backtest that uses the indicator
+          as if it were known in real time therefore looks ahead, as the last months of the series stay 0 until a peak is
+          announced. The NBER recession series is monthly and binary, so it does not show how deep a recession is, and a
+          recession as short as the two months of 2020 counts the same as a long one. It covers only the United States;
+          other countries have their own committees or none.
 
         As an example:
 
@@ -1485,10 +1486,12 @@ class ActivityEconomics:
         global supply chains are, in standard deviations from their average, monthly from 1998.
 
         The Global Supply Chain Pressure Index (GSCPI) of the Federal Reserve Bank of New York measures how strained
-        global supply chains are, monthly from 1998. It combines 27 series. Shipping costs come from the Baltic Dry
-        Index, the Harpex index of container ship charter rates and the US Bureau of Labor Statistics air freight price
-        indices; the rest are the delivery times, backlogs and purchased stocks of the manufacturing purchasing managers'
-        surveys of the euro area, China, Japan, South Korea, Taiwan, the United Kingdom and the United States.
+        global supply chains are, monthly from 1998.
+
+        The GSCPI combines 27 series. Shipping costs come from the Baltic Dry Index, the Harpex index of container ship
+        charter rates and the US Bureau of Labor Statistics air freight price indices; the rest are the delivery times,
+        backlogs and purchased stocks of the manufacturing purchasing managers' surveys of the euro area, China, Japan,
+        South Korea, Taiwan, the United Kingdom and the United States.
 
         The index is the first principal component of the series after removing the part explained by demand, measured in
         standard deviations from its average: zero is the average pressure and 1 is one standard deviation above it. It
@@ -1597,11 +1600,14 @@ class ActivityEconomics:
         trend, monthly from 1967, with its three-month moving average and diffusion index.
 
         The Chicago Fed National Activity Index (CFNAI) shows whether the US economy grows faster or slower than its
-        trend, monthly from 1967. It is a weighted average of 85 monthly indicators of US economic activity in four
-        groups: production and income; employment, unemployment and hours; personal consumption and housing; and sales,
-        orders and inventories. It is the common factor of the indicators, as Stock and Watson built it, with each
-        indicator made stationary and standardized, so the index is in standard deviations: zero is growth at the trend
-        rate, a positive value growth above trend and a negative value growth below it.
+        trend, monthly from 1967.
+
+        The CFNAI is a weighted average of 85 monthly indicators of US economic activity in four groups: production and
+        income; employment, unemployment and hours; personal consumption and housing; and sales, orders and inventories.
+
+        The CFNAI is the common factor of the indicators, as Stock and Watson built it, with each indicator made
+        stationary and standardized, so the index is in standard deviations: zero is growth at the trend rate, a positive
+        value growth above trend and a negative value growth below it.
 
         The formula is as follows, with $$Weight_i$$ the weight and $$Indicator_i$$ the standardized value of each of the
         85 indicators, and CFNAI(t-1) the index of the month before:
@@ -1852,12 +1858,6 @@ class ActivityEconomics:
         Sea, the monthly transits of the Bab el-Mandeb Strait fell from 2,438 in October 2023 to 1,013 in February 2024
         while those around the Cape of Good Hope rose from 1,561 to 2,487.
 
-        PortWatch reads the transits from the Automatic Identification System (AIS) signals ships broadcast, as collected
-        by satellites for the UN Global Platform. A ship is counted when it crosses a chokepoint's boundary, once per
-        transit and not again within 48 hours. Its trade volume is its deadweight tonnage (the most it can carry) times
-        its load factor, which PortWatch estimates from the ship's draft and dimensions. It is an estimate: on a day with
-        few transits it can be zero while ships passed.
-
         Also known as: shipping traffic, strait of Hormuz tanker traffic, Suez Canal
         transits, Red Sea shipping, maritime trade disruptions, oil flows.
 
@@ -1907,6 +1907,11 @@ class ActivityEconomics:
         - The days are in Coordinated Universal Time (UTC).
         - With a period, the days are summed by week (Monday to Sunday), month, quarter or year. Only complete periods
           are returned, since PortWatch adds the latest days once a week.
+        - PortWatch reads the transits from the Automatic Identification System (AIS) signals ships broadcast, as
+          collected by satellites for the UN Global Platform. A ship is counted when it crosses a chokepoint's boundary,
+          once per transit and not again within 48 hours. Its trade volume is its deadweight tonnage (the most it can
+          carry) times its load factor, which PortWatch estimates from the ship's draft and dimensions. It is an estimate:
+          on a day with few transits it can be zero while ships passed.
 
         As an example:
 

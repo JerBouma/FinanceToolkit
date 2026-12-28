@@ -1,6 +1,6 @@
 [project]
 name = "financetoolkit"
-version = "2.4.6"
+version = "2.4.7"
 description = "Transparent and efficient financial analysis: 1400+ metrics with every formula written out, from ratios and valuation to risk, options and macroeconomics, plus an MCP server for AI assistants."
 license = {text = "MIT"}
 authors = [

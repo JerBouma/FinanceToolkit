@@ -11,7 +11,10 @@ from financetoolkit import helpers
 from financetoolkit.fixedincome import helpers as fixedincome_helpers
 from financetoolkit.fixedincome.bonds import bond_model, curve_risk_model
 from financetoolkit.fixedincome.curves.curves_controller import BILL_CONVENTIONS
-from financetoolkit.fixedincome.helpers import parse_maturities
+from financetoolkit.fixedincome.helpers import (
+    days_in_year_after,
+    parse_maturities,
+)
 from financetoolkit.fixedincome.markets import bond_data_model
 from financetoolkit.fixedincome.markets.markets_controller import MarketsFixedIncome
 from financetoolkit.utilities import logger_model
@@ -403,8 +406,10 @@ class BondsFixedIncome(MarketsFixedIncome):
         selection["Coupon"] = selection["Coupon"].fillna(0.0)
         selection["Years to Maturity"] = [
             (
-                # A bill pays no coupon, and its years to maturity count a 365-day year.
-                (pd.Timestamp(maturity) - pd.Timestamp(price_date)).days / 365
+                # A bill pays no coupon. Its years to maturity count the year its yield
+                # is quoted on, so that the yield prices it back.
+                (pd.Timestamp(maturity) - pd.Timestamp(price_date)).days
+                / days_in_year_after(price_date)
                 if security_type == "Bill"
                 # A bond that matured by its price date has no years left.
                 else (
@@ -515,7 +520,7 @@ class BondsFixedIncome(MarketsFixedIncome):
 
             - Years to Maturity: counted on the bond's actual coupon dates, in actual days
                 for Treasuries (actual/actual) and on the 30/360 Bond Basis for corporate
-                bonds; a bill counts its days on a 365-day year.
+                bonds; a bill counts its days on the year following the price date (365 or 366 days).
             - Accrued Interest: the coupon earned since the previous coupon date.
             - Yield to Maturity: the rate that discounts the coupons and principal to the
                 price plus the accrued interest, compounded twice a year.
@@ -954,7 +959,8 @@ class BondsFixedIncome(MarketsFixedIncome):
         actual coupon dates.
         - A Treasury bill pays once, at maturity, and is priced on its bond-equivalent yield, simple interest up to
         half a year, rather than as a semi-annual bond: its Macaulay Duration is its maturity t (days to maturity
-        divided by 365) and its Modified Duration $$t / (1 + YTM * t)$$ up to half a year.
+        divided by the 365 or 366 days following the price date) and its Modified
+        Duration $$t / (1 + YTM * t)$$ up to half a year.
         - The Macaulay Duration is returned in the column "Macaulay's Duration".
         - The Effective Duration shifts the yield to maturity by 0.01 down and up. It reprices the fixed cash flows,
         so for a callable bond it does not include the embedded option, which needs a model that values the option.
@@ -2064,15 +2070,18 @@ class BondsFixedIncome(MarketsFixedIncome):
         The bond-equivalent yield (BEY) restates the yield of a Treasury bill on a basis that is
         comparable to coupon-bearing notes and bonds. Bills are quoted on a discount-yield basis,
         which understates the return an investor earns because it is computed on face value rather
-        than the (lower) purchase price, and uses a 360-day rather than a 365-day year. The prices
+        than the (lower) purchase price, and uses a 360-day rather than a full year. The prices
         are the U.S. Treasury's daily FedInvest prices.
 
         The formula for the bond-equivalent yield is as follows:
 
         - Discount Yield = (100 - Price) / 100 * 360 / Days to Maturity
-        - BEY = 365 * Discount Yield / (360 - Days to Maturity * Discount Yield) if Days to Maturity <= 182.5
-        - BEY = (-2 * t + 2 * sqrt(t^2 - (2 * t - 1) * (1 - 100 / Price))) / (2 * t - 1) if Days to Maturity > 182.5
-        - t = Days to Maturity / 365
+        - BEY = y * Discount Yield / (360 - Days to Maturity * Discount Yield) if Days to Maturity <= y / 2
+        - BEY = (-2 * t + 2 * sqrt(t^2 - (2 * t - 1) * (1 - 100 / Price))) / (2 * t - 1) if Days to Maturity > y / 2
+        - t = Days to Maturity / y
+
+        Where y is the number of days in the year following the price date: 366 when it contains a 29 February,
+        else 365, as the Treasury counts it for its daily bill rates.
 
         The bond-equivalent yield is the figure to set against a coupon yield or a Treasury note, since it puts a bill
         on the same basis. It is above the discount yield quoted for the bill, and the gap grows with the days to
@@ -2109,7 +2118,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         Notes:
         - The prices come from the Treasury securities. To convert a discount yield of your own, use
           `bond_model.get_bond_equivalent_yield`.
-        - A bill with half a year or less remaining takes the simple restatement onto the purchase price and a 365-day
+        - A bill with half a year or less remaining takes the simple restatement onto the purchase price and a full
           year. Beyond that an equivalent coupon-bearing note would have paid a coupon at the six month point, so the
           U.S. Treasury's semi-annually compounded solution (31 CFR 356, Appendix B) is used instead. Applying the
           simple formula to a 52-week bill instead overstates its yield, by about 4 to 7 basis points at discount yields
@@ -2167,8 +2176,12 @@ class BondsFixedIncome(MarketsFixedIncome):
                 "Price": bills["Price"],
                 "Discount Yield": discount_yield,
                 "Bond-Equivalent Yield": [
-                    bond_model.get_bond_equivalent_yield(value, day)
-                    for value, day in zip(discount_yield, days, strict=True)
+                    bond_model.get_bond_equivalent_yield(
+                        value, day, days_in_year_after(price_date)
+                    )
+                    for value, day, price_date in zip(
+                        discount_yield, days, bills["Price Date"], strict=True
+                    )
                 ],
                 "Price Date": bills["Price Date"],
             }

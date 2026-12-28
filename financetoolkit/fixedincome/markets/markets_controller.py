@@ -22,7 +22,11 @@ from financetoolkit import (
 from financetoolkit.economics.sources import bls_model
 from financetoolkit.fixedincome import helpers as fixedincome_helpers
 from financetoolkit.fixedincome.curves.curves_controller import CurvesFixedIncome
-from financetoolkit.fixedincome.helpers import maturity_key, parse_maturities
+from financetoolkit.fixedincome.helpers import (
+    days_in_year_after,
+    maturity_key,
+    parse_maturities,
+)
 from financetoolkit.fixedincome.markets import (
     bond_data_model,
     bond_futures_model,
@@ -2141,7 +2145,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
                     security["Price"], 0.0, 0.0, repo, days
                 )
                 forward_yield = bond_data_model.get_bill_analytics(
-                    (maturity - end).days, forward_price
+                    (maturity - end).days, forward_price, days_in_year_after(end)
                 )[0]
             else:
                 accrued, forward_accrued, coupons = self._carry_terms(

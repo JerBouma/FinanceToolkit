@@ -2017,6 +2017,9 @@ class Performance:
         )
 
         if merged_df.empty:
+            logger.warning(
+                "The returns and the factor data share no dates, so the result is empty."
+            )
             self._factor_asset_correlations = empty_statistics(
                 returns, factors_to_calculate
             )
@@ -2229,6 +2232,11 @@ class Performance:
         self._factor_correlations = apply_rounding(
             fama_and_french_period, rounding if rounding is not None else self._rounding
         ).loc[self._start_date : self._end_date]
+
+        if self._factor_correlations.empty:
+            logger.warning(
+                "No factor data falls within the date range, so the result is empty."
+            )
 
         return self._factor_correlations
 
@@ -2963,6 +2971,9 @@ class Performance:
         )
 
         if merged_df.empty:
+            logger.warning(
+                "The returns and the factor data share no dates, so the result is empty."
+            )
             empty = pd.Series(index=pd.PeriodIndex([], freq="D"), dtype=float)
             factor_data = fama_and_french_dataset[factors_to_calculate].iloc[:0]
 
@@ -3525,6 +3536,9 @@ class Performance:
         )
 
         if merged_df.empty:
+            logger.warning(
+                "The returns and the factor data share no dates, so the result is empty."
+            )
             statistics = performance_model.get_fama_and_french_model_multi(
                 excess_returns=pd.Series(dtype=float),
                 factor_dataset=carhart_dataset[factors_to_calculate].iloc[:0],

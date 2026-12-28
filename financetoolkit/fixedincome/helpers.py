@@ -91,6 +91,23 @@ def collect_ecb_data(
     return ecb_data
 
 
+def days_in_year_after(day) -> int:
+    """
+    The days in the year following a date, as the Treasury counts it for a bill's
+    bond-equivalent yield: 366 when the period up to the same date a year later contains a
+    29 February, else 365.
+
+    Args:
+        day: The date of the quote or issue (date, str or Timestamp).
+
+    Returns:
+        int: 365 or 366.
+    """
+    day = pd.Timestamp(day)
+
+    return (day + pd.DateOffset(years=1) - day).days
+
+
 def treasury_cusip(identifier: str) -> str | None:
     """
     The CUSIP of a Treasury security, from its CUSIP or ISIN.

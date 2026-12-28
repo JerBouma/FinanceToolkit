@@ -12,6 +12,7 @@ import requests
 
 from financetoolkit.economics.sources import bis_model
 from financetoolkit.helpers import (
+    calculate_each,
     calendar_periods,
     check_trailing,
     consensus_estimates,
@@ -8944,13 +8945,12 @@ class ValuationModels:
         )
         cash_flows = self._valuation_cash_flows(cash_flow_type, trailing)
 
-        rows = {}
-        for ticker in self._tickers:
+        def simulate(ticker: str) -> dict[str, float]:
             # Summed on the calendar periods before the NaNs are dropped, so that a missing
             # period does not stretch a trailing sum over more periods than `trailing`.
             history = cash_flows.loc[ticker].dropna()
             if history.empty:
-                continue
+                raise ValueError("it has no cash flow.")
             values = intrinsic_model.get_monte_carlo_intrinsic_value(
                 cash_flow=float(history.iloc[-1]),
                 growth_rate=growth[ticker],  # type: ignore[arg-type]
@@ -8966,7 +8966,7 @@ class ValuationModels:
             )
             share_price = self._latest_price(ticker)
             percentiles = pd.Series(values).quantile([0.05, 0.25, 0.5, 0.75, 0.95])
-            rows[ticker] = {
+            return {
                 "Mean": float(values.mean()),
                 "Standard Deviation": float(values.std()),
                 "5th Percentile": percentiles[0.05],
@@ -8982,6 +8982,8 @@ class ValuationModels:
                     else float("nan")
                 ),
             }
+
+        rows = calculate_each(self._tickers, simulate, "simulated intrinsic value")
 
         return apply_rounding(
             pd.DataFrame(rows).T, rounding if rounding is not None else self._rounding

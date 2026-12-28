@@ -165,9 +165,12 @@ class OptionsBase:
         # The spot price is the traded close. On a past pricing date the Adj Close is lowered by
         # every dividend paid after that date, which was not known yet and which the dividend
         # yield q already accounts for. Returns (and so the volatility) do use the Adj Close.
-        return self._daily_historical[
-            "Close" if "Close" in self._daily_historical else "Adj Close"
-        ]
+        return self._daily_historical[self._prices_column]
+
+    @property
+    def _prices_column(self) -> str:
+        """The column of the spot prices: the traded close where the data has it."""
+        return "Close" if "Close" in self._daily_historical else "Adj Close"
 
     @cached_property
     def _trailing_volatility(self) -> pd.DataFrame:

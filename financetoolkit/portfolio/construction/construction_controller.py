@@ -214,9 +214,13 @@ class PortfolioConstructionBase:
         ]
         kept = raw.notna().all(axis=1)
         if kept.sum() < len(assets) + 1:
+            shortest = raw.notna().sum().sort_values().head(3)
             raise ValueError(
                 f"There are only {kept.sum()} periods in which every asset has a "
-                "return; use a longer date range or a higher frequency."
+                "return; use a longer date range or a higher frequency, or leave out the "
+                "assets with the fewest returns: "
+                + ", ".join(f"{asset} ({count})" for asset, count in shortest.items())
+                + "."
             )
         # The growth of each asset, flat on the periods without a return, so the change in it
         # between two kept periods is the compounded return of every period in between. A

@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from financetoolkit.helpers import mask_non_trading_days
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -179,29 +180,6 @@ def get_forward_returns(
         )
 
     return pd.DataFrame(forward_returns, index=prices.index, columns=prices.columns)
-
-
-def mask_non_trading_days(prices: pd.DataFrame, returns: pd.DataFrame) -> pd.DataFrame:
-    """
-    Sets the prices on the days a ticker did not trade to NaN. On a date only another
-    ticker or the benchmark traded, the historical data carries a ticker's last price
-    forward without a Return (see `historical_model.fill_non_trading_days`), which a
-    forward return would count as a trading day without a move. A day without a Return
-    whose previous day has a price is such a filled day; a ticker's first price has no
-    Return by construction and is kept.
-
-    Args:
-        prices (pd.DataFrame): The daily prices with the dates as index and tickers as columns.
-        returns (pd.DataFrame): The daily returns of the historical data on the same dates.
-            Tickers without a column here keep all their prices.
-
-    Returns:
-        pd.DataFrame: The prices, NaN on the days the ticker did not trade.
-    """
-    without_return = returns.reindex(index=prices.index, columns=prices.columns).isna()
-    without_return.loc[:, ~prices.columns.isin(returns.columns)] = False
-
-    return prices.mask(without_return & prices.shift().notna())
 
 
 def get_row_correlation(
@@ -1551,7 +1529,19 @@ def get_factor_analysis(
     horizon_list = get_horizons(period, horizons)
 
     if returns is not None:
-        prices = mask_non_trading_days(prices, returns)
+        prices = mask_non_trading_days(
+            pd.concat(
+                {
+                    "Price": prices,
+                    # A ticker without returns keeps all its prices.
+                    "Return": returns.reindex(prices.index).reindex(
+                        columns=prices.columns, fill_value=0
+                    ),
+                },
+                axis=1,
+            ),
+            "Price",
+        )
 
     if detail is not None and detail not in DETAILS:
         raise InvalidArgumentError(f"detail must be one of {', '.join(DETAILS)}.")

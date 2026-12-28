@@ -17,6 +17,7 @@ from financetoolkit.econometrics.helpers import (
     get_observations_per_year,
 )
 from financetoolkit.econometrics.regression import regression_model
+from financetoolkit.helpers import calculate_each
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -1147,19 +1148,18 @@ class DynamicsEconometrics:
         # Every pair is aligned on its own common dates by the model.
         prices = self._get_series_column(period, column)
 
-        fits = {
-            (ticker_a, ticker_b): pairs_trading_model.get_pairs_trading(
-                prices[ticker_a],
-                prices[ticker_b],
+        fits = calculate_each(
+            self._all_unordered_pairs(include_benchmark=include_benchmark),
+            lambda pair: pairs_trading_model.get_pairs_trading(
+                prices[pair[0]],
+                prices[pair[1]],
                 window=rolling,
                 entry=entry_z_score,
                 exit_=exit_z_score,
                 log_prices=log_prices,
-            )
-            for ticker_a, ticker_b in self._all_unordered_pairs(
-                include_benchmark=include_benchmark
-            )
-        }
+            ),
+            "pairs trade",
+        )
 
         if time_series:
             # Each pair runs on the dates both have; sorted, so a date only a later pair has

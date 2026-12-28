@@ -1301,7 +1301,8 @@ def get_monte_carlo_intrinsic_value(
             int(invalid.sum()),
         )
     else:
-        raise InvalidArgumentError(
+        # The rates of one company, which leave the simulations of the others as they are.
+        raise ValueError(
             "The discount rate is too often below the perpetual growth rate; lower the "
             "volatilities or widen the gap between the two."
         )

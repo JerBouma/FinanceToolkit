@@ -12,7 +12,7 @@ from financetoolkit.econometrics.diagnostics import (
     independence_model,
     normality_model,
 )
-from financetoolkit.helpers import handle_portfolio
+from financetoolkit.helpers import calculate_each, handle_portfolio
 from financetoolkit.risk.volatility import garch_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -1768,15 +1768,16 @@ class DiagnosticsEconometrics:
         )
 
         result = pd.DataFrame(
-            {
-                ticker: diagnostics_model.get_pearson_goodness_of_fit_test(
+            calculate_each(
+                standardized_residuals.columns,
+                lambda ticker: diagnostics_model.get_pearson_goodness_of_fit_test(
                     standardized_residuals[ticker],
                     bins=bins,
                     distribution=distribution,
                     parameters=parameters[ticker],
-                )
-                for ticker in standardized_residuals.columns
-            }
+                ),
+                "goodness of fit test",
+            )
         )
 
         return apply_rounding(
@@ -1943,12 +1944,12 @@ class DiagnosticsEconometrics:
         )
 
         if method == "ols":
-            result = {}
-            for ticker in returns.columns:
+
+            def test_regression(ticker: str) -> pd.Series:
                 pair = all_returns[[ticker, "Benchmark"]].dropna()
                 benchmark = pair.iloc[:, 1].to_numpy(dtype=float)
                 design = np.column_stack([np.ones(len(benchmark)), benchmark])
-                result[ticker] = diagnostics_model.get_nyblom_test(
+                return diagnostics_model.get_nyblom_test(
                     diagnostics_model.get_linear_model_scores(
                         pair.iloc[:, 0].to_numpy(dtype=float), design
                     ),
@@ -1956,22 +1957,23 @@ class DiagnosticsEconometrics:
                 )
 
             return apply_rounding(
-                pd.DataFrame(result),
+                pd.DataFrame(
+                    calculate_each(returns.columns, test_regression, "Nyblom test")
+                ),
                 rounding if rounding is not None else self._rounding,
             )
 
         garch_model.validate_garch_family(method, distribution, mean)
         names = garch_model.get_garch_family_parameter_names(method, distribution, mean)
 
-        result = {}
-        for ticker in returns.columns:
+        def test_garch(ticker: str) -> pd.Series:
             values = returns[ticker].dropna().to_numpy(dtype=float)
             weights = garch_model.get_garch_family_weights(
                 values, method, distribution, mean
             )
             if not np.all(np.isfinite(weights)):
                 raise ValueError(f"The {method} model could not be fitted to {ticker}.")
-            result[ticker] = diagnostics_model.get_nyblom_test(
+            return diagnostics_model.get_nyblom_test(
                 garch_model.get_garch_family_scores(
                     values, weights, method, distribution, mean
                 ),
@@ -1979,7 +1981,8 @@ class DiagnosticsEconometrics:
             )
 
         return apply_rounding(
-            pd.DataFrame(result), rounding if rounding is not None else self._rounding
+            pd.DataFrame(calculate_each(returns.columns, test_garch, "Nyblom test")),
+            rounding if rounding is not None else self._rounding,
         )
 
     @handle_portfolio
@@ -2145,12 +2148,13 @@ class DiagnosticsEconometrics:
             returns, method, distribution, mean
         )
 
-        result = {
-            ticker: diagnostics_model.get_gmm_moment_test(
+        result = calculate_each(
+            standardized_residuals.columns,
+            lambda ticker: diagnostics_model.get_gmm_moment_test(
                 standardized_residuals[ticker], lags, distribution, parameters[ticker]
-            )
-            for ticker in standardized_residuals.columns
-        }
+            ),
+            "moment test",
+        )
 
         return apply_rounding(
             pd.DataFrame(result), rounding if rounding is not None else self._rounding
@@ -2170,8 +2174,7 @@ class DiagnosticsEconometrics:
             garch_model.GARCH_FAMILY_DISTRIBUTION_PARAMETERS[distribution]
         )
 
-        residuals, standardized_residuals, parameters = {}, {}, {}
-        for ticker in returns.columns:
+        def fit(ticker: str) -> tuple[pd.Series, pd.Series, tuple[float, ...]]:
             values = returns[ticker].dropna()
             weights = garch_model.get_garch_family_weights(
                 values.to_numpy(dtype=float), method, distribution, mean
@@ -2188,22 +2191,33 @@ class DiagnosticsEconometrics:
             variance = garch_model.get_garch_family(
                 values.to_numpy(dtype=float), output="variance", **arguments
             )
-            standardized = garch_model.get_garch_family(
-                values.to_numpy(dtype=float),
-                output="standardized_residuals",
-                **arguments,
+            standardized = pd.Series(
+                garch_model.get_garch_family(
+                    values.to_numpy(dtype=float),
+                    output="standardized_residuals",
+                    **arguments,
+                ),
+                index=values.index,
             )
-            standardized_residuals[ticker] = pd.Series(standardized, index=values.index)
-            residuals[ticker] = standardized_residuals[ticker] * np.sqrt(variance)
-            parameters[ticker] = tuple(
-                float(weight)
-                for weight in weights[len(weights) - distribution_parameters :]
+            return (
+                standardized * np.sqrt(variance),
+                standardized,
+                tuple(
+                    float(weight)
+                    for weight in weights[len(weights) - distribution_parameters :]
+                ),
             )
 
+        fits = calculate_each(returns.columns, fit, f"{method} model")
+
         return (
-            pd.DataFrame(residuals),
-            pd.DataFrame(standardized_residuals),
-            parameters,
+            pd.DataFrame(
+                {ticker: residuals for ticker, (residuals, _, _) in fits.items()}
+            ),
+            pd.DataFrame(
+                {ticker: standardized for ticker, (_, standardized, _) in fits.items()}
+            ),
+            {ticker: parameters for ticker, (_, _, parameters) in fits.items()},
         )
 
     def _get_returns(self, period: str, within_period: bool) -> pd.DataFrame:

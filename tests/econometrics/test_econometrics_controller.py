@@ -1158,7 +1158,7 @@ def _prices_with_a_holiday():
 
 def test_a_carried_forward_price_is_not_an_observation():
     from financetoolkit.econometrics.econometrics_controller import Econometrics
-    from financetoolkit.risk.helpers import mask_non_trading_days
+    from financetoolkit.helpers import mask_non_trading_days
 
     frame = _prices_with_a_holiday()
 

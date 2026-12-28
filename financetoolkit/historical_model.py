@@ -951,7 +951,7 @@ def fill_non_trading_days(
     exchange or the benchmark's trading days, while each ticker keeps its own trading days.
 
     Nothing traded on a filled date, so it gets the last price as a flat bar (Open, High,
-    Low and Close at the last close) with a volume of 0, and no Return. The return of the
+    Low and Close at the last close) with a volume and dividend of 0, and no Return. The return of the
     next trading day stays the move since the ticker's previous trading day. Measures over
     the returns, such as volatility, Value at Risk and drawdowns, therefore count the
     ticker's own trading days only, and are the same whichever other tickers or benchmark
@@ -989,6 +989,10 @@ def fill_non_trading_days(
 
     if "Volume" in filled_data.columns:
         filled_data["Volume"] = filled_data["Volume"].mask(filled, 0).to_numpy()
+
+    if "Dividends" in filled_data.columns:
+        # A dividend is paid once, on its own ex-date.
+        filled_data["Dividends"] = filled_data["Dividends"].mask(filled, 0).to_numpy()
 
     return filled_data
 
@@ -1330,6 +1334,7 @@ def calculate_period_average(
     daily_data: pd.DataFrame,
     columns: list[str] | None = None,
     rounding: int | None = None,
+    observed_days: pd.Index | None = None,
 ) -> pd.DataFrame:
     """
     Averages daily observations over each week, month, quarter or year.
@@ -1349,6 +1354,9 @@ def calculate_period_average(
             column is left out of the result. Defaults to None, which averages every column.
         rounding (int | None, optional): The number of decimals to round to, or None for no
             rounding. Defaults to None.
+        observed_days (pd.Index | None, optional): The days the data was observed on, when it
+            also holds values carried over other days, which then carry no weight in a period
+            with an observation. Defaults to None, which counts every day.
 
     Returns:
         pd.DataFrame: The average per period, indexed by the periods and with the columns of
@@ -1369,6 +1377,16 @@ def calculate_period_average(
     dates.name = "Date"
 
     period_average = daily_data.groupby(dates).mean().sort_index()
+
+    if observed_days is not None:
+        observed = daily_data.index.isin(observed_days)
+        period_average = (
+            daily_data[observed]
+            .groupby(dates[observed])
+            .mean()
+            .reindex(period_average.index)
+            .fillna(period_average)
+        )
 
     return period_average if rounding is None else period_average.round(rounding)
 

@@ -1217,7 +1217,9 @@ def get_z_spread(
     )
 
 
-def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) -> float:
+def get_bond_equivalent_yield(
+    discount_yield: float, days_to_maturity: float, days_in_year: int = 365
+) -> float:
     """
     Convert a money-market discount yield (e.g. quoted for Treasury bills) into a
     bond-equivalent yield (BEY): the yield of the bill on the same footing as the
@@ -1234,26 +1236,27 @@ def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) ->
 
     Two formulas apply, because a bill maturing in more than half a year would pay a
     coupon along the way if it were a note, so its equivalent yield has to be compounded
-    once. For a bill with half a year (365 / 2 days) or less remaining the simple
-    restatement suffices:
+    once. With y the days in the year, for a bill with half a year (y / 2 days) or less
+    remaining the simple restatement suffices:
 
-    $$BEY = 365 * Discount Yield / (360 - Days to Maturity * Discount Yield)$$
+    $$BEY = y * Discount Yield / (360 - Days to Maturity * Discount Yield)$$
 
-    For a bill with more than 182 days remaining, the U.S. Treasury (31 CFR 356,
-    Appendix B) solves the semi-annually compounded relationship
-    $$1 / Price = (1 + BEY / 2) * (1 + (t - 365 / 2) * BEY / 365)$$ for BEY, which gives:
+    For a longer bill the U.S. Treasury (31 CFR 356, Appendix B) solves the semi-annually
+    compounded relationship $$1 / Price = (1 + BEY / 2) * (1 + (t - y / 2) * BEY / y)$$ for BEY,
+    which gives:
 
-    $$BEY = (-2 * t / 365 + 2 * sqrt((t / 365)^2 - (2 * t / 365 - 1) * (1 - 1 / Price))) / (2 * t / 365 - 1)$$
+    $$BEY = (-2 * t / y + 2 * sqrt((t / y)^2 - (2 * t / y - 1) * (1 - 1 / Price))) / (2 * t / y - 1)$$
 
     where t is the `days_to_maturity` and $$Price = 1 - Discount Yield * t / 360$$ is the purchase
-    price per unit of face value. Applying the simple formula beyond 182 days ignores
+    price per unit of face value. Applying the simple formula beyond half a year ignores
     that intermediate compounding and overstates the yield: the simple formula spreads
     the whole return over the year without letting the first half-year's interest earn
     interest, so it needs a higher rate (4.2265% instead of 4.1829% for a 364-day bill at
     a 4% discount yield).
 
-    A 365-day year is assumed throughout; the Treasury substitutes 366 when the holding
-    period spans a 29 February, which shifts the result by well under a basis point.
+    The year is the one following the issue date: 365 days, or 366 when the period from the
+    issue date to the same date a year later contains a 29 February. A 366-day year raises
+    the yield by about 1/365 of itself, more than a basis point for a yield above 3.65%.
 
     For more information, see:
 
@@ -1262,13 +1265,15 @@ def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) ->
     Args:
         discount_yield (float): The money-market discount yield of the instrument (in decimal).
         days_to_maturity (float): The number of days until the instrument matures.
+        days_in_year (int): The days in the year following the issue date. Options are: 365, 366.
+            Defaults to 365.
 
     Returns:
         float: The bond-equivalent yield (in decimal).
 
     Raises:
         TypeError: If discount_yield or days_to_maturity are not a float or int.
-        ValueError: If days_to_maturity is not positive.
+        ValueError: If days_to_maturity is not positive or days_in_year is not 365 or 366.
     """
     if not isinstance(discount_yield, int | float):
         raise TypeError(
@@ -1280,14 +1285,20 @@ def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) ->
         )
     if days_to_maturity <= 0:
         raise InvalidArgumentError("days_to_maturity must be greater than 0.")
+    if days_in_year not in (365, 366):
+        raise InvalidArgumentError(
+            f"days_in_year must be 365 or 366, received {days_in_year}."
+        )
 
-    # A bill of half a year or less pays nothing before maturity, so the discount yield only has to be restated onto the purchase price and a 365-day year. At exactly 365 / 2 days the compounded formula below degenerates to this same expression while its denominator goes to zero, so that point is routed here as well.  # noqa: E501
-    if days_to_maturity <= 365 / 2:
-        return (365 * discount_yield) / (360 - days_to_maturity * discount_yield)
+    # A bill of half a year or less pays nothing before maturity, so the discount yield only has to be restated onto the purchase price and a full year. At exactly half a year the compounded formula below degenerates to this same expression while its denominator goes to zero, so that point is routed here as well.  # noqa: E501
+    if days_to_maturity <= days_in_year / 2:
+        return (days_in_year * discount_yield) / (
+            360 - days_to_maturity * discount_yield
+        )
 
     # Beyond that, an equivalent note would have paid a coupon at the six month point, so the Treasury's semi-annually compounded solution is used instead.  # noqa: E501
     purchase_price = 1 - discount_yield * days_to_maturity / 360
-    year_fraction = days_to_maturity / 365
+    year_fraction = days_to_maturity / days_in_year
 
     discriminant = year_fraction**2 - (2 * year_fraction - 1) * (1 - 1 / purchase_price)
 

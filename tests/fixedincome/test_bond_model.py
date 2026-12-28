@@ -644,3 +644,22 @@ def test_bond_price_from_curve_matches_quantlib():
     assert bond_model.get_bond_price_from_curve(
         100, 0.045, 4.75, SEMI_ANNUAL_SPOT_CURVE, 2, clean=False
     ) == pytest.approx(99.5818626956364, abs=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("discount_rate", "days", "investment_rate"),
+    # The bills issued on 15 June 2023, whose following year holds 29 February 2024, with the
+    # investment rates the Treasury published for them.
+    [(5.020, 42, 5.134), (5.150, 91, 5.305), (5.155, 182, 5.381), (4.930, 364, 5.208)],
+)
+def test_bond_equivalent_yield_over_a_366_day_year(
+    discount_rate, days, investment_rate
+):
+    result = bond_model.get_bond_equivalent_yield(discount_rate / 100, days, 366)
+
+    assert round(result * 100, 3) == investment_rate
+
+
+def test_bond_equivalent_yield_rejects_another_year_length():
+    with pytest.raises(ValueError, match="365 or 366"):
+        bond_model.get_bond_equivalent_yield(0.05, 91, 360)

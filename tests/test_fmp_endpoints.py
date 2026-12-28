@@ -1197,7 +1197,11 @@ def test_free_plan_dividends_are_completed_with_older_yahoo_payments(monkeypatch
         ),
     )
     monkeypatch.setattr(
-        yf, "Ticker", lambda symbol: type("T", (), {"dividends": yahoo})()
+        yf,
+        "Ticker",
+        lambda symbol: type(
+            "T", (), {"history": lambda self, **_: pd.DataFrame({"Dividends": yahoo})}
+        )(),
     )
 
     completed, complete = fmp_model._complete_older_dividends("AAPL", latest)
@@ -1220,7 +1224,15 @@ def test_free_plan_dividends_without_yahoo_history_warn(monkeypatch):
     monkeypatch.setattr(
         yf,
         "Ticker",
-        lambda symbol: type("T", (), {"dividends": pd.Series(dtype=float)})(),
+        lambda symbol: type(
+            "T",
+            (),
+            {
+                "history": lambda self, **_: pd.DataFrame(
+                    {"Dividends": [0.0]}, index=pd.DatetimeIndex(["2024-01-02"])
+                )
+            },
+        )(),
     )
 
     from unittest.mock import patch
@@ -3139,6 +3151,84 @@ def test_the_free_plan_asks_for_none_of_the_tickers_it_does_not_cover(monkeypatc
     assert not profile.empty
     assert len(requested) == 3
     assert len(plan_model.FREE_PLAN_TICKERS) == 87
+
+
+def test_the_free_plan_asks_for_the_price_of_indices_pairs_and_coins(monkeypatch):
+    requested = []
+    monkeypatch.setattr(fmp_model, "KEY_PLANS", {})
+    monkeypatch.setattr(fmp_model, "REFUSED_TICKERS", {})
+    fmp_model.remember_key_plan("one", "Free", False)
+
+    class Answer:
+        text = json.dumps([{"date": "2026-12-28", "symbol": "BTCUSD", "close": 1}])
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        if "CLUSD" in url:
+            response = requests.Response()
+            response.status_code = 402
+            response._content = (
+                b"Premium Query Parameter: this value set for 'symbol' is not available"
+            )
+            raise requests.exceptions.HTTPError(response=response)
+        return Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    base = "https://financialmodelingprep.com/stable"
+
+    for symbol in ("BTCUSD", "EURUSD", "%5EGSPC", "GCUSD"):
+        for endpoint in ("quote", "historical-price-eod/full"):
+            assert not fmp_model.get_financial_data(
+                f"{base}/{endpoint}?symbol={symbol}&apikey=one"
+            ).empty
+    assert len(requested) == 8
+
+    # One the plan refuses is asked for once.
+    for _ in range(2):
+        refused = fmp_model.get_financial_data(f"{base}/quote?symbol=CLUSD&apikey=one")
+        assert list(refused.columns) == ["PREMIUM QUERY PARAMETER"]
+    assert len(requested) == 9
+
+    # What the plan answers for none of them is still not requested, nor is a share outside it
+    # or a Treasury yield.
+    fmp_model.get_financial_data(
+        f"{base}/historical-price-eod/full?symbol=%5ETNX&apikey=one"
+    )
+    fmp_model.get_financial_data(f"{base}/dividends?symbol=BTCUSD&apikey=one")
+    fmp_model.get_financial_data(f"{base}/quote?symbol=IBM&apikey=one")
+    assert len(requested) == 9
+
+
+def test_an_asset_without_dividends_asks_only_for_its_prices(monkeypatch):
+    requested = []
+
+    def fake_get_financial_data(url, **_):
+        requested.append(url)
+        return [
+            {
+                "date": f"2024-01-0{day}",
+                "open": 1.0,
+                "high": 1.2,
+                "low": 0.9,
+                "close": 1.0 + day / 100,
+                "volume": 0,
+            }
+            for day in (2, 3, 4)
+        ]
+
+    monkeypatch.setattr(fmp_model, "get_financial_data", fake_get_financial_data)
+
+    for symbol in ("BTCUSD", "EURUSD", "^GSPC", "GCUSD"):
+        requested.clear()
+        prices = fmp_model.get_historical_data(
+            symbol, "key", start="2024-01-02", end="2024-01-04"
+        )
+        assert len(requested) == 1
+        assert (prices["Adj Close"] == prices["Close"]).all()
+        assert (prices["Dividends"] == 0).all()
 
 
 def test_the_free_plan_asks_for_none_of_the_endpoints_it_does_not_include(monkeypatch):

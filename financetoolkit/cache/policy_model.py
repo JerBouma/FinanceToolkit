@@ -157,7 +157,8 @@ POLICIES: dict[str, CachePolicy] = {
     f"{YAHOO_FINANCE}.historical": CachePolicy(
         ttl_seconds=DAY, revision_days=7, settles_at_close=True
     ),
-    # Intraday bars move continuously; only FinancialModelingPrep publishes them.
+    # Intraday bars move continuously. Those of Yahoo Finance are not cached: it keeps them for a
+    # short time, so what is stored would soon have gaps.
     f"{FINANCIAL_MODELING_PREP}.intraday": CachePolicy(
         ttl_seconds=900, revision_days=2
     ),

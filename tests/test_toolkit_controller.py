@@ -3336,7 +3336,7 @@ def test_a_toolkit_set_to_financial_modeling_prep_is_not_switched_to_yahoo_finan
     toolkit._enforce_source = "FinancialModelingPrep"
 
     frame, invalid = toolkit._complete_with_yahoo_finance(
-        "quote", pd.DataFrame(), [], yfinance_model.QUOTE_FIELDS
+        "quote", pd.DataFrame(), [], yfinance_model.QUOTE_FIELDS, []
     )
 
     assert frame.empty
@@ -3377,3 +3377,171 @@ def test_the_country_of_a_profile_from_yahoo_finance_is_the_code_the_premiums_ar
     converted = Toolkit._country_names_to_codes(profile)
 
     assert converted.loc["Country"].tolist() == ["US", "Atlantis"]
+
+
+@pytest.mark.parametrize("api_key", ["", "KEY"])
+def test_historical_data_is_never_refused_for_the_plan(monkeypatch, caplog, api_key):
+    """Intraday prices, dividends and splits come from Yahoo Finance where the plan has none."""
+    from financetoolkit import fmp_model, toolkit_controller  # noqa: PLC0415
+
+    requested = []
+
+    def refuse(url, **_):
+        requested.append(url)
+        return pd.DataFrame(columns=["EXCLUSIVE ENDPOINT"])
+
+    bars = pd.DataFrame(
+        {
+            column: [1.0, 1.1]
+            for column in ("Open", "High", "Low", "Close", "Volume", "Return")
+        }
+        | {"Cumulative Return": [1.0, 1.1]},
+        index=pd.PeriodIndex(["2024-01-02 14:30", "2024-01-02 15:30"], freq="min"),
+    )
+    day = pd.PeriodIndex(["2024-01-02"], freq="D", name="date")
+    monkeypatch.setattr(fmp_model, "get_financial_data", refuse)
+    monkeypatch.setattr(fmp_model, "is_free_plan_key", lambda _: True)
+    (
+        monkeypatch.setattr(
+            toolkit_controller,
+            "_determine_subscription_plan",
+            lambda api_key: ("Free", False),
+        )
+        if hasattr(toolkit_controller, "_determine_subscription_plan")
+        else None
+    )
+    monkeypatch.setattr(yfinance_model, "get_intraday_data", lambda **_: bars.copy())
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_dividend_calendar",
+        lambda _: pd.DataFrame({"Adj Dividend": [0.5]}, index=day),
+    )
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_stock_splits",
+        lambda _: pd.DataFrame({"Numerator": [4], "Denominator": [1]}, index=day),
+    )
+    toolkit = Toolkit(
+        ["IBM", "ORCL"],
+        api_key=api_key,
+        start_date="2024-01-01",
+        end_date="2024-01-05",
+        benchmark_ticker=None,
+        use_cached_data=False,
+    )
+    requested.clear()
+
+    assert toolkit.get_intraday_data()["Close"].notna().all().all()
+    assert not any("historical-chart" in url or "quote" in url for url in requested)
+    for events in (toolkit.get_dividend_calendar(), toolkit.get_stock_splits()):
+        assert events.index.get_level_values(0).tolist() == ["IBM", "ORCL"]
+    assert "current plan" not in caplog.text
+    assert "paid plan" not in caplog.text
+
+
+def _events(dates, column="Adj Dividend"):
+    return pd.DataFrame(
+        {column: [1.0] * len(dates)}, index=pd.PeriodIndex(dates, freq="D", name="date")
+    )
+
+
+def _free_toolkit(monkeypatch, tickers, **settings):
+    from financetoolkit import toolkit_controller  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_determine_subscription_plan",
+        lambda api_key: ("Free", False),
+    )
+    return Toolkit(
+        tickers,
+        api_key="KEY",
+        start_date="2020-01-01",
+        end_date="2024-12-31",
+        benchmark_ticker=None,
+        use_cached_data=False,
+        remove_invalid_tickers=True,
+        **settings,
+    )
+
+
+def test_dividends_of_a_free_plan_are_completed_and_failures_are_named(
+    monkeypatch, caplog
+):
+    from financetoolkit import toolkit_controller  # noqa: PLC0415
+
+    requests = []
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_get_dividend_calendar",
+        lambda **_: requests.append(1)
+        or (pd.concat({"AAPL": _events(["2024-05-10"])}), ["DIS", "KO"]),
+    )
+    history = {
+        "AAPL": _events(["2015-02-05", "2021-02-05", "2024-05-10"]),
+        # Paid nothing in the dates of the Toolkit, which makes it no invalid ticker.
+        "DIS": _events(["2019-12-13"]),
+        "KO": None,
+    }
+    monkeypatch.setattr(yfinance_model, "get_dividend_calendar", history.get)
+
+    toolkit = _free_toolkit(monkeypatch, ["AAPL", "DIS", "KO"])
+    dividends = toolkit.get_dividend_calendar()
+
+    assert [str(date) for _, date in dividends.index] == ["2021-02-05", "2024-05-10"]
+    assert toolkit._tickers == ["AAPL", "DIS", "KO"]
+    assert "No dividend calendar data is available for DIS." in caplog.text
+    assert "gave no answer for the dividend calendar of KO" in caplog.text
+
+    # Only the ticker without an answer is asked for again on the next call.
+    history.update(AAPL=None, KO=_events(["2022-06-14"]))
+    assert len(toolkit.get_dividend_calendar()) == 3
+    history["KO"] = None
+    assert len(toolkit.get_dividend_calendar()) == 3
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize("source", ["YahooFinance", "FinancialModelingPrep"])
+def test_dividends_follow_the_enforced_source(monkeypatch, source):
+    from financetoolkit import toolkit_controller  # noqa: PLC0415
+
+    asked = []
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_get_dividend_calendar",
+        lambda **_: asked.append("FinancialModelingPrep")
+        or (pd.concat({"AAPL": _events(["2024-05-10"])}), []),
+    )
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_dividend_calendar",
+        lambda _: asked.append("YahooFinance") or _events(["2024-05-10"]),
+    )
+
+    _free_toolkit(monkeypatch, ["AAPL"], enforce_source=source).get_dividend_calendar()
+
+    assert asked == [source]
+
+
+def test_the_reason_without_data_is_said_when_no_source_has_it(monkeypatch, caplog):
+    from financetoolkit import fmp_model  # noqa: PLC0415
+
+    toolkit = _free_toolkit(monkeypatch, ["AAPL", "XYZ"])
+    monkeypatch.setattr(
+        fmp_model,
+        "get_financial_data",
+        lambda url, **_: pd.DataFrame(columns=["LIMIT REACH"]),
+    )
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_company_rows",
+        lambda tickers, fields: (
+            pd.DataFrame({"AAPL": {"Symbol": "AAPL", "Price": 1.0}}),
+            ["XYZ"],
+        ),
+    )
+
+    toolkit.get_quote()
+
+    assert "limit from Financial Modeling Prep has been reached" in caplog.text
+    assert "following tickers: XYZ." in caplog.text

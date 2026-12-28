@@ -2,6 +2,7 @@
 
 import logging
 import time
+from typing import ClassVar
 
 import numpy as np
 import pandas as pd
@@ -963,7 +964,9 @@ def test_dividends_come_as_daily_periods(monkeypatch):
     class DividendTicker:
         def __init__(self, ticker):
             requested.append(ticker)
-            self.dividends = dividends
+
+        def history(self, **_):
+            return pd.DataFrame({"Dividends": dividends})
 
     monkeypatch.setattr(yfinance_model.yf, "Ticker", DividendTicker)
 
@@ -979,8 +982,7 @@ def test_dividends_yahoo_finance_cannot_give_are_empty(monkeypatch):
         def __init__(self, ticker):
             pass
 
-        @property
-        def dividends(self):
+        def history(self, **_):
             raise yfinance_model.yf.exceptions.YFRateLimitError()
 
     monkeypatch.setattr(yfinance_model.yf, "Ticker", RateLimitedTicker)
@@ -1331,3 +1333,119 @@ def test_company_rows_leave_a_ticker_that_could_not_be_reached_out_of_the_unknow
 
     assert list(quote.columns) == ["AAPL"]
     assert without_data == ["NOPE"]
+
+
+class _IntradayTicker:
+    """Hourly bars of the last three days in New York time, as Yahoo Finance gives them."""
+
+    requested: ClassVar[list] = []
+
+    def __init__(self, symbol):
+        self.symbol = symbol
+
+    def history(self, **parameters):
+        self.requested.append((self.symbol, parameters))
+        today = pd.Timestamp.now(tz="America/New_York").normalize()
+        index = pd.date_range(
+            today - pd.Timedelta(days=3), today, freq="h", inclusive="left"
+        )
+        return pd.DataFrame(
+            {
+                column: np.arange(len(index), dtype=float) + 1
+                for column in ("Open", "High", "Low", "Close", "Volume")
+            },
+            index=index,
+        )
+
+
+def test_intraday_prices_of_yahoo_finance_are_in_utc(monkeypatch, caplog):
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", _IntradayTicker)
+    day = (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+
+    prices = yfinance_model.get_intraday_data("CLUSD", day, day, "1hour")
+
+    # The commodity under Yahoo Finance's own symbol, one UTC day from its first hour.
+    assert _IntradayTicker.requested[-1][0] == "CL=F"
+    assert str(prices.index[0]) == f"{day} 00:00"
+    assert len(prices) == 24
+    assert {"Close", "Volume", "Return", "Cumulative Return"} <= set(prices.columns)
+
+    # A range longer than Yahoo Finance keeps says from when the prices are.
+    assert not yfinance_model.get_intraday_data("IBM", "2015-01-01", None, "5min").empty
+    assert "keeps the 5min prices of the last 59 days" in caplog.text
+    assert yfinance_model.get_intraday_data("IBM", None, None, "4hour").empty
+
+
+def test_dividends_and_splits_of_yahoo_finance(monkeypatch):
+    dates = pd.DatetimeIndex(
+        ["2014-04-03 09:30", "2022-07-18 09:30"], tz="America/New_York"
+    )
+
+    class Ticker:
+        def __init__(self, symbol):
+            pass
+
+        def history(self, **_):
+            return pd.DataFrame(
+                {"Stock Splits": [1.998, 20.0], "Dividends": [0.5, 0.6]}, index=dates
+            )
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", Ticker)
+
+    splits = yfinance_model.get_stock_splits("GOOGL")
+    assert splits["Numerator"].tolist() == [999, 20]
+    assert splits["Denominator"].tolist() == [500, 1]
+    assert str(splits.index[1].date()) == "2022-07-18"
+
+    dividends = yfinance_model.get_dividend_calendar("GOOGL")
+    assert dividends["Adj Dividend"].tolist() == [0.5, 0.6]
+    assert dividends["Dividend"].isna().all()
+
+
+def test_reverse_splits_keep_their_size(monkeypatch):
+    class Ticker:
+        def __init__(self, symbol):
+            pass
+
+        def history(self, **_):
+            return pd.DataFrame(
+                {"Stock Splits": [1 / 2500, 0.125, 0.0]},
+                index=pd.date_range("2020-01-01", periods=3, tz="UTC"),
+            )
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", Ticker)
+
+    splits = yfinance_model.get_stock_splits("XYZ")
+    assert splits["Numerator"].tolist() == [1, 1]
+    assert splits["Denominator"].tolist() == [2500, 8]
+
+
+@pytest.mark.parametrize(
+    "information, unknown",
+    [({}, True), ({"longName": "Coca-Cola"}, False), (OSError(), False)],
+)
+def test_a_failed_request_is_no_ticker_without_dividends(
+    monkeypatch, information, unknown
+):
+    """yfinance answers a failed request with empty prices, as it does an unknown ticker."""
+
+    class Ticker:
+        def __init__(self, symbol):
+            pass
+
+        def history(self, **_):
+            return pd.DataFrame()
+
+        def get_info(self):
+            if isinstance(information, OSError):
+                raise information
+            return information
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", Ticker)
+
+    for retrieve in (
+        yfinance_model.get_dividend_calendar,
+        yfinance_model.get_stock_splits,
+    ):
+        events = retrieve("KO")
+        assert events.empty if unknown else events is None

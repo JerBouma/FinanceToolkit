@@ -523,6 +523,51 @@ def _report_failure(func, args: tuple, error: Exception) -> pd.Series:
     return pd.Series(dtype="object")
 
 
+# The error frames of the calls within hold_errors, None outside of it.
+_HELD_ERRORS: ContextVar[list | None] = ContextVar(
+    "financetoolkit_held_errors", default=None
+)
+
+
+@contextmanager
+def hold_errors() -> Generator[list]:
+    """
+    Hold back why the main source has no data for a ticker (the plan, a daily limit) while another
+    source is still to be asked for it, so only `report_held_errors` says it, for the tickers that
+    neither has.
+
+    Yields:
+        list: What was held back, for `report_held_errors`.
+    """
+    held_errors: list = []
+    token = _HELD_ERRORS.set(held_errors)
+
+    try:
+        yield held_errors
+    finally:
+        _HELD_ERRORS.reset(token)
+
+
+def report_held_errors(held_errors: list, tickers: list[str]) -> None:
+    """
+    Report the errors held back by `hold_errors` of the tickers that remain without data.
+
+    Args:
+        held_errors (list): What `hold_errors` held back.
+        tickers (list[str]): The tickers without data from any source.
+    """
+    for dataset_dictionary, user_subscription, required_subscription in held_errors:
+        check_for_error_messages(
+            {
+                ticker: dataset_dictionary[ticker]
+                for ticker in tickers
+                if ticker in dataset_dictionary
+            },
+            user_subscription,
+            required_subscription,
+        )
+
+
 def check_for_error_messages(
     dataset_dictionary: dict[str, pd.DataFrame],
     user_subscription: str,
@@ -542,6 +587,14 @@ def check_for_error_messages(
         delete_tickers (bool): whether to delete the tickers that have an error from the
         dataset dictionary. Defaults to True.
     """
+    held_errors = _HELD_ERRORS.get()
+
+    if held_errors is not None:
+        held_errors.append(
+            (dict(dataset_dictionary), user_subscription, required_subscription)
+        )
+
+    report = logger.error if held_errors is None else logger.debug
 
     not_available = []
     premium_query_parameter = []
@@ -592,7 +645,7 @@ def check_for_error_messages(
             no_errors.append(ticker)
 
     if premium_query_parameter:
-        logger.error(
+        report(
             "The following tickers are not available under your current plan of Financial Modeling Prep: %s. "
             "The Free plan covers %s tickers, among them %s; Starter covers the US exchanges.\n"
             "Consider upgrading your plan to a higher plan. "
@@ -604,7 +657,7 @@ def check_for_error_messages(
         )
 
     if exclusive_endpoint:
-        logger.error(
+        report(
             "The following tickers are using an endpoint of Financial Modeling Prep that requires a paid plan: %s.\n"
             "The Free plan does not include it. Consider upgrading your plan. "
             "You can get 15%% off by using the following affiliate link which also supports the project: "
@@ -612,7 +665,7 @@ def check_for_error_messages(
             ", ".join(exclusive_endpoint),
         )
     if special_endpoint:
-        logger.error(
+        report(
             "The following tickers are using a special endpoint from Financial Modeling Prep: %s.\n"
             "This is not available in the Free plan. Consider upgrading your plan to a higher plan. "
             "You can get 15%% off by using the following affiliate link which also supports the project: "
@@ -620,7 +673,7 @@ def check_for_error_messages(
             ", ".join(special_endpoint),
         )
     if not_available:
-        logger.error(
+        report(
             "The requested data is part of the %s Subscription from "
             "Financial Modeling Prep: %s.\nIf you wish to access "
             "this data, consider upgrading your plan. You can get 15%% off by using the "
@@ -631,7 +684,7 @@ def check_for_error_messages(
         )
 
     if bandwidth_limit_reach:
-        logger.error(
+        report(
             "The bandwidth limit from Financial Modeling Prep has been reached for the following tickers: %s.\n"
             "Consider upgrading your plan to a higher plan to increase your bandwidth limit. You can get 15%% "
             "off by using the following affiliate link which also supports the project: "
@@ -640,7 +693,7 @@ def check_for_error_messages(
         )
 
     if limit_reach:
-        logger.error(
+        report(
             "The limit from Financial Modeling Prep has been reached for the following tickers: %s.\n"
             "Consider upgrading your plan to a higher plan to increase your limit. You can get 15%% "
             "off by using the following affiliate link which also supports the project: "
@@ -688,7 +741,7 @@ def check_for_error_messages(
             ", ".join(yfinance_rate_limit_reached),
         )
     if no_data:
-        logger.error(
+        report(
             "Some tickers from Financial Modeling Prep have no data, verify if the ticker has any data to "
             "begin with. If it does, please open an issue here: https://github.com/JerBouma/FinanceToolkit/issues. "
             "These tickers are: %s",
@@ -696,7 +749,7 @@ def check_for_error_messages(
         )
 
         if user_subscription == "Free":
-            logger.error(
+            report(
                 "Given that you are using the Free plan, it could be due to reaching the API "
                 "limit of the day, consider upgrading your plan. You can get 15% off by "
                 "using the following affiliate link which also supports the project: "
@@ -704,7 +757,7 @@ def check_for_error_messages(
             )
 
     if us_stocks_only:
-        logger.error(
+        report(
             "Your plan of Financial Modeling Prep covers the US exchanges only (the Free plan covers "
             "%s tickers, Premium adds the UK and Canada and Ultimate covers every market). "
             "Therefore the following tickers are not available: %s\nConsider upgrading your plan to a "
@@ -726,7 +779,7 @@ def check_for_error_messages(
             )
             tickers_per_reason.setdefault(reason, []).append(ticker)
         for reason, tickers in tickers_per_reason.items():
-            logger.error(
+            report(
                 "The request to Financial Modeling Prep failed (%s) for the following "
                 "tickers: %s.\nNo data could be collected for them.",
                 reason,

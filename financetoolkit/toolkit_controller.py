@@ -82,6 +82,7 @@ from financetoolkit.helpers import (
     latest_period_values,
     prepare_supplied_historical_data,
     report_long_trailing,
+    run_in_parallel,
     trailing_cash_flow,
     trailing_sum,
 )
@@ -102,6 +103,8 @@ from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
     check_period,
+    hold_errors,
+    report_held_errors,
     validate_window,
 )
 from financetoolkit.utilities.sources_model import track_sources, without_sources
@@ -709,16 +712,19 @@ class Toolkit:
 
         self._progress_bar = progress_bar
 
-        # The profile and the quote also come from Yahoo Finance, so they exist without a key.
+        # These also come from Yahoo Finance, so they exist without a key.
         self._profile: pd.DataFrame = pd.DataFrame()
         self._quote: pd.DataFrame = pd.DataFrame()
+        self._dividend_calendar: pd.DataFrame = pd.DataFrame()
+        self._stock_splits: pd.DataFrame = pd.DataFrame()
+        # The tickers Yahoo Finance gave no answer for, per dataset, which are asked for again.
+        self._unanswered_events: dict[str, list[str]] = {}
 
         if self._api_key or self._use_cached_data:
             # Initialize attributes to empty DataFrames
             self._rating: pd.DataFrame = pd.DataFrame()
             self._analyst_estimates: pd.DataFrame = pd.DataFrame()
             self._analyst_estimates_growth: pd.DataFrame = pd.DataFrame()
-            self._dividend_calendar: pd.DataFrame = pd.DataFrame()
             self._earnings_calendar: pd.DataFrame = pd.DataFrame()
             self._earnings_calendar_actual_dates: bool | None = None
             self._esg_scores: pd.DataFrame = pd.DataFrame()
@@ -735,7 +741,6 @@ class Toolkit:
             self._employee_count: pd.DataFrame = pd.DataFrame()
             self._shares_float: pd.DataFrame = pd.DataFrame()
             self._mergers_acquisitions: pd.DataFrame = pd.DataFrame()
-            self._stock_splits: pd.DataFrame = pd.DataFrame()
             self._insider_trade_statistics: pd.DataFrame = pd.DataFrame()
             self._institutional_ownership: pd.DataFrame = pd.DataFrame()
             self._congressional_trades: pd.DataFrame = pd.DataFrame()
@@ -2077,23 +2082,25 @@ class Toolkit:
         | Beta     | 1.302          | 0.775                  | 0.879        |
         """
         if self._profile.empty:
-            if self._api_key:
-                self._profile, self._invalid_tickers = self._collect_per_ticker(
-                    dataset="profile",
-                    tickers=self._tickers,
-                    ticker_axis=ticker_model.TICKER_ON_COLUMNS,
-                    collector=lambda tickers: _get_profile(
-                        tickers=tickers,
-                        api_key=self._api_key,
-                        user_subscription=self._fmp_plan,
-                    ),
-                    report_missing=False,
-                )
+            with hold_errors() as held_errors:
+                if self._api_key:
+                    self._profile, self._invalid_tickers = self._collect_per_ticker(
+                        dataset="profile",
+                        tickers=self._tickers,
+                        ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                        collector=lambda tickers: _get_profile(
+                            tickers=tickers,
+                            api_key=self._api_key,
+                            user_subscription=self._fmp_plan,
+                        ),
+                        report_missing=False,
+                    )
             self._profile, self._invalid_tickers = self._complete_with_yahoo_finance(
                 "profile",
                 self._profile,
                 self._invalid_tickers,
                 yfinance_model.PROFILE_FIELDS,
+                held_errors,
             )
             self._profile = self._convert_at_latest_rate(
                 self._profile,
@@ -2177,23 +2184,25 @@ class Toolkit:
         | Year Low  | 293.89 | 464.52 | 290.97 |
         """
         if self._quote.empty:
-            if self._api_key:
-                self._quote, self._invalid_tickers = self._collect_per_ticker(
-                    dataset="quote",
-                    tickers=self._tickers,
-                    ticker_axis=ticker_model.TICKER_ON_COLUMNS,
-                    collector=lambda tickers: _get_quote(
-                        tickers=tickers,
-                        api_key=self._api_key,
-                        user_subscription=self._fmp_plan,
-                    ),
-                    report_missing=False,
-                )
+            with hold_errors() as held_errors:
+                if self._api_key:
+                    self._quote, self._invalid_tickers = self._collect_per_ticker(
+                        dataset="quote",
+                        tickers=self._tickers,
+                        ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                        collector=lambda tickers: _get_quote(
+                            tickers=tickers,
+                            api_key=self._api_key,
+                            user_subscription=self._fmp_plan,
+                        ),
+                        report_missing=False,
+                    )
             self._quote, self._invalid_tickers = self._complete_with_yahoo_finance(
                 "quote",
                 self._quote,
                 self._invalid_tickers,
                 yfinance_model.QUOTE_FIELDS,
+                held_errors,
             )
             self._quote = self._convert_at_latest_rate(
                 self._quote,
@@ -3614,10 +3623,10 @@ class Toolkit:
         that follow from them. The cumulative return is the growth of 1 invested at the start: 1.0 on the first date
         and 1.25 after a 25% gain.
 
-        The data comes from Financial Modeling Prep only, so it requires an API key. It covers the start date to the
-        end date of the Toolkit, both days included, but intraday data is available for a shorter period than daily
-        data: the start date is ignored when the difference between the start and end date is bigger than the maximum
-        period.
+        The data covers the start date to the end date of the Toolkit, both days included, but intraday data is available
+        for a shorter period than daily data. Without an API key, or with one of the Free plan, it comes from Yahoo
+        Finance, which keeps one-minute prices for a week, prices per 5 to 30 minutes for about 60 days and hourly
+        prices for about two years.
 
         The times are in UTC, each bar at the minute it starts, so the bars of tickers on different exchanges line up
         by the moment they traded: New York's first hourly bar of the day, from 09:30 local time, is at 14:30 (13:30
@@ -3651,6 +3660,7 @@ class Toolkit:
           https://site.financialmodelingprep.com/developer/docs/stable/intraday-1-hour
         - FinancialModelingPrep, 4 Hour Interval Stock Chart (historical-chart/4hour):
           https://site.financialmodelingprep.com/developer/docs/stable/intraday-4-hour
+        - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
             period (str, optional): The intraday interval to fetch. Options are: "1min" (1 minute), "5min"
@@ -3707,13 +3717,8 @@ class Toolkit:
         | 2025-12-31 19:30 | 187.13 |      682.69 |
         | 2025-12-31 20:30 | 186.53 |      681.87 |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider obtaining a key with the "
-                "following link: https://www.jeroenbouma.com/fmp"
-                "\nThis functionality also requires a Professional or Enterprise subscription. You can get 15% off by using "
-                "the above affiliate link which also supports the project."
-            )
+        if not self._api_key and self._enforce_source == "FinancialModelingPrep":
+            self._missing_api_key_message()
             return None
 
         if period not in ["1min", "5min", "15min", "30min", "1hour"]:
@@ -3746,7 +3751,7 @@ class Toolkit:
                     else self._tickers
                 ),
                 api_key=self._api_key,
-                enforce_source=None,
+                enforce_source=self._enforce_source,
                 start=self._start_date,
                 end=self._end_date,
                 interval=period,
@@ -3829,6 +3834,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Dividends Company (dividends):
           https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -3846,6 +3852,9 @@ class Toolkit:
             - The columns are: Date (the date of the dividend), Adj Dividend (the adjusted dividend amount), Dividend
               (the dividend amount), Yield (the annualized dividend yield), Record Date, Payment Date and Declaration
               Date.
+            - A ticker that the plan of the key does not cover, or that has no key at all, is taken from Yahoo Finance,
+              as are the payments before the latest ones a Free plan gives. Yahoo Finance has the adjusted dividend
+              only, so the other columns are empty.
 
         As an example:
 
@@ -3887,37 +3896,54 @@ class Toolkit:
         | 2025-08-26 |       1.3  |
         | 2025-11-25 |       1.3  |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider obtaining a key with the "
-                "following link: https://www.jeroenbouma.com/fmp"
-                "\nThis functionality also requires a Premium subscription. You can get 15% off by using "
-                "the above affiliate link which also supports the project."
-            )
-            return None
+        retrieves = self._dividend_calendar.empty or overwrite
 
-        if self._dividend_calendar.empty or overwrite:
-            (
-                self._dividend_calendar,
-                self._invalid_tickers,
-            ) = self._collect_per_ticker(
-                dataset="dividend_calendar",
-                tickers=self._tickers,
-                ticker_axis=ticker_model.TICKER_ON_INDEX,
-                parameters={
-                    "start_date": self._start_date,
-                    "end_date": self._end_date,
-                    "user_subscription": self._fmp_plan,
-                },
-                collector=lambda tickers: _get_dividend_calendar(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    start_date=self._start_date,
-                    end_date=self._end_date,
-                    sleep_timer=self._sleep_timer,
-                    user_subscription=self._fmp_plan,
-                ),
+        if retrieves:
+            self._dividend_calendar = pd.DataFrame()
+            self._unanswered_events.pop("dividend calendar", None)
+
+        if retrieves or "dividend calendar" in self._unanswered_events:
+            with hold_errors() as held_errors:
+                if (
+                    retrieves
+                    and self._api_key
+                    and self._enforce_source != "YahooFinance"
+                ):
+                    (
+                        self._dividend_calendar,
+                        self._invalid_tickers,
+                    ) = self._collect_per_ticker(
+                        dataset="dividend_calendar",
+                        tickers=self._tickers,
+                        ticker_axis=ticker_model.TICKER_ON_INDEX,
+                        parameters={
+                            "start_date": self._start_date,
+                            "end_date": self._end_date,
+                            "user_subscription": self._fmp_plan,
+                        },
+                        collector=lambda tickers: _get_dividend_calendar(
+                            tickers=tickers,
+                            api_key=self._api_key,
+                            start_date=self._start_date,
+                            end_date=self._end_date,
+                            sleep_timer=self._sleep_timer,
+                            user_subscription=self._fmp_plan,
+                        ),
+                        report_missing=self._enforce_source == "FinancialModelingPrep",
+                    )
+
+            self._dividend_calendar, self._invalid_tickers = (
+                self._complete_events_with_yahoo_finance(
+                    "dividend calendar",
+                    self._dividend_calendar,
+                    self._invalid_tickers,
+                    yfinance_model.get_dividend_calendar,
+                    held_errors,
+                )
             )
+
+        if self._dividend_calendar.empty:
+            return self._dividend_calendar
 
         dividend_calendar = apply_rounding(
             self._dividend_calendar,
@@ -5075,13 +5101,14 @@ class Toolkit:
 
         Shares and price per share move inversely: a 4-for-1 split multiplies the share count by four and divides the
         price by four. Historical prices are already adjusted for splits, but a per-share figure reported before a split
-        is not, so check its date against the split. An empty result means FMP has no split recorded in the dates.
+        is not, so check its date against the split. An empty result means no split is recorded in the dates.
 
         Also known as: share splits, reverse splits, split history.
 
         Data source:
         - FinancialModelingPrep, Stock Split Details (splits):
           https://site.financialmodelingprep.com/developer/docs/stable/splits-company
+        - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -5120,27 +5147,49 @@ class Toolkit:
         | GOOGL | 2022-07-18 |          20 |             1 |
         | AMZN  | 2022-06-06 |          20 |             1 |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
+        retrieves = self._stock_splits.empty or overwrite
 
-        if self._stock_splits.empty or overwrite:
-            self._stock_splits, self._invalid_tickers = self._collect_per_ticker(
-                dataset="stock_splits",
-                tickers=self._tickers,
-                ticker_axis=ticker_model.TICKER_ON_INDEX,
-                parameters={
-                    "start_date": self._start_date,
-                    "end_date": self._end_date,
-                    "user_subscription": self._fmp_plan,
-                },
-                collector=lambda tickers: _get_stock_splits(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    start_date=self._start_date,
-                    end_date=self._end_date,
-                    user_subscription=self._fmp_plan,
-                ),
+        if retrieves:
+            self._stock_splits = pd.DataFrame()
+            self._unanswered_events.pop("stock splits", None)
+
+        if retrieves or "stock splits" in self._unanswered_events:
+            with hold_errors() as held_errors:
+                if (
+                    retrieves
+                    and self._api_key
+                    and self._enforce_source != "YahooFinance"
+                ):
+                    self._stock_splits, self._invalid_tickers = (
+                        self._collect_per_ticker(
+                            dataset="stock_splits",
+                            tickers=self._tickers,
+                            ticker_axis=ticker_model.TICKER_ON_INDEX,
+                            parameters={
+                                "start_date": self._start_date,
+                                "end_date": self._end_date,
+                                "user_subscription": self._fmp_plan,
+                            },
+                            collector=lambda tickers: _get_stock_splits(
+                                tickers=tickers,
+                                api_key=self._api_key,
+                                start_date=self._start_date,
+                                end_date=self._end_date,
+                                user_subscription=self._fmp_plan,
+                            ),
+                            report_missing=self._enforce_source
+                            == "FinancialModelingPrep",
+                        )
+                    )
+
+            self._stock_splits, self._invalid_tickers = (
+                self._complete_events_with_yahoo_finance(
+                    "stock splits",
+                    self._stock_splits,
+                    self._invalid_tickers,
+                    yfinance_model.get_stock_splits,
+                    held_errors,
+                )
             )
 
         # A company that never split is not an invalid ticker, so nothing is removed here.
@@ -10854,6 +10903,7 @@ class Toolkit:
         frame: pd.DataFrame,
         invalid_tickers: list[str],
         fields: tuple[tuple[str, tuple[str, ...]], ...],
+        held_errors: list,
     ) -> tuple[pd.DataFrame, list[str]]:
         """
         Add the tickers the main source holds nothing for (a key without a plan for them, a daily
@@ -10865,6 +10915,8 @@ class Toolkit:
             frame (pd.DataFrame): The rows with the tickers that were found as columns.
             invalid_tickers (list[str]): The tickers the main source reported without data.
             fields (tuple): The rows to take from Yahoo Finance, see `yfinance_model.QUOTE_FIELDS`.
+            held_errors (list): Why the main source has no data, reported for the tickers that
+                remain without any (see `error_model.hold_errors`).
 
         Returns:
             tuple[pd.DataFrame, list[str]]: The rows with the tickers Yahoo Finance gave added, and the
@@ -10878,6 +10930,8 @@ class Toolkit:
 
         # A Toolkit that is set to Financial Modeling Prep is not switched to Yahoo Finance.
         if not missing or self._enforce_source == "FinancialModelingPrep":
+            report_held_errors(held_errors, missing)
+
             if missing and not self._api_key:
                 logger.error(
                     "The requested data requires the api_key parameter to be set, consider "
@@ -10896,6 +10950,7 @@ class Toolkit:
             for ticker in missing
             if ticker not in without_data and ticker not in extra.columns
         ]
+        report_held_errors(held_errors, without_data + unreachable)
 
         if without_data:
             logger.warning(
@@ -10921,6 +10976,127 @@ class Toolkit:
         ]
 
         return combined, without_data
+
+    def _complete_events_with_yahoo_finance(
+        self,
+        dataset: str,
+        frame: pd.DataFrame,
+        invalid_tickers: list[str],
+        retrieve: Callable[[str], pd.DataFrame | None],
+        held_errors: list,
+    ) -> tuple[pd.DataFrame, list[str]]:
+        """
+        Add the dividends or splits the main source does not give (a key without a plan for the
+        ticker, a daily limit that is reached, no key at all) from Yahoo Finance, as the prices
+        are. The Free plan returns the latest five of a ticker, so those before them are added.
+
+        Args:
+            dataset (str): The name of the dataset for the warning, such as "stock splits".
+            frame (pd.DataFrame): The events that were found, by ticker and date.
+            invalid_tickers (list[str]): The tickers the main source reported without data.
+            retrieve (Callable): Gives every event of a ticker, None when it cannot be reached.
+            held_errors (list): Why the main source has no data, reported for the tickers Yahoo
+                Finance could not be reached for either (see `error_model.hold_errors`).
+
+        Returns:
+            tuple[pd.DataFrame, list[str]]: The events with those of Yahoo Finance added, and
+            the tickers without data. A ticker without an event in the dates is a valid one.
+        """
+        found = (
+            {}
+            if frame.empty
+            else {
+                ticker: frame.loc[ticker]
+                for ticker in frame.index.get_level_values(0).unique()
+            }
+        )
+
+        # A Toolkit that is set to Financial Modeling Prep is not switched to Yahoo Finance.
+        if self._enforce_source == "FinancialModelingPrep":
+            report_held_errors(held_errors, self._tickers)
+
+            if not self._api_key:
+                self._missing_api_key_message()
+
+            return frame, invalid_tickers
+
+        on_free_plan = self._fmp_plan == "Free"
+        to_retrieve = self._unanswered_events.pop(dataset, None) or [
+            ticker for ticker in self._tickers if on_free_plan or ticker not in found
+        ]
+        retrieved = dict(
+            run_in_parallel(
+                lambda ticker: (ticker, retrieve(ticker)),
+                [(ticker,) for ticker in to_retrieve],
+            )
+        )
+        unreachable = [
+            ticker for ticker in to_retrieve if retrieved.get(ticker) is None
+        ]
+
+        for ticker in to_retrieve:
+            events = retrieved.get(ticker)
+
+            if events is None or events.empty:
+                continue
+
+            events = events.truncate(before=self._start_date, after=self._end_date)
+
+            if ticker in found:
+                events = events[events.index < found[ticker].index.min()]
+
+            if not events.empty:
+                found[ticker] = (
+                    pd.concat([events, found[ticker]]) if ticker in found else events
+                )
+
+        without_data = [
+            ticker
+            for ticker in to_retrieve
+            if ticker not in found and ticker not in unreachable
+        ]
+
+        if without_data:
+            logger.warning(
+                "No %s data is available for %s.", dataset, ", ".join(without_data)
+            )
+
+        if unreachable:
+            self._unanswered_events[dataset] = unreachable
+            logger.warning(
+                "Yahoo Finance gave no answer for the %s of %s%s.",
+                dataset,
+                ", ".join(unreachable),
+                (
+                    ", of which the Free plan of Financial Modeling Prep gives the latest five "
+                    "at most"
+                    if on_free_plan and self._api_key
+                    else ""
+                ),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+            report_held_errors(
+                held_errors, [ticker for ticker in unreachable if ticker not in found]
+            )
+
+        return (
+            (
+                pd.concat(
+                    {
+                        ticker: found[ticker]
+                        for ticker in self._tickers
+                        if ticker in found
+                    }
+                )
+                if found
+                else pd.DataFrame()
+            ),
+            [
+                ticker
+                for ticker in invalid_tickers
+                if ticker in without_data and not on_free_plan
+            ],
+        )
 
     def _collect_per_ticker(
         self,

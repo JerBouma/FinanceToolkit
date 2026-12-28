@@ -3763,11 +3763,16 @@ class BreadthTechnicals:
         The formula for the Volume Profile is as follows:
 
         - Bin Edge_k = Min(Close) + k * (Max(Close) - Min(Close)) / Bins
+        - Price Bin_t = max(1, ceil(Bins * (Close_t - Min(Close)) / (Max(Close) - Min(Close))))
+        - Total Volume_k = sum(t=1..n, Volume_t * I_{t,k})
+        - I_{t,k} = 1 if Price Bin_t = k
 
         Where the closes are split into B bins between the lowest and highest close, with edges $$Bin Edge_k$$ for k from
         0 to B. Per bin, the Up Volume sums the volume of the periods whose close lies in the bin and rose (Close >
         Close(t-1)), the Down Volume that of the periods whose close lies in the bin and fell (Close < Close(t-1)), and
-        the Total Volume that of all periods whose close lies in the bin. Here Bins is the `bins`.
+        the Total Volume that of all periods whose close lies in the bin. $$Price Bin_t$$ is the bin
+        of the close of period t, so a close on an inner edge belongs to the lower bin and the lowest close to the
+        first one, $$I_{t,k}$$ is 0 for the other bins and Bins is the `bins`.
 
         Bins with a lot of volume are prices at which many positions were opened, which tend to act as
         support or resistance when price returns to them; the bin with the most volume is the point of

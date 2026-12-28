@@ -89,6 +89,7 @@ class QualityModels:
 
         The formula for the Piotroski Score is as follows:
 
+        - Piotroski Score = Profitability + Leverage and Liquidity + Operating Efficiency
         - Return on Assets Criteria = 1 if ROA > 0
         - Operating Cashflow Criteria = 1 if Operating Cash Flow > 0
         - Change in Return on Assets Criteria = 1 if ROA > ROA(t-1)
@@ -100,8 +101,9 @@ class QualityModels:
         - Asset Turnover Criteria = 1 if Asset Turnover > Asset Turnover(t-1)
 
         Where (t-1) is the same period a year earlier and Beginning Total Assets are the total assets at the end of the
-        previous period. Every criterion is 1 when the condition of its line holds and 0 otherwise, and the Piotroski
-        Score is the sum of the nine criteria.
+        previous period. Every criterion is 1 when the condition of its line holds and 0 otherwise. Profitability,
+        Leverage and Liquidity (with the source of funds) and Operating Efficiency are the points of the three groups
+        above, so the score is the sum of the nine criteria.
 
         A firm that issues shares each year scores lower on the share issuance criterion, so compare scores within
         a sector.

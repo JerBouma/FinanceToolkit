@@ -267,13 +267,11 @@ class CycleTechnicals:
         Calculate the Hilbert Transform Dominant Cycle Period (`HT_DCPERIOD`): the length, in periods, of the main
         cycle in the prices.
 
-        The dominant cycle period is the length, in periods, of the cycle that dominates the price,
-        measured with Ehlers' homodyne discriminator. The smoothed and detrended price is split by the
-        Hilbert transform into an in-phase and a quadrature component, the two sides of an analytic
-        signal whose angle advances 360 degrees per cycle. Multiplying the signal with that of the
-        period before gives the change of the angle per period, and 360 degrees divided by that change
-        is the period of the cycle. A short period means the price swings quickly, a long one that it
-        moves in slow waves or trends.
+        The dominant cycle period is the length, in periods, of the cycle that dominates the price, measured with
+        Ehlers' homodyne discriminator. The smoothed and detrended price is split by the Hilbert transform into an
+        in-phase and a quadrature component, the two sides of an analytic signal whose angle advances 360 degrees per
+        cycle. Multiplying the signal with that of the period before gives the change of the angle per period, and 360
+        degrees divided by that change is the period of the cycle.
 
         The formula for the Hilbert Transform Dominant Cycle Period is as follows:
 
@@ -293,6 +291,11 @@ class CycleTechnicals:
         is the Detrender of three periods ago. Angles are in degrees. The Raw Period keeps the value of the period before
         while Im or Re is zero, and the Bounded Period is the Raw Period limited to between 0.67 and 1.5 times the Period
         of the period before and then to between 6 and 50.
+
+        A short Dominant Cycle Period means the price swings quickly and a long one that it moves in slow waves or
+        trends. The period follows the rhythm of the price rather than a setting, so compare it with the price's own
+        swings. It is bounded between 6 and 50 periods, so a value that stays at either bound means the cycle lies
+        outside the range the filter measures.
 
         For more information, see the following sources:
 
@@ -1121,12 +1124,9 @@ class CycleTechnicals:
         Calculate the MESA Adaptive Moving Average (MAMA) and the Following Adaptive Moving Average (FAMA): averages
         that adapt to the speed of the prices' cycle, so they follow fast moves and stay flat in a range.
 
-        MAMA is an exponential moving average whose smoothing factor follows the rate at which the phase
-        of the price cycle changes, measured with the Hilbert transform. When the phase jumps, as at the
-        start of a move, the smoothing factor is the fast limit and MAMA follows the price closely; when
-        the phase advances slowly, the factor falls towards the slow limit and MAMA flattens. FAMA applies
-        half the smoothing factor to MAMA, so that it follows MAMA, and Ehlers reads the crossings of the
-        two lines as changes of direction.
+        MAMA is an exponential moving average whose smoothing factor falls as the phase of the price cycle, measured
+        with the Hilbert transform, changes faster. FAMA applies half the smoothing factor to MAMA, so that it follows
+        MAMA, and Ehlers reads the crossings of the two lines as changes of direction.
 
         The formula for the MESA Adaptive Moving Average is as follows:
 
@@ -1139,6 +1139,12 @@ class CycleTechnicals:
 
         Where $$I_1$$ and $$Q_1$$ are the In Phase and Quadrature components (see the Hilbert Transform Phasor
         Components), and the Fast Limit and Slow Limit bound the smoothing factor Alpha. Angles are in degrees.
+
+        MAMA is read against the price and against FAMA, whose crossings Ehlers takes as changes of direction. The
+        smoothing factor is the fast limit while the phase changes by one degree or less per period, falls as the phase
+        changes faster, and stops at the slow limit once the change exceeds the ratio of the two limits in degrees. MAMA
+        therefore follows the price closely when the phase changes slowly and flattens when it changes fast. Compare
+        MAMA values only at the same limits.
 
         For more information, see the following sources:
 
@@ -1281,13 +1287,14 @@ class CycleTechnicals:
         Calculate Ehlers' Swiss Army Knife filter, decycler or roofing filter: filters that remove the trend
         (high-pass), the noise (low-pass, decycler) or both (band-pass, roofing filter) from the prices.
 
-        A filter in the sense of digital signal processing separates the movements of the price by their length: a
-        high-pass filter keeps the short cycles and removes the trend, a low-pass filter keeps the trend and removes the
-        short cycles (the noise), and a band-pass filter keeps only the cycles around one length. John Ehlers' Swiss
-        Army Knife indicator (2006) writes them all as one second-order recursive filter, a weighted sum of the latest
-        prices and the filter's own last two values, whose coefficients select its response; his decycler and roofing
-        filter (2013) combine such filters. Each takes a cutoff period n: the cycle length that separates what the
-        filter keeps from what it removes. Unlike a moving average, these filters remove what they are designed to
+        John Ehlers' Swiss Army Knife indicator (2006) is one recursive filter of the price that can act as a band-pass,
+        high-pass, low-pass and other filters, depending on its coefficients. A filter in the sense of digital signal
+        processing separates the movements of the price by their length: a high-pass filter keeps the short cycles and
+        removes the trend, a low-pass filter keeps the trend and removes the short cycles (the noise), and a band-pass
+        filter keeps only the cycles around one length. The Swiss Army Knife writes them all as one second-order
+        recursive filter, a weighted sum of the latest prices and the filter's own last two values; his decycler and
+        roofing filter (2013) combine such filters. Each takes a cutoff period n: the cycle length that separates what
+        the filter keeps from what it removes. Unlike a moving average, these filters remove what they are designed to
         remove with little lag, which is why Ehlers builds his cycle indicators on them.
 
         The Band-Pass Filter keeps only the cycles around a centre period n and removes both the trend and the shorter
@@ -1305,10 +1312,12 @@ class CycleTechnicals:
         - Band Pass = (1 - alpha) / 2 * (Price - Price(t-2)) + beta * (1 + alpha) * Band Pass(t-1) - alpha * Band
           Pass(t-2)
 
-        Where Price is the median price or the close and Price(t-2) the price two periods ago. The Band-Pass Filter
-        swings around zero like a sine wave while the cycle of n periods is present: its peaks and troughs mark the
-        turns of that cycle and its amplitude its strength. A narrower band (a smaller delta) isolates the cycle more
-        sharply but takes longer to respond. Angles are in degrees.
+        Where Price is the median price or the close and Price(t-2) the price two periods ago. Angles are in degrees.
+
+        The Band-Pass Filter swings around zero like a sine wave: its sign shows which half of the cycle the price is
+        in, and its size how strongly that cycle is present. Its size depends on how far the price moves over two
+        periods, so read the swings against their own recent range rather than a fixed level. A narrower band, a smaller
+        delta, isolates the cycle more sharply but takes longer to respond.
 
         The High-Pass Filter, the one-pole high-pass filter, removes the trend and keeps the cycles shorter than the
         cutoff period n.
@@ -1321,9 +1330,11 @@ class CycleTechnicals:
 
         - High Pass = (1 - alpha / 2) * (Price - Price(t-1)) + (1 - alpha) * High Pass(t-1)
 
-        Where Price is the median price or the close and Price(t-1) the price of the period before. It swings around
-        zero: positive while the price rises faster than its trend and negative while it falls behind it. With one
-        pole it removes the trend gradually, so some of the longer cycles stay in. Angles are in degrees.
+        Where Price is the median price or the close and Price(t-1) the price of the period before. Angles are in degrees.
+
+        Above zero means the price is rising faster than its trend over the cutoff period, and below zero that it is
+        falling behind it. With one pole some longer cycles stay in, so compare it with the Two-Pole High-Pass Filter,
+        which removes them more completely, before reading a swing as a turn of the cycle.
 
         The Two-Pole High-Pass Filter removes the trend and keeps the cycles shorter than the cutoff period n, with a
         steeper cut than the one-pole High-Pass Filter.
@@ -1338,9 +1349,12 @@ class CycleTechnicals:
         - Two Pole High Pass = (1 - alpha / 2)^2 * (Price - 2 * Price(t-1) + Price(t-2)) + 2 * (1 - alpha) * Two Pole
           High Pass(t-1) - (1 - alpha)^2 * Two Pole High Pass(t-2)
 
-        Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago.
-        It swings around zero like the High-Pass Filter; the second difference removes a straight-line trend
-        completely, so it leaves the cycles without the drift of the trend. Angles are in degrees.
+        Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago. Angles are in degrees.
+
+        The filter swings around zero, and because of the second difference a straight-line trend settles to zero, so a
+        steady rise or fall reads near zero and the swings come from the cycles and bends of the price. Its steeper cut
+        keeps fewer of the longer cycles than the one-pole High-Pass Filter, so the two differ at the same cutoff
+        period.
 
         The Butterworth Filter, the two-pole Butterworth low-pass filter, smooths away the cycles shorter than the
         cutoff period n and keeps the trend, with a flat response below the cutoff.
@@ -1417,10 +1431,11 @@ class CycleTechnicals:
         - Roofing Filter = (1 - b + a^2) * (High Pass + High Pass(t-1)) / 2 + b * Roofing Filter(t-1) - a^2 * Roofing
           Filter(t-2)
 
-        Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago.
-        The Roofing Filter swings around zero with the cycles between m and n periods: its peaks and troughs mark the
-        turns of those cycles, without the trend that would push an oscillator to one side or the noise that would
-        make it jitter. Angles are in degrees.
+        Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago. Angles are in degrees.
+
+        The size of the Roofing Filter reflects the strength of the cycles between the shortest and the longest period,
+        so its peaks and troughs mark the turns of those cycles without the drift of the trend. Compare values only for
+        the same pair of periods, since moving either end of the band changes which cycles it keeps.
 
         For more information, see the following sources:
 
@@ -1892,10 +1907,8 @@ class CycleTechnicals:
         which marks the turning points of the cycle with little lag.
 
         The Center of Gravity Oscillator of Ehlers (2002) is the balance point of the prices in the window, with the
-        latest price at position 1, turned negative. When prices rise, the weight shifts to the latest prices and
-        the balance point moves towards them, so the oscillator rises with the price, smoothed and with almost no
-        lag. The trigger is the previous value, and a crossing of the two marks a turn. Ehlers sets the window to
-        half the dominant cycle.
+        latest price at position 1, turned negative. When prices rise, the weight shifts to the latest prices and the
+        balance point moves towards them, so the oscillator rises with the price, smoothed and with almost no lag.
 
         The formula for the Center of Gravity Oscillator is as follows:
 
@@ -2073,9 +2086,12 @@ class CycleTechnicals:
         - Mean Square = 0.04 * Reflex Sum^2 + 0.96 * Mean Square(t-1)
         - Reflex = Reflex Sum / sqrt(Mean Square)
 
-        Where Price is the close, Filter(t-k) the smoothed price k periods ago and $$SuperSmoother(x, k)$$ Ehlers'
-        two-pole low-pass filter that removes the cycles shorter than k periods. The Reflex swings around zero with the
-        cycle: its peaks and troughs mark the turns of the cycle, at about the time they happen rather than after them.
+        Where Price is the close, Filter(t-k) the smoothed price k periods ago and $$SuperSmoother(x, k)$$ Ehlers' two-
+        pole low-pass filter that removes the cycles shorter than k periods.
+
+        The Reflex is read against zero and its own swings, since it is in standard units: a peak or trough marks a turn
+        of the cycle, and the Reflex shows it at about the time it happens rather than after. The window n sets the
+        cycle length the SuperSmoother lets through, so compare Reflex values only for the same window.
 
         The Trendflex sums the differences between the latest smoothed price and each smoothed price of the window
         without adjusting them, so it measures how far the price has moved away from its recent path: the trend.

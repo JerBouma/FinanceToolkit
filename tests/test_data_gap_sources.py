@@ -140,8 +140,15 @@ def test_bis_exchange_rates_and_property_series_selection(monkeypatch):
         "Q,JP,3,M,1,4,1,0,1955-Q1,10\nQ,JP,3,M,1,4,1,0,2026-Q1,99\nQ,JP,0,A,0,3,6,0,2026-Q1,120\n"
     )
 
+    property_keys = (
+        "FREQ,REF_AREA,COVERED_AREA,RE_TYPE,RE_VINTAGE,COMPILING_ORG,PRICED_UNIT,ADJUST_CODED,UNIT_MEASURE\n"
+        "Q,JP,3,M,1,4,1,0,JPY\nQ,JP,0,A,0,3,6,0,628\n"
+    )
+
     def fake(url, timeout):
-        return FakeResponse(text=fx if "WS_XRU" in url else property_prices)
+        if "WS_XRU" in url:
+            return FakeResponse(text=fx)
+        return FakeResponse(text=property_keys if "nodata" in url else property_prices)
 
     monkeypatch.setattr(bis_model, "get_request", fake)
 

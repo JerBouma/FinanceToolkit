@@ -8,7 +8,7 @@ import pandas as pd
 from financetoolkit.econometrics import data_model
 from financetoolkit.econometrics.diagnostics import diagnostics_model
 from financetoolkit.econometrics.helpers import get_observations_per_year
-from financetoolkit.helpers import split_values
+from financetoolkit.helpers import calculate_each, split_values
 from financetoolkit.risk import risk_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -101,22 +101,22 @@ class SignificanceEconometrics:
         - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
 
         Where $$x(T)$$ is the latest value of a series, $$x(0)$$ its first observation and s runs over its earlier
-        observations. N is the number of earlier observations $$s < T$$, and $$N_below$$, $$N_equal$$ and $$N_above$$ are
+        observations. N is the number of earlier observations s < T, and $$N_below$$, $$N_equal$$ and $$N_above$$ are
         those below, equal to and above $$x(T)$$. The Rank is $$1 + N_above$$, so it is 1 for the highest of the history.
         The Change From Highest and the Change From Lowest are the Change Since Start with $$max(x)$$ and $$min(x)$$ in
         place of $$x(0)$$, and the Multiple Since Start is $$x(T) / x(0)$$. Years are the years between the first and the
         latest date, $$Peak(t)$$ is the highest value up to t ($$s <= t$$) and the Largest Drawdown is the lowest over
         every t. The dates and counts are defined as follows:
 
-        - Highest Since: the last date $$s < T$$ with x(s) >= x(T).
-        - Lowest Since: the last date $$s < T$$ with x(s) <= x(T).
+        - Highest Since: the last date s < T with x(s) >= x(T).
+        - Lowest Since: the last date s < T with x(s) <= x(T).
         - Recovery Date: the first date after the trough with x >= the peak before it.
         - First Above Level: the first date s with x(s) > level.
         - Above Level Since: the first date of the run above the level the latest value is in.
-        - Last Above Level: the last date $$s < T$$ with x(s) > level.
-        - Last At Or Below Level: the last date $$s < T$$ with x(s) <= level.
-        - Observations Above Level: the number of $$s <= T$$ with x(s) > level.
-        - Observations At Or Below Level: the number of $$s <= T$$ with x(s) <= level.
+        - Last Above Level: the last date s < T with x(s) > level.
+        - Last At Or Below Level: the last date s < T with x(s) <= level.
+        - Observations Above Level: the number of s <= T with x(s) > level.
+        - Observations At Or Below Level: the number of s <= T with x(s) <= level.
 
         An earlier value equal to the latest one counts as half (the percentile rank), so a policy rate that has not
         changed for years sits in the middle of its own ties. Highest Since is NaN when no earlier value was as high,
@@ -263,8 +263,9 @@ class SignificanceEconometrics:
         )
 
         level_significance = pd.DataFrame(
-            {
-                series: diagnostics_model.get_level_significance(
+            calculate_each(
+                levels.columns,
+                lambda series: diagnostics_model.get_level_significance(
                     levels[series],
                     level=level,
                     difference=self._changes == "difference",
@@ -273,9 +274,9 @@ class SignificanceEconometrics:
                         if bins is not None
                         else None
                     ),
-                )
-                for series in levels.columns
-            }
+                ),
+                "level significance",
+            )
         ).T.infer_objects()
 
         return apply_rounding(
@@ -521,6 +522,9 @@ class SignificanceEconometrics:
         A window that ends in an earlier month than it starts (November to February) runs into the next year and is
         labelled by the year it ends; the same month for both gives the change over twelve months. A year without the
         value of either month has no change, so the current year is empty until its last month is published.
+
+        A higher Change means the series rose more over the same window in that year, measured against the size of
+        its starting value, and the Rank and Largest Since show whether that year stands out among the others.
 
         Args:
             from_month (int, optional): The month the window starts, 1 (January) to 12
@@ -804,20 +808,26 @@ class SignificanceEconometrics:
 
         if runs or sign is not None:
             streaks = pd.concat(
-                {
-                    series: diagnostics_model.get_runs(levels[series], level=level)
-                    for series in levels.columns
-                },
+                calculate_each(
+                    levels.columns,
+                    lambda series: diagnostics_model.get_runs(
+                        levels[series], level=level
+                    ),
+                    "streaks",
+                ),
                 names=["Series", "Run"],
             )
             if sign is not None:
                 streaks = streaks[streaks["Sign"] == sign]
         else:
             streaks = pd.DataFrame(
-                {
-                    series: diagnostics_model.get_streaks(levels[series], level=level)
-                    for series in levels.columns
-                }
+                calculate_each(
+                    levels.columns,
+                    lambda series: diagnostics_model.get_streaks(
+                        levels[series], level=level
+                    ),
+                    "streaks",
+                )
             ).T.infer_objects()
 
         return apply_rounding(

@@ -19,6 +19,7 @@ from financetoolkit.helpers import (
     get_goodwill_and_intangible_assets,
     handle_portfolio,
     leading_sum,
+    mask_non_trading_days,
     require_input,
     trailing_mean,
     trailing_sum,
@@ -32,7 +33,10 @@ from financetoolkit.ratios import (
     valuation_model,
 )
 from financetoolkit.ratios.helpers import (
+    get_formula_names,
     map_period_data_to_daily_data,
+    order_formulas,
+    read_formula,
     report_unreported_interest_paid,
     unreported_as_missing,
 )
@@ -560,7 +564,7 @@ class Ratios:
         return 4 if self._quarterly else None
 
     def _get_share_prices(
-        self, begin: str, end: str, show_daily: bool = False
+        self, begin: str | None = None, end: str | None = None, show_daily: bool = False
     ) -> pd.DataFrame:
         """
         Returns the traded close of the tickers, as used by every price-based ratio.
@@ -577,8 +581,9 @@ class Ratios:
         calendar period is used.
 
         Args:
-            begin (str): The first period (or date) to return.
-            end (str): The last period to return; daily prices run up to the latest date.
+            begin (str | None, optional): The first period (or date) to return. Defaults to None, the first one.
+            end (str | None, optional): The last period to return; daily prices run up to the latest date.
+                Defaults to None, the last one.
             show_daily (bool, optional): Whether to return daily prices (dates as index) instead
                 of period-end prices (tickers as index, periods as columns). Defaults to False.
 
@@ -1032,8 +1037,9 @@ class Ratios:
         This makes it possible to calculate a measure the Toolkit does not offer, or a variant of one it does.
 
         The following characters are read as operators: `+`, `-`, `*`, `/`, `**`, `%`, `//`, `<`, `>`, `==`, `!=`, `>=`,
-        `<=`, `(` and `)`.
-        A name that contains any of them results in an error.
+        `<=`, `(` and `)`. Every available name can be used, also one that contains an operator such as the
+        Price-to-Book: the longest available name is read first. A formula with a name that is not available is
+        reported and leaves its ratio empty.
 
         Args:
             custom_ratios_dict (dict | None, optional): A dictionary containing the custom ratios to
@@ -1139,108 +1145,77 @@ class Ratios:
         # only spells that out for the type checker.
         custom_ratios_dict = custom_ratios_dict or {}
 
-        custom_ratios = pd.DataFrame(
-            0,
-            index=pd.MultiIndex.from_product(
-                [self._tickers, custom_ratios_dict.keys()]
-            ),
-            columns=self._balance_sheet_statement.columns,
-        )
-
-        total_financials = pd.concat(
+        financials = pd.concat(
             [
                 self._balance_sheet_statement,
                 self._income_statement,
                 self._cash_flow_statement,
                 self._all_ratios,
-                custom_ratios,
-            ],
-            axis=0,
-        )
-
-        total_financials = total_financials[
-            ~total_financials.index.duplicated(keep="first")
-        ]
-
-        formula_dict = {}
-        for name, formula in custom_ratios_dict.items():
-            # Reordered so a formula depending on another is evaluated after it.
-            for sub_name, sub_formula in custom_ratios_dict.items():
-                if sub_name in formula:
-                    formula_dict[sub_name] = sub_formula
-
-            if name not in formula_dict:
-                formula_dict[name] = formula
-
-        for name, formula in formula_dict.items():
-            formula_names = formula
-
-            for operator in [
-                "+",
-                "-",
-                "*",
-                "/",
-                "**",
-                "%",
-                "//",
-                "<",
-                ">",
-                "==",
-                "!=",
-                ">=",
-                "<=",
-                "(",
-                ")",
-            ]:
-                formula_names = formula_names.replace(operator, "SPLIT")
-
-            formula_names = formula_names.split("SPLIT")
-
-            formula_names = [
-                clean_name
-                for clean_name in formula_names
-                if clean_name not in ["", " "]
             ]
+        )
+        financials = financials[~financials.index.duplicated(keep="first")]
+        custom_ratios = pd.DataFrame(
+            np.nan,
+            index=pd.MultiIndex.from_product(
+                [self._tickers, custom_ratios_dict.keys()]
+            ),
+            columns=financials.columns,
+        )
+        existing_names = set(financials.index.get_level_values(1))
 
-            formula_adjusted = formula
+        names = get_formula_names(existing_names | set(custom_ratios_dict))
+        formulas = {
+            name: read_formula(formula, names)
+            for name, formula in custom_ratios_dict.items()
+        }
 
-            for formula_section in formula_names:
-                formula_section_stripped = formula_section.strip()
-                if formula_section_stripped in total_financials.index.get_level_values(
-                    1
-                ):
-                    formula_adjusted = formula_adjusted.replace(
-                        formula_section_stripped,
-                        f"total_financials.loc[:, '{formula_section_stripped}', :]",
-                    )
-                else:
-                    try:
-                        float(formula_section_stripped)
-                    except ValueError:
-                        formula_adjusted = None
-                        logger.error(
-                            "Column %s not found in total_financials and is not a number. "
-                            "Therefore the formula %s is invalid. Use collect_custom_ratios(options=True) "
-                            "to see the available columns.",
-                            formula_section_stripped,
-                            formula,
-                        )
-                        break
+        # The figures by name, a row per ticker, which each custom ratio joins once calculated.
+        figures: dict[str, pd.DataFrame] = {}
 
-            if formula_adjusted:
-                calculation = eval(formula_adjusted)  # noqa
-
-                # A zero denominator is undefined (NaN), as in every other ratio.
-                total_financials.loc[:, name, :] = drop_non_finite(
-                    calculation.astype(np.float64)
-                ).to_numpy()
-
-                self._custom_ratios = total_financials.loc[
-                    :, list(custom_ratios_dict.keys()), :
-                ]
-                self._custom_ratios = self._custom_ratios.sort_index(
-                    axis=0, level=0, sort_remaining=False
+        for name in order_formulas(formulas, existing_names):
+            unknown = [text for kind, text in formulas[name] if kind == "unknown"]
+            if unknown:
+                logger.error(
+                    "%s in the formula %s is no available name and no number, so %s is left "
+                    "empty. Use collect_custom_ratios(options=True) to see the available names.",
+                    ", ".join(unknown),
+                    custom_ratios_dict[name],
+                    name,
                 )
+                figures[name] = custom_ratios.xs(name, level=1)
+                continue
+
+            for kind, text in formulas[name]:
+                if kind == "name" and text not in figures:
+                    # Only a ticker without the item misses it.
+                    figures[text] = financials.xs(text, level=1).reindex(self._tickers)
+
+            # The names become lookups, so only their figures, numbers and operators are left.
+            expression = " ".join(
+                f"figures[{text!r}]" if kind == "name" else text
+                for kind, text in formulas[name]
+            )
+            try:
+                calculation = eval(  # noqa: S307
+                    expression, {"__builtins__": {}, "figures": figures}
+                )
+            except (SyntaxError, TypeError) as error:
+                raise InvalidArgumentError(
+                    f"The formula of {name} can not be calculated: {custom_ratios_dict[name]}. "
+                    "Check its operators and brackets."
+                ) from error
+
+            # A zero denominator is undefined (NaN), as in every other ratio.
+            figures[name] = drop_non_finite(
+                (custom_ratios.xs(name, level=1).fillna(0) + calculation).astype(
+                    np.float64
+                )
+            )
+            custom_ratios.loc[(slice(None), name), :] = figures[name].to_numpy()
+
+        self._custom_ratios = custom_ratios.sort_index(
+            axis=0, level=0, sort_remaining=False
+        )
 
         if growth:
             self._custom_ratios_growth = calculate_growth(
@@ -1731,21 +1706,12 @@ class Ratios:
         Calculate the inventory turnover ratio, an efficiency ratio that measures
         how quickly a company sells its inventory.
 
-        The inventory turnover ratio is an efficiency ratio that counts how many times a company sells and
-        replaces its inventory over a period. A higher ratio suggests the company manages its inventory well,
-        turning it into sales quickly instead of letting it sit in the warehouse.
+        The inventory turnover ratio is an efficiency ratio that counts how many times a company sells and replaces
+        its inventory over a period.
 
         The formula for the inventory turnover ratio is as follows:
 
         - Inventory Turnover Ratio = Cost of Goods Sold / Average Inventory
-
-        Inventory turnover is only comparable within an industry: a grocer turns its
-        stock many times a year, a maker of aircraft or luxury goods a few times at
-        most. A falling ratio, or one below peers, can come before markdowns or
-        write-downs of inventory that does not sell. Because the ratio divides cost of
-        goods sold by inventory, the inventory valuation method (LIFO or FIFO) and
-        year-end stock building for a peak season both move it; quarterly data with a
-        trailing window of four quarters smooths the seasonal effect.
 
         The sales to inventory ratio is one of the accounting ratios with which Ou and Penman (1989) predict
         the direction of earnings changes. It suits companies that do not report the cost of goods sold or
@@ -1754,6 +1720,16 @@ class Ratios:
         The formula for the sales to inventory ratio of Ou and Penman (1989) is as follows:
 
         - Sales to Inventory = Revenue / Average Inventory
+
+        A higher Inventory Turnover Ratio means inventory is sold and replaced faster instead of sitting in the
+        warehouse. Inventory turnover is only comparable within an industry: a grocer turns its stock many times a
+        year, a maker of aircraft or luxury goods a few times at most. A falling ratio, or one below peers, can come
+        before markdowns or write-downs of inventory that does not sell. Because the ratio divides cost of goods
+        sold by inventory, the inventory valuation method (LIFO or FIFO) and year-end stock building for a peak
+        season both move it; quarterly data with a trailing window of four quarters smooths the seasonal effect.
+
+        A higher Sales to Inventory ratio likewise means more sales per unit of inventory; compare it with the
+        company's own history, as a change in the gross margin moves it too.
 
         Also known as: stock turnover ratio, sales to inventory, inventory turnover at sales.
 
@@ -3601,18 +3577,6 @@ class Ratios:
 
         - Working Capital Turnover Ratio = Revenue / Average Working Capital
 
-        A high ratio means the company generates a large amount of revenue relative to its working capital, which
-        can signal an efficient (or, if extreme, undercapitalized) operation. A low ratio can point to excess
-        inventory, slow receivables collection or otherwise underused working capital.
-
-        The ratio only reads well when working capital is clearly positive. When current
-        assets and current liabilities are close, a small change in either swings the
-        ratio to very large or negative values, which says little about efficiency, so
-        check the working capital itself alongside it. Companies that run on negative working
-        capital, such as retailers paid by their customers before they pay their
-        suppliers, show a negative ratio that reflects their business model rather than
-        weak efficiency.
-
         The operating working capital turnover of Palepu, Healy and Peek leaves out the cash and the short-term
         debt, which are financing rather than operating items, so it measures the working capital the business
         itself ties up (Palepu, K. G., P. M. Healy and E. Peek, "Business Analysis and Valuation: IFRS Edition",
@@ -3623,6 +3587,20 @@ class Ratios:
         - Operating Working Capital = (Total Current Assets - Cash and Short Term Investments) - (Total
           Current Liabilities - Short Term Debt)
         - Operating Working Capital Turnover = Revenue / Average Operating Working Capital
+
+        A higher Working Capital Turnover Ratio means the company generates a large amount of revenue relative to
+        its working capital, which can signal an efficient (or, if extreme, undercapitalized) operation. A low ratio
+        can point to excess inventory, slow receivables collection or otherwise underused working capital.
+
+        The ratio only reads well when working capital is clearly positive. When current assets and current
+        liabilities are close, a small change in either swings the ratio to very large or negative values, which
+        says little about efficiency, so check the working capital itself alongside it. Companies that run on
+        negative working capital, such as retailers paid by their customers before they pay their suppliers, show a
+        negative ratio that reflects their business model rather than weak efficiency.
+
+        A higher Operating Working Capital Turnover means less money tied up in receivables and inventory, net of
+        the payables that fund them, for each unit of revenue. It is read like the ratio above, with the same trap
+        when the working capital is close to zero.
 
         Also known as: working capital turnover, operating working capital turnover.
 
@@ -5712,6 +5690,12 @@ class Ratios:
         lower returns over the following years than those that grow them the least, more so than the
         book-to-market ratio, size or past returns predict.
 
+        A higher asset growth means the total assets grew faster over the year, whether through capital expenditure,
+        acquisitions, working capital or the financing behind them. Cooper, Gulen and Schill read a high figure as a
+        sign of lower returns to come, so a rise in asset growth is a reason to check what the growth bought rather
+        than a sign of success in itself. The values are decimals, so a negative value means the assets shrank, and a
+        company with zero or negative beginning assets has no value.
+
         Also known as: total asset growth, investment, CMA investment, ASSETG.
 
         For more information, see the following sources:
@@ -6323,6 +6307,13 @@ class Ratios:
         divestiture or a release of working capital) is a source of capital rather than a use and counts as
         zero, as does an item the company does not report. The repurchases are gross: shares issued to
         employees are a source, not a smaller use.
+
+        Each share is one use's part of the six uses together, so the shares of a period add up to one wherever the
+        company spent something. A higher share of dividends means a larger part of the spending went to shareholders,
+        but the shares do not show the size of the spending, so a falling share of capital expenditure can mean less
+        investment or more spending elsewhere; check the amounts beside them. A use that is zero is either not
+        reported or a net inflow such as a divestiture, so a zero share does not mean the company spent nothing on
+        that use.
 
         Also known as: uses of capital, capital deployment, cash deployment.
 
@@ -7111,8 +7102,7 @@ class Ratios:
             return balance.loc[:, row, :].reindex_like(revenue)
 
         income_before_tax = flow("Income Before Tax")
-        periods = pd.PeriodIndex(self._historical_data.index)
-        share_prices = self._get_share_prices(str(periods[0]), str(periods[-1]))
+        share_prices = self._get_share_prices()
 
         fundamental_signals = efficiency_model.get_fundamental_signals(
             inventory=stock("Inventory"),
@@ -8361,6 +8351,12 @@ class Ratios:
         included because the depreciation and amortization from the cash flow statement also covers the part
         charged to it, and because paying suppliers and production staff is a cash cost.
 
+        The defensive interval ratio is in days: a higher value means the company could keep paying its daily cash
+        costs for longer from its cash, marketable securities and receivables without any new income, and a low value
+        is the warning sign. Because the daily expenses are built over the window of the statements, a quarterly
+        figure is only comparable with another quarterly figure, not with an annual one. A fall in expenses raises the
+        ratio without any change in cash, so read it together with the expenses it divides by.
+
         Also known as: defensive interval period, basic defense interval.
 
         For more information, see the following sources:
@@ -9141,25 +9137,18 @@ class Ratios:
         report no cost of goods sold, which would give a meaningless margin of 1, so their margin is left out for the
         periods without one.
 
-        A higher margin leaves more room for the other expenses and for profit. It follows from the business model: a
-        software company or a brand owner with a product that costs little to make shows a wide margin, a retailer or a
-        contract manufacturer a thin one, so the margin is compared within an industry and over time. A steady decline can
-        point to rising input costs that cannot be passed on, to price competition or to a shift in the sales mix towards
-        cheaper products. Novy-Marx (2013) finds that gross profit, the cleanest measure of economic profitability in the
-        income statement, predicts stock returns when scaled by the assets, which is why the gross profitability uses the
-        same gross profit.
+        A higher margin leaves more room for the other expenses and for profit. It follows from the business model,
+        wide for software and brand owners and thin for retailers, so it is compared within an industry and over
+        time. A steady decline can point to rising costs that cannot be passed on, to price competition or to a
+        shift towards cheaper products. Novy-Marx (2013) finds that gross profit scaled by assets predicts stock
+        returns.
 
-        What sits in the cost of goods sold differs between companies: some include depreciation, freight or warehousing,
-        others report them lower down, and IAS 1 lets companies present their expenses by function, which shows a cost of
-        sales, or by nature, which does not. Small gaps between peers can therefore be accounting rather than economics.
-        IAS 2 decides which production costs go into the inventory and so reach the cost of goods sold only when the goods
-        are sold, so a build-up of inventory holds part of the fixed production costs back from the margin of the period.
-        Gross versus net reporting of revenue under IFRS 15 changes the margin for the same profit: an agent that books
-        only its commission shows a high margin, a principal that books the full sale a low one.
+        What sits in the cost of goods sold differs between companies, such as depreciation or freight, and IAS 1
+        lets a company present its expenses by nature, which shows no cost of sales. IAS 2 holds part of the
+        production costs in inventory until the goods are sold, and under IFRS 15 an agent that books only its
+        commission shows a higher margin than a principal that books the full sale.
 
-        The operating margin, the EBITDA margin, the pretax profit margin and the net profit margin measure the profit at
-        the lower levels of the income statement, the operating ratio adds the operating expenses to the costs, and the
-        gross profitability sets the gross profit against the assets.
+        The operating, EBITDA, pretax and net profit margins measure the profit lower down the income statement.
 
         Also known as: gross profit margin, gross profit percentage.
 
@@ -9440,24 +9429,17 @@ class Ratios:
         data that is a single quarter, unless a trailing window sums several quarters, such as four for the trailing
         twelve months. The ratio is a decimal, so 0.05 is 5% of revenue.
 
-        A higher margin means the company keeps more of each unit of revenue as profit. It follows from the business
-        model, so it is compared with peers in the same industry and with the company's own history. The DuPont analysis
-        writes the return on equity as the net profit margin times the asset turnover times the equity multiplier, which
-        shows why a low margin is no weakness in itself: a supermarket earns a thin margin on a large revenue from few
-        assets, a software company a wide margin on assets that turn over slowly (Nissim and Penman, 2001). Soliman (2008)
-        shows that changes in the margin and in the turnover carry different information about future profitability, so
-        the two are read apart.
+        A higher margin means the company keeps more of each unit of revenue as profit, compared with peers and with
+        its own history. A low margin is no weakness in itself: the DuPont analysis writes the return on equity as
+        margin times asset turnover times equity multiplier, and a supermarket earns a thin margin on assets it
+        turns over quickly (Nissim and Penman, 2001). Soliman (2008) shows that changes in margin and turnover carry
+        different information about future profitability.
 
-        The net income holds everything below the operating line. Interest lowers the margin of a company with more debt
-        for the same operations, and the tax rate that of a company in a higher tax jurisdiction, which the operating
-        margin and the pretax profit margin leave out. One-off items such as impairments, restructuring charges and gains
-        on disposals move the margin for a single year, and so does the result of discontinued operations, which the
-        continuing operations profit margin excludes. A company with a loss has a negative margin, whose size says little
-        about how far it is from breaking even.
+        Interest and taxes lower the margin for the same operations, and one-off items such as impairments, gains on
+        disposals and discontinued operations can move it for a single year. A company with a loss has a negative
+        margin, whose size says little about how far it is from breaking even.
 
-        The gross margin, the operating margin, the EBITDA margin and the pretax profit margin measure the profit at the
-        higher levels of the income statement, and the interest burden and tax burden ratios break the step from the
-        operating to the net profit into its parts.
+        The gross, operating, EBITDA and pretax profit margins measure the profit higher up the income statement.
 
         Also known as: net margin, bottom line margin, net income margin.
 
@@ -10261,25 +10243,15 @@ class Ratios:
         income is that of one quarter, so the ratio is about a quarter of the annual one. The ratio is a decimal, so 0.08
         is 8%.
 
-        A higher ROA means the company earns more on the same assets. The DuPont analysis writes it as the net profit
-        margin times the asset turnover, which shows why it follows from the business model: a supermarket earns a thin
-        margin on assets it turns over quickly, a utility a wider margin on assets it turns over slowly (Nissim and
-        Penman, 2001). It is therefore compared with peers in the same industry and with the company's own history. The
-        ratio suits banks and insurers, whose assets are mostly loans and investments and whose equity is a thin layer on
-        top of them, so a small difference in ROA is a large one in the return on equity.
+        A higher ROA means the company earns more on the same assets. It is the net profit margin times the asset
+        turnover, so it follows from the business model (Nissim and Penman, 2001) and is compared with peers and
+        with the company's own history. For banks and insurers, with thin equity, a small difference in ROA is a
+        large one in return on equity.
 
-        Because the net income is after interest, two companies with the same operations but different leverage show
-        different returns on assets, as the more indebted one pays more interest out of the same operating profit; the
-        operating return on assets and the return on invested capital avoid this. The assets are at book value, so old,
-        largely depreciated assets raise the ratio without the company being more profitable, and an acquisition adds
-        goodwill and intangibles that a company which grew by itself does not carry, as IAS 38 does not let it recognize
-        the intangibles it builds. Under IFRS 16 leased assets come onto the balance sheet as right-of-use assets, which
-        lowers the ratio of a lessee. One-off items such as impairments and gains on disposals move the net income for a
-        single year.
-
-        The operating return on assets and the cash return on assets put the operating income and the operating cash flow
-        over the same assets, the return on tangible assets leaves out the intangibles, the return on equity measures the
-        return to the shareholders alone, and the return on invested capital the return to all providers of capital.
+        The net income is after interest, so more debt lowers the ratio for the same operations. Old, depreciated
+        assets raise it, acquired goodwill lowers it (IAS 38 does not recognize most intangibles a company builds
+        itself), and IFRS 16 adds leased assets. The operating return on assets and the return on invested capital
+        avoid the effect of financing.
 
         Also known as: ROA, asset profitability.
 
@@ -11189,6 +11161,13 @@ class Ratios:
         obligations plus the common equity (the operating assets minus the operating
         liabilities and the minority interest).
 
+        A higher RNOA means the operations earned more after tax per unit of the net operating assets they need, which
+        is the return on the business itself, apart from how it is financed. Compare it with the net borrowing cost:
+        borrowing adds to the return on equity only while the RNOA is above that cost, so a company whose RNOA is
+        below its borrowing cost loses on its debt. The denominator is a net figure, so a company whose net financial
+        assets exceed its common equity has a negative net operating asset base, and a sign that flips the ratio;
+        check the net operating assets beside it.
+
         Also known as: RNOA, return on operating assets.
 
         For more information, see the following sources:
@@ -11325,10 +11304,6 @@ class Ratios:
           Long Term Investments
         - Net Borrowing Cost = Net Financial Expense / Average Net Financial Obligations
 
-        A company with net financial assets and net interest income has a negative expense over negative
-        obligations, so the ratio is then the after-tax return it earns on its net financial assets. When the
-        net financial obligations are close to zero the ratio is volatile and says little.
-
         The pre-tax cost of borrowing is the gross counterpart: the rate the company pays on its debt before the
         tax deduction and without netting the interest income and financial assets. It compares with the default
         spread of a rating or the yield on the company's bonds.
@@ -11336,6 +11311,15 @@ class Ratios:
         The formula for the pre tax cost of borrowing is as follows:
 
         - Pre Tax Cost of Borrowing = Interest Expense / Average Total Debt
+
+        When the company has net debt, a higher Net Borrowing Cost means that debt is more expensive, and borrowing
+        raises the return on common equity only while the return on net operating assets stays above it. A company
+        with net financial assets and net interest income has a negative expense over negative obligations, so the
+        ratio is then the after-tax return it earns on its net financial assets. When the net financial obligations
+        are close to zero the ratio is volatile and says little.
+
+        A higher Pre Tax Cost of Borrowing means lenders charge the company more on its debt, which can reflect debt
+        taken on when rates were higher.
 
         The balance sheet is split into operating and financial items:
 
@@ -11638,13 +11622,6 @@ class Ratios:
 
         - Income Quality Ratio = Cash Flow from Operations / Net Income
 
-        A higher ratio suggests higher earnings quality and a better ability to convert profits into cash flow.
-        A ratio above 1 means reported earnings are backed by at least as much operating cash flow,
-        as for companies with large depreciation charges. A ratio that stays below 1 for several
-        years, for example because receivables or capitalized costs keep growing, means earnings that
-        do not turn into cash. The ratio loses meaning, and can flip sign, when net
-        income is close to zero or negative.
-
         The cash to operating income ratio compares the cash with the profit before interest and taxes, so
         it is not moved by the financing and tax lines of the income statement (CFA Institute, International
         Financial Statement Analysis, chapter on cash flow ratios).
@@ -11652,6 +11629,16 @@ class Ratios:
         The formula for the cash to operating income ratio of the CFA Institute is as follows:
 
         - Cash to Operating Income = Cash Flow from Operations / Operating Income
+
+        A higher Income Quality Ratio suggests higher earnings quality and a better ability to convert profits into
+        cash flow. A ratio above 1 means reported earnings are backed by at least as much operating cash flow, as
+        for companies with large depreciation charges. A ratio that stays below 1 for several years, for example
+        because receivables or capitalized costs keep growing, means earnings that do not turn into cash. The ratio
+        loses meaning, and can flip sign, when net income is close to zero or negative.
+
+        A higher Cash to Operating Income ratio means more of the operating profit arrives as cash. It is read
+        against the company's own history and its industry, and loses meaning when the operating income is close to
+        zero or negative.
 
         Also known as: earnings quality ratio, cash flow to net income ratio, cash to income ratio.
 
@@ -13141,6 +13128,13 @@ class Ratios:
         al. (2015) and Novy-Marx (2013); Chen and Zimmermann note this in their replication and Wang (2020)
         defines the measure on lagged total assets as well.
 
+        A higher value means more of the operating profit was received in cash over the year, per unit of the total
+        assets the company started the year with. Ball et al. read it against the profitability that includes
+        accruals: where the two differ, the gap is the accruals, which the accrual anomaly links to lower returns
+        later. The figure is a share of the starting assets, so it compares profitability across companies of
+        different sizes, while the research and development added back in it is treated as an investment rather than
+        an expense.
+
         Also known as: CbOP, cash operating profitability, cash-based profitability, accrual-free profitability.
 
         For more information, see the following sources:
@@ -14160,6 +14154,12 @@ class Ratios:
         Where $$Delta$$ is the change over a year, with the flows of that year, and Total Shareholder Equity(t-1) the
         equity a year earlier.
 
+        A value near zero means book equity moved as net income and the transactions with shareholders explain it. A
+        positive value means equity rose by more than those explain, and a negative value that it fell by more, and part
+        of that gap can sit in other comprehensive income, which the line below isolates. Landsman et al. find that the
+        part of the surplus from share transactions at prices other than the market price predicts returns, so read a
+        large value as a question about the price paid as well as an accounting item.
+
         Also known as: dirty surplus accounting, clean surplus violation, other comprehensive income to
         equity, RDS.
 
@@ -14563,17 +14563,22 @@ class Ratios:
 
         - Debt to Assets Ratio = Total Debt / Total Assets
 
-        A higher ratio implies more debt in the company's capital structure, which could increase financial
-        risk.
-
         The total liabilities to total assets ratio is the broader version: the total liabilities include the
-        operating liabilities (payables, deferred revenue, provisions) next to the debt. It is the leverage of
-        the bankruptcy models of Ohlson (1980), Zmijewski (1984) and Shumway (2001) and the debt ratio of the CFA
+        operating liabilities (payables, deferred revenue, provisions) next to the debt. It is the leverage of the
+        bankruptcy models of Ohlson (1980), Zmijewski (1984) and Shumway (2001) and the debt ratio of the CFA
         Institute.
 
         The formula for the total liabilities to total assets ratio is as follows:
 
         - Total Liabilities to Total Assets = Total Liabilities / Total Assets
+
+        A higher Debt to Assets Ratio means a larger part of the company is financed with debt, so more of its cash
+        flow is committed to interest and repayments. A ratio above 1 means the debt exceeds the assets. Compare it
+        with companies in the same industry and with the company's own history, as the usual level of debt differs
+        between industries, and keep in mind that the assets are measured at book value.
+
+        A higher Total Liabilities to Total Assets ratio means creditors and other claimants finance more of the
+        company. A value above 1 means the liabilities exceed the assets, so the book equity is negative.
 
         Also known as: asset leverage, debt ratio, TLTA, total liabilities to total assets.
 
@@ -15422,25 +15427,17 @@ class Ratios:
         flow. The yield is a decimal, so 0.05 is 5%.
 
         A higher yield means the market pays less for each unit of free cash flow, which can point to an undervalued
-        company or to a market that expects the free cash flow to fall. Lakonishok, Shleifer and Vishny (1994) find that
-        stocks with a high cash flow to price, measured with the earnings plus the depreciation, earned higher returns
-        than those with a low one, which they attribute to investors extrapolating past growth too far. The yield is
-        compared with the company's own history, with peers in the same industry and with the yields on bonds, as the free
-        cash flow of a company with growth prospects should grow while a bond coupon does not.
+        company or to an expected fall in that cash flow. Lakonishok, Shleifer and Vishny (1994) find that stocks
+        with a high cash flow to price, measured with earnings plus depreciation, earned higher returns. It is
+        compared with the company's history, with peers and with bond yields.
 
-        Free cash flow swings more than earnings: capital expenditures come in projects, so a year of heavy investment
-        gives a low yield for a company that is building future capacity, and a company that postpones maintenance looks
-        cheap. A negative free cash flow gives a negative yield. The operating cash flow adds back stock-based
-        compensation as a non-cash expense, so a company that pays its employees in shares shows a higher free cash flow
-        than one that pays them in cash. IAS 7 lets a company report interest paid under operating or financing
-        activities, and IFRS 16 moves lease payments into financing, so two otherwise equal companies can show different
-        yields. The free cash flow before interest belongs to the lenders as well, while the market cap is the equity
-        alone, so a company with much debt shows a high yield that its shareholders do not fully receive; Damodaran (2012)
-        stresses that a multiple should pair an equity value with an equity flow.
+        Free cash flow swings with investment projects, so a year of heavy investment gives a low yield. Paying
+        employees in shares raises it, and IAS 7 and IFRS 16 change where interest and lease payments are reported.
+        Where a company reports interest paid as a financing activity, much debt gives a high yield that its
+        shareholders do not fully receive, as that cash belongs to the lenders too (Damodaran, 2012).
 
-        The price to free cash flow ratio is its inverse, the free cash flow per share puts the same cash on a per-share
-        basis, the earnings yield and the dividend yield use the earnings and the dividends instead, and the enterprise
-        value to free cash flow ratio sets the cash flow against the value of the whole company.
+        The price to free cash flow ratio is its inverse, and the enterprise value to free cash flow ratio sets the
+        cash flow against the whole company.
 
         Also known as: FCF yield.
 
@@ -19475,19 +19472,13 @@ class Ratios:
         shares has a tenth of the EPS for the same profit. Growth in EPS is the growth a shareholder takes part in, which
         can differ from the growth of the net income.
 
-        IAS 33 (and ASC 260 under US GAAP) defines basic earnings per share as the profit attributable to the ordinary
-        shareholders, after the dividends on preference shares, over the weighted average number of ordinary shares, and
-        diluted earnings per share as the same with every dilutive potential share included. Without the deduction of the
-        preferred dividends, the default here overstates the EPS of a company with preferred stock. The deduction uses the
-        preferred dividends paid in cash, while IAS 33 deducts those of the period, including the dividends on cumulative
-        preference shares that were not declared. Several things move EPS without a change in the business: buybacks
-        shrink the share count and raise EPS without any profit growth, issuing shares in an acquisition lowers it, and
-        one-off items such as gains on a sale, impairments or restructuring charges flow through the net income. A loss
-        makes EPS negative and the price-to-earnings ratio built on it meaningless.
+        IAS 33 (ASC 260 under US GAAP) deducts the dividends on preference shares, so the default here, without that
+        deduction, overstates the EPS of a company with preferred stock. The deduction uses the preferred dividends
+        paid in cash, while IAS 33 also deducts undeclared cumulative ones. Buybacks raise EPS without any profit
+        growth, issuing shares lowers it, and one-off items flow through it. A loss makes EPS negative and the
+        price-to-earnings ratio built on it meaningless.
 
-        The revenue per share, the book value per share and the free cash flow per share put other figures on the same
-        per-share basis, the dividend payout ratio compares the dividends with the earnings, and the price-to-earnings
-        ratio and the earnings yield set the EPS against the share price.
+        The price-to-earnings ratio and the earnings yield set the EPS against the share price.
 
         Also known as: EPS, net income per share.
 
@@ -22079,12 +22070,10 @@ class Ratios:
         Returns:
             tuple[pd.DataFrame, pd.DataFrame]: The share prices and the dividends per share.
         """
-        periods = pd.PeriodIndex(self._historical_data.index)
-
         # The close on the day every price-based period ratio takes: the end of each
         # ticker's fiscal period, so the yield covers the same months as the statements
         # and the price-to-earnings ratio of that column.
-        share_prices = self._get_share_prices(str(periods[0]), str(periods[-1]))
+        share_prices = self._get_share_prices()
         periods = pd.PeriodIndex(share_prices.columns)
 
         daily_dates = (
@@ -22104,8 +22093,13 @@ class Ratios:
             .cumsum()
         )
         closes = daily["Close"].reindex(columns=self._tickers_without_portfolio)
-        first_prices = closes.apply(lambda close: close.first_valid_index())
-        last_prices = closes.apply(lambda close: close.last_valid_index())
+        # Built per ticker, as apply on a frame without rows returns a frame instead of a date each.
+        first_prices = pd.Series(
+            {ticker: closes[ticker].first_valid_index() for ticker in closes}
+        )
+        last_prices = pd.Series(
+            {ticker: closes[ticker].last_valid_index() for ticker in closes}
+        )
 
         label_ends = pd.Series(
             periods.to_timestamp(how="end").normalize(), index=periods
@@ -22123,6 +22117,9 @@ class Ratios:
         window_months = (3 if self._quarterly else 12) * window
 
         dividends = pd.DataFrame(np.nan, index=share_prices.index, columns=periods)
+
+        if periods.empty:
+            return share_prices, dividends
 
         for ticker in share_prices.index:
             first_price = first_prices.get(ticker)
@@ -22205,24 +22202,19 @@ class Ratios:
         values. With annual data the year is the fiscal year, with quarterly data the trailing four quarters, and with
         daily values the 365 calendar days up to each day. The yield is a decimal, so 0.03 is 3%.
 
-        A high yield means the shareholder receives much cash for the price paid, which can come from a generous and
-        stable payout or from a share price that has fallen because the market expects the dividend to be cut. Fama and
-        French (1988) find that dividend yields forecast stock returns, more so over longer horizons, as a price that is
-        high relative to the dividends tends to be followed by lower returns. The yield is compared with the company's own
-        history, with peers in the same industry and with bond yields.
+        A high yield can come from a generous and stable payout, or from a share price that has fallen because the
+        market expects the dividend to be cut. It is compared with the company's own history, with peers and with
+        bond yields. Fama and French (1988) find that dividend yields forecast stock returns, more so over longer
+        horizons.
 
-        The dividend is only part of what a company returns: Boudoukh, Michaely, Richardson and Roberts (2007) show that
-        buybacks have become a large part of what US companies pay out, and that a payout yield that includes them
-        predicts returns better than the dividend yield, so a company that pays out by buying back its shares has a low
-        dividend yield and a high payout. A yield based on the past year counts a special dividend as if it recurs, and
-        misses a cut that has been announced but not yet paid. Dividends are paid from earnings and cash, so a yield that
-        is high because the dividend exceeds the free cash flow is not sustainable, which the dividend payout and free
-        cash flow payout ratios show. The yield is in the currency of the dividends and the price, before withholding and
-        personal taxes, which differ by country and investor.
+        Buybacks are not in the dividend, and Boudoukh, Michaely, Richardson and Roberts (2007) show that a payout
+        yield that includes them predicts returns better. A yield based on the past year counts a special dividend
+        as if it recurs and misses an announced cut, and a dividend that exceeds the free cash flow is not
+        sustainable. The yield is in the currency of the dividends and the price, before withholding and personal
+        taxes.
 
-        The weighted dividend yield uses the total dividends of the cash flow statement over the weighted average shares,
-        the buyback yield and the shareholder yield add the buybacks, and the dividend growth measures how the dividend
-        per share changes.
+        The weighted dividend yield, the buyback yield, the shareholder yield and the dividend growth cover the
+        related questions.
 
         Also known as: annual dividend yield, income yield.
 
@@ -22562,10 +22554,13 @@ class Ratios:
 
         - Dividend Growth = (Dividends per Share / Dividends per Share(t-n))^(1 / n) - 1
 
-        Where Dividends per Share are those of the last year and Dividends per Share(t-n) those n years earlier,
-        so with n equal to 1 it is the simple growth over the year and with n equal to 5 the five-year compound
-        annual growth rate. A growth rate above that of the earnings cannot last, as the payout ratio then keeps
-        rising; a special dividend in the base year makes the growth look low.
+        Where Dividends per Share are those of the last year and Dividends per Share(t-n) those n years earlier, so
+        with n equal to 1 it is the simple growth over the year and with n equal to 5 the five-year compound annual
+        growth rate.
+
+        A higher Dividend Growth Rate means the dividend per share has risen faster over the years measured. Compare
+        it with the growth of the earnings, since a dividend that grows faster than them cannot last as the payout
+        ratio keeps rising, and note that a special dividend in the base year makes the growth look low.
 
         The Dividend Streak is the number of consecutive years up to the period in which the dividend per share
         was higher than the year before. Indices select companies on it: the S&P 500 Dividend Aristocrats hold the
@@ -22578,7 +22573,8 @@ class Ratios:
         - Dividend Streak = 0 if Dividends per Share <= Dividends per Share(t-1)
 
         A long streak shows a dividend policy that held through recessions; it says nothing about how large the
-        increases were, so a token raise keeps it going.
+        increases were, so a token raise keeps it going. A streak that began before the first year of the data is
+        counted only from that year, so the streak in the data can be shorter than the company's actual record.
 
         For more information, see the following sources:
 
@@ -22711,6 +22707,13 @@ class Ratios:
         The formula for the price to cash flow of Lakonishok, Shleifer and Vishny (1994) is as follows:
 
         - Price to Cash Flow = Market Cap / (Net Income + Depreciation and Amortization)
+
+        With the default operating cash flow, a higher ratio means the market pays more for each unit of cash from
+        operations, so the stock looks more expensive on this measure, and a low one means the reverse. Read it with the
+        price to earnings ratio, since a large gap between the two reflects the working capital and other items that
+        separate earnings from cash. A company with negative operating cash flow, or with negative earnings plus
+        depreciation under the other method, has a negative ratio that says nothing about cheapness, so read the ratio
+        only for periods with positive cash flow.
 
         Also known as: P/CF ratio, cash flow to price (its inverse), CF/P.
 
@@ -23201,6 +23204,10 @@ class Ratios:
         - Basket Market Capitalization = sum(i=1..N, Market Capitalization_i)
         - Basket Share_i = Market Capitalization_i / Basket Market Capitalization
 
+        A higher market capitalization means the market puts a larger value on the company's equity. Compare
+        companies by it rather than by share price, which depends on the number of shares, and compare it with the
+        Enterprise Value, as the market capitalization leaves out debt and cash.
+
         Also known as: market capitalization, basket market cap, aggregate market value,
         market cap weight.
 
@@ -23511,25 +23518,15 @@ class Ratios:
         day is combined with the balance sheet of the latest period end. Cash and marketable securities (short-term
         investments) are both deducted, following Damodaran, since both are available to pay off the debt.
 
-        Because it values the claims of all capital providers, the enterprise value is the right numerator for multiples
-        of operating results such as EV to EBITDA or EV to sales, which belong to the lenders and the shareholders
-        together, and it is comparable across companies with different capital structures: two companies with the same
-        business but different debt have similar enterprise values and different market caps. Damodaran (2012) and Koller,
-        Goedhart and Wessels (2020) stress that a multiple should pair a value with the flow that belongs to the same
-        claimholders, which is why the enterprise value goes with operating measures and the market cap with net income.
+        Because it covers all capital providers, the enterprise value goes with measures of operating results, such
+        as EV to EBITDA or EV to sales, while the market cap goes with net income (Damodaran, 2012; Koller, Goedhart
+        and Wessels, 2020). Two companies with the same business but different debt have similar enterprise values
+        and different market caps.
 
-        Several items fall outside the formula. Lease liabilities count only where the data include them in the total
-        debt, although IFRS 16 brings them onto the balance sheet, and pension deficits, provisions and other debt-like
-        items are left out; Koller, Goedhart and Wessels add them, so a company with large pension obligations looks
-        cheaper here than in their valuation. Investments in associates and other non-operating assets are not deducted,
-        although the earnings they produce are not in the EBITDA either. All cash is deducted, while part of it may be
-        needed to run the business or be trapped abroad. The debt is at book value, which can differ much from its market
-        value when interest rates or the company's credit have moved. A negative enterprise value, for a company with more
-        cash than market value and debt, makes the multiples built on it meaningless.
-
-        The market cap holds the equity part, the EV to sales, EV to EBITDA, EV to EBIT, EV to operating cash flow, EV to
-        free cash flow and EV to invested capital ratios set the enterprise value against operating figures, and the debt
-        to enterprise value ratio shows how much of it the lenders hold.
+        Lease liabilities (on the balance sheet under IFRS 16) count only where the data include them in total debt,
+        pension deficits and provisions are left out, and investments in associates are not deducted. All cash is
+        deducted, although some may be needed to run the business, and debt is at book value. A negative enterprise
+        value makes the multiples built on it meaningless.
 
         Also known as: EV, total enterprise value.
 
@@ -23838,25 +23835,15 @@ class Ratios:
         statement. On quarterly data the EBITDA defaults to the trailing twelve months, the sum of the last four quarters,
         as the value is compared with a year of earnings. An EBITDA of zero or less gives no value.
 
-        A lower ratio means the market pays less for each unit of operating earnings, which can point to an undervalued
-        company or to a market that expects the earnings to fall. Loughran and Wellman (2011) find that companies with a
-        low enterprise multiple earn higher stock returns than those with a high one, a value effect that holds next to
-        the book to market ratio. Damodaran (2012) shows that the multiple rises with the expected growth and the return
-        on capital and falls with the reinvestment needs and the tax rate, so it is compared within an industry, with the
-        company's own history, and with the price paid in recent acquisitions of similar companies.
+        A lower ratio means the market pays less for each unit of operating earnings, which can point to an
+        undervalued company or to earnings expected to fall. Loughran and Wellman (2011) find that companies with a
+        low enterprise multiple earn higher stock returns. The multiple rises with expected growth and return on
+        capital (Damodaran, 2012), so it is compared within an industry and with the company's own history.
 
-        Its independence from depreciation is also its limit: it ignores the capital expenditure needed to sustain the
-        EBITDA, so capital-intensive companies look cheaper than they are, and the EV to EBIT ratio or the EV to free cash
-        flow ratio is a useful cross-check. EBITDA also leaves out the taxes and the working capital, and companies often
-        report an adjusted EBITDA that adds back further costs such as share-based compensation. Under IFRS 16 the lease
-        costs of a lessee move out of the operating expenses into depreciation and interest, which raises the EBITDA by
-        the full rent, while the lease liabilities only enter the enterprise value where the data count them as debt, so a
-        company that leases looks cheaper than one that owns. An acquisition adds the full debt to the enterprise value at
-        once, while the EBITDA of the acquired business only counts from the date it is bought.
-
-        The EV to sales, EV to EBIT, EV to operating cash flow and EV to free cash flow ratios relate the same enterprise
-        value to other operating figures, the EBITDA margin shows the EBITDA against revenue, and the net debt to EBITDA
-        ratio sets the debt part against the same EBITDA.
+        It ignores the capital expenditure needed to sustain the EBITDA, so capital-intensive companies look cheaper
+        than they are; the EV to EBIT and EV to free cash flow ratios are a useful cross-check. Under IFRS 16 rent
+        moves out of EBITDA, so a company that leases can look cheaper than one that owns where the lease debt is
+        not counted. After an acquisition the debt counts at once, the acquired earnings only from then on.
 
         Also known as: EV/EBITDA.
 
@@ -27734,6 +27721,11 @@ class Ratios:
         So a quarterly payer has an expected month three months after its last dividend. It looks only at the
         timing, not at whether the dividend is then paid.
 
+        A value of 1 marks a month in which the company's own schedule says a dividend is due, so it forecasts the
+        timing of a payment and not its amount or a change of policy. It is compared with the Dividend Omission, which
+        takes the same months and checks whether the due dividend was paid, so a 1 without a payment is the event to
+        look at.
+
         The Dividend Omission marks a month in which a dividend was due but not paid. Michaely, Thaler and Womack
         (1995) find that prices fall sharply when a dividend is omitted and keep drifting down over the following
         year.
@@ -27914,8 +27906,7 @@ class Ratios:
 
         Factor analysis tests whether a ratio predicts returns. Its central measure is the information coefficient
         (IC) of each period: the Spearman rank correlation between the ratio of the tickers at the end of the
-        period and their return over the following horizon. An IC of 1 means the ratio ranks the later returns
-        perfectly, -1 in reverse and 0 that it says nothing about them. The IC measures skill in Grinold and
+        period and their return over the following horizon. The IC measures skill in Grinold and
         Kahn's fundamental law of active management, IR ≈ IC × √breadth: a small but consistent IC across many
         tickers and periods gives a high information ratio.
 
@@ -27947,6 +27938,13 @@ class Ratios:
         $$R_{i,t+h}$$ is the return less the mean return over the N tickers. The mean return of a quantile has the
         standard deviation over the T periods divided by $$sqrt(T)$$ as its standard error, and the Standard Error Per
         Period divides it by $$sqrt(h)$$, as the Mean Return Per Period converts the mean return to a single period.
+
+        An IC of 1 means the ratio ranks the later returns perfectly, -1 in reverse and 0 that it says nothing about
+        them, so a mean IC above zero says the ratio ranks the returns in the right direction. Read the mean IC with
+        its t-statistic, since a mean IC with a small t-statistic over the periods is not evidence of skill. The top
+        minus bottom spread and the alpha of the factor portfolio show the return the ratio would have earned before
+        costs, the turnover shows the costs that trading it would have raised, and the rank autocorrelation shows how
+        slowly the ranks change.
 
         When the returns are demeaned, the IC and the quantile returns use the demeaned returns, with the mean
         over the tickers of the ticker's own group when groups are given. The weights are then demeaned and
@@ -28325,10 +28323,7 @@ class Ratios:
             raise ValueError(f"{metric} returned no data to sort the tickers on.")
         factor = next(iter(factors.values())).loc[self._start_date : self._end_date]
 
-        prices = self._daily_historical_data["Adj Close"]
-        daily_returns = self._daily_historical_data.get("Return")
-        if daily_returns is not None:
-            prices = factor_model.mask_non_trading_days(prices, daily_returns)
+        prices = mask_non_trading_days(self._daily_historical_data, "Adj Close")
         prices = factor_model.sample_by_period(
             prices.loc[:, prices.columns.isin(factor.columns)], period
         )

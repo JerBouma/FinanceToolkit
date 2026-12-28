@@ -1044,7 +1044,7 @@ server = [
 
 [[package]]
 name = "financetoolkit"
-version = "2.4.5"
+version = "2.4.6"
 source = { editable = "." }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -4802,7 +4802,7 @@ wheels = [
 
 [[package]]
 name = "yfinance"
-version = "1.8.0"
+version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beautifulsoup4" },
@@ -4818,9 +4818,9 @@ dependencies = [
     { name = "requests" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ed/a4/160521cfa7a60dd0fedefaf0adb08674be8afa28113ecfe2d52b5bc50259/yfinance-1.8.0.tar.gz", hash = "sha256:ae8a00299de61e34e724c8a9c409028508fb999ec5ff526b4382d9011f8e922a", size = 202247, upload-time = "2026-11-03T19:53:18.246Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e0/da/7c1ca8829d9fdfcd641a8173c0e3b3a620f7ec2dc2863b9137c0c56a0a87/yfinance-1.9.0.tar.gz", hash = "sha256:7f111a46a16fd75cf321a22edcece94dca965d8edc7a175bd04387b5c0270ba5", size = 223489, upload-time = "2026-12-17T21:54:25.663Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/de/22/344a945022d17f255a7a076b1e04438f43aaefd83edc6250b6ec9f17c071/yfinance-1.8.0-py3-none-any.whl", hash = "sha256:f148b6db4151389625f2da5b07b4c067144fbb4d0537d0de19699c447f4405d5", size = 158295, upload-time = "2026-11-03T19:53:16.68Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/52/bce882ac67e1f61b7e3383f646fc4161879f035024a16701cfcace411155/yfinance-1.9.0-py3-none-any.whl", hash = "sha256:2b1e5a18dc5184e149b37045f3f15bf219f6d89e549edf0412a3e29569531b5f", size = 165048, upload-time = "2026-12-17T21:54:24.453Z" },
 ]
 
 [[package]]

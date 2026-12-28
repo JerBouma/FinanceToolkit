@@ -1,10 +1,14 @@
 """Bond Model Tests"""
 
+from datetime import date
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from financetoolkit.fixedincome.bonds import bond_model
+from financetoolkit.fixedincome.helpers import days_in_year_after
+from financetoolkit.fixedincome.markets import bond_data_model
 
 TAYLOR_APPROXIMATION_TOLERANCE = 0.0001
 
@@ -93,6 +97,21 @@ def test_get_bond_equivalent_yield_type_error():
         bond_model.get_bond_equivalent_yield(
             discount_yield="0.05", days_to_maturity=182
         )
+
+
+@pytest.mark.parametrize("days_to_maturity", [183, 364, 730])
+def test_get_bond_equivalent_yield_beyond_half_a_year_solves_the_semiannual_price(
+    days_to_maturity,
+):
+    # Treasury convention: a bill over half a year is priced as if its yield were compounded
+    # semiannually, so 1 / price = 1 + 2 a x + (2 a - 1) x^2 with x = yield / 2 and a = days / 365.
+    discount_yield = 0.05
+    bey = bond_model.get_bond_equivalent_yield(discount_yield, days_to_maturity)
+    price = 1 - discount_yield * days_to_maturity / 360
+    a = days_to_maturity / 365
+    x = bey / 2
+
+    assert 1 / price == pytest.approx(1 + 2 * a * x + (2 * a - 1) * x * x, rel=1e-12)
 
 
 def test_get_key_rate_duration(recorder):
@@ -207,6 +226,34 @@ def test_yield_to_maturity_from_a_guess_of_zero():
     assert bond_model.get_yield_to_maturity(
         1000, 0.05, 10, price, 2, guess=0
     ) == pytest.approx(0.06, abs=1e-6)
+
+
+@pytest.mark.parametrize("years_to_maturity", [30, 50, 97, 100])
+@pytest.mark.parametrize("yield_to_maturity", [-0.005, 0, 0.0088, 0.02, 0.05, 0.12])
+@pytest.mark.parametrize("coupon_rate", [0, 0.0085, 0.05])
+def test_yields_and_spreads_of_long_bonds(
+    coupon_rate, yield_to_maturity, years_to_maturity
+):
+    """
+    The price of a long bond is nearly flat at the guess and steep near a low yield, as for
+    the 100-year bond of Austria from 2020: a coupon of 0.85% and a yield of 0.88%.
+    """
+    price = bond_model.get_bond_price(
+        100, coupon_rate, years_to_maturity, yield_to_maturity, 1
+    )
+    spot_rates = pd.Series(
+        yield_to_maturity - 0.01, index=range(1, years_to_maturity + 1)
+    )
+
+    assert bond_model.get_yield_to_maturity(
+        100, coupon_rate, years_to_maturity, price, 1
+    ) == pytest.approx(yield_to_maturity, abs=1e-4)
+    assert bond_model.get_yield_to_call(
+        100, coupon_rate, years_to_maturity, years_to_maturity, 100, price, 1
+    ) == pytest.approx(yield_to_maturity, abs=1e-4)
+    assert bond_model.get_z_spread(
+        100, coupon_rate, years_to_maturity, price, spot_rates, 1
+    ) == pytest.approx(0.01, abs=1e-4)
 
 
 def test_macaulay_duration_matches_the_price_periods():
@@ -601,3 +648,56 @@ def test_bond_price_from_curve_matches_quantlib():
     assert bond_model.get_bond_price_from_curve(
         100, 0.045, 4.75, SEMI_ANNUAL_SPOT_CURVE, 2, clean=False
     ) == pytest.approx(99.5818626956364, abs=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("discount_rate", "days", "investment_rate"),
+    # The bills issued on 15 June 2023, whose following year holds 29 February 2024, with the
+    # investment rates the Treasury published for them.
+    [(5.020, 42, 5.134), (5.150, 91, 5.305), (5.155, 182, 5.381), (4.930, 364, 5.208)],
+)
+def test_bond_equivalent_yield_over_a_366_day_year(
+    discount_rate, days, investment_rate
+):
+    result = bond_model.get_bond_equivalent_yield(discount_rate / 100, days, 366)
+
+    assert round(result * 100, 3) == investment_rate
+
+
+def test_bond_equivalent_yield_rejects_another_year_length():
+    with pytest.raises(ValueError, match="365 or 366"):
+        bond_model.get_bond_equivalent_yield(0.05, 91, 360)
+
+
+@pytest.mark.parametrize(
+    ("price_date", "days_in_year"),
+    [
+        ("2023-02-28", 365),
+        ("2023-03-01", 366),
+        ("2024-02-28", 366),
+        ("2024-02-29", 365),
+    ],
+)
+def test_days_in_year_after(price_date, days_in_year):
+    assert days_in_year_after(price_date) == days_in_year
+
+
+def test_bill_yield_of_a_dated_price_counts_the_following_year():
+    # The 4-week bill rates the Treasury published for 29 December 2023: a discount rate
+    # of 5.33% and a coupon equivalent of 5.44%.
+    price = 100 - 5.33 * 28 / 360
+
+    yield_to_maturity, duration = bond_data_model.get_security_analytics(
+        pd.Series(
+            {
+                "Security Type": "Bill",
+                "Coupon": 0.0,
+                "Maturity": pd.Timestamp("2024-01-26"),
+                "Price": price,
+            }
+        ),
+        date(2023, 12, 29),
+    )
+
+    assert round(yield_to_maturity * 100, 2) == 5.44
+    assert duration == pytest.approx(28 / 366 / (1 + yield_to_maturity * 28 / 366))

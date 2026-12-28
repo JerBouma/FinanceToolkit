@@ -10,6 +10,9 @@ from scipy.special import binom
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.value_at_risk import evar_model
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
+from financetoolkit.utilities.logger_model import get_logger
+
+logger = get_logger()
 
 # The smallest tail probability of the Tail Gini's discretization, the same as Riskfolio-Lib's (Cajas, 2021).
 TAIL_GINI_SMALLEST_ALPHA = 0.0001
@@ -282,7 +285,8 @@ def get_owa_l_moment_crm_weights(
         or phi.max() > max_weight + tolerance
         or (differences @ phi).min() * observations**2 < -tolerance
     ):
-        raise InvalidArgumentError(
+        # Also depends on the number of returns, so not a mistake in the call by itself.
+        raise ValueError(
             "No L-moment weights meet the constraints: use a higher max_weight or order, "
             "or method='crra'."
         )
@@ -539,15 +543,38 @@ def get_l_moment_risk_measure(
             "The maximum weight times the number of L-moments must be at least 1."
         )
 
-    return risk_model.apply_to_observations(
-        returns,
-        lambda samples: np.sort(samples, axis=1)
-        @ get_owa_l_moment_crm_weights(
-            samples.shape[1], order, method, risk_aversion, max_weight
-        ),
-        window_size,
-        max(order, 2),
+    infeasible: dict[int, ValueError] = {}
+
+    def weigh(samples: np.ndarray) -> np.ndarray:
+        try:
+            weights = get_owa_l_moment_crm_weights(
+                samples.shape[1], order, method, risk_aversion, max_weight
+            )
+        except InvalidArgumentError:
+            raise
+        except ValueError as error:
+            infeasible[samples.shape[1]] = error
+            return np.full(len(samples), np.nan)
+
+        return np.sort(samples, axis=1) @ weights
+
+    result = risk_model.apply_to_observations(
+        returns, weigh, window_size, max(order, 2)
     )
+
+    # A few returns can be too few for the constraints, which leaves only that value empty;
+    # constraints nothing meets are a mistake in the call.
+    if infeasible:
+        if not np.any(pd.notna(result)):
+            raise InvalidArgumentError(str(infeasible[max(infeasible)]))
+        logger.warning(
+            "The L-moment risk measure is empty where there are %s returns, for which no weights "
+            "meet the constraints: use more returns, a higher max_weight or order, or "
+            "method='crra'.",
+            ", ".join(str(count) for count in sorted(infeasible)),
+        )
+
+    return result
 
 
 def get_risk_range(
@@ -707,8 +734,9 @@ def get_return_histogram(
         )
 
     finite = returns.where(np.isfinite(returns))
-    # The bin of a return is the multiple of the width nearest to it, halves rounded up.
-    bins = np.floor(finite / bin_width + 0.5)
+    # The bin of a return is the multiple of the width nearest to it, halves rounded up. The quotient is
+    # rounded first, so a return on an edge (0.15 for a width of 0.1) is not pushed down by floating point.
+    bins = np.floor(np.round(finite / bin_width, 9) + 0.5)
     if bins.isna().all().all():
         return pd.DataFrame(columns=returns.columns, dtype=float)
 

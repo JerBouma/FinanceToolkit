@@ -256,11 +256,6 @@ class DrawdownRisk:
         Goldberg and Mahmoud (2017) fix the length instead: the Maximum Drawdowns of all paths of the same number of
         returns form a distribution, and the CED is the tail average of it, as the CVaR is of the returns.
 
-        With a window of 21 daily returns it reads as how deep the decline within a bad month gets, on average over the
-        worst 5% of months. Where the Conditional Drawdown at Risk averages the drawdown of single days, the CED averages
-        the worst decline of whole paths, and unlike the Maximum Drawdown it is a tail average, so a single crash moves
-        it less and it does not grow with the length of the data.
-
         The formula for the Conditional Expected Drawdown is as follows:
 
         - Wealth_t = prod(u=s..t, 1 + Return_u)
@@ -275,6 +270,12 @@ class DrawdownRisk:
         Drawdowns in ascending order and $$alpha$$ is the share of the paths in the tail. The paths overlap, one starting
         at every return, so n returns give $$m = n - w + 1$$ paths. The tail average is the exact one of Rockafellar and
         Uryasev (2002), the average of the deepest m · alpha paths with the one at the boundary counted with its fraction.
+
+        A more negative CED means the worst declines within a path of the chosen length are deeper on average, so
+        compare it only between assets over the same window and alpha. With paths of a month of daily returns it reads
+        as how deep the decline within a bad month gets, on average over the worst share of paths set by alpha. It
+        averages whole-path declines rather than single days, so unlike the Maximum Drawdown a single crash moves it
+        less, and it does not grow with the length of the data.
 
         For more information, see the following sources:
 
@@ -425,8 +426,11 @@ class DrawdownRisk:
         Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high, which starts at that 1, and $$alpha$$ the share of
         the periods in the tail.
 
+        A more negative DaR means that, in the worst alpha share of the periods, the asset sits further below its high.
         Where the Maximum Drawdown rests on the single worst moment of the sample, the DaR describes how deep the
         drawdowns usually get in bad times, and the Conditional Drawdown at Risk averages the drawdowns beyond it.
+        Compare the DaR with the Maximum Drawdown: the gap shows how far the single worst moment reaches beyond the
+        depth the asset reaches in its bad periods.
 
         For more information, see the following sources:
 
@@ -1136,6 +1140,12 @@ class DrawdownRisk:
         equals $$-Drawdown_t / (1 + Drawdown_t)$$, and Deepest Since is, for $$Drawdown_t < 0$$, the last date $$s < t$$
         with $$Drawdown_s <= Drawdown_t$$.
 
+        A value of -0.30 means the asset stands 30% below its running high, and the recovery version gives the gain
+        needed to get back, which is always larger than that decline. The series is 0 at each new high and never
+        positive, so a flat stretch at 0 means the asset is at its high, not that it gained. The length of each stretch
+        below 0 matters as much as its depth, since it is how long the holder waited, and a Deepest Since date far in
+        the past means the current depth has not been matched since then.
+
         Also known as: underwater curve, drawdown curve.
 
         Shares similar logic:
@@ -1426,6 +1436,13 @@ class DrawdownRisk:
 
         The Active Drawdown is the drawdown of the last period, $$Drawdown_T$$. The Active Recovery is the share of the
         decline from the peak to the trough that has been made good (0 at the trough, 1 back at the peak).
+
+        A more negative Average Drawdown means the declines were deeper on average. The Drawdown Deviation is the root
+        mean square of the depths over all periods, so it grows when declines are frequent or deep rather than measuring
+        how much they vary. Read the Coverage with them: a low Coverage with deep drawdowns means rare but severe
+        episodes, while a high Coverage means the asset spends much of its time below its high. The Average Recovery
+        Ratio compares the time to recover with the time to fall, so a value above one means recoveries took longer than
+        the decline. Recovery figures cover only the episodes that recovered, so set them beside each other only over the same window.
 
         For more information, see the following sources:
 
@@ -1853,7 +1870,7 @@ class DrawdownRisk:
     def get_average_drawdown(
         self,
         period: str | None = None,
-        method: Literal["episode", "observation"] = "episode",
+        method: Literal["episode", "observation", "below_peak"] = "episode",
         compound_returns: bool = True,
         within_period: bool = False,
         rolling: int | None = None,
@@ -1868,7 +1885,7 @@ class DrawdownRisk:
         Calculate the Average Drawdown of an investment portfolio or asset's returns: how deep a typical setback
         is, or how far below its high the asset typically was.
 
-        The Average Drawdown has two definitions. Bacon (2008) averages the depth of the
+        The Average Drawdown has two common definitions. Bacon (2008) averages the depth of the
         drawdown episodes: every decline from a high until the asset is back at it counts once, with its deepest point.
         Chekhlov, Uryasev and Zabarankin (2005) average the drawdown of every period instead, the periods at a high
         counting as 0, which weighs a drawdown by how long it lasted. The Pain Index is this observation average of the
@@ -1890,6 +1907,12 @@ class DrawdownRisk:
         - Average Drawdown = sum(t=1..n, Drawdown_t) / n
 
         Where n is the number of returns.
+
+        The average below the high leaves the periods at a high out of the observation average:
+
+        - Average Drawdown = sum(t=1..n, Drawdown_t) / m
+
+        Where m is the number of periods with a Drawdown below 0.
 
         The episode average says how deep a typical setback is, the period average how far below its high the asset
         typically was. Both are less dominated by a single crash than the Maximum Drawdown.
@@ -1916,7 +1939,8 @@ class DrawdownRisk:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             method (str, optional): The average. Options are: "episode" (the average depth of the drawdown
-            episodes), "observation" (the average drawdown of every period). Defaults to "episode".
+            episodes), "observation" (the average drawdown of every period), "below_peak" (the average drawdown of
+            the periods below a high). Defaults to "episode".
             compound_returns (bool, optional): Whether to compound the returns into the wealth path the drawdowns are
             measured on, or to sum them (absolute drawdowns). Defaults to True.
             within_period (bool, optional): Whether to calculate the Average Drawdown within the specified period

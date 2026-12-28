@@ -10,6 +10,7 @@ import requests
 
 from financetoolkit.cache import frame_model, policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
+from financetoolkit.utilities.error_model import check_option
 from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.requests_model import get_request
 
@@ -847,6 +848,7 @@ def get_house_price_ratio(
     Returns:
        pd.DataFrame: The ratio as an index (2015 = 100) for a variety of countries over time.
     """
+    check_option("ratio", ratio, HOUSE_PRICE_RATIOS)
     oecd_data_string = (
         "OECD.ECO.MPD,DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES,1.0/"
         f".{'Q' if quarterly else 'A'}.{HOUSE_PRICE_RATIOS[ratio]}.IX"

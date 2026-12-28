@@ -159,6 +159,25 @@ def test_graham_number_needs_positive_earnings_and_book_value():
     assert graham_number.iloc[1:].isna().all()
 
 
+def test_gordon_growth_model_is_the_next_dividend_over_the_spread():
+    # Gordon (1962): P0 = D0 (1 + g) / (r - g). Here 2.0 * 1.03 / (0.08 - 0.03) = 41.2.
+    value = intrinsic_model.get_gordon_growth_model(
+        dividends_per_share=2.0, rate_of_return=0.08, growth_rate=0.03
+    )
+
+    assert value == pytest.approx(41.2)
+
+
+def test_free_cash_flow_identities_by_hand():
+    # FCFF = NOPAT + D&A - capex - change in NWC; FCFE = NI + D&A - capex - change in NWC + net borrowing.
+    assert intrinsic_model.get_free_cash_flow_to_firm(
+        100.0, 20.0, 30.0, 5.0
+    ) == pytest.approx(85.0)
+    assert intrinsic_model.get_free_cash_flow_to_equity(
+        80.0, 20.0, 30.0, 5.0, 10.0
+    ) == pytest.approx(75.0)
+
+
 def test_valuations_require_a_discount_rate_above_the_perpetual_growth_rate():
     with pytest.raises(ValueError, match="Perpetual Growth Rate"):
         intrinsic_model.get_intrinsic_value(
@@ -742,3 +761,35 @@ def test_competitive_advantage_period_counts_the_years_the_price_pays_for():
             105, 100, 0.1, 0.08, 0.1, 0, 0, 10
         )[1]
     )
+
+
+@pytest.mark.parametrize(
+    "function",
+    [
+        intrinsic_model.get_justified_price_to_earnings,
+        intrinsic_model.get_justified_price_to_book,
+    ],
+)
+def test_the_justified_multiples_match_companies_by_label(function):
+    ratio = pd.DataFrame({"2024": [0.4, 0.2]}, index=["A", "B"])
+    growth = pd.DataFrame({"2024": [0.02, 0.09]}, index=["A", "B"])
+    rate = pd.DataFrame({"2024": [0.08, 0.1]}, index=["B", "A"])
+
+    result = function(ratio, rate, growth)
+
+    assert result.loc["A", "2024"] == pytest.approx(
+        function(ratio, 0.1, growth).loc["A", "2024"]
+    )
+    # The growth of B is above its rate of return.
+    assert np.isnan(result.loc["B", "2024"])
+
+
+def test_the_justified_multiples_take_a_growth_rate_per_company():
+    rate = pd.DataFrame(0.1, index=["A", "B"], columns=["2023", "2024"])
+    growth = pd.Series({"A": 0.02, "B": 0.05})
+    ratio = pd.Series({"A": 0.4, "B": 0.4})
+
+    result = intrinsic_model.get_justified_price_to_earnings(ratio, rate, growth)
+
+    assert result.loc["A"].tolist() == pytest.approx([0.4 * 1.02 / 0.08] * 2)
+    assert result.loc["B"].tolist() == pytest.approx([0.4 * 1.05 / 0.05] * 2)

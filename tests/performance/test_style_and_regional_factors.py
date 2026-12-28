@@ -80,6 +80,20 @@ def test_style_analysis_recovers_the_mix():
     assert result["Selection Return"] == pytest.approx(0.012, abs=0.006)
 
 
+def test_style_weights_are_exact_for_a_noise_free_mix():
+    # Sharpe (1992) minimises the variance of the tracking difference, which is zero at the
+    # weights the fund was built from, so the weights come back exactly (up to the optimiser).
+    rng = np.random.default_rng(7)
+    styles = pd.DataFrame(
+        rng.normal(0.006, 0.04, (120, 3)), columns=["Growth", "Value", "Bonds"]
+    )
+    fund = 0.55 * styles["Growth"] + 0.45 * styles["Bonds"]
+
+    weights = performance_model.get_style_weights(fund, styles)
+
+    assert weights.to_numpy() == pytest.approx([0.55, 0.0, 0.45], abs=1e-7)
+
+
 def test_style_analysis_on_the_toolkit(performance_module):
     result = performance_module.get_style_analysis("MSFT, Benchmark", period="weekly")
 
@@ -412,9 +426,62 @@ def test_portfolio_sets_are_downloaded_per_weighting(monkeypatch):
     assert equal.iloc[0]["Agric"] == pytest.approx(0.011)
 
     with pytest.raises(InvalidArgumentError, match="portfolios must be one of"):
-        performance_model.obtain_fama_and_french_portfolios("industries_12")
+        performance_model.obtain_fama_and_french_portfolios("industries_10")
     with pytest.raises(InvalidArgumentError, match="weighting must be one of"):
         performance_model.obtain_fama_and_french_portfolios(weighting="market")
+
+
+# The operating profitability file holds quintiles, deciles and a 30/40/30 split in one file; the
+# set keeps the five quintiles, as its name says.
+OPERATING_PROFITABILITY_FILE = (
+    "This file was created using the 202610 CRSP database.\n\n"
+    "Missing data are indicated by -99.99 or -999.\n\n\n"
+    "  Average Value Weighted Returns -- Daily\n"
+    ",Lo 30,Lo 20,Qnt 2,Qnt 3,Qnt 4,Hi 20,Dec 2\n"
+    "19630701,   0.10,   0.20,   0.30,   0.40,   0.50,   0.60,   0.70\n\n\n"
+    "  Average Equal Weighted Returns -- Daily\n"
+    ",Lo 30,Lo 20,Qnt 2,Qnt 3,Qnt 4,Hi 20,Dec 2\n"
+    "19630701,   1.10,   1.20,   1.30,   1.40,   1.50,   1.60,   1.70\n\n"
+    "Copyright 2026 Eugene F. Fama and Kenneth R. French\n"
+)
+
+
+def test_portfolio_sets_of_the_library_are_downloaded_with_their_own_files(monkeypatch):
+    requested = []
+
+    class Response:
+        content = zipped(OPERATING_PROFITABILITY_FILE)
+
+    def fake_get_request(url, **kwargs):  # noqa: ARG001
+        requested.append(url)
+        return Response()
+
+    monkeypatch.setattr(performance_model, "get_request", fake_get_request)
+    monkeypatch.setattr(performance_model, "_factor_files", {})
+    monkeypatch.setattr(performance_model, "get_active_cache", lambda: None)
+
+    industries = performance_model.obtain_fama_and_french_portfolios("industries_12")
+    quintiles = performance_model.obtain_fama_and_french_portfolios(
+        "operating_profitability_5"
+    )
+    equal = performance_model.obtain_fama_and_french_portfolios(
+        "operating_profitability_5", weighting="equal"
+    )
+    performance_model.obtain_fama_and_french_portfolios(
+        "book_to_market_operating_profitability_25"
+    )
+
+    assert requested == [
+        performance_model.KEN_FRENCH_URL + "12_Industry_Portfolios_daily_CSV.zip",
+        performance_model.KEN_FRENCH_URL + "Portfolios_Formed_on_OP_Daily_CSV.zip",
+        performance_model.KEN_FRENCH_URL + "25_Portfolios_BEME_OP_5x5_daily_CSV.zip",
+    ]
+    assert list(quintiles.columns) == ["Lo 20", "Qnt 2", "Qnt 3", "Qnt 4", "Hi 20"]
+    assert list(equal.columns) == list(quintiles.columns)
+    assert quintiles.iloc[0]["Lo 20"] == pytest.approx(0.002)
+    assert equal.iloc[0]["Hi 20"] == pytest.approx(0.016)
+    assert "Dec 2" not in quintiles.columns
+    assert not industries.empty
 
 
 def test_factor_returns_join_every_factor_on_its_own_history(monkeypatch):

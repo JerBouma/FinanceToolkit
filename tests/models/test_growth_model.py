@@ -222,6 +222,45 @@ def test_get_rule_of_40():
     assert growth_model.get_rule_of_40(0.3, 0.12) == pytest.approx(0.42)
 
 
+def test_get_magic_number_by_hand():
+    # Revenue from 100 to 110, 105, 100 and 95 in a quarter, times four.
+    new_revenue = pd.Series([40.0, 20.0, 0.0, -20.0, 40.0])
+    expenses = pd.Series([50.0, 50.0, 50.0, 50.0, 0.0])
+
+    magic_number = growth_model.get_magic_number(new_revenue, expenses)
+    assert magic_number[:4].tolist() == pytest.approx([0.8, 0.4, 0.0, -0.4])
+    # Without expenses there is nothing to divide by: NaN and not infinite.
+    assert np.isnan(magic_number[4])
+
+
+def test_get_selling_and_marketing_payback_period_by_hand():
+    new_revenue = pd.Series([40.0, 0.0, -20.0, 40.0, 40.0, -20.0])
+    gross_margin = pd.Series([0.8, 0.8, 0.8, -0.1, 0.8, -0.1])
+    expenses = pd.Series([50.0, 50.0, 50.0, 50.0, 0.0, 50.0])
+
+    payback_period = growth_model.get_selling_and_marketing_payback_period(
+        new_revenue, gross_margin, expenses
+    )
+    # 50 is earned back by a gross profit of 40 * 0.8 = 32 a year, in 18.75 months.
+    assert payback_period[0] == pytest.approx(18.75)
+    # Flat or shrinking revenue, a negative margin (also with shrinking revenue, where the two
+    # signs cancel) and no expenses have no payback.
+    assert payback_period[1:].isna().all()
+
+
+def test_get_calculated_billings_as_companies_report_them():
+    # In thousands of dollars, from the Form 10-K of Smartsheet (fiscal 2024, 2023 and 2022) and
+    # Anaplan (fiscal 2022 and 2021), which publish the calculated billings with their inputs.
+    revenue = pd.Series([958338, 766915, 550832, 592176, 447755])
+    deferred_revenue = pd.Series([570455, 459729, 334662, 382153, 295543])
+    beginning = pd.Series([459729, 334662, 223997, 295543, 220208])
+
+    billings = growth_model.get_calculated_billings(
+        revenue, deferred_revenue, beginning
+    )
+    assert billings.tolist() == [1069064, 891982, 661497, 678786, 523090]
+
+
 def test_the_analyst_growth_forecast_by_hand():
     years = pd.period_range("2022", "2028", freq="Y")
     reported = pd.Series([2.0, 2.2, 2.5, np.nan, np.nan, np.nan, np.nan], index=years)
@@ -248,3 +287,22 @@ def test_the_analyst_growth_forecast_by_hand():
             "Long-Term Growth"
         ]
     )
+
+
+def test_the_return_decomposition_leaves_a_missing_year_empty():
+    # 2021 is not reported, so 2022 has no previous year, and two years back from 2022 is 2020.
+    columns = pd.PeriodIndex(["2019", "2020", "2022"], freq="Y")
+    prices = pd.DataFrame([[10.0, 11.0, 14.0]], index=["A"], columns=columns)
+    earnings = pd.DataFrame([[1.0, 1.1, 1.3]], index=["A"], columns=columns)
+    dividends = pd.DataFrame([[0.1, 0.2, 0.3]], index=["A"], columns=columns)
+
+    one_year = growth_model.get_return_decomposition(prices, earnings, dividends)
+    two_years = growth_model.get_return_decomposition(
+        prices, earnings, dividends, lag=2
+    )
+
+    assert one_year["2022"].isna().all()
+    assert one_year.loc[("A", "Price Return"), "2020"] == pytest.approx(0.1)
+    assert two_years.loc[("A", "Price Return"), "2022"] == pytest.approx(14 / 11 - 1)
+    # The dividends of the missing year are not known, so neither is the total return.
+    assert pd.isna(two_years.loc[("A", "Total Return"), "2022"])

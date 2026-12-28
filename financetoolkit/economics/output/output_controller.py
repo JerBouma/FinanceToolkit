@@ -200,6 +200,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -227,11 +228,6 @@ class OutputEconomics:
         volume of everything produced, adjusted for inflation, seasonal patterns and the number of working days. Two
         consecutive quarters of negative growth is a rule of thumb for a recession that the NBER does not use for its
         recession dates (see the recession indicator).
-
-        Every country comes from its most current source: Eurostat for the euro area and the countries it covers
-        (including the preliminary flash estimate for the euro area, about thirty days after the quarter ends), the
-        Office for National Statistics for the United Kingdom and the OECD Quarterly National Accounts for every other
-        country, including the United States and Japan.
 
         The growth is measured on the previous quarter (quarter on quarter), as Eurostat and the Office for National
         Statistics report it, or against the same quarter a year earlier. It is not annualized, so a US figure is about a
@@ -293,6 +289,10 @@ class OutputEconomics:
 
         Notes:
         - The growth is the source's own figure, published in percent and divided by 100 here.
+        - For the GDP growth, every country comes from its most current source: Eurostat for the euro area and the
+          countries it covers (including the preliminary flash estimate for the euro area, about thirty days after the
+          quarter ends), the Office for National Statistics for the United Kingdom and the OECD Quarterly National
+          Accounts for every other country, including the United States and Japan.
 
         As an example:
 
@@ -390,30 +390,19 @@ class OutputEconomics:
 
         - GDP Deflator = Nominal GDP / Real GDP * 100
 
-        Where nominal GDP is the value of output at current prices and real GDP its value at the prices of the base year,
-        as the System of National Accounts 2008 defines them, so the deflator is implied by the two rather than collected
-        from a basket of prices. The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national
-        statistics, reconstructed historical series and international compilations into one yearly panel per country,
-        preferring modern official sources, and splices the sources by matching their growth rates rather than pasting
-        their levels. It publishes the deflator as an annual index with 2015 = 100 for every country.
+        Where nominal GDP is the value of output at current prices and real GDP its value at the prices of the base
+        year, as the System of National Accounts 2008 defines them, so the deflator is implied by the two rather than
+        collected from a basket of prices.
 
-        It covers everything produced in the economy, including investment goods and government services, and leaves out
-        imports, whereas the Consumer Price Index follows a fixed basket of what households buy, imports included. A gap
-        between its yearly change and CPI inflation can therefore come from import prices or the terms of trade, as during
-        an energy shock. Its yearly change is the inflation rate of domestic output; an oil exporter's deflator rises when
-        oil prices rise, while an oil importer's CPI rises and its deflator does not. The index compares with its own
-        history and with the consumer price index; its level against another country's says nothing, as both are set to
-        100 in 2015.
+        The Global Macro Database (GMDB) publishes the deflator as an annual index with 2015 = 100 for every country.
 
-        The deflator's weights follow what the economy produces each year rather than a fixed basket, so it adapts to new
-        products but mixes price changes with shifts in the composition of output. Government services have no market
-        price, so their output is often measured by their inputs, which ties that part of the deflator to public sector
-        wages. Quality change, especially in computers and software, is hard to separate from price change. The deflator
-        is revised with every revision of nominal or real GDP, and rebasing the national accounts to a new base year
-        changes its history.
-
-        Close relatives are the consumer price index, the inflation rate, the producer price index, the terms of trade and
-        the GDP in nominal and inflation-adjusted terms.
+        The deflator covers everything produced in the economy, including investment goods and government services,
+        and leaves out imports, whereas the Consumer Price Index follows a fixed basket of what households buy,
+        imports included. A gap between its yearly change and CPI inflation can therefore come from import prices or
+        the terms of trade, as during an energy shock. Its yearly change is the inflation rate of domestic output;
+        an oil exporter's deflator rises when oil prices rise, while an oil importer's CPI rises and its deflator
+        does not. The index compares with its own history and with the consumer price index; its level against
+        another country's says nothing, as both are set to 100 in 2015.
 
         For more information, see the following sources:
 
@@ -458,6 +447,19 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Gross Domestic Product Deflator
+
+        Notes:
+        - The deflator's weights follow what the economy produces each year rather than a fixed basket, so it adapts to
+          new products but mixes price changes with shifts in the composition of output. Government services have no
+          market price, so their output is often measured by their inputs, which ties that part of the deflator to
+          public sector wages. Quality change, especially in computers and software, is hard to separate from price
+          change. The deflator is revised with every revision of nominal or real GDP, and rebasing the national accounts
+          to a new base year changes its history.
+        - Close relatives are the consumer price index, the inflation rate, the producer price index, the terms of trade
+          and the GDP in nominal and inflation-adjusted terms.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
 
         As an example:
 
@@ -539,30 +541,18 @@ class OutputEconomics:
         - Real GDP per Capita = Real Gross Domestic Product / Population
 
         Where real GDP is the value of the economy's output at constant prices, as the System of National Accounts 2008
-        defines it, and population the number of residents. The figures are the Global Macro Database's own per-capita
-        series rather than GDP divided by population here, which avoids subtle mismatches that can arise from differences
-        in population coverage or timing between the two underlying series. The Global Macro Database (GMDB) of Müller,
-        Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
-        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
-        matching their growth rates rather than pasting their levels. It publishes the series yearly in national currency
-        at constant prices or, as the GMDB converts it, in US dollars.
+        defines it, and population the number of residents.
 
-        Its growth is roughly real GDP growth minus population growth, so a country whose economy grows 2% a year with a
-        population growing 2% a year does not grow richer per person. Over long periods it tracks productivity, the main
-        source of rising living standards. Within a country it compares across years; across countries the levels compare
-        only when converted into one currency, and market exchange rates leave out that goods and services are cheaper in
-        poorer countries. Purchasing power parities correct for those price differences, as the Penn World Table of
-        Feenstra, Inklaar and Timmer (2015) does, and give a better comparison of living standards than market exchange
-        rates.
+        The Global Macro Database (GMDB) publishes the series yearly in national currency at constant prices or, as the
+        GMDB converts it, in US dollars.
 
-        GDP per capita is an average: it says nothing about how output is shared, so it can rise while most households see
-        no gain. It counts output produced in the country, not income received by its residents: where multinationals book
-        large profits, or many workers commute from abroad, GDP per capita overstates what residents earn, and gross
-        national income per capita fits better. Population estimates are revised after each census, and the constant-price
-        base and chain-linking of the national accounts change with benchmark revisions.
-
-        Close relatives are the GDP, the GDP growth, the labour productivity, the income inequality, the population
-        statistics and the output gap.
+        The growth of real GDP per capita is roughly real GDP growth minus population growth, so a country whose
+        economy grows 2% a year with a population growing 2% a year does not grow richer per person. Over long
+        periods it tracks productivity, the main source of rising living standards. Within a country it compares
+        across years; across countries the levels compare only when converted into one currency, and market exchange
+        rates leave out that goods and services are cheaper in poorer countries. Purchasing power parities correct
+        for those price differences, as the Penn World Table of Feenstra, Inklaar and Timmer (2015) does, and give a
+        better comparison of living standards than market exchange rates.
 
         For more information, see the following sources:
 
@@ -611,6 +601,21 @@ class OutputEconomics:
         Returns:
             pd.DataFrame: A DataFrame containing the Real Gross Domestic Product per Capita
 
+        Notes:
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
+        - The real GDP per capita figures are the Global Macro Database's own per-capita series rather than GDP divided by
+          population here, which avoids subtle mismatches that can arise from differences in population coverage or timing
+          between the two underlying series.
+        - Real GDP per capita is an average: it says nothing about how output is shared, so it can rise while most
+          households see no gain. It counts output produced in the country, not income received by its residents: where
+          multinationals book large profits, or many workers commute from abroad, GDP per capita overstates what residents
+          earn, and gross national income per capita fits better. Population estimates are revised after each census, and
+          the constant-price base and chain-linking of the national accounts change with benchmark revisions.
+        - Close relatives are the GDP, the GDP growth, the labour productivity, the income inequality, the population
+          statistics and the output gap.
+
         As an example:
 
         ```python
@@ -655,6 +660,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -694,11 +700,6 @@ class OutputEconomics:
         The OECD estimates it in its Economic Outlook, a set of annual projections and estimates, so it is yearly only.
         The gap is a decimal fraction of potential GDP (-0.0422) where the OECD publishes a percentage (-4.2231), like
         every other rate and ratio of the Economics class.
-
-        Potential output cannot be observed, so the gap is an estimate, and the estimate for a given year is often
-        revised substantially as later data comes in: the gap estimated at the time can differ by a percentage point or
-        more from the one published years later. Treat recent values as provisional and compare the gap with other
-        measures of slack, such as unemployment or capacity utilisation.
 
         For more information, see the following sources:
 
@@ -743,6 +744,10 @@ class OutputEconomics:
         - The output gap is the OECD's own estimate (the source's figure, divided by 100 here). Multiply by 100 to
           recover the published figure. A small gap loses resolution at the default rounding of 4 decimals, so round
           to more decimals when the sub-basis-point detail matters.
+        - Potential output cannot be observed, so the output gap is an estimate, and the estimate for a given year is
+          often revised substantially as later data comes in: the gap estimated at the time can differ by a percentage
+          point or more from the one published years later. Treat recent values as provisional and compare the gap with
+          other measures of slack, such as unemployment or capacity utilisation.
 
         As an example:
 
@@ -811,32 +816,19 @@ class OutputEconomics:
         and services. It is the largest component of demand in most economies, so it answers how much of the economy's
         output is used up now rather than invested or sold abroad.
 
-        The System of National Accounts 2008 calls it final consumption expenditure. The household part covers the goods
-        and services households buy, including the rent that owner-occupiers are deemed to pay themselves (imputed rent).
-        The government part is the value of the services the government provides, such as education, health care, defence
-        and public administration, measured at what they cost to produce (mostly wages and purchases), not the transfers
-        it pays such as pensions and benefits. The household and the government part are also available on their own. The
-        Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
-        historical series and international compilations into one yearly panel per country, preferring modern official
-        sources, and splices the sources by matching their growth rates rather than pasting their levels. It publishes
-        consumption yearly, in millions of national currency or, as the GMDB converts it, in millions of US dollars.
-        Adjusted for inflation, the level is in 2015 prices: the nominal level divided by the GDP deflator. There is no
-        inflation-adjusted series in US dollars.
+        The System of National Accounts 2008 calls it final consumption expenditure. The government part is the value of
+        the services the government provides, such as education, health care, defence and public administration, measured
+        at what they cost to produce (mostly wages and purchases), not the transfers it pays such as pensions and
+        benefits. The household and the government part are also available on their own.
+
+        The Global Macro Database (GMDB) publishes consumption yearly, in millions of national currency or, as the GMDB
+        converts it, in millions of US dollars. Adjusted for inflation, the level is in 2015 prices: the nominal level
+        divided by the GDP deflator. There is no inflation-adjusted series in US dollars.
 
         Household consumption moves with income, wealth, confidence and interest rates and is steadier than investment,
         while government consumption follows budget decisions and often grows while household spending weakens. Growth in
         the inflation-adjusted series shows how much more is consumed; nominal growth adds inflation. Consumption compares
         best with its own history and with the size of the economy (the total consumption to GDP ratio).
-
-        The inflation adjustment uses the GDP deflator, the price of everything produced in the country, rather than the
-        price of what is consumed, which includes imports: when energy or other import prices rise, real consumption here
-        is overstated against a consumption deflator such as the one national statistics offices use. How health and
-        education are financed decides whether their cost shows up as household or government consumption, so the split
-        differs across countries with public and private systems while the total compares better. Imputed rent adds a
-        large estimated item that no one pays in cash, and the household figures are revised as more complete data arrive.
-
-        Close relatives are the total consumption to GDP ratio, the household savings rate, the real personal income, the
-        consumer confidence index, the retail sales and the GDP deflator.
 
         For more information, see the following sources:
 
@@ -888,6 +880,22 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Total Consumption
+
+        Notes:
+        - The inflation adjustment uses the GDP deflator, the price of everything produced in the country, rather than
+          the price of what is consumed, which includes imports: when energy or other import prices rise, real
+          consumption here is overstated against a consumption deflator such as the one national statistics offices use.
+          How health and education are financed decides whether their cost shows up as household or government
+          consumption, so the split differs across countries with public and private systems while the total compares
+          better. Imputed rent adds a large estimated item that no one pays in cash, and the household figures are
+          revised as more complete data arrive.
+        - Close relatives are the total consumption to GDP ratio, the household savings rate, the real personal income,
+          the consumer confidence index, the retail sales and the GDP deflator.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
+        - In total consumption, the household part covers the goods and services households buy, including the rent that
+          owner-occupiers are deemed to pay themselves (imputed rent).
 
         As an example:
 
@@ -952,6 +960,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -985,30 +994,19 @@ class OutputEconomics:
 
         - Consumption to GDP Ratio = Final Consumption Expenditure / Nominal GDP
 
-        Where final consumption expenditure is household consumption (including the rent owner-occupiers are deemed to pay
-        themselves) plus the consumption of non-profit institutions serving households and of the government (the cost of
-        the services it provides, not the transfers it pays), and nominal GDP is the value of the economy's output at
-        current prices, both as the System of National Accounts 2008 defines them. The Global Macro Database (GMDB) of
-        Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
-        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
-        matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly in percent; it
-        is returned as a decimal fraction (0.8100 for 81.00% of GDP).
+        Where final consumption expenditure is household consumption (including the rent owner-occupiers are deemed to
+        pay themselves) plus the consumption of non-profit institutions serving households and of the government (the
+        cost of the services it provides, not the transfers it pays), and nominal GDP is the value of the economy's
+        output at current prices, both as the System of National Accounts 2008 defines them.
+
+        The Global Macro Database (GMDB) publishes the ratio yearly in percent; it is returned as a decimal fraction
+        (0.8100 for 81.00% of GDP).
 
         Since GDP is consumption plus investment plus net exports, a high consumption share means a low share of
         investment, a trade deficit or both, and a low share the opposite: economies that save and invest much of their
         output, or run large trade surpluses, show low consumption shares. A rising ratio shows that spending grows faster
         than output, often financed by lower saving or by borrowing. The ratio compares best with the country's own
         history and with economies at a similar income level.
-
-        The split between household and government consumption depends on how health care and education are financed:
-        where the government pays, their cost counts as government consumption, where households pay, as household
-        consumption. For cross-country comparisons of the household share, the System of National Accounts 2008 offers
-        actual individual consumption, which adds the services the government provides to individuals; this series does
-        not. Both terms are nominal, so a rise in consumer prices relative to the prices of investment and exports raises
-        the ratio without any change in volumes, and imputed rent adds a large estimated item to the numerator.
-
-        Close relatives are the total consumption, the investment to GDP ratio, the exports to GDP ratio, the household
-        savings rate and the government expenditure to GDP ratio.
 
         For more information, see the following sources:
 
@@ -1060,6 +1058,18 @@ class OutputEconomics:
         Notes:
         - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here. The
           consumption is the total, household or government part selected (the total by default).
+        - The split between household and government consumption depends on how health care and education are financed:
+          where the government pays, their cost counts as government consumption, where households pay, as household
+          consumption. For cross-country comparisons of the household share, the System of National Accounts 2008 offers
+          actual individual consumption, which adds the services the government provides to individuals; this series
+          does not. Both terms are nominal, so a rise in consumer prices relative to the prices of investment and
+          exports raises the ratio without any change in volumes, and imputed rent adds a large estimated item to the
+          numerator.
+        - Close relatives are the total consumption, the investment to GDP ratio, the exports to GDP ratio, the
+          household savings rate and the government expenditure to GDP ratio.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
 
         As an example:
 
@@ -1134,31 +1144,19 @@ class OutputEconomics:
         inventories. It answers how much of today's output is set aside to produce more in the future, and it is the part
         of demand that swings most with business expectations and interest rates.
 
-        The System of National Accounts 2008 defines gross capital formation as gross fixed capital formation (machinery,
-        equipment, buildings, dwellings and intellectual property products such as software and research and development),
-        plus changes in inventories, plus net acquisitions of valuables such as precious metals and works of art. It
-        covers businesses, governments and households, whose purchases of new dwellings count as investment. The Global
-        Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical
-        series and international compilations into one yearly panel per country, preferring modern official sources, and
-        splices the sources by matching their growth rates rather than pasting their levels. It publishes investment
-        yearly and nominal, in millions of national currency or, as the GMDB converts them, in millions of US dollars.
+        The System of National Accounts 2008 defines gross capital formation as gross fixed capital formation
+        (machinery, equipment, buildings, dwellings and intellectual property products such as software and research and
+        development), plus changes in inventories, plus net acquisitions of valuables such as precious metals and works
+        of art. It covers businesses, governments and households, whose purchases of new dwellings count as investment.
+
+        The Global Macro Database (GMDB) publishes investment yearly and nominal, in millions of national currency or, as
+        the GMDB converts them, in millions of US dollars.
 
         Rising investment adds to demand now and to productive capacity later, and falling investment is often the first
         sign of a downturn in spending, as firms delay projects and households delay buying homes. Investment compares
         best with its own history, in growth rates, and with the size of the economy (the investment to GDP ratio). Its
         fixed part shows the decisions to build and equip; the inventory part moves with how quickly goods sell, so in a
         sudden slowdown inventories pile up and briefly support investment before they are run down.
-
-        The series is gross: it includes the replacement of capital that wears out, so a country can show sizeable
-        investment while its capital stock barely grows. It is nominal, so its growth mixes volumes with the prices of
-        capital goods, which can fall when equipment becomes cheaper even as more of it is bought. The System of National
-        Accounts 2008 counts research and development as investment, where earlier standards treated it as an expense,
-        which raised measured investment and GDP from the year a country adopted it. Inventory changes are estimated from
-        incomplete data and revised. Purchases of land and of existing buildings are not investment, since nothing new is
-        produced.
-
-        Close relatives are the fixed investment, the investment to GDP ratio, the fixed investment to GDP ratio, the
-        total consumption, the GDP, the housing starts and the capacity utilization.
 
         For more information, see the following sources:
 
@@ -1204,6 +1202,20 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Investment
+
+        Notes:
+        - Close relatives are the fixed investment, the investment to GDP ratio, the fixed investment to GDP ratio, the
+          total consumption, the GDP, the housing starts and the capacity utilization.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
+        - The investment series is gross: it includes the replacement of capital that wears out, so a country can show
+          sizeable investment while its capital stock barely grows. It is nominal, so its growth mixes volumes with the
+          prices of capital goods, which can fall when equipment becomes cheaper even as more of it is bought. The System
+          of National Accounts 2008 counts research and development as investment, where earlier standards treated it as
+          an expense, which raised measured investment and GDP from the year a country adopted it. Inventory changes are
+          estimated from incomplete data and revised. Purchases of land and of existing buildings are not investment,
+          since nothing new is produced.
 
         As an example:
 
@@ -1252,6 +1264,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -1285,30 +1298,17 @@ class OutputEconomics:
         - Gross Capital Formation = Gross Fixed Capital Formation + Change in Inventories
 
         Where gross fixed capital formation is the spending on new machinery, equipment, buildings, dwellings and
-        intellectual property products, the change in inventories the goods produced but not yet sold or used, and nominal
-        GDP the value of the economy's output at current prices, all as the System of National Accounts 2008 defines them
-        (which also counts the usually small net acquisitions of valuables). The Global Macro Database (GMDB) of Müller,
-        Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
-        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
-        matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly in percent; it
-        is returned as a decimal fraction (0.2248 for 22.48% of GDP).
+        intellectual property products, the change in inventories the goods produced but not yet sold or used, and
+        nominal GDP the value of the economy's output at current prices, all as the System of National Accounts 2008
+        defines them (which also counts the usually small net acquisitions of valuables).
+
+        The Global Macro Database (GMDB) publishes the ratio yearly in percent; it is returned as a decimal fraction
+        (0.2248 for 22.48% of GDP).
 
         A higher ratio means an economy that devotes more of its output to building capital, which raises its future
-        productive capacity if the investment is well chosen. Investment must be financed by domestic saving or by
-        borrowing from abroad, so the ratio minus the national saving rate equals the current account deficit; Feldstein
-        and Horioka (1980) find that across countries, investment rates move closely with domestic saving rates. The ratio
-        compares best with the country's own history and with countries at a similar stage of development, since
-        fast-growing economies building their capital stock invest a larger share than mature ones.
-
-        A high ratio is not necessarily a good one: investment financed by credit can go into housing or projects that
-        later prove unprofitable, and the ratio says nothing about the returns on the capital. The inventory part swings
-        with the cycle and can lift the ratio in a downturn as unsold goods pile up. Both terms are nominal, so a fall in
-        the prices of capital goods relative to other prices lowers the ratio without fewer machines being bought.
-        Counting research and development as investment, as the System of National Accounts 2008 does, raised the ratio
-        from the year each country adopted it.
-
-        Close relatives are the investment, the fixed investment to GDP ratio, the total consumption to GDP ratio, the
-        current account balance to GDP ratio and the household savings rate.
+        productive capacity if the investment is well chosen. The ratio compares best with the country's own history and
+        with countries at a similar stage of development, since fast-growing economies building their capital stock invest
+        a larger share than mature ones.
 
         For more information, see the following sources:
 
@@ -1358,6 +1358,20 @@ class OutputEconomics:
 
         Notes:
         - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
+        - A high ratio is not necessarily a good one: investment financed by credit can go into housing or projects that
+          later prove unprofitable, and the ratio says nothing about the returns on the capital. The inventory part
+          swings with the cycle and can lift the ratio in a downturn as unsold goods pile up. Both terms are nominal, so
+          a fall in the prices of capital goods relative to other prices lowers the ratio without fewer machines being
+          bought. Counting research and development as investment, as the System of National Accounts 2008 does, raised
+          the ratio from the year each country adopted it.
+        - Close relatives are the investment, the fixed investment to GDP ratio, the total consumption to GDP ratio, the
+          current account balance to GDP ratio and the household savings rate.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
+        - Investment must be financed by domestic saving or by borrowing from abroad, so the ratio minus the national
+          saving rate equals the current account deficit; Feldstein and Horioka (1980) find that across countries,
+          investment rates move closely with domestic saving rates.
 
         As an example:
 
@@ -1433,28 +1447,16 @@ class OutputEconomics:
         produced fixed assets: assets used in production for more than a year, such as dwellings, other buildings and
         structures, machinery and equipment, weapons systems, cultivated biological resources such as orchards and
         intellectual property products such as software, databases and research and development. It covers businesses,
-        governments and households, whose purchases of new dwellings count. The Global Macro Database (GMDB) of Müller,
-        Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
-        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
-        matching their growth rates rather than pasting their levels. It publishes fixed investment yearly and nominal, in
-        millions of national currency or, as the GMDB converts them, in millions of US dollars.
+        governments and households, whose purchases of new dwellings count.
+
+        The Global Macro Database (GMDB) publishes fixed investment yearly and nominal, in millions of national currency
+        or, as the GMDB converts them, in millions of US dollars.
 
         Fixed investment follows the business cycle more strongly than consumption: firms invest when they expect demand
         to grow and financing to be affordable, and households buy new homes when incomes rise and mortgage rates fall. A
         rise therefore points to confidence in future demand and to capacity that will raise output later; a fall to
         delayed projects and a weaker outlook. It compares best with its own history, in growth rates, and with the size
         of the economy (the fixed investment to GDP ratio).
-
-        The series is gross, so it includes the replacement of capital that wears out and can stay high while the capital
-        stock barely grows. It is nominal, so its growth mixes volumes with the prices of capital goods, and cheaper
-        computers lower it even when more are bought. The System of National Accounts 2008 counts research and development
-        as fixed investment where earlier standards treated it as an expense, a break in long histories. Purchases of land
-        and of existing buildings, and households' cars and appliances (which count as consumption), are not fixed
-        investment. One large project, such as an aircraft purchase or a multinational moving its intellectual property,
-        can move the figure of a small economy.
-
-        Close relatives are the investment, the fixed investment to GDP ratio, the investment to GDP ratio, the housing
-        starts, the capacity utilization and the GDP.
 
         For more information, see the following sources:
 
@@ -1501,6 +1503,20 @@ class OutputEconomics:
         Returns:
             pd.DataFrame: A DataFrame containing the Fixed Investment
 
+        Notes:
+        - Close relatives are the investment, the fixed investment to GDP ratio, the investment to GDP ratio, the
+          housing starts, the capacity utilization and the GDP.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
+        - The fixed investment series is gross, so it includes the replacement of capital that wears out and can stay high
+          while the capital stock barely grows. It is nominal, so its growth mixes volumes with the prices of capital
+          goods, and cheaper computers lower it even when more are bought. The System of National Accounts 2008 counts
+          research and development as fixed investment where earlier standards treated it as an expense, a break in long
+          histories. Purchases of land and of existing buildings, and households' cars and appliances (which count as
+          consumption), are not fixed investment. One large project, such as an aircraft purchase or a multinational
+          moving its intellectual property, can move the figure of a small economy.
+
         As an example:
 
         ```python
@@ -1542,6 +1558,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -1575,12 +1592,11 @@ class OutputEconomics:
         - Fixed Investment to GDP Ratio = Gross Fixed Capital Formation / Nominal GDP
 
         Where gross fixed capital formation is the acquisitions less disposals of produced assets used in production for
-        more than a year, by businesses, governments and households, and nominal GDP is the value of the economy's output
-        at current prices, both as the System of National Accounts 2008 defines them. The Global Macro Database (GMDB) of
-        Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
-        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
-        matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly in percent; it
-        is returned as a decimal fraction (0.2179 for 21.79% of GDP).
+        more than a year, by businesses, governments and households, and nominal GDP is the value of the economy's
+        output at current prices, both as the System of National Accounts 2008 defines them.
+
+        The Global Macro Database (GMDB) publishes the ratio yearly in percent; it is returned as a decimal fraction
+        (0.2179 for 21.79% of GDP).
 
         A higher ratio means more of the economy goes into building future capacity. The ratio falls in downturns, as
         firms delay projects and households postpone buying homes, and rises in booms; a fast-growing economy that is
@@ -1588,16 +1604,6 @@ class OutputEconomics:
         country's own history and with economies at a similar stage of development. Splitting it by who invests matters:
         housing, business equipment and public infrastructure raise future output in different ways, and the ratio adds
         them together.
-
-        The ratio counts gross investment, including the replacement of worn-out capital, so a high ratio can go with a
-        capital stock that barely grows when depreciation is high. Both terms are nominal, and the falling relative price
-        of equipment such as computers lowers the ratio even when the volume of investment holds up. Counting research and
-        development as fixed investment under the System of National Accounts 2008 raised the ratio from the year each
-        country adopted it. In small economies the relocation of intellectual property by multinationals, or one large
-        purchase of aircraft, can move the ratio by several points in a year.
-
-        Close relatives are the fixed investment, the investment to GDP ratio, the total consumption to GDP ratio, the
-        housing starts and the capacity utilization.
 
         For more information, see the following sources:
 
@@ -1645,6 +1651,18 @@ class OutputEconomics:
 
         Notes:
         - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
+        - The fixed investment to GDP ratio counts gross investment, including the replacement of worn-out capital, so a
+          high ratio can go with a capital stock that barely grows when depreciation is high. Both terms are nominal,
+          and the falling relative price of equipment such as computers lowers the ratio even when the volume of
+          investment holds up. Counting research and development as fixed investment under the System of National
+          Accounts 2008 raised the ratio from the year each country adopted it. In small economies the relocation of
+          intellectual property by multinationals, or one large purchase of aircraft, can move the ratio by several
+          points in a year.
+        - Close relatives are the fixed investment, the investment to GDP ratio, the total consumption to GDP ratio, the
+          housing starts and the capacity utilization.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
 
         As an example:
 
@@ -1719,15 +1737,11 @@ class OutputEconomics:
         an economy produces finds its buyers abroad, and with that how exposed it is to foreign demand, the exchange rate
         and trade policy.
 
-        The System of National Accounts 2008 and the IMF's balance of payments manual (BPM6) define exports the same way:
-        goods count when their ownership passes from a resident to a non-resident, valued free on board at the border of
-        the exporting country, and services cover transport, travel (what foreign visitors spend in the country),
-        financial and business services and charges for the use of intellectual property. The Global Macro Database (GMDB)
-        of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
-        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
-        matching their growth rates rather than pasting their levels. It publishes exports yearly and nominal, in millions
-        of national currency or, as the GMDB converts them, in millions of US dollars; there is no inflation-adjusted
-        series.
+        The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+        historical series and international compilations into one yearly panel per country, preferring modern official
+        sources, and splices the sources by matching their growth rates rather than pasting their levels. It publishes
+        exports yearly and nominal, in millions of national currency or, as the GMDB converts them, in millions of US
+        dollars; there is no inflation-adjusted series.
 
         Exports grow with foreign demand, with the price competitiveness of the country and with a weaker currency.
         Because the series is nominal, its growth mixes volumes with prices: a depreciation raises exports in national
@@ -1735,16 +1749,6 @@ class OutputEconomics:
         commodity prices. In US dollars the levels compare across countries, but a strong dollar then shrinks the exports
         of every other country at once. A country's exports compare best with its own history, with the size of its
         economy (the exports to GDP ratio) and with what it buys abroad (the imports and the trade balance).
-
-        Exports are gross values: they include the imported parts and materials the goods are made from. A country that
-        assembles imported components, or that ships goods onwards through its ports, records exports far above the value
-        it adds itself, and its exports can exceed its GDP. BPM6 records goods sent abroad for processing only when their
-        ownership changes, where the previous manual counted them as they crossed the border, so long histories can join
-        two definitions. Customs statistics count goods as they cross the border and differ from these national accounts
-        figures, and recent years are revised as the balance of payments is revised.
-
-        Close relatives are the imports, the trade balance, the exports to GDP ratio, the current account balance, the
-        real effective exchange rate, the export price index and the terms of trade.
 
         For more information, see the following sources:
 
@@ -1793,6 +1797,20 @@ class OutputEconomics:
         Returns:
             pd.DataFrame: A DataFrame containing the Exports
 
+        Notes:
+        - The System of National Accounts 2008 and the IMF's balance of payments manual (BPM6) define exports the same
+          way: goods count when their ownership passes from a resident to a non-resident, valued free on board at the
+          border of the exporting country, and services cover transport, travel (what foreign visitors spend in the
+          country), financial and business services and charges for the use of intellectual property.
+        - Exports are gross values: they include the imported parts and materials the goods are made from. A country
+          that assembles imported components, or that ships goods onwards through its ports, records exports far above
+          the value it adds itself, and its exports can exceed its GDP. BPM6 records goods sent abroad for processing
+          only when their ownership changes, where the previous manual counted them as they crossed the border, so long
+          histories can join two definitions. Customs statistics count goods as they cross the border and differ from
+          these national accounts figures, and recent years are revised as the balance of payments is revised.
+        - Close relatives are the imports, the trade balance, the exports to GDP ratio, the current account balance, the
+          real effective exchange rate, the export price index and the terms of trade.
+
         As an example:
 
         ```python
@@ -1837,6 +1855,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -1869,11 +1888,10 @@ class OutputEconomics:
         - Exports to GDP Ratio = Exports of Goods and Services / Nominal GDP
 
         Where the exports follow the System of National Accounts 2008 and the IMF's balance of payments manual (BPM6),
-        goods counted when their ownership passes to a non-resident and valued free on board, and nominal GDP is the value
-        of the economy's output at current prices. The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025)
-        joins national statistics, reconstructed historical series and international compilations into one yearly panel
-        per country, preferring modern official sources, and splices the sources by matching their growth rates rather
-        than pasting their levels. The GMDB publishes the ratio yearly in percent; it is returned as a decimal fraction
+        goods counted when their ownership passes to a non-resident and valued free on board, and nominal GDP is the
+        value of the economy's output at current prices.
+
+        The Global Macro Database (GMDB) publishes the ratio yearly in percent; it is returned as a decimal fraction
         (0.1016 for 10.16% of GDP).
 
         A higher ratio means a more open, more export-dependent economy. Small economies trade more of their output than
@@ -1881,15 +1899,6 @@ class OutputEconomics:
         with the country's own history and with economies of a similar size. A rising ratio shows that exports grow faster
         than the economy as a whole, from foreign demand, a weaker currency or higher prices of what the country sells.
         Added to the imports to GDP ratio it gives the trade openness of a country.
-
-        The numerator is a gross value and the denominator a value added, so the ratio is not the share of GDP that
-        exports generate: exports include the imported inputs they are made of, and a trading hub that re-exports goods or
-        assembles imported parts can show a ratio above one. Both terms are nominal, which removes the general price level
-        but not relative prices, so a commodity boom raises the ratio of a commodity exporter without any change in
-        volumes. BPM6 changed how goods for processing are recorded, which can break long histories.
-
-        Close relatives are the exports, the imports to GDP ratio, the trade balance, the current account balance to GDP
-        ratio and the real effective exchange rate.
 
         For more information, see the following sources:
 
@@ -1939,6 +1948,17 @@ class OutputEconomics:
 
         Notes:
         - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
+        - The numerator of the exports to GDP ratio is a gross value and the denominator a value added, so the ratio is
+          not the share of GDP that exports generate: exports include the imported inputs they are made of, and a
+          trading hub that re-exports goods or assembles imported parts can show a ratio above one. Both terms are
+          nominal, which removes the general price level but not relative prices, so a commodity boom raises the ratio
+          of a commodity exporter without any change in volumes. BPM6 changed how goods for processing are recorded,
+          which can break long histories.
+        - Close relatives are the exports, the imports to GDP ratio, the trade balance, the current account balance to
+          GDP ratio and the real effective exchange rate.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
 
         As an example:
 
@@ -2012,15 +2032,8 @@ class OutputEconomics:
         an economy spends goes to producers abroad, and with that how strongly domestic demand and the exchange rate feed
         through to other countries.
 
-        The System of National Accounts 2008 and the IMF's balance of payments manual (BPM6) define imports the same way
-        as exports, from the buyer's side: goods count when their ownership passes from a non-resident to a resident,
-        valued free on board at the border of the exporting country, and services cover transport, travel (what residents
-        spend abroad), financial and business services and charges for the use of intellectual property. The Global Macro
-        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
-        and international compilations into one yearly panel per country, preferring modern official sources, and splices
-        the sources by matching their growth rates rather than pasting their levels. It publishes imports yearly and
-        nominal, in millions of national currency or, as the GMDB converts them, in millions of US dollars; there is no
-        inflation-adjusted series.
+        The Global Macro Database (GMDB) publishes imports yearly and nominal, in millions of national currency or, as the
+        GMDB converts them, in millions of US dollars; there is no inflation-adjusted series.
 
         In the expenditure identity of GDP, imports are subtracted, since consumption, investment and exports all contain
         goods made abroad. Imports therefore rise with domestic spending and fall when it contracts, so they follow the
@@ -2028,16 +2041,6 @@ class OutputEconomics:
         can raise their value at first even as the quantities fall, and a rise in oil or other commodity prices does the
         same for importers of those goods. A country's imports compare best with its own history, with the size of its
         economy (the imports to GDP ratio) and with its exports (the trade balance).
-
-        Imports are gross values, so an economy that processes imported parts into exports records high imports and high
-        exports at the same time, and both can exceed its GDP. Customs statistics usually value imported goods including
-        the cost of insurance and freight to the border, where the national accounts value them free on board, so the two
-        sources differ for the same country and year. BPM6 records goods received for processing only when their ownership
-        changes, where the previous manual counted them as they crossed the border, which can break long histories, and
-        recent years are revised with the balance of payments.
-
-        Close relatives are the exports, the trade balance, the imports to GDP ratio, the current account balance, the
-        import price index, the terms of trade and the real effective exchange rate.
 
         For more information, see the following sources:
 
@@ -2085,6 +2088,24 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Imports
+
+        Notes:
+        - The System of National Accounts 2008 and the IMF's balance of payments manual (BPM6) define imports the same
+          way as exports, from the buyer's side: goods count when their ownership passes from a non-resident to a
+          resident, valued free on board at the border of the exporting country, and services cover transport, travel
+          (what residents spend abroad), financial and business services and charges for the use of intellectual
+          property.
+        - Close relatives are the exports, the trade balance, the imports to GDP ratio, the current account balance, the
+          import price index, the terms of trade and the real effective exchange rate.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
+        - The imports figures are gross values, so an economy that processes imported parts into exports records high
+          imports and high exports at the same time, and both can exceed its GDP. Customs statistics usually value
+          imported goods including the cost of insurance and freight to the border, where the national accounts value them
+          free on board, so the two sources differ for the same country and year. BPM6 records goods received for
+          processing only when their ownership changes, where the previous manual counted them as they crossed the border,
+          which can break long histories, and recent years are revised with the balance of payments.
 
         As an example:
 
@@ -2136,6 +2157,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -2169,11 +2191,10 @@ class OutputEconomics:
 
         Where the imports follow the System of National Accounts 2008 and the IMF's balance of payments manual (BPM6),
         goods counted when their ownership passes from a non-resident and valued free on board, and nominal GDP is the
-        value of the economy's output at current prices. The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen
-        (2025) joins national statistics, reconstructed historical series and international compilations into one yearly
-        panel per country, preferring modern official sources, and splices the sources by matching their growth rates
-        rather than pasting their levels. The GMDB publishes the ratio yearly in percent; it is returned as a decimal
-        fraction (0.1213 for 12.13% of GDP).
+        value of the economy's output at current prices.
+
+        The Global Macro Database (GMDB) publishes the ratio yearly in percent; it is returned as a decimal fraction
+        (0.1213 for 12.13% of GDP).
 
         A higher ratio means an economy that relies more on goods and services from abroad. Small economies import more of
         what they use than large ones, since their domestic production covers a narrower range of goods, so the ratio
@@ -2181,15 +2202,6 @@ class OutputEconomics:
         spending, so the ratio tends to rise in a boom and fall in a downturn, and a high ratio means a depreciation or a
         rise in commodity prices passes more quickly into domestic prices. Added to the exports to GDP ratio it gives the
         trade openness of a country.
-
-        The numerator is a gross value and the denominator a value added, so an economy that imports parts to assemble
-        them into exports shows a high ratio, possibly above one, without its own demand depending on foreign goods. Both
-        terms are nominal, so higher oil or food prices raise the ratio of an importer of those goods without any change
-        in volumes. Customs statistics value imports including insurance and freight and give a slightly different ratio,
-        and BPM6 changed how goods for processing are recorded, which can break long histories.
-
-        Close relatives are the imports, the exports to GDP ratio, the trade balance, the current account balance to GDP
-        ratio, the import price index and the terms of trade.
 
         For more information, see the following sources:
 
@@ -2239,6 +2251,17 @@ class OutputEconomics:
 
         Notes:
         - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
+        - The numerator of the imports to GDP ratio is a gross value and the denominator a value added, so an economy
+          that imports parts to assemble them into exports shows a high ratio, possibly above one, without its own
+          demand depending on foreign goods. Both terms are nominal, so higher oil or food prices raise the ratio of an
+          importer of those goods without any change in volumes. Customs statistics value imports including insurance
+          and freight and give a slightly different ratio, and BPM6 changed how goods for processing are recorded, which
+          can break long histories.
+        - Close relatives are the imports, the exports to GDP ratio, the trade balance, the current account balance to
+          GDP ratio, the import price index and the terms of trade.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
 
         As an example:
 
@@ -2314,10 +2337,8 @@ class OutputEconomics:
 
         Corporate profits in the national accounts are what all US corporations earn from current production, before and
         after tax. The measure with inventory valuation and capital consumption adjustments is the national accounts'
-        measure of profits from current production. The inventory valuation adjustment takes out the gains and losses
-        from holding inventories at changing prices, and the capital consumption adjustment replaces the depreciation the
-        tax code allows with depreciation at current cost over the assets' economic lives. Profits before tax leave both
-        adjustments out, so they follow company accounts more closely.
+        measure of profits from current production. Profits before tax leave both adjustments out, so they follow company
+        accounts more closely.
 
         Profits as a share of gross domestic income, the profit share, show how much of the income earned in the economy
         goes to corporate profits.
@@ -2334,6 +2355,11 @@ class OutputEconomics:
         The Bureau of Economic Analysis publishes the profits quarterly from 1947, seasonally adjusted at annual rates (a
         quarter's profits times four), in billions of dollars. Profits include those the rest of the world pays US
         corporations and exclude those US subsidiaries of foreign companies send abroad.
+
+        A rising profit share means corporations took a larger part of the income the economy earned, and the labour
+        income share in the Jobs module shows the other side of that split, so read the two together. Profits after tax
+        are the before tax figure less the tax on corporate income, so a change in the tax rate moves the gap between
+        the two measures and not the profits before tax.
 
         Also known as: corporate earnings, national accounts profits, profits with IVA and CCAdj, NIPA profits,
         profit share, profit margin of the economy.
@@ -2376,6 +2402,9 @@ class OutputEconomics:
         Notes:
         - The data is NIPA table 1.12, lines 13, 15 and 43, and table 1.10, line 1. A year is the average of its
           quarters, for complete years only.
+        - The inventory valuation adjustment takes out the gains and losses from holding inventories at changing prices,
+          and the capital consumption adjustment replaces the depreciation the tax code allows with depreciation at
+          current cost over the assets' economic lives.
 
         As an example:
 
@@ -2463,11 +2492,10 @@ class OutputEconomics:
 
         Where both come from the Global Macro Database (GMDB) and follow the System of National Accounts 2008 and the
         IMF's balance of payments manual (BPM6): goods count when their ownership changes between a resident and a
-        non-resident, valued free on board, and services include transport, travel and business services. The Global Macro
-        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
-        and international compilations into one yearly panel per country, preferring modern official sources, and splices
-        the sources by matching their growth rates rather than pasting their levels. The balance is yearly and nominal, in
-        millions of national currency or, with both converted by the GMDB, in millions of US dollars.
+        non-resident, valued free on board, and services include transport, travel and business services.
+
+        The trade balance is yearly and nominal, in millions of national currency or, with both converted by the GMDB, in
+        millions of US dollars.
 
         The trade balance is the net exports term of GDP, so a widening surplus adds to growth and a widening deficit
         subtracts from it. A deficit means domestic spending exceeds domestic output, financed by borrowing from abroad or
@@ -2476,16 +2504,6 @@ class OutputEconomics:
         competitiveness or weak domestic demand. The balance moves with the cycle (imports fall in a downturn), with the
         exchange rate and with commodity prices, and it compares best against the size of the economy, as the exports to
         GDP and imports to GDP ratios do.
-
-        As a level in national currency the balance does not compare across countries, and a few large items can swing it,
-        from the price of oil to one aircraft order. It leaves out the income a country earns on its foreign assets and
-        the transfers it receives, which the current account balance adds, so a country with a trade deficit can still run
-        a current account surplus. Customs statistics, which value imports including insurance and freight, give a
-        different balance than these national accounts figures, and the GMDB splices sources that can change from one
-        period to the next.
-
-        Close relatives are the exports, the imports, the current account balance and its ratio to GDP, the real effective
-        exchange rate and the terms of trade.
 
         For more information, see the following sources:
 
@@ -2533,6 +2551,19 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Trade Balance
+
+        Notes:
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
+        - As a level in national currency the trade balance does not compare across countries, and a few large items can
+          swing it, from the price of oil to one aircraft order. It leaves out the income a country earns on its foreign
+          assets and the transfers it receives, which the current account balance adds, so a country with a trade deficit
+          can still run a current account surplus. Customs statistics, which value imports including insurance and
+          freight, give a different balance than these national accounts figures, and the GMDB splices sources that can
+          change from one period to the next.
+        - Close relatives are the exports, the imports, the current account balance and its ratio to GDP, the real
+          effective exchange rate and the terms of trade.
 
         As an example:
 
@@ -2604,31 +2635,17 @@ class OutputEconomics:
         It answers whether a country as a whole spends less than it earns and lends the difference to the rest of the
         world (a surplus), or spends more and borrows from abroad (a deficit).
 
-        The IMF's balance of payments manual (BPM6) defines it as the sum of three balances: goods and services (exports
-        minus imports), primary income (the wages residents earn abroad and the interest, dividends and reinvested
-        earnings on their foreign investments, minus what non-residents earn in the country) and secondary income (current
-        transfers such as workers' remittances, development aid and contributions to international organisations). It
-        equals national saving minus domestic investment, and, together with the small capital account, the country's net
-        lending to the rest of the world, which the financial account mirrors. The Global Macro Database (GMDB) of Müller,
-        Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
-        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
-        matching their growth rates rather than pasting their levels. It publishes the balance yearly and nominal, in
-        millions of national currency or, as the GMDB converts them, in millions of US dollars.
+        The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+        historical series and international compilations into one yearly panel per country, preferring modern official
+        sources, and splices the sources by matching their growth rates rather than pasting their levels. It publishes
+        the balance yearly and nominal, in millions of national currency or, as the GMDB converts them, in millions of
+        US dollars.
 
         A surplus adds to a country's net foreign assets and a deficit to its net foreign liabilities, so a run of
         deficits builds up external debt that has to be serviced and rolled over. Whether a deficit is a concern depends
         on what it finances: borrowing for productive investment can pay for itself, borrowing for consumption or a
         property boom leaves a country exposed when foreign lenders stop lending. The balance compares best with the size
         of the economy (the current account balance to GDP ratio) and with the country's own history.
-
-        As a level in national currency it does not compare across countries. The primary income of countries that host
-        the headquarters or subsidiaries of multinationals depends on where those firms book their profits, and the
-        reinvested earnings of foreign-owned firms count as income paid abroad even though no money leaves the country.
-        Measurement errors show up in the errors and omissions of the balance of payments, and the current accounts of all
-        countries do not add up to zero as they should in principle. Recent years are revised.
-
-        Close relatives are the current account balance to GDP ratio, the trade balance, the exports and imports, the net
-        international investment position and the foreign exchange reserves.
 
         For more information, see the following sources:
 
@@ -2675,6 +2692,22 @@ class OutputEconomics:
         Returns:
             pd.DataFrame: A DataFrame containing the Current Account Balance
 
+        Notes:
+        - The IMF's balance of payments manual (BPM6) defines the current account balance as the sum of three balances:
+          goods and services (exports minus imports), primary income (the wages residents earn abroad and the interest,
+          dividends and reinvested earnings on their foreign investments, minus what non-residents earn in the country)
+          and secondary income (current transfers such as workers' remittances, development aid and contributions to
+          international organisations). It equals national saving minus domestic investment, and, together with the
+          small capital account, the country's net lending to the rest of the world, which the financial account
+          mirrors.
+        - As a level in national currency it does not compare across countries. The primary income of countries that
+          host the headquarters or subsidiaries of multinationals depends on where those firms book their profits, and
+          the reinvested earnings of foreign-owned firms count as income paid abroad even though no money leaves the
+          country. Measurement errors show up in the errors and omissions of the balance of payments, and the current
+          accounts of all countries do not add up to zero as they should in principle. Recent years are revised.
+        - Close relatives are the current account balance to GDP ratio, the trade balance, the exports and imports, the
+          net international investment position and the foreign exchange reserves.
+
         As an example:
 
         ```python
@@ -2719,6 +2752,7 @@ class OutputEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -2756,26 +2790,14 @@ class OutputEconomics:
         Where the exports and imports are those of goods and services, the net primary income the wages, interest,
         dividends and reinvested earnings received from abroad minus those paid abroad, the net secondary income the
         current transfers such as remittances and aid received minus those paid, all as the IMF's balance of payments
-        manual (BPM6) defines them, and nominal GDP the value of the economy's output at current prices. The Global Macro
-        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
-        and international compilations into one yearly panel per country, preferring modern official sources, and splices
-        the sources by matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly
-        in percent; it is returned as a decimal fraction (-0.0211 for -2.11% of GDP).
+        manual (BPM6) defines them, and nominal GDP the value of the economy's output at current prices.
+
+        The Global Macro Database (GMDB) publishes the ratio yearly in percent; it is returned as a decimal fraction
+        (-0.0211 for -2.11% of GDP).
 
         The ratio equals national saving minus domestic investment as a share of GDP, so a deficit can come from
-        investment outrunning saving or from saving falling short. A deficit that finances productive investment differs
-        from one that finances consumption or a housing boom, and deficits financed by short-term borrowing are the most
-        fragile, since that borrowing can stop at once. Persistent large surpluses carry their own risks, from exposure to
-        foreign assets to pressure from trading partners. The ratio compares best over several years and against the
-        country's own history and peers, as the three-year average of the European Union does.
-
-        Large multinationals can move the ratio of a small economy by where they book profits and intellectual property,
-        and reinvested earnings of foreign-owned firms count as income paid abroad without any cash leaving. Commodity
-        exporters' balances swing with commodity prices. The balance of payments is revised, its errors and omissions can
-        be large, and GDP in the denominator is revised as well.
-
-        Close relatives are the current account balance, the trade balance, the exports to GDP and imports to GDP ratios,
-        the net international investment position to GDP ratio and the real effective exchange rate.
+        investment outrunning saving or from saving falling short. The ratio compares best over several years and against
+        the country's own history and peers, as the three-year average of the European Union does.
 
         For more information, see the following sources:
 
@@ -2825,6 +2847,19 @@ class OutputEconomics:
 
         Notes:
         - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
+        - Large multinationals can move the ratio of a small economy by where they book profits and intellectual
+          property, and reinvested earnings of foreign-owned firms count as income paid abroad without any cash leaving.
+          Commodity exporters' balances swing with commodity prices. The balance of payments is revised, its errors and
+          omissions can be large, and GDP in the denominator is revised as well.
+        - Close relatives are the current account balance, the trade balance, the exports to GDP and imports to GDP
+          ratios, the net international investment position to GDP ratio and the real effective exchange rate.
+        - The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+          historical series and international compilations into one yearly panel per country, preferring modern official
+          sources, and splices the sources by matching their growth rates rather than pasting their levels.
+        - A deficit that finances productive investment differs from one that finances consumption or a housing boom, and
+          deficits financed by short-term borrowing are the most fragile, since that borrowing can stop at once.
+          Persistent large surpluses carry their own risks, from exposure to foreign assets to pressure from trading
+          partners.
 
         As an example:
 
@@ -2901,11 +2936,6 @@ class OutputEconomics:
         financial derivatives, other investment and reserve assets) less the value of their external liabilities, at the
         end of each quarter or year.
 
-        Where the current account is the flow, the international investment position is the stock it builds up. A country
-        that runs current account deficits for years finances them by borrowing from or selling assets to the rest of the
-        world, and ends up with a negative position, a net debtor; a positive value marks a net creditor. The position
-        also moves without any transaction, with exchange rates and the prices of the assets and liabilities held.
-
         The IMF publishes the position following its Balance of Payments and International Investment Position Manual,
         sixth edition (BPM6), in millions of US dollars converted at the exchange rate at the end of the period, for
         about 130 economies quarterly and 175 yearly, and the euro area.
@@ -2913,6 +2943,11 @@ class OutputEconomics:
         The formula is as follows:
 
         - Net International Investment Position = External Financial Assets - External Liabilities
+
+        A positive net international investment position makes the country a net creditor and a negative value a net
+        debtor, and a country with years of current account deficits drifts towards the negative side. The position also
+        changes when exchange rates and asset prices move with no transaction, so read a change against the current
+        account, which is the flow that builds it, rather than as saving or borrowing alone.
 
         For more information, see the following sources:
 
@@ -3031,18 +3066,6 @@ class OutputEconomics:
         of its economy: the value of the external financial assets of its residents less the value of their external
         liabilities, at the end of each period, relative to its nominal Gross Domestic Product (GDP).
 
-        It shows how much a country owes to (negative) or is owed by (positive) the rest of the world compared to the
-        size of its economy. A large negative position leaves a country dependent on foreign financing and exposed to a
-        sudden stop of capital inflows, which is why the European Union's macroeconomic imbalance procedure (MIP) uses a
-        position below -35% of GDP as its indicative threshold. Large creditors, such as Japan, Germany and the
-        Netherlands, earn net investment income on their position.
-
-        The IMF publishes the position in US dollars only, converted at the exchange rate at the end of the period. It is
-        converted back to national currency at that same IMF end-of-period exchange rate (the euro area's for the euro
-        members) and divided by the IMF's nominal GDP in national currency, so the ratio does not move with the gap
-        between the end-of-period and the average exchange rate. This is the convention of Eurostat's MIP scoreboard
-        (tipsii10), whose figures differ from it only by the vintage of the GDP and the position each publisher holds.
-
         The formula is as follows, with the assets and liabilities in US dollars, the Exchange Rate the national currency
         per US dollar at the end of the period and the Nominal GDP in national currency:
 
@@ -3050,6 +3073,12 @@ class OutputEconomics:
           * Exchange Rate / Nominal GDP
 
         The ratio is a decimal fraction (-0.35 for -35% of GDP).
+
+        A negative Net International Investment Position to GDP ratio marks dependence on foreign financing, which
+        leaves a country exposed to a sudden stop of capital inflows; the European Union's macroeconomic imbalance
+        procedure (MIP) uses a position below -35% of GDP as its indicative threshold. A positive ratio means the rest
+        of the world owes the country, and large creditors such as Japan, Germany and the Netherlands earn net
+        investment income on their position.
 
         For more information, see the following sources:
 
@@ -3096,6 +3125,12 @@ class OutputEconomics:
           data.
         - The IMF's national accounts of some countries, such as the euro members, end a few quarters before their
           position, which leaves the latest periods of those countries empty.
+        - The IMF publishes the net international investment position in US dollars only, converted at the exchange rate
+          at the end of the period. It is converted back to national currency at that same IMF end-of-period exchange rate
+          (the euro area's for the euro members) and divided by the IMF's nominal GDP in national currency, so the ratio
+          does not move with the gap between the end-of-period and the average exchange rate. This is the convention of
+          Eurostat's MIP scoreboard (tipsii10), whose figures differ from it only by the vintage of the GDP and the
+          position each publisher holds.
 
         As an example:
 
@@ -3186,8 +3221,11 @@ class OutputEconomics:
 
         The World Bank publishes the total reserves including gold, from the IMF's International Financial Statistics, as
         the end-of-year stock in millions of current US dollars, yearly, with the euro area and the European Union as
-        aggregates. A change therefore includes valuation effects (exchange rates, the gold price) as well as purchases
-        and sales.
+        aggregates.
+
+        Reserves are read against the claims they may have to meet, and by the balance of payments identity a fall in
+        them alongside a current account deficit means the deficit is being paid from the buffer rather than covered by
+        new foreign lending.
 
         For more information, see the following sources:
 
@@ -3226,6 +3264,10 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Foreign Exchange Reserves in millions of US dollars.
+
+        Notes:
+        - A change in the reserves includes valuation effects (exchange rates, the gold price) as well as purchases and
+          sales.
 
         As an example:
 

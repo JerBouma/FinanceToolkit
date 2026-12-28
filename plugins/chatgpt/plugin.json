@@ -38,9 +38,9 @@
         "privacyPolicyURL": "https://www.jeroenbouma.com/privacy",
         "termsOfServiceURL": "https://www.jeroenbouma.com/terms",
         "defaultPrompt": [
-          "Analyse ASML against two peers: margins, cash flow, debt and valuation",
+          "Analyse AAPL against MSFT: margins, cash flow, debt and valuation",
           "How are inflation, unemployment and interest rates developing in the US and Germany?",
-          "How financially solid are KO, PEP and INGA.AS?"
+          "How financially solid are KO, PEP and JNJ?"
         ],
         "brandColor": "#2F6F63",
         "brandColorDark": "#7FB5A8",
@@ -79,7 +79,7 @@
               "description": "Financial strength of companies, including a bank",
               "prompt": "How financially solid are Coca-Cola, PepsiCo and ING Group?",
               "tools_triggered": "models, solvency",
-              "expected_behavior": "Looks up the profiles, runs distress and solvency indicators for KO, PEP and INGA.AS, and notes that the Altman Z-Score and similar scores do not apply to a bank such as ING, as the answer notes say."
+              "expected_behavior": "Looks up the profiles, runs distress and solvency indicators for KO, PEP and JNJ, and notes that the Altman Z-Score and similar scores do not apply to a bank such as ING, as the answer notes say."
             }
           ],
           "negative": [

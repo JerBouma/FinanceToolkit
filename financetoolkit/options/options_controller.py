@@ -165,9 +165,12 @@ class OptionsBase:
         # The spot price is the traded close. On a past pricing date the Adj Close is lowered by
         # every dividend paid after that date, which was not known yet and which the dividend
         # yield q already accounts for. Returns (and so the volatility) do use the Adj Close.
-        return self._daily_historical[
-            "Close" if "Close" in self._daily_historical else "Adj Close"
-        ]
+        return self._daily_historical[self._prices_column]
+
+    @property
+    def _prices_column(self) -> str:
+        """The column of the spot prices: the traded close where the data has it."""
+        return "Close" if "Close" in self._daily_historical else "Adj Close"
 
     @cached_property
     def _trailing_volatility(self) -> pd.DataFrame:
@@ -335,9 +338,9 @@ class OptionsBase:
         Names the tickers with less than a year of returns up to a pricing date, as their
         option inputs then differ from the documented ones without anything in the result
         saying so: the volatility is taken over the returns there are, and the dividend yield
-        is that of the first date with a year of prices or, when no date has one, that of the
-        latest calendar year in the annual data. A ticker with too few returns for any
-        volatility is named by _report_short_history instead.
+        sums the dividends from the first price up to the pricing date, so it can understate a
+        full year. Where no daily yield exists, the latest annual yield is used instead. A
+        ticker with too few returns for any volatility is named by _report_short_history.
 
         Args:
             date (pd.Period): The pricing date.
@@ -353,13 +356,6 @@ class OptionsBase:
             ):
                 continue
 
-            first_date = self._prices[ticker].first_valid_index()
-            full_year = (
-                first_date.to_timestamp()
-                + pd.Timedelta(days=options_model.DIVIDEND_YIELD_DAYS)
-                if first_date is not None
-                else None
-            )
             has_trailing_yield = (
                 not self._daily_dividend_yield.empty
                 and ticker in self._daily_dividend_yield
@@ -368,14 +364,18 @@ class OptionsBase:
             )
             annual_yield = self._dividend_yield.get(ticker, pd.Series(dtype=float))
 
-            if has_trailing_yield and full_year is not None:
-                if date.to_timestamp() >= full_year:
-                    dividend_source = ""
-                else:
-                    dividend_source = (
-                        " and the dividend yield is that of the year up to "
-                        f"{full_year:%Y-%m-%d}, the first date with a year of prices"
-                    )
+            first_date = self._prices[ticker].first_valid_index()
+            if has_trailing_yield:
+                # Within the first year of prices the window starts at the first price.
+                first_year_end = first_date.to_timestamp() + pd.Timedelta(
+                    options_model.DIVIDEND_YIELD_WINDOW
+                )
+                dividend_source = (
+                    f" and the dividend yield sums the dividends from {first_date} to {date}, "
+                    "so it can understate a full year"
+                    if date.to_timestamp() < first_year_end
+                    else ""
+                )
             elif annual_yield.empty:
                 dividend_source = " and the dividend yield is 0"
             else:

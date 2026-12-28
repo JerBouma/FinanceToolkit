@@ -208,7 +208,7 @@ def get_pseudo_observations(series: pd.Series) -> pd.Series:
     Returns:
         pd.Series: The pseudo-observations, in (0, 1), same index as `series`.
     """
-    return series.rank() / (len(series) + 1)
+    return series.rank() / (series.count() + 1)
 
 
 def _align_pseudo_observations(
@@ -645,11 +645,25 @@ def get_clayton_copula_density(
     Returns:
         np.ndarray: The copula density at each (u, v) pair.
     """
-    return (
-        (1 + theta)
-        * (u * v) ** (-1 - theta)
-        * (u ** (-theta) + v ** (-theta) - 1) ** (-1 / theta - 2)
+    return np.exp(_get_clayton_copula_log_density(u, v, theta))
+
+
+def _get_clayton_copula_log_density(
+    u: pd.Series | np.ndarray, v: pd.Series | np.ndarray, theta: float
+) -> np.ndarray:
+    """
+    The logarithm of the Clayton copula density, which stays finite where the powers of
+    the density itself overflow (strong dependence, observations near zero).
+    """
+    log_u, log_v = np.log(u), np.log(v)
+    power_u, power_v = -theta * log_u, -theta * log_v
+    largest = np.maximum(power_u, power_v)
+    # log(u^-theta + v^-theta - 1), with the largest power taken out of the sum.
+    log_sum = largest + np.log(
+        np.exp(power_u - largest) + np.exp(power_v - largest) - np.exp(-largest)
     )
+
+    return np.log1p(theta) - (1 + theta) * (log_u + log_v) - (1 / theta + 2) * log_sum
 
 
 def _get_clayton_conditional_cdf(u: float, v: float, theta: float) -> float:
@@ -695,7 +709,7 @@ def get_clayton_copula_parameters(
     u, v = _align_pseudo_observations(series_a, series_b)
 
     def negative_log_likelihood(theta: float) -> float:
-        return -float(np.sum(np.log(get_clayton_copula_density(u, v, theta))))
+        return -float(np.sum(_get_clayton_copula_log_density(u, v, theta)))
 
     result = optimize.minimize_scalar(
         negative_log_likelihood, bounds=(1e-4, 100.0), method="bounded"
@@ -785,16 +799,27 @@ def get_gumbel_copula_density(
     Returns:
         np.ndarray: The copula density at each (u, v) pair.
     """
+    return np.exp(_get_gumbel_copula_log_density(u, v, theta))
+
+
+def _get_gumbel_copula_log_density(
+    u: pd.Series | np.ndarray, v: pd.Series | np.ndarray, theta: float
+) -> np.ndarray:
+    """
+    The logarithm of the Gumbel copula density, which stays finite where the powers of
+    the density itself overflow (strong dependence).
+    """
     log_u, log_v = -np.log(u), -np.log(v)
-    a = log_u**theta + log_v**theta
-    copula_cdf = np.exp(-(a ** (1 / theta)))
+    log_a = np.logaddexp(theta * np.log(log_u), theta * np.log(log_v))
+    root = np.exp(log_a / theta)
 
     return (
-        copula_cdf
-        * (u * v) ** (-1)
-        * a ** (1 / theta - 2)
-        * (log_u * log_v) ** (theta - 1)
-        * (a ** (1 / theta) + theta - 1)
+        -root
+        + log_u
+        + log_v
+        + (1 / theta - 2) * log_a
+        + (theta - 1) * (np.log(log_u) + np.log(log_v))
+        + np.log(root + theta - 1)
     )
 
 
@@ -845,7 +870,7 @@ def get_gumbel_copula_parameters(
     u, v = _align_pseudo_observations(series_a, series_b)
 
     def negative_log_likelihood(theta: float) -> float:
-        return -float(np.sum(np.log(get_gumbel_copula_density(u, v, theta))))
+        return -float(np.sum(_get_gumbel_copula_log_density(u, v, theta)))
 
     result = optimize.minimize_scalar(
         negative_log_likelihood, bounds=(1.0, 50.0), method="bounded"
@@ -930,24 +955,63 @@ def get_frank_copula_density(
     Returns:
         np.ndarray: The copula density at each (u, v) pair.
     """
-    numerator = theta * (1 - np.exp(-theta)) * np.exp(-theta * (u + v))
-    denominator = (
-        (1 - np.exp(-theta)) - (1 - np.exp(-theta * u)) * (1 - np.exp(-theta * v))
-    ) ** 2
-
-    return numerator / denominator
+    return np.exp(_get_frank_copula_log_density(u, v, theta))
 
 
-def _get_frank_conditional_cdf(u: float, v: float, theta: float) -> float:
+def _get_frank_copula_log_density(
+    u: pd.Series | np.ndarray, v: pd.Series | np.ndarray, theta: float
+) -> np.ndarray:
     """
-    The Frank copula's h-function, h(v | u) = dC(u, v) / du. Used by
-    `get_frank_copula_simulation` to simulate via conditional inversion (see
-    `_simulate_archimedean_copula`).
+    The logarithm of the Frank copula density, written without the difference of nearly
+    equal numbers that loses all precision for strong dependence.
     """
-    d = np.exp(-theta) - 1
-    n = (np.exp(-theta * u) - 1) * (np.exp(-theta * v) - 1)
+    # c(u, v; -theta) = c(u, 1 - v; theta), so only a positive theta is evaluated.
+    v = 1 - v if theta < 0 else v
+    theta = abs(theta)
+    distance = np.abs(u - v)
+    smallest = np.minimum(u, v)
+    # Both terms are positive.
+    denominator = -np.expm1(-theta * (1 - smallest)) - np.exp(
+        -theta * distance
+    ) * np.expm1(-theta * smallest)
 
-    return np.exp(-theta * u) * (np.exp(-theta * v) - 1) / (d + n)
+    return (
+        np.log(theta)
+        + np.log(-np.expm1(-theta))
+        - theta * distance
+        - 2 * np.log(denominator)
+    )
+
+
+def _get_frank_conditional_quantile(
+    u: np.ndarray, t: np.ndarray, theta: float
+) -> np.ndarray:
+    """
+    Closed-form inverse of the Frank copula's h-function: the v with
+    h(v | u) = dC(u, v) / du = t (Nelsen 2006).
+
+    Solving h(v | u) = t gives e^(-theta v) = (t e^(-theta) + e^(-theta u) (1 - t)) /
+    (t + e^(-theta u) (1 - t)), so the logarithm is taken from log-sum-exp terms. No
+    difference of nearly equal numbers appears, which is what makes the root-finding
+    in double precision fail for strong dependence (theta of 30 and above). Near
+    theta = 0 the two logarithms are nearly equal, so their difference is taken as one
+    log1p; theta = 0 itself is independence, v = t.
+    """
+    if theta == 0:
+        return t
+
+    if abs(theta) < 1:
+        ratio = t * np.expm1(-theta) / (t + np.exp(-theta * u) * (1 - t))
+        return -np.log1p(ratio) / theta
+
+    with np.errstate(divide="ignore"):
+        log_t = np.log(t)
+        log_one_minus_t = np.log1p(-t)
+    log_b_term = -theta * u + log_one_minus_t
+    log_numerator = np.logaddexp(log_t - theta, log_b_term)
+    log_denominator = np.logaddexp(log_t, log_b_term)
+
+    return -(log_numerator - log_denominator) / theta
 
 
 def get_frank_copula_parameters(
@@ -980,7 +1044,7 @@ def get_frank_copula_parameters(
     u, v = _align_pseudo_observations(series_a, series_b)
 
     def negative_log_likelihood(theta: float) -> float:
-        return -float(np.sum(np.log(get_frank_copula_density(u, v, theta))))
+        return -float(np.sum(_get_frank_copula_log_density(u, v, theta)))
 
     result = optimize.minimize_scalar(
         negative_log_likelihood, bounds=(-50.0, 50.0), method="bounded"
@@ -1006,7 +1070,9 @@ def get_frank_copula_simulation(
     Simulate pseudo-observations from a bivariate Frank copula: joint draws that share its
     dependence structure, on the unit interval.
 
-    The draws use conditional inversion (see `_simulate_archimedean_copula`).
+    The draws use conditional inversion: V is the closed-form inverse of the h-function
+    (Nelsen 2006), so they stay exact for strong dependence where a
+    root-finder on the h-function in double precision fails.
 
     The result is on the pseudo-observation (0, 1) scale -- to obtain simulated
     returns, apply each column's own marginal quantile function (e.g. the
@@ -1024,8 +1090,8 @@ def get_frank_copula_simulation(
         pd.DataFrame: `simulations` simulated ("U", "V") pseudo-observation
         pairs.
     """
-    return _simulate_archimedean_copula(
-        lambda u, v: _get_frank_conditional_cdf(u, v, theta),
-        simulations,
-        seed,
-    )
+    rng = np.random.default_rng(seed)
+    u = rng.uniform(size=simulations)
+    t = rng.uniform(size=simulations)
+
+    return pd.DataFrame({"U": u, "V": _get_frank_conditional_quantile(u, t, theta)})

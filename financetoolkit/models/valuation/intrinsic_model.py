@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
+from financetoolkit.models.helpers import align_inputs
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
@@ -810,7 +811,11 @@ def get_justified_price_to_earnings(
         pd.Series | pd.DataFrame: The justified P/E. NaN where the growth rate is at or above
         the rate of return, where the model has no finite value.
     """
-    spread = (rate_of_return - growth_rate).where(rate_of_return > growth_rate)
+    payout_ratio, rate_of_return, growth_rate = align_inputs(
+        payout_ratio, rate_of_return, growth_rate
+    )
+    spread = rate_of_return - growth_rate
+    spread = spread.where(spread > 0)
     if leading:
         return payout_ratio / spread
     return payout_ratio * (1 + growth_rate) / spread
@@ -840,7 +845,11 @@ def get_justified_price_to_book(
         pd.Series | pd.DataFrame: The justified P/B. NaN where the growth rate is at or above
         the rate of return, where the model has no finite value.
     """
-    spread = (rate_of_return - growth_rate).where(rate_of_return > growth_rate)
+    return_on_equity, rate_of_return, growth_rate = align_inputs(
+        return_on_equity, rate_of_return, growth_rate
+    )
+    spread = rate_of_return - growth_rate
+    spread = spread.where(spread > 0)
     return (return_on_equity - growth_rate) / spread
 
 
@@ -1292,7 +1301,8 @@ def get_monte_carlo_intrinsic_value(
             int(invalid.sum()),
         )
     else:
-        raise InvalidArgumentError(
+        # The rates of one company, which leave the simulations of the others as they are.
+        raise ValueError(
             "The discount rate is too often below the perpetual growth rate; lower the "
             "volatilities or widen the gap between the two."
         )

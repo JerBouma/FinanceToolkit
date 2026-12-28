@@ -46,14 +46,17 @@ def get_event_study(
     - Return_t = alpha + beta * Market Return_t + e_t
     - AR_t = Return_t - (alpha + beta * Market Return_t)
     - CAR = sum(AR_t)
-    - var(CAR) = L_2 * sigma_e^2
+    - var(CAR) = sigma_e^2 * (L_2 + L_2^2 / L_1 + (sum(R_{m,t}) - L_2 * mean(R_m))^2 / S_m)
     - t = CAR / sqrt(var(CAR))
 
     The market model is fitted over the estimation window and the CAR sums the abnormal
-    returns over the event window. $$L_2$$ is the number of days in the event window and
-    $$sigma_e^2$$ the market model's estimation-window residual variance. The t-statistic is
-    tested against a Student-t distribution with the estimation window's residual degrees
-    of freedom.
+    returns over the event window. $$L_2$$ is the number of days in the event window,
+    $$L_1$$ the number of estimation-window days, $$S_m$$ the sum of squared deviations of the
+    estimation-window market returns from their mean, and $$sigma_e^2$$ the market model's
+    estimation-window residual variance. The variance includes the estimation error of alpha and
+    beta, which the abnormal returns of the event window share, as MacKinlay (1997) derives it. The
+    t-statistic is tested against a Student-t distribution with the estimation window's residual
+    degrees of freedom.
 
     Also known as: CAR analysis, abnormal returns analysis, market model event study.
 
@@ -140,8 +143,13 @@ def get_event_study(
             "post_event_days."
         )
 
+    # Only the days with both a return and a market return enter the market model, so a
+    # missing day shortens the estimation window instead of making the model undefined.
     estimation_returns = returns.iloc[estimation_start:estimation_end]
     estimation_market = market_returns.iloc[estimation_start:estimation_end]
+    complete = estimation_returns.notna() & estimation_market.notna()
+    estimation_returns = estimation_returns[complete]
+    estimation_market = estimation_market[complete]
 
     market_model = regression_model.get_ols(
         y=estimation_returns.reset_index(drop=True),
@@ -157,7 +165,25 @@ def get_event_study(
     abnormal_returns = event_returns - expected_returns
 
     car = float(abnormal_returns.sum())
-    car_variance = len(abnormal_returns) * market_model["residual_variance"]
+    # The forecast error of each day carries the estimated alpha and beta, and these errors are correlated across
+    # the days of the event window, so var(CAR) = sigma^2 * (L_2 + s'(X'X)^-1 s) with s = (L_2, the sum of the
+    # event-window market returns) and X the constant and market returns of the estimation window (MacKinlay, 1997).
+    # With the estimation window's mean market return m and sum of squared deviations S_m this is
+    # sigma^2 * (L_2 + L_2^2 / L_1 + (sum(R_m) - L_2 * m)^2 / S_m), L_1 the number of estimation observations.
+    event_count = len(abnormal_returns)
+    estimation_count = len(estimation_market)
+    market_deviation_ss = float(
+        ((estimation_market - estimation_market.mean()) ** 2).sum()
+    )
+    market_forecast_term = (
+        (event_market.sum() - event_count * estimation_market.mean()) ** 2
+        / market_deviation_ss
+        if market_deviation_ss > 0
+        else np.nan
+    )
+    car_variance = market_model["residual_variance"] * (
+        event_count + event_count**2 / estimation_count + market_forecast_term
+    )
     car_t_statistic = car / np.sqrt(car_variance) if car_variance > 0 else np.nan
     car_p_value = (
         2 * (1 - stats.t.cdf(abs(car_t_statistic), market_model["degrees_of_freedom"]))

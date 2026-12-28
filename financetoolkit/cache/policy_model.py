@@ -46,6 +46,8 @@ EIOPA = "EIOPA"
 INTERNATIONAL_MONETARY_FUND = "IMF"
 SHILLER = "Shiller"
 WORLD_BANK = "WorldBank"
+# Named in the sources of the Global SDG Indicators Database of the United Nations Statistics Division.
+UNITED_NATIONS = "UnitedNations"
 INTERNATIONAL_LABOUR_ORGANIZATION = "ILO"
 IMF_PORTWATCH = "IMFPortWatch"
 CBOE = "Cboe"
@@ -53,6 +55,7 @@ STOXX = "STOXX"
 RESERVE_BANK_OF_AUSTRALIA = "ReserveBankOfAustralia"
 EEX = "EEX"
 ESMA = "ESMA"
+DTCC = "DTCC"
 NGFS = "NGFS"
 MACROHISTORY = "Macrohistory"
 DE_NEDERLANDSCHE_BANK = "DeNederlandscheBank"
@@ -154,7 +157,8 @@ POLICIES: dict[str, CachePolicy] = {
     f"{YAHOO_FINANCE}.historical": CachePolicy(
         ttl_seconds=DAY, revision_days=7, settles_at_close=True
     ),
-    # Intraday bars move continuously; only FinancialModelingPrep publishes them.
+    # Intraday bars move continuously. Those of Yahoo Finance are not cached: it keeps them for a
+    # short time, so what is stored would soon have gaps.
     f"{FINANCIAL_MODELING_PREP}.intraday": CachePolicy(
         ttl_seconds=900, revision_days=2
     ),
@@ -251,6 +255,9 @@ POLICIES: dict[str, CachePolicy] = {
     # A rerun only asks for the revision window: a year of monthly releases for Eurostat,
     # a month of daily rates for the central banks.
     f"{EUROSTAT}.dataset": CachePolicy(ttl_seconds=DAY, revision_days=365),
+    # A yearly dataset is first published one to two years after its year and revised
+    # back as long, so its window is that of the OECD's yearly figures.
+    f"{EUROSTAT}.yearly_dataset": CachePolicy(ttl_seconds=DAY, revision_days=1095),
     f"{BANK_FOR_INTERNATIONAL_SETTLEMENTS}.dataset": CachePolicy(
         ttl_seconds=DAY, revision_days=31
     ),
@@ -292,6 +299,8 @@ POLICIES: dict[str, CachePolicy] = {
     f"{BUREAU_OF_LABOR_STATISTICS}.consumer_prices": CachePolicy(ttl_seconds=DAY // 4),
     # A past year or archived period of the Treasury yield curve is final; only the current
     # year changes.
+    # The swap trades DTCC disseminated on a day, published once the day is over.
+    f"{DTCC}.swap_trades": CachePolicy(ttl_seconds=365 * DAY),
     f"{US_TREASURY}.par_yield_curve": CachePolicy(ttl_seconds=DAY),
     f"{US_TREASURY}.par_yield_curve_year": CachePolicy(ttl_seconds=30 * DAY),
     f"{US_TREASURY}.par_yield_curve_real": CachePolicy(ttl_seconds=DAY),
@@ -335,6 +344,9 @@ POLICIES: dict[str, CachePolicy] = {
     # of economies and aggregates rarely changes.
     f"{WORLD_BANK}.indicator": CachePolicy(ttl_seconds=7 * DAY),
     f"{WORLD_BANK}.economies": CachePolicy(ttl_seconds=30 * DAY),
+    # The Global SDG Indicators Database is released a few times a year, each series whole.
+    f"{UNITED_NATIONS}.series": CachePolicy(ttl_seconds=7 * DAY),
+    f"{UNITED_NATIONS}.areas": CachePolicy(ttl_seconds=30 * DAY),
     # The ILO modelled estimates are yearly, re-estimated a few times a year.
     f"{INTERNATIONAL_LABOUR_ORGANIZATION}.indicator": CachePolicy(ttl_seconds=7 * DAY),
     # PortWatch adds the latest days once a week, on Tuesdays, and the chokepoints rarely.

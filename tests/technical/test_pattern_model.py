@@ -871,3 +871,63 @@ def test_get_fair_value_gaps_by_hand():
         6, ["Order Block High", "Order Block Low"]
     ].tolist() == pytest.approx([13.5, 12.8])
     assert result.loc[2, ["Gap Top", "Order Block High"]].isna().all()
+
+
+def test_heikin_ashi_leaves_a_day_without_prices_empty_and_restarts_from_the_last_candle():
+    # Hand-computed: candle 0 has HA Close 10.5 and seed Open 10.5; candle 1 has HA Close 11.5 and Open 10.5;
+    # the day without prices is skipped, so candle 3 opens at (10.5 + 11.5) / 2 = 11.0.
+    open_ = pd.Series([10.0, 11.0, np.nan, 12.0])
+    high = pd.Series([12.0, 13.0, np.nan, 14.0])
+    low = pd.Series([9.0, 10.0, np.nan, 11.0])
+    close = pd.Series([11.0, 12.0, np.nan, 13.0])
+
+    heikin_ashi = pattern_model.get_heikin_ashi(open_, high, low, close)
+
+    assert heikin_ashi.loc[2].isna().all()
+    assert heikin_ashi.loc[3].tolist() == pytest.approx([11.0, 14.0, 11.0, 12.5])
+
+
+def test_period_signals_intraday_window_is_a_year_of_bars():
+    # Four bars on every weekday for two years: a year of periods is 252 trading days of 4 bars each.
+    days = pd.bdate_range("2020-01-01", periods=504)
+    index = pd.DatetimeIndex(
+        [day + pd.Timedelta(hours=hour) for day in days for hour in (9, 11, 13, 15)]
+    )
+    rng = np.random.default_rng(3)
+    prices = pd.Series(100 + np.cumsum(rng.normal(0, 0.1, len(index))), index=index)
+    settings = dict(
+        short_window=5,
+        long_window=20,
+        macd_short_window=12,
+        macd_long_window=26,
+        macd_signal_window=9,
+        rsi_window=14,
+        rsi_overbought=70.0,
+        rsi_oversold=30.0,
+        bollinger_window=20,
+        bollinger_std_dev=2.0,
+    )
+
+    signals = pattern_model.get_period_signals(prices, "intraday", **settings)
+    expected = pattern_model.get_signals(prices, high_low_window=252 * 4, **settings)
+
+    assert signals["New High/Low"].equals(expected["New High/Low"])
+
+
+def test_candle_features_reference_sizes_are_the_ta_lib_defaults():
+    # Every candle has body 1 (open 100, close 101), high-low range 2 and shadows 0.5 each, so the reference
+    # sizes are the TA-Lib default factors times those averages: Average Body 1, Tiny 0.1 x 2, Average Shadow
+    # 0.5 (half the summed shadows), Near 0.2 x 2, Far 0.6 x 2 and Equal 0.05 x 2 (ta_global.c).
+    frame = pd.DataFrame(
+        [(100.0, 101.5, 99.5, 101.0)] * 12, columns=["Open", "High", "Low", "Close"]
+    )
+    features = pattern_model.get_candle_features(
+        frame["Open"], frame["High"], frame["Low"], frame["Close"]
+    )
+
+    assert features.loc[
+        11, ["color", "body", "upper_shadow", "lower_shadow"]
+    ].tolist() == pytest.approx([1.0, 1.0, 0.5, 0.5])
+    assert features.loc[
+        11, ["average_body", "tiny", "average_shadow", "near", "far", "equal"]
+    ].tolist() == (pytest.approx([1.0, 0.2, 0.5, 0.4, 1.2, 0.1]))

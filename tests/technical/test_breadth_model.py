@@ -523,3 +523,21 @@ def test_get_volume_z_score_by_hand():
     assert result.iloc[:4].isna().all()
     # A window without any change in volume has no z-score.
     assert breadth_model.get_volume_z_score(pd.Series([0.0] * 6), 3).isna().all()
+
+
+def test_trin_is_advancing_over_declining_issues_divided_by_their_volume_ratio():
+    # Arms index (TRIN) from Wikipedia "TRIN (finance)": (advancing issues / declining issues)
+    # / (advancing volume / declining volume). Day 2: A and C advance (volume 100 and 50), B
+    # declines (volume 300): (2 / 1) / (150 / 300) = 4. Day 1 has no prior close and no change.
+    prices = pd.DataFrame(
+        {"A": [10.0, 11.0], "B": [20.0, 19.0], "C": [5.0, 6.0]},
+        index=pd.date_range("2024-01-01", periods=2),
+    )
+    volumes = pd.DataFrame(
+        {"A": [1.0, 100.0], "B": [1.0, 300.0], "C": [1.0, 50.0]},
+        index=prices.index,
+    )
+
+    result = breadth_model.get_trin(prices, volumes)
+
+    assert result.iloc[1] == pytest.approx(4.0, rel=1e-12)

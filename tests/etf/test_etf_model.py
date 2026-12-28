@@ -240,6 +240,68 @@ def test_companies_named_after_cash_or_currencies_are_securities(name):
     assert etf_model.is_security(holdings).iloc[0]
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "SPX SWAP ASSET LEG (SPXJPL)",
+        "S&P 500 Index SWAP Citibank NA",
+        "TRS MACQUARIE MQCP361E 07212026",
+        "BNY CASH RESERVE",
+        "Net Other Assets (Liabilities)",
+        "Synthetic Cash",
+        "Synthetic Cash - TMS USD",
+        "TRS:KROGER CO USD 2027-Jan-29",
+        "USD/JPY FWD 20261216",
+        "S&P500 EMINI FUT EQUITY INDEX 19/MAR/2027 ESH7 INDEX",
+        "TOPIX FUTR   Dec26",
+        "DREYFUS GOVT CASH MAN INS",
+        "DREYFUS TRSRY SECURITIES CASH MGMT",
+        "GOLDMAN FINL SQ TRSRY INST 506",
+        "JP MORGAN 100 US TRSY CAPITAL 3163",
+        "HOLOGIC INC- CVR",
+        "MSCI EmgMkt Dec26",
+        "EURO STOXX 50 Dec26",
+        "NASDAQ 100 E-MINI EQUITY INDEX 19/MAR/2027 NQH7 INDEX",
+        "Saudi Riyal",
+        "New Israeli Sheqel",
+        "Czech Koruna",
+        "AED CASH",
+        "SAR CASH(COMMITTED)",
+        "OTHER PAYABLE & RECEIVABLES",
+        "ETD USD BALANCE WITH R73215",
+        "CHF/USD",
+    ],
+)
+def test_lines_that_name_no_issuer_are_not_securities(name):
+    # Swap legs, total return swaps and cash lines carry no ISIN, CUSIP or ticker, so nothing
+    # identifies an issuer behind them, whatever their name says.
+    holdings = pd.DataFrame(
+        {"Name": [name], "ISIN": [None], "CUSIP": [None]}, index=[name]
+    )
+
+    assert not etf_model.is_security(holdings).iloc[0]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Brookfield Corp",
+        "TREASURY BILL, 0%, due 2027-03-16",
+        "CDK STEERCO COOP 8 2029 8.00% 06/15/2029",
+        "SAKS GLOBAL HLDGS LLC CLASS A PFD Prvt",
+        "Physical Gold",
+    ],
+)
+def test_holdings_listed_without_identifiers_are_securities(name):
+    # Financial Modeling Prep lists some shares, bills, private bonds and metal without a
+    # ticker, ISIN or CUSIP.
+    holdings = pd.DataFrame(
+        {"Name": [name], "ISIN": [None], "CUSIP": [None]}, index=[name]
+    )
+
+    assert etf_model.is_security(holdings).iloc[0]
+
+
 def test_the_concentration_reports_the_weight_it_leaves_out():
     result = etf_model.get_concentration(pd.Series({"A": 0.6, "B": 0.39}), 0.01)
 

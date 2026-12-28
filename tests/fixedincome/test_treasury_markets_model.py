@@ -164,6 +164,35 @@ def test_reference_cpi_and_index_ratio_follow_the_treasury_example():
     assert np.isnan(inflation_bond_model.get_reference_cpi(cpi, date(1996, 6, 1)))
 
 
+def test_index_ratio_rounds_a_final_five_up_as_the_treasury_does():
+    """The Treasury truncates to six decimals and rounds a sixth decimal of 5 up."""
+    # Reference CPI of the day, reference CPI on the dated date and the index ratio
+    # the Treasury published, for CUSIP 912810FD5 (FiscalData, TIPS and CPI Data).
+    published = [
+        (333.95200, 161.74000, 2.06475),  # 1 September 2026: 2.064745...
+        (333.94067, 161.74000, 2.06468),  # 11 September 2026: 2.064675...
+        (335.69867, 161.74000, 2.07555),  # 12 November 2026: 2.075545...
+    ]
+    for reference, dated, index_ratio in published:
+        assert inflation_bond_model.get_index_ratio(reference, dated) == index_ratio
+
+    # The reference CPI is rounded the same way: 335.085225... on 2 August 2026.
+    cpi = pd.Series(
+        [335.123, 333.952], index=pd.PeriodIndex(["2026-05", "2026-06"], freq="M")
+    )
+    assert inflation_bond_model.get_reference_cpi(cpi, date(2026, 8, 2)) == 335.08523
+
+    # Constructed: exactly 1.000005 and 1.250015.
+    assert inflation_bond_model.get_index_ratio(160.00080, 160.0) == 1.00001
+    assert inflation_bond_model.get_index_ratio(200.00240, 160.0) == 1.25002
+
+
+def test_index_ratio_just_below_a_final_five_is_not_rounded_up():
+    # Constructed: 1.1300049999997 and 1.3900149999991. Truncated, their sixth decimal is a 4.
+    assert inflation_bond_model.get_index_ratio(182.76702, 161.74001) == 1.13
+    assert inflation_bond_model.get_index_ratio(224.82104, 161.74001) == 1.39001
+
+
 def test_reference_cpi_matches_treasurydirect():
     # The BLS's CPI-U, not seasonally adjusted, of August and September 2026; TreasuryDirect
     # gives 91282CRE3 a reference CPI of 336.87467 and an index ratio of 1.00870 on its

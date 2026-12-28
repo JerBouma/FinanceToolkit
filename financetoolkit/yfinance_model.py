@@ -10,6 +10,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
@@ -37,6 +38,55 @@ PERIOD_END_DATE_ITEM = "periodEndDate"
 # The operating income as the company reports it, which stands in for Yahoo Finance's own
 # OperatingIncome (see get_financial_statement).
 AS_REPORTED_OPERATING_INCOME = "TotalOperatingIncomeAsReported"
+
+# Line items Yahoo Finance leaves out of a statement when the company has none (no preferred stock, no minority
+# interest, no preferred dividends or issuance, no acquisitions), as FinancialModelingPrep gives them as 0. Left
+# empty they make every figure that adds or subtracts them empty, such as the enterprise value and the book value
+# per share. Each statement maps to the items, each with the lines that show the company does have it under
+# another name, and to the line that shows the period is reported at all.
+ABSENT_WHEN_NONE_ITEMS = {
+    "balance": (
+        {
+            "PreferredStock": (
+                "PreferredStockEquity",
+                "PreferredSecuritiesOutsideStockEquity",
+                "PreferredSharesNumber",
+            ),
+            "MinorityInterest": (),
+            "PrepaidAssets": (),
+            "CurrentDeferredRevenue": (),
+            "NonCurrentDeferredRevenue": (),
+            "CurrentAccruedExpenses": (),
+            "NonCurrentDeferredTaxesLiabilities": (),
+            "Goodwill": ("GoodwillAndOtherIntangibleAssets",),
+            "OtherIntangibleAssets": ("GoodwillAndOtherIntangibleAssets",),
+        },
+        "TotalAssets",
+    ),
+    "income": ({"ResearchAndDevelopment": ()}, "TotalRevenue"),
+    "cashflow": (
+        {
+            "PreferredStockDividendPaid": (
+                "PreferredStockPayments",
+                "PreferredStockIssuance",
+                "NetPreferredStockIssuance",
+            ),
+            "NetPreferredStockIssuance": (
+                "PreferredStockIssuance",
+                "PreferredStockPayments",
+                "PreferredStockDividendPaid",
+            ),
+            "NetBusinessPurchaseAndSale": ("PurchaseOfBusiness", "SaleOfBusiness"),
+            "CommonStockIssuance": ("IssuanceOfCapitalStock",),
+            "NetShortTermDebtIssuance": (
+                "ShortTermDebtIssuance",
+                "ShortTermDebtPayments",
+            ),
+        },
+        "OperatingCashFlow",
+    ),
+}
+
 
 # The fiscal quarter of each period (Q1 to Q4, FY for a year), mapped to Period by statistics_yf.csv as FinancialModelingPrep's period is by statistics.csv.  # noqa: E501
 FISCAL_PERIOD_ITEM = "period"
@@ -147,6 +197,52 @@ def fill_total_revenue(income_statement: pd.DataFrame, ticker: str) -> pd.DataFr
     income_statement.loc["TotalRevenue"] = revenue
 
     return income_statement
+
+
+def fill_absent_items(
+    financial_statement: pd.DataFrame, statement: str
+) -> pd.DataFrame:
+    """
+    Fill the line items Yahoo Finance only reports for companies that have them with 0 for the
+    periods the statement is reported in.
+
+    A company without preferred stock or minority interest has no such row at all, where
+    FinancialModelingPrep reports 0. An item is only filled when it is empty in every period
+    of the statement and none of the lines that show the company has it under another name
+    holds a value, so a company that reports it, in some periods or as another line, keeps
+    the gaps.
+
+    Args:
+        financial_statement (pd.DataFrame): Yahoo Finance's statement, with line items as the
+            index and period end dates as the columns.
+        statement (str): The type of statement: "balance", "income" or "cashflow".
+
+    Returns:
+        pd.DataFrame: The statement with the absent items filled with 0 where they are reported.
+    """
+    items, anchor = ABSENT_WHEN_NONE_ITEMS.get(statement, ({}, ""))
+
+    if (
+        not items
+        or anchor not in financial_statement.index
+        or not financial_statement.index.is_unique
+    ):
+        return financial_statement
+
+    reported = financial_statement.loc[anchor].notna()
+    filled = financial_statement.copy()
+
+    for item, siblings in items.items():
+        names = [
+            name for name in (item, *siblings) if name in financial_statement.index
+        ]
+
+        if names and financial_statement.loc[names].notna().to_numpy().any():
+            continue
+
+        filled.loc[item] = np.where(reported, 0.0, np.nan)
+
+    return filled
 
 
 def fill_share_counts(
@@ -284,8 +380,13 @@ def get_financial_statement(
             "cashflow' for the statement parameter."
         )
 
-    # Create a ticker object from yfinance
-    ticker_info = yf.Ticker(to_yahoo_finance_symbol(ticker))
+    # Create a ticker object from yfinance. A ticker of the shape of an ISIN that is not one is rejected
+    # here, before any request, as an invalid ticker.
+    try:
+        ticker_info = yf.Ticker(to_yahoo_finance_symbol(ticker))
+    except ValueError:
+        error_model.report_request_failure()
+        return pd.DataFrame()
 
     # Get the requested financial statement
     try:
@@ -348,6 +449,7 @@ def get_financial_statement(
         )
 
     if not financial_statement.empty:
+        financial_statement = fill_absent_items(financial_statement, statement)
         record_source(policy_model.YAHOO_FINANCE)
 
     if financial_statement.empty:
@@ -638,7 +740,8 @@ def get_historical_data(
     try:
 
         # auto_adjust=False matches FMP (True made Close disagree by the dividend history, 1.8% median, AAPL 2022-2023); repair is disabled for synthetic instruments since yfinance's split-repair misfires on them (^IRX 100x, CL=F 10,000x after oil went negative).  # noqa: E501
-        repair_splits = not (ticker.startswith("^") or "=" in ticker)
+        yahoo_symbol = to_yahoo_finance_symbol(ticker)
+        repair_splits = not (yahoo_symbol.startswith("^") or "=" in yahoo_symbol)
 
         history_parameters = {
             "start": start_date_string,
@@ -651,9 +754,9 @@ def get_historical_data(
         for attempt in range(2):
             try:
                 try:
-                    historical_data = yf.Ticker(
-                        to_yahoo_finance_symbol(ticker)
-                    ).history(**history_parameters, repair=repair_splits)
+                    historical_data = yf.Ticker(yahoo_symbol).history(
+                        **history_parameters, repair=repair_splits
+                    )
                 except ImportError:
                     # The repair needs yfinance's optional "repair" extra (scikit-learn), which a plain install lacks: older yfinance versions fail on the import (ModuleNotFoundError) and newer ones check for it up front (a plain ImportError); the prices are then taken unrepaired rather than lost.  # noqa: E501
                     logger.info(
@@ -661,9 +764,9 @@ def get_historical_data(
                         "so the prices of %s are not repaired.",
                         ticker,
                     )
-                    historical_data = yf.Ticker(
-                        to_yahoo_finance_symbol(ticker)
-                    ).history(**history_parameters, repair=False)
+                    historical_data = yf.Ticker(yahoo_symbol).history(
+                        **history_parameters, repair=False
+                    )
 
                     if "Dividends" in historical_data:
                         # Yahoo Finance's unrepaired adjusted close of a share quoted in pence holds a hundredth of each dividend (IMB.L on 2024-02-15: 0.52p for a dividend of 51.82p), which the repair corrects. It is rebuilt from the close and the dividends, both in pence, so the return holds the dividends with or without the extra.  # noqa: E501
@@ -678,12 +781,12 @@ def get_historical_data(
 
         if (
             interval == "1d"
-            and ticker.upper().endswith("=F")
+            and yahoo_symbol.upper().endswith("=F")
             and len(historical_data) <= 1
             and (end_date - start_date).days > 1
         ):
             # Yahoo Finance answers the daily (and weekly, monthly) history of some continuous futures, such as Dutch TTF gas (TTF=F), with the latest bar only, while it keeps their hourly bars for the last 730 days. The days are rebuilt from those bars, in the exchange's time zone, so the close is the last trade of the day rather than the settlement price.  # noqa: E501
-            hourly_data = yf.Ticker(ticker).history(
+            hourly_data = yf.Ticker(yahoo_symbol).history(
                 start=max(start_date, datetime.now() - timedelta(days=729)).strftime(
                     "%Y-%m-%d"
                 ),
@@ -796,6 +899,104 @@ def get_historical_data(
     return historical_data
 
 
+# How Yahoo Finance names each intraday interval and the days of history it keeps of it.
+INTRADAY_INTERVALS = {
+    "1min": ("1m", 7),
+    "5min": ("5m", 59),
+    "15min": ("15m", 59),
+    "30min": ("30m", 59),
+    "1hour": ("1h", 729),
+}
+
+
+def get_intraday_data(
+    ticker: str,
+    start: str | None = None,
+    end: str | None = None,
+    interval: str = "1hour",
+    return_column: str = "Close",
+) -> pd.DataFrame:
+    """
+    Retrieves the intraday prices of a ticker from Yahoo Finance, in the form of
+    `fmp_model.get_intraday_data`: each bar at the minute it starts, in UTC. Yahoo Finance
+    keeps one-minute bars for a week, bars of 5 to 30 minutes for about 60 days and hourly
+    bars for about two years; of a longer range the days it keeps are returned, with a warning.
+
+    Args:
+        ticker (str): The ticker.
+        start (str, optional): The first UTC day (YYYY-MM-DD). Defaults to None, five days ago.
+        end (str, optional): The last UTC day (YYYY-MM-DD). Defaults to None, today.
+        interval (str, optional): "1min", "5min", "15min", "30min" or "1hour". Defaults to "1hour".
+        return_column (str, optional): The column the return is calculated on. Defaults to "Close".
+
+    Returns:
+        pd.DataFrame: The Open, High, Low, Close, Volume, Return and Cumulative Return per
+        bar, empty when Yahoo Finance has none.
+    """
+    if interval not in INTRADAY_INTERVALS:
+        return pd.DataFrame()
+
+    yahoo_interval, days_kept = INTRADAY_INTERVALS[interval]
+    today = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
+    last_day = pd.Timestamp(end) if end else today
+    first_day = pd.Timestamp(start) if start else last_day - pd.Timedelta(days=5)
+    first_kept = today - pd.Timedelta(days=days_kept)
+
+    if first_day < first_kept:
+        logger.warning(
+            "Yahoo Finance keeps the %s prices of the last %s days, so they start on %s.",
+            interval,
+            days_kept,
+            first_kept.date(),
+            extra=logger_model.QUALIFIES_ANSWER,
+        )
+        first_day = first_kept
+
+    if first_day > last_day:
+        return pd.DataFrame()
+
+    try:
+        # A UTC day can start on the day before in the exchange's own time.
+        bars = yf.Ticker(to_yahoo_finance_symbol(ticker)).history(
+            start=max(first_day - pd.Timedelta(days=1), first_kept).strftime(
+                "%Y-%m-%d"
+            ),
+            end=(last_day + pd.Timedelta(days=2)).strftime("%Y-%m-%d"),
+            interval=yahoo_interval,
+            auto_adjust=False,
+            actions=False,
+        )
+    except Exception as error:  # noqa: BLE001 - Yahoo Finance fails in many ways
+        report_failed_request(error)
+        logger.info(
+            "Yahoo Finance intraday prices of %s could not be retrieved: %s",
+            ticker,
+            error,
+        )
+        return pd.DataFrame()
+
+    if not isinstance(bars, pd.DataFrame) or bars.empty:
+        return pd.DataFrame()
+
+    bar_times = pd.DatetimeIndex(bars.index).tz_convert("UTC").tz_localize(None)
+    in_range = (bar_times.normalize() >= first_day) & (
+        bar_times.normalize() <= last_day
+    )
+    bars = bars.loc[in_range, ["Open", "High", "Low", "Close", "Volume"]]
+    bars.index = bar_times[in_range].to_period(freq="min")
+    bars.index.name = "date"
+    bars = bars[~bars.index.duplicated(keep="first")].dropna(subset=["Close"])
+
+    if bars.empty:
+        return pd.DataFrame()
+
+    record_source(policy_model.YAHOO_FINANCE)
+
+    return helpers.enrich_historical_data(
+        historical_data=bars, start=start, end=end, return_column=return_column
+    )
+
+
 def get_historical_statistics(ticker: str) -> pd.Series:
     """
     Retrieve statistics about each ticker's historical data. This is especially useful to understand why certain
@@ -827,7 +1028,7 @@ def get_historical_statistics(ticker: str) -> pd.Series:
         cached_statistics = cache.get(
             source=policy_model.YAHOO_FINANCE,
             dataset="historical_statistics",
-            entity=ticker,
+            entity=to_yahoo_finance_symbol(ticker),
         )
 
         if cached_statistics is not None:
@@ -904,7 +1105,7 @@ def get_historical_statistics(ticker: str) -> pd.Series:
         cache.set(
             source=policy_model.YAHOO_FINANCE,
             dataset="historical_statistics",
-            entity=ticker,
+            entity=to_yahoo_finance_symbol(ticker),
             data=statistics,
         )
 
@@ -1048,6 +1249,49 @@ def get_option_chain(
     return options, underlying_price
 
 
+def get_events(ticker: str, events: str) -> pd.Series | None:
+    """
+    Retrieves every dividend or stock split Yahoo Finance reports for a ticker.
+
+    Args:
+        ticker (str): The ticker.
+        events (str): "dividends" (per share, split-adjusted as FinancialModelingPrep's
+            adjDividend is) or "splits" (new shares per old share).
+
+    Returns:
+        pd.Series | None: The events by their date, empty when there are none and None when
+        Yahoo Finance could not be reached.
+    """
+    # The events come with the prices. yfinance's own dividends and splits are empty both when there are none and when the request failed, while a listed ticker always has prices.  # noqa: E501
+    try:
+        with quiet_yfinance():
+            prices = yf.Ticker(to_yahoo_finance_symbol(ticker)).history(
+                period="max", interval="1d", auto_adjust=False, actions=True
+            )
+    except Exception as error:  # noqa: BLE001 - Yahoo Finance fails in many ways
+        report_failed_request(error)
+        logger.info(
+            "Yahoo Finance %s of %s could not be retrieved: %s", events, ticker, error
+        )
+        return None
+
+    if prices is None or prices.empty:
+        # An empty dictionary is a ticker Yahoo Finance does not know.
+        return pd.Series(dtype=float) if get_info_of_ticker(ticker) == {} else None
+
+    column = {"dividends": "Dividends", "splits": "Stock Splits"}[events]
+    values = prices.get(column, pd.Series(dtype=float))
+    values = values[values > 0].astype(float).rename(None)
+
+    if values.empty:
+        return pd.Series(dtype=float)
+
+    record_source(policy_model.YAHOO_FINANCE)
+    values.index = pd.DatetimeIndex(values.index).tz_localize(None).to_period("D")
+
+    return values.sort_index()
+
+
 def get_dividends(ticker: str) -> pd.Series:
     """
     Retrieves every dividend Yahoo Finance reports for a ticker, split-adjusted as
@@ -1060,23 +1304,77 @@ def get_dividends(ticker: str) -> pd.Series:
         pd.Series: The dividend per share indexed by a daily PeriodIndex of the payment
         dates, empty when Yahoo Finance has none or cannot be reached.
     """
-    # When Yahoo Finance answers with an error (a rate limit, for example), yfinance logs it and returns None instead of raising, so anything but a Series counts as no dividends.  # noqa: E501
-    try:
-        dividends = yf.Ticker(to_yahoo_finance_symbol(ticker)).dividends
-    except Exception as error:  # noqa: BLE001 - Yahoo Finance fails in many ways
-        report_failed_request(error)
-        logger.info(
-            "Yahoo Finance dividends of %s could not be retrieved: %s", ticker, error
-        )
-        return pd.Series(dtype=float)
+    dividends = get_events(ticker, "dividends")
 
-    if not isinstance(dividends, pd.Series) or dividends.empty:
-        return pd.Series(dtype=float)
+    return pd.Series(dtype=float) if dividends is None else dividends
 
-    record_source(policy_model.YAHOO_FINANCE)
-    dividends.index = pd.DatetimeIndex(dividends.index).tz_localize(None).to_period("D")
 
-    return dividends
+def get_dividend_calendar(ticker: str) -> pd.DataFrame | None:
+    """
+    Retrieves the dividends of a ticker from Yahoo Finance in the form of
+    `fmp_model.get_dividend_calendar`. Yahoo Finance gives the split-adjusted amount on the
+    ex-dividend date only, so the other columns are empty.
+
+    Args:
+        ticker (str): The ticker.
+
+    Returns:
+        pd.DataFrame | None: The dividends by their ex-dividend date, empty when there are
+        none and None when Yahoo Finance could not be reached.
+    """
+    dividends = get_events(ticker, "dividends")
+
+    if dividends is None or dividends.empty:
+        return None if dividends is None else pd.DataFrame()
+
+    return pd.DataFrame(
+        {
+            "Adj Dividend": dividends,
+            "Dividend": np.nan,
+            "Yield": np.nan,
+            "Record Date": None,
+            "Payment Date": None,
+            "Declaration Date": None,
+        }
+    ).rename_axis("date")
+
+
+def get_stock_splits(ticker: str) -> pd.DataFrame | None:
+    """
+    Retrieves the stock splits of a ticker from Yahoo Finance in the form of
+    `fmp_model.get_stock_splits`, a 4-for-1 split as numerator 4 and denominator 1.
+
+    Args:
+        ticker (str): The ticker.
+
+    Returns:
+        pd.DataFrame | None: The splits by their date, empty when there are none and None
+        when Yahoo Finance could not be reached.
+    """
+    ratios = get_events(ticker, "splits")
+
+    if ratios is None or ratios.empty:
+        return None if ratios is None else pd.DataFrame()
+
+    # The larger side over the smaller, so a 1-for-2500 reverse split keeps its size.
+    fractions = [
+        Fraction(max(ratio, 1 / ratio)).limit_denominator(1000) for ratio in ratios
+    ]
+
+    return pd.DataFrame(
+        {
+            "Numerator": [
+                fraction.numerator if ratio >= 1 else fraction.denominator
+                for fraction, ratio in zip(fractions, ratios, strict=True)
+            ],
+            "Denominator": [
+                fraction.denominator if ratio >= 1 else fraction.numerator
+                for fraction, ratio in zip(fractions, ratios, strict=True)
+            ],
+            "Split Type": "stock-split",
+        },
+        index=ratios.index.to_timestamp().rename("Date"),
+    )
 
 
 # CME futures month codes, one letter per calendar month.
@@ -1267,3 +1565,153 @@ def get_commodity_forward_curve(
     forward_curve = forward_curve.sort_index()
 
     return forward_curve
+
+
+# The rows of a quote and of a profile as the Toolkit names them, with the Yahoo Finance fields they come from
+# (the first one that holds a value), so the answer has the same rows whichever source gave it.
+QUOTE_FIELDS = (
+    ("Symbol", ("symbol",)),
+    ("Name", ("longName", "shortName")),
+    ("Price", ("currentPrice", "regularMarketPrice")),
+    ("Change", ("regularMarketChange",)),
+    ("Change %", ("regularMarketChangePercent",)),
+    ("Day Low", ("dayLow", "regularMarketDayLow")),
+    ("Day High", ("dayHigh", "regularMarketDayHigh")),
+    ("Year High", ("fiftyTwoWeekHigh",)),
+    ("Year Low", ("fiftyTwoWeekLow",)),
+    ("Market Capitalization", ("marketCap",)),
+    ("Price Average 50 Days", ("fiftyDayAverage",)),
+    ("Price Average 200 Days", ("twoHundredDayAverage",)),
+    ("Exchange", ("exchange",)),
+    ("Volume", ("regularMarketVolume", "volume")),
+    ("Average Volume", ("averageVolume",)),
+    ("Open", ("open", "regularMarketOpen")),
+    ("Previous Close", ("regularMarketPreviousClose", "previousClose")),
+    ("EPS", ("trailingEps",)),
+    ("PE", ("trailingPE",)),
+    ("Shares Outstanding", ("sharesOutstanding",)),
+    ("Timestamp", ("regularMarketTime",)),
+)
+PROFILE_FIELDS = (
+    ("Symbol", ("symbol",)),
+    ("Price", ("currentPrice", "regularMarketPrice")),
+    ("Beta", ("beta",)),
+    ("Market Capitalization", ("marketCap",)),
+    ("Volume", ("regularMarketVolume", "volume")),
+    ("Average Volume", ("averageVolume",)),
+    ("Last Dividend", ("lastDividendValue",)),
+    ("Change", ("regularMarketChange",)),
+    ("Change %", ("regularMarketChangePercent",)),
+    ("Company Name", ("longName", "shortName")),
+    ("Currency", ("currency",)),
+    ("Exchange", ("exchange",)),
+    ("Exchange Full Name", ("fullExchangeName",)),
+    ("Industry", ("industry",)),
+    ("Website", ("website",)),
+    ("Description", ("longBusinessSummary",)),
+    ("Sector", ("sector",)),
+    ("Country", ("country",)),
+    ("Full Time Employees", ("fullTimeEmployees",)),
+    ("Phone", ("phone",)),
+    ("Address", ("address1",)),
+    ("City", ("city",)),
+    ("State", ("state",)),
+    ("ZIP Code", ("zip",)),
+    ("isEtf", ("isEtf",)),
+    ("isFund", ("isFund",)),
+)
+
+
+def get_info_of_ticker(ticker: str) -> dict | None:
+    """
+    Retrieves everything Yahoo Finance publishes about a ticker in one request: its latest price,
+    trading statistics and company description.
+
+    Args:
+        ticker (str): The ticker to retrieve the information of.
+
+    Returns:
+        dict | None: The fields of the ticker, empty when Yahoo Finance does not know it and None when
+        it could not be reached.
+    """
+    try:
+        with quiet_yfinance():
+            information = yf.Ticker(to_yahoo_finance_symbol(ticker)).get_info() or {}
+    except (
+        OSError,
+        IndexError,
+        AttributeError,
+        KeyError,
+        TypeError,
+        ValueError,
+        yf.exceptions.YFException,
+        *CACHE_DATABASE_ERRORS,
+    ) as error:
+        report_failed_request(error)
+        return None
+
+    # A symbol Yahoo Finance does not know still answers with a few fields, such as the trailing PEG ratio.
+    if not any(
+        information.get(field) is not None
+        for field in ("regularMarketPrice", "currentPrice", "longName")
+    ):
+        return {}
+
+    return information
+
+
+def get_company_rows(
+    tickers: list[str], fields: tuple[tuple[str, tuple[str, ...]], ...]
+) -> tuple[pd.DataFrame, list[str]]:
+    """
+    A table of company rows with the tickers as columns, from Yahoo Finance.
+
+    Args:
+        tickers (list[str]): The tickers to retrieve.
+        fields (tuple): The rows, each the Toolkit's name of the row and the Yahoo Finance fields it comes
+            from, the first one that holds a value.
+
+    Returns:
+        tuple[pd.DataFrame, list[str]]: The table, with a row empty for a ticker that does not have it,
+        and the tickers Yahoo Finance does not know. A ticker it could not be reached for is in neither.
+        The daily change is a decimal (0.0125 is +1.25%).
+    """
+    results = helpers.run_in_parallel(
+        get_info_of_ticker, [(ticker,) for ticker in tickers]
+    )
+    columns: dict[str, pd.Series] = {}
+    without_data: list[str] = []
+
+    for ticker, found in zip(tickers, results, strict=True):
+        if found is None:
+            continue
+
+        if not found:
+            without_data.append(ticker)
+            continue
+
+        # The marks the Portfolio tells a stock from a fund by, as the other source gives them.
+        information = {
+            **found,
+            "isEtf": found.get("quoteType") == "ETF",
+            "isFund": found.get("quoteType") == "MUTUALFUND",
+        }
+        values = {
+            row: next(
+                (information[key] for key in keys if information.get(key) is not None),
+                np.nan,
+            )
+            for row, keys in fields
+        }
+        # Yahoo Finance quotes the change in percent, as the other source does.
+        if pd.notna(values.get("Change %", np.nan)):
+            values["Change %"] = round(float(values["Change %"]) / 100, 10)
+
+        columns[ticker] = pd.Series(values, dtype=object)
+
+    if not columns:
+        return pd.DataFrame(), without_data
+
+    record_source(policy_model.YAHOO_FINANCE)
+
+    return pd.DataFrame(columns).loc[[row for row, _ in fields]], without_data

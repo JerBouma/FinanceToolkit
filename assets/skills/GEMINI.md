@@ -28,7 +28,7 @@ When the user asks for a walkthrough or what the plugin can do, keep it to about
 
 ## Inputs
 
-- Company tools take tickers (`'AAPL,ASML.AS'`); country tools take countries (`'United States,Germany'`).
+- Company tools take tickers (`'AAPL,MSFT'`); country tools take countries (`'United States,Germany'`).
 - Quarterly ratios take `trailing=4` for a trailing year; growth on quarterly data takes `lag=4` to compare with a year earlier.
 - Compare a company outside the US with its own index through `benchmark_ticker`.
 - Don't judge banks and insurers on interest coverage, EBITDA ratios or the Altman Z-score.

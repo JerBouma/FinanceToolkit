@@ -2,6 +2,7 @@
 
 # ruff: noqa
 
+import pandas as pd
 import pytest
 
 from financetoolkit import fundamentals_model
@@ -124,3 +125,39 @@ def test_a_line_item_reported_as_0_in_one_period_is_left_out(monkeypatch, caplog
         "No income statement data is available for COST in 2026Q3 (Net Income)"
     )
     assert diagnostics_model.MISSING_DATA_PATTERN.search(note)
+
+
+def test_yahoo_finance_says_when_its_few_periods_start_later_than_the_start_date(
+    monkeypatch, caplog
+):
+    from financetoolkit import fmp_model, fundamentals_model, yfinance_model
+
+    columns = pd.PeriodIndex(["2025Q4", "2026Q1", "2026Q2", "2026Q3"], freq="Q")
+    statement = pd.DataFrame({column: [1.0] for column in columns}, index=["Revenue"])
+    monkeypatch.setattr(
+        yfinance_model, "get_financial_statement", lambda **_: statement.copy()
+    )
+    monkeypatch.setattr(
+        yfinance_model, "get_statistics_statement", lambda *_, **__: pd.DataFrame()
+    )
+
+    with caplog.at_level("WARNING"), fmp_model.log_server_errors_once():
+        for start_date in ("2000-01-01", "2025-01-01"):
+            fundamentals_model.collect_financial_statements(
+                tickers=["XYZ"],
+                statement="income",
+                api_key="",
+                start_date=start_date,
+                quarter=True,
+            )
+
+    warned = [
+        record.getMessage()
+        for record in caplog.records
+        if "returns only the latest" in record.getMessage()
+    ]
+
+    assert len(warned) == 1
+    assert "4 quarterly periods" in warned[0]
+    assert "starts in 2025Q4" in warned[0]
+    assert "not on the same basis" in warned[0]

@@ -56,12 +56,13 @@ class RegressionEconometrics:
         independent tickers, such as a beta against an index, on the returns by default, or a
         robust (M-estimation) regression that outliers do not dominate.
 
-        A linear regression explains one series, the dependent ticker, with a straight line (or plane) through one or more
-        other series, the independent tickers. Each coefficient is the expected change in the dependent ticker for a
-        one-unit change in that independent ticker, holding the others fixed, and the intercept is what remains when all
-        of them are zero. With returns this estimates how strongly one asset moves with others, such as a beta against an
-        index. The estimators differ in how much a single observation may pull the line: least squares squares every
-        residual, the robust M-estimators weight an observation down once its residual is large.
+        Ordinary least squares (OLS) regression explains one series, the dependent ticker, with the straight line (or
+        plane) through one or more other series, the independent tickers, that has the smallest sum of squared
+        residuals. Each coefficient is the expected change in the dependent ticker for a one-unit change in that
+        independent ticker, holding the others fixed, and the intercept is what remains when all of them are zero. With
+        returns this estimates how strongly one asset moves with others, such as a beta against an index. Least squares
+        squares every residual, so a single observation can pull the line far; the robust M-estimators instead weight an
+        observation down once its residual is large.
 
         The Ordinary Least Squares (OLS) regression chooses the coefficients that minimize the sum of squared residuals.
         Under the classical assumptions (linearity, no perfect multicollinearity, homoskedastic and uncorrelated errors)
@@ -145,6 +146,11 @@ class RegressionEconometrics:
         efficiency of least squares when the errors are normal. Huber's weights never reach zero, so an extreme outlier
         keeps some pull, and like every M-estimator it does not protect against an extreme value of an independent
         ticker (a leverage point).
+
+        Read the Huber coefficients against the Ordinary Least Squares ones: where they differ, a few large residuals
+        pull the least squares fit, and the Huber fit shows the slope that the bulk of the observations supports. The
+        z-statistics are the usual ones for a robust fit, so a coefficient can be significant in one fit and not in the
+        other, which says more about the outliers than about the relation.
 
         The Tukey Bisquare M-Estimator of Beaton and Tukey (1974) is a robust regression whose weights fall smoothly to
         zero:
@@ -559,7 +565,11 @@ class RegressionEconometrics:
         Where y is the dependent series, X the independent series plus a constant (when a constant is added), e the
         residuals, n the number of observations and k the number of coefficients.
 
-        A Durbin-Watson test helps establish whether the residuals are autocorrelated in the first place.
+        Read the GLS coefficients as the same quantities as the Ordinary Least Squares ones: autocorrelated errors
+        leave both estimators unbiased for the same coefficients, and what changes is their standard error. A
+        Durbin-Watson test helps establish whether the residuals are autocorrelated in the first place. The AR(1)
+        correction is estimated from the OLS residuals, so a large gap between the GLS and OLS coefficients means
+        the correction moved the estimates, and the fit should be checked before either is trusted.
 
         For more information about the method, see the following paper:
 

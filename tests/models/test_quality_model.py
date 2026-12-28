@@ -1,5 +1,7 @@
 """Quality Model Tests"""
 
+import inspect
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -557,6 +559,31 @@ def test_get_accrual_quality_is_the_residual_deviation_of_the_regression():
         )
 
 
+def test_get_accrual_quality_needs_the_cash_flows_of_the_years_around():
+    """
+    The regression takes the cash flow of the year before and after each accrual. Around a year
+    that is not reported those are missing, and not the ones of two years before or after.
+    """
+    rng = np.random.default_rng(5)
+    years = pd.period_range("2000", periods=21, freq="Y")
+    accruals, cash_flow = (
+        pd.DataFrame(rng.normal(size=(1, 21)), index=["A"], columns=years)
+        for _ in range(2)
+    )
+    reported = years[years != pd.Period("2010", "Y")]
+
+    quality = quality_model.get_accrual_quality(
+        accruals[reported], cash_flow[reported], window=5
+    ).loc["A"]
+
+    # The windows of five years that hold neither 2009, 2010 nor 2011: up to 2008, known in 2009,
+    # and from 2012 to 2016, known in 2017.
+    assert quality.dropna().index.astype(str).tolist() == [
+        *("2006", "2007", "2008", "2009"),
+        *("2017", "2018", "2019", "2020"),
+    ]
+
+
 def test_get_earnings_attributes():
     rng = np.random.default_rng(5)
     earnings = 1 + np.cumsum(rng.normal(0.05, 0.2, 14))
@@ -744,3 +771,55 @@ def test_the_earnings_streak_and_consistency_by_hand():
         changes.mean() / np.abs(changes).mean()
     )
     assert np.isnan(result["Earnings Increase Streak"].loc["A", 0])
+
+
+def test_the_conservatism_of_the_year_after_an_unreported_one_is_empty():
+    # 2020 is empty for this company: its working capital is unknown, not 0, so 2021 has no change.
+    columns = pd.period_range("2018", periods=5, freq="Y")
+
+    def item(value):
+        return pd.DataFrame(
+            [[value, value, np.nan, value, value]], index=["A"], columns=columns
+        )
+
+    result = quality_model.get_conservatism(
+        net_income=item(10.0),
+        depreciation_and_amortization=item(2.0),
+        operating_cash_flow=item(9.0),
+        accounts_receivable=item(20.0),
+        inventory=item(5.0),
+        prepaids=item(1.0),
+        accounts_payable=item(8.0),
+        tax_payables=item(1.0),
+        total_assets=item(100.0),
+        years=1,
+    )
+
+    assert np.isnan(result.loc["A", pd.Period("2021", "Y")])
+    assert result.loc["A", pd.Period("2022", "Y")] == pytest.approx(-0.03)
+
+
+@pytest.mark.parametrize(
+    "function", [quality_model.get_graham_criteria, quality_model.get_mohanram_g_score]
+)
+def test_the_scores_match_companies_by_label(function):
+    """An input with the companies in another order gives the same score."""
+    generator = np.random.default_rng(3)
+    companies, periods = list("ABCDE"), pd.period_range("1998", periods=24, freq="Y")
+    inputs = {
+        name: pd.DataFrame(
+            generator.uniform(1, 10, (len(companies), len(periods))),
+            index=companies,
+            columns=periods,
+        )
+        for name, parameter in inspect.signature(function).parameters.items()
+        if parameter.default is parameter.empty
+    }
+    expected = function(**inputs)
+
+    for name in inputs:
+        reordered = inputs | {name: inputs[name].iloc[::-1]}
+        for criterion, result in function(**reordered).items():
+            pd.testing.assert_frame_equal(
+                result.loc[companies], expected[criterion], obj=f"{name}: {criterion}"
+            )

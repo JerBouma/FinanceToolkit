@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.helpers import mask_non_trading_days
 from financetoolkit.utilities import factor_model
 
 TICKERS = list("ABCDEFGHIJ")
@@ -198,7 +199,7 @@ def test_daily_forward_returns_skip_the_days_filled_for_another_ticker():
         pd.concat({"Adj Close": raw, "Return": returns}, axis=1)
     )
 
-    prices = factor_model.mask_non_trading_days(data["Adj Close"], data["Return"])
+    prices = mask_non_trading_days(data, "Adj Close")
     forward_returns = factor_model.get_forward_returns(prices, 1, "daily")
 
     # B did not trade on the two filled days, so the return from its second day runs to

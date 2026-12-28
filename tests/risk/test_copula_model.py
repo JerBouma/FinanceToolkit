@@ -1,8 +1,11 @@
 """Copula (Tail Dependence) Model Tests"""
 
+from decimal import Decimal, localcontext
+
 import numpy as np
 import pandas as pd
-from scipy import stats
+import pytest
+from scipy import integrate, stats
 
 from financetoolkit.risk.dependence import copula_model
 
@@ -138,3 +141,118 @@ def test_get_tail_dependence_coefficient_of_a_constant_series_is_missing():
                 .all()
             )
             assert result["Observations"] == 250
+
+
+def test_pseudo_observations_rank_over_the_observations_that_exist():
+    # Genest and Favre (2007): rank / (n + 1), n the number of observations.
+    series = pd.Series([1.0, 2.0, 2.0, np.nan, 5.0])
+
+    result = copula_model.get_pseudo_observations(series)
+
+    np.testing.assert_allclose(result, [0.2, 0.5, 0.5, np.nan, 0.8])
+
+
+def test_copula_densities_stay_finite_for_strong_dependence():
+    # Reference values evaluated in log space (Nelsen 2006, table 4.1); the Frank
+    # density at u = v = 0.5 tends to theta / 4.
+    frank = copula_model.get_frank_copula_density
+    clayton = copula_model.get_clayton_copula_density
+    gumbel = copula_model.get_gumbel_copula_density
+    point = np.array([0.5])
+
+    np.testing.assert_allclose(frank(point, point, 100), 25.0, rtol=1e-8)
+    np.testing.assert_allclose(frank(point, point, 60), 15.0, rtol=1e-8)
+    np.testing.assert_allclose(frank(point, 1 - point, -100), 25.0, rtol=1e-8)
+    low = np.array([0.001])
+    np.testing.assert_allclose(clayton(low, low, 100), 25075.585509791425, rtol=1e-8)
+    high = np.array([0.99])
+    np.testing.assert_allclose(gumbel(high, high, 200), 5017.522415644706, rtol=1e-8)
+
+
+def test_copula_fits_of_identical_series_reach_the_search_bound():
+    series = pd.Series(np.random.default_rng(3).normal(size=3000))
+
+    clayton = copula_model.get_clayton_copula_parameters(series, series)
+    gumbel = copula_model.get_gumbel_copula_parameters(series, series)
+
+    np.testing.assert_allclose(clayton["Theta"], 100.0, rtol=1e-3)
+    np.testing.assert_allclose(gumbel["Theta"], 50.0, rtol=1e-3)
+
+
+def test_archimedean_and_gaussian_simulations_have_the_kendall_tau_of_their_copula():
+    # Kendall's tau of Clayton theta / (theta + 2), Gumbel 1 - 1 / theta, gaussian 2 / pi * asin(rho)
+    # and Frank 1 - 4 / theta * (1 - D1(theta)) with the Debye function D1 (0.456692 at theta 5, evaluated
+    # numerically); the simulations are seeded, so the tolerance only covers the sampling error of 4,000 draws.
+    simulations = 4000
+    cases = {
+        "clayton": (
+            copula_model.get_clayton_copula_simulation(2.0, simulations, 0),
+            0.5,
+        ),
+        "gumbel": (copula_model.get_gumbel_copula_simulation(2.0, simulations, 0), 0.5),
+        "frank": (
+            copula_model.get_frank_copula_simulation(5.0, simulations, 0),
+            0.456692,
+        ),
+        "gaussian": (
+            copula_model.get_gaussian_copula_simulation(0.6, simulations, 0),
+            2 / np.pi * np.arcsin(0.6),
+        ),
+    }
+    for name, (draws, expected) in cases.items():
+        tau = stats.kendalltau(draws["U"], draws["V"])[0]
+        assert abs(tau - expected) < 0.03, name
+
+
+def _frank_h_high_precision(u: float, v: float, theta: float) -> float:
+    # h(v | u) = dC(u, v) / du for the Frank copula (Nelsen 2006), in 80-digit decimal arithmetic.
+    with localcontext() as ctx:
+        ctx.prec = 80
+        th, uu, vv = Decimal(theta), Decimal(u), Decimal(v)
+        factor_u = (-th * uu).exp()
+        factor_v = (-th * vv).exp()
+        e = (-th).exp()
+        return float(
+            factor_u * (factor_v - 1) / ((e - 1) + (factor_u - 1) * (factor_v - 1))
+        )
+
+
+@pytest.mark.parametrize("theta", [-50.0, -35.0, -30.0, 30.0, 35.0, 40.0, 50.0])
+def test_frank_simulation_inverts_the_conditional_distribution_at_strong_dependence(
+    theta,
+):
+    # The draws must satisfy h(V | U) = T exactly, also where the double-precision h-function cancels.
+    simulations = 2000
+    draws = copula_model.get_frank_copula_simulation(theta, simulations, 0)
+    rng = np.random.default_rng(0)
+    u = rng.uniform(size=simulations)
+    t = rng.uniform(size=simulations)
+
+    assert np.all(np.isfinite(draws.to_numpy()))
+    assert np.all((draws["V"] > 0) & (draws["V"] < 1))
+    np.testing.assert_allclose(draws["U"].to_numpy(), u, rtol=0, atol=0)
+    for ui, vi, ti in zip(u[:200], draws["V"].to_numpy()[:200], t[:200]):
+        assert abs(_frank_h_high_precision(ui, vi, theta) - ti) < 1e-9
+
+
+@pytest.mark.parametrize("theta", [0.0, 1e-12, -1e-9])
+def test_frank_simulation_is_independence_near_theta_zero(theta):
+    simulations = 2000
+    draws = copula_model.get_frank_copula_simulation(theta, simulations, 0)
+    rng = np.random.default_rng(0)
+    rng.uniform(size=simulations)
+
+    # At independence V is the second uniform draw itself; theta moves it by at most theta / 4.
+    np.testing.assert_allclose(
+        draws["V"].to_numpy(), rng.uniform(size=simulations), rtol=0, atol=1e-9
+    )
+
+
+@pytest.mark.parametrize("theta", [-35.0, 10.0, 35.0])
+def test_frank_simulation_kendall_tau_matches_theory_on_large_sample(theta):
+    # Frank Kendall's tau: 1 - 4 / theta * (1 - D1(theta)), D1 the first Debye function; tau flips sign with theta.
+    debye, _ = integrate.quad(lambda x: x / np.expm1(x), 0, abs(theta))
+    expected = np.sign(theta) * (1 - 4 / abs(theta) * (1 - debye / abs(theta)))
+    draws = copula_model.get_frank_copula_simulation(theta, 100_000, 0)
+    tau = stats.kendalltau(draws["U"], draws["V"])[0]
+    assert abs(tau - expected) < 0.01

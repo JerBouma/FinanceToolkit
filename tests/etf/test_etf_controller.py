@@ -1113,6 +1113,30 @@ def test_the_holdings_are_priced_on_their_close_without_retrieving_dividends():
     pd.testing.assert_frame_equal(prices, close)
 
 
+def test_the_holdings_prices_leave_out_the_benchmark_the_toolkit_adds():
+    from financetoolkit.etf.sources import holdings_model
+
+    close = pd.DataFrame(
+        {"AAA": [10.0, 11.0], "BBB": [20.0, 19.0], "Benchmark": [500.0, 505.0]},
+        index=pd.period_range("2026-11-02", periods=2, freq="D"),
+    )
+
+    class Other:
+        def __init__(self, tickers, start, end):
+            pass
+
+        def get_historical_data(self, period, include_dividends=True):
+            return pd.concat({"Close": close}, axis=1)
+
+    prices = holdings_model.get_prices(
+        ["AAA", "BBB"], "2026-11-01", "2026-11-03", Other
+    )
+
+    # The benchmark of the Toolkit is not a holding, so it is not one of the prices.
+    assert list(prices.columns) == ["AAA", "BBB"]
+    assert prices["AAA"].tolist() == [10.0, 11.0]
+
+
 def test_a_nav_that_fits_the_previous_close_gets_no_premium(etf, caplog):
     close = etf._historical()["Close"]["AAA"]
     # The update dates the NAV to the last close, but the NAV equals the close of the day

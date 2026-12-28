@@ -7,6 +7,7 @@ from functools import partial
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import mask_non_trading_days
 from financetoolkit.options import options_model
 from financetoolkit.options.helpers import (
     get_days_to_expiration,
@@ -1615,6 +1616,11 @@ class MarketOptions:
           Laws, and the Differential Pricing of Individual Equity Options." The Review of
           Financial Studies, 16(1), 101-143.
 
+        The SKEW index reads against 100, the value of a symmetric distribution: each 10 points above it is a risk-
+        neutral skewness of one unit below zero. Because it is read from out-of-the-money options over the constant
+        maturity (30 days by default), it prices tail risk and is not a forecast of a crash. Compare it over time for
+        the same ticker, since each ticker's options have their own skew.
+
         Also known as: SKEW index.
 
         Args:
@@ -1741,6 +1747,12 @@ class MarketOptions:
         - Carr, P. and Madan, D. (1998). "Towards a Theory of Volatility Trading." In Volatility:
           New Estimation Techniques for Pricing Derivatives, Risk Books, 417-427.
 
+        The fair strike is an annualized variance, and its square root is the volatility the options price for the whole
+        period. Compare it with the variance the stock realized over the same dates, not with one point of implied
+        volatility. The value is for the buyer of variance, and it is positive when the realized variance so far,
+        weighted with the fair variance of the time left, is above the strike. The strike is a volatility that the value
+        squares, so pass the volatility, not the variance.
+
         Also known as: variance strike, fair variance strike.
 
         Referenced against:
@@ -1825,7 +1837,7 @@ class MarketOptions:
         if strike is not None and strike <= 0:
             raise InvalidArgumentError("The strike must be a positive volatility.")
 
-        prices = self._daily_historical["Adj Close"]
+        prices = mask_non_trading_days(self._daily_historical, "Adj Close")
 
         return self._per_expiry(
             lambda ticker, expiration_date, calls, puts, _, time, rate, __: (
@@ -2005,9 +2017,13 @@ class MarketOptions:
             if "Dividends" in self._daily_historical.columns.get_level_values(0)
             else None
         )
+        # The days of the option's life are the days the ticker traded.
+        traded_prices = mask_non_trading_days(
+            self._daily_historical, self._prices_column
+        )
         rows = {}
         for ticker in self._tickers:
-            history = self._prices[ticker].dropna()
+            history = traded_prices[ticker].dropna()
             if sale_date is None:
                 start = len(history) - 1 - days
             else:
@@ -2059,9 +2075,7 @@ class MarketOptions:
                 rebalancing_interval=rebalancing_days,
                 dividends=paid,
             ).iloc[0]
-            adjusted = self._daily_historical["Adj Close"][ticker].loc[
-                path.index[0] : path.index[-1]
-            ]
+            adjusted = self._daily_historical["Adj Close"][ticker].loc[path.index]
             rows[ticker] = {
                 "Start Date": str(date),
                 "Expiration Date": str(path.index[-1]),

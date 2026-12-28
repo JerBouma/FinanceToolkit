@@ -643,6 +643,44 @@ def test_trailing_dividend_yield_is_the_dividends_of_the_year_over_the_close():
     )
 
 
+def test_trailing_dividend_yield_in_the_first_year_uses_no_dividend_after_the_date():
+    from financetoolkit.options import options_model
+
+    dividends = {
+        "2020-03-02": 1.0,
+        "2020-09-01": 1.0,
+        "2021-03-01": 1.0,
+        "2021-09-01": 1.0,
+    }
+    close, adjusted_close = _prices_with_dividends(dividends)
+    dividend_yield = options_model.get_trailing_dividend_yield(close, adjusted_close)
+
+    # Without the dividends after 2020-06-01 the yield on that date is unchanged: a
+    # dividend after the date is not used, even in the first year of prices.
+    moment = pd.Period("2020-06-01", "D")
+    earlier = {
+        date: value
+        for date, value in dividends.items()
+        if pd.Timestamp(date) <= moment.to_timestamp()
+    }
+    close_earlier, adjusted_earlier = _prices_with_dividends(earlier)
+    without_later = options_model.get_trailing_dividend_yield(
+        close_earlier, adjusted_earlier
+    )
+
+    # The 2-for-1 split of 2021 halves the 2020 dividend in today's shares: 0.50 on the close.
+    assert dividend_yield.loc[moment, "ABC"] == pytest.approx(
+        0.5 / close.loc[moment, "ABC"], abs=2e-4
+    )
+    assert dividend_yield.loc[moment, "ABC"] == pytest.approx(
+        without_later.loc[moment, "ABC"], abs=2e-4
+    )
+    # Before the first dividend the yield is zero, not the yield of a later full year.
+    assert dividend_yield.loc[pd.Period("2020-01-15", "D"), "ABC"] == pytest.approx(
+        0, abs=2e-4
+    )
+
+
 def test_get_barrier_option_refuses_a_breached_barrier(options_module):
     # An up barrier at or below the spot and a down barrier at or above it are breached
     # before the option starts, a mistake in the call that is raised.
@@ -1831,6 +1869,75 @@ def test_get_touch_option(recorder, options_module):
     )
 
 
+def test_get_autocallable_note(recorder, options_module):
+    recorder.capture(options_module.get_autocallable_note())
+    recorder.capture(
+        options_module.get_autocallable_note(
+            years_to_maturity=1, monitoring="daily", output="schedule"
+        )
+    )
+    recorder.capture(
+        options_module.get_autocallable_note(
+            autocall_barrier=None,
+            coupon_barrier=0,
+            coupon_rate=0.08,
+            credit_spread=0.01,
+        )
+    )
+
+
+def test_autocallable_note_terms(options_module):
+    # The fair coupon brings the note to its issue price, and a lower coupon below it.
+    fair = options_module.get_autocallable_note(issue_price=0.98, rounding=12)
+    np.testing.assert_allclose(fair["Value"], 0.98)
+    offered = options_module.get_autocallable_note(
+        coupon_rate=fair["Fair Coupon"].min() / 2, rounding=12
+    )
+    assert (offered["Value"] < 0.98).all()
+
+    # A barrier that is watched more often is crossed more often.
+    losses = [
+        options_module.get_autocallable_note(
+            monitoring=monitoring, volatility=0.3, rounding=12
+        )["Loss Probability"]
+        for monitoring in ("expiration", "monthly", "weekly", "daily", "continuous")
+    ]
+    assert all(
+        (low < high).all() for low, high in zip(losses, losses[1:], strict=False)
+    )
+
+    # One barrier per observation date, with none on the first.
+    schedule = options_module.get_autocallable_note(
+        years_to_maturity=2,
+        observation_frequency="semi-annual",
+        autocall_barrier=[None, 1.0, 0.95, 0.9],
+        output="schedule",
+        rounding=12,
+    )
+    redeemed = schedule["Redemption Probability"].unstack()
+    assert (redeemed.iloc[:, 0] == 0).all()
+    np.testing.assert_allclose(redeemed.sum(axis="columns"), 1)
+
+
+def test_autocallable_note_refuses_invalid_terms(options_module):
+    for arguments, message in (
+        ({"years_to_maturity": 1.1}, "whole number of quarterly periods"),
+        ({"years_to_maturity": 0}, "whole number of quarterly periods"),
+        ({"years_to_maturity": float("nan")}, "whole number of quarterly periods"),
+        ({"years_to_maturity": 31}, "at most 30 years"),
+        ({"observation_frequency": "daily"}, "observation_frequency must be one of"),
+        ({"monitoring": "hourly"}, "monitoring must be one of"),
+        ({"output": "table"}, "output must be one of"),
+        ({"coupon_barrier": -0.1}, "coupon_barrier"),
+        ({"protection_barrier": 1.2}, "protection_barrier"),
+        ({"autocall_barrier": [1.0, 0.9]}, "one per observation date"),
+        ({"volatility": 0}, "volatility must be above 0"),
+        ({"issue_price": 0}, "issue_price must be above 0"),
+    ):
+        with pytest.raises(InvalidArgumentError, match=message):
+            options_module.get_autocallable_note(**arguments)
+
+
 def test_get_chooser_option(recorder, options_module):
     recorder.capture(options_module.get_chooser_option())
     recorder.capture(options_module.get_chooser_option(choice_period=0.25))
@@ -2310,6 +2417,7 @@ def options_with_constant_prices(test_toolkit):
     ("method", "arguments"),
     [
         ("get_american_option", {}),
+        ("get_autocallable_note", {}),
         ("get_barrier_option", {}),
         ("get_binomial_model", {"time_steps": 5}),
         ("get_cev_model", {}),
@@ -2634,6 +2742,7 @@ def test_less_than_a_year_of_prices_before_the_pricing_date_is_reported(
     historical.loc[historical.index[:-120], :] = np.nan
     module.__dict__["_daily_historical"] = historical
     last = historical.index[-1]
+    first = historical.index[-120]
 
     with caplog.at_level("WARNING", logger="financetoolkit"):
         table = module.get_black_scholes_model()
@@ -2642,12 +2751,31 @@ def test_less_than_a_year_of_prices_before_the_pricing_date_is_reported(
     for ticker in ("AAPL", "MSFT"):
         assert (
             f"There are 120 daily returns of {ticker} up to {last}, less than a year, so "
-            "the volatility is taken over them and the dividend yield is that of"
+            "the volatility is taken over them and the dividend yield sums the dividends from "
+            f"{first} to {last}, so it can understate a full year"
         ) in caplog.text
     assert "set start_date a year or more before the pricing date" in caplog.text
-    # Without a year of prices no date has a trailing dividend yield, so the annual one is used.
-    assert f"the dividend yield is that of 2022 up to {last};" in caplog.text
     assert "Benchmark" not in caplog.text
+
+
+def test_a_short_history_without_a_daily_yield_names_the_annual_yield(
+    test_toolkit, caplog
+):
+    module = test_toolkit.options
+    historical = module._daily_historical.astype(float)
+    historical.loc[historical.index[:-120], :] = np.nan
+    module.__dict__["_daily_historical"] = historical
+    # Without any daily yield the option inputs use the latest annual yield, and the warning says so.
+    module.__dict__["_daily_dividend_yield"] = pd.DataFrame()
+    last = historical.index[-1]
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        module.get_black_scholes_model()
+
+    assert (
+        f"There are 120 daily returns of AAPL up to {last}, less than a year, so the volatility "
+        "is taken over them and the dividend yield is that of 2022 up to"
+    ) in caplog.text
 
 
 def test_a_full_year_of_prices_is_not_reported(options_module, caplog):

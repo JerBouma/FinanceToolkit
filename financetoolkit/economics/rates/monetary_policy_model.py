@@ -6,8 +6,9 @@ import pandas as pd
 from scipy.special import ndtr
 
 # The New York Fed's probit of a US recession twelve months ahead on the term spread in
-# percentage points, estimated on 1959-2009 (Estrella and Trubin, 2006) and published with
-# every update of its recession probability file.
+# percentage points. These coefficients reproduce every probability of the New York Fed's
+# published recession probability file (allmonth.xls); Estrella and Trubin (2006) estimate
+# -0.6045 and -0.7374 on 1959-2005 data instead.
 NEW_YORK_FED_INTERCEPT = -0.5333
 NEW_YORK_FED_SLOPE = -0.6330
 
@@ -98,14 +99,17 @@ def get_yield_curve_recession_probability(
 
     Estrella and Mishkin (1996, 1998) showed that the term spread predicts US recessions two to six quarters ahead
     better than other financial and macroeconomic indicators. The Federal Reserve Bank of New York publishes the
-    probability each month from a probit fitted on the monthly average spread (Estrella and Trubin, 2006).
+    probability each month from a probit on the monthly average spread, the form Estrella and Trubin (2006) use.
 
     - Estrella, A. and Mishkin, F. S. (1996). "The Yield Curve as a Predictor of U.S. Recessions." Current Issues in
       Economics and Finance, 2(7), Federal Reserve Bank of New York.
     - Estrella, A. and Mishkin, F. S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading
       Indicators." Review of Economics and Statistics, 80(1), 45-61.
     - Estrella, A. and Trubin, M. R. (2006). "The Yield Curve as a Leading Indicator: Some Practical Issues."
-      Current Issues in Economics and Finance, 12(5), Federal Reserve Bank of New York.
+      Current Issues in Economics and Finance, 12(5), Federal Reserve Bank of New York. Its probit is estimated
+      on Treasury data from January 1959 to December 2005 with a constant of -0.6045 and a slope of -0.7374.
+    - Federal Reserve Bank of New York. Recession probability file (allmonth.xls), the source of the default
+      coefficients of -0.5333 and -0.6330.
 
     The term spread is a decimal and the coefficients are those of the spread in percentage points, hence the 100.
     N is the standard normal cumulative distribution function. The formula is as follows:

@@ -700,3 +700,76 @@ def test_convert_daily_to_other_period_whole_range():
     assert len(result) == 1
     assert result["Return", "A"].iloc[0] == pytest.approx(150 / 100 - 1)
     assert result["Cumulative Return", "A"].iloc[0] == pytest.approx(1.5)
+
+
+def test_yahoo_finance_standing_in_for_treasury_yields_is_said_without_errors(
+    monkeypatch, caplog
+):
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_request",
+        _fmp_answers({("historical-price-eod/full", "^TNX")}),
+    )
+    yahoo = _frame("2024-01-02", "2024-01-05").assign(
+        Open=1.0, High=1.0, Low=1.0, Close=1.0, Volume=1.0, Dividends=0.0
+    )
+    monkeypatch.setattr(
+        historical_model.yfinance_model,
+        "get_historical_data",
+        lambda *args, **kwargs: yahoo,
+    )
+
+    with caplog.at_level("WARNING"):
+        historical_model.get_historical_data(
+            ["^TNX"],
+            api_key="KEY",
+            start="2024-01-02",
+            end="2024-01-05",
+            sleep_timer=False,
+            fallback_subject="the Treasury yields",
+        )
+
+    record = next(
+        record
+        for record in caplog.records
+        if "came from Yahoo Finance" in record.getMessage()
+    )
+    assert record.getMessage().startswith("The Treasury yields (^TNX) came from")
+    assert getattr(record, "qualifies_answer", False)
+
+
+def test_fill_non_trading_days_pays_a_dividend_once():
+    index = pd.period_range("2024-01-05", periods=4, freq="D")
+    prices = pd.DataFrame(
+        {
+            ("Adj Close", "STOCK"): [100.0, None, None, 101.0],
+            ("Adj Close", "COIN"): [1.0, 2.0, 3.0, 4.0],
+            ("Dividends", "STOCK"): [0.5, None, None, 0.0],
+            ("Dividends", "COIN"): [0.0, 0.0, 0.0, 0.0],
+        },
+        index=index,
+    )
+
+    filled = historical_model.fill_non_trading_days(prices)
+
+    assert filled[("Dividends", "STOCK")].tolist() == [0.5, 0.0, 0.0, 0.0]
+
+    # Dividends that could not be retrieved stay unknown.
+    prices[("Dividends", "STOCK")] = float("nan")
+    filled = historical_model.fill_non_trading_days(prices)
+
+    assert filled[("Dividends", "STOCK")].isna().all()
+    assert filled[("Dividends", "COIN")].eq(0).all()
+
+
+def test_calculate_period_average_gives_carried_values_no_weight():
+    days = pd.period_range("2024-01-01", periods=33, freq="D")
+    quoted = days[[0, 1, 2]]
+    rate = pd.DataFrame({"Close": [0.01, 0.02, 0.06]}, index=quoted).reindex(days)
+
+    average = historical_model.calculate_period_average(
+        "monthly", rate.ffill(), observed_days=quoted
+    )
+
+    # February holds only carried values, which are then all there is to average.
+    assert average["Close"].tolist() == pytest.approx([0.03, 0.06])

@@ -1024,7 +1024,13 @@ def get_implied_volatility(
         or out_of_the_money >= upper
     ):
         return np.nan
-    if out_of_the_money <= tolerance:
+    # Only rounding noise counts as no time value. Out of the money the noise scales with the price; in
+    # the money it scales with the forward and strike the intrinsic value is taken from, so a price at
+    # its intrinsic value (no time value) gives a volatility of zero rather than rounding noise.
+    scale = (
+        value if intrinsic == 0 else abs(forward_rate) + abs(strike_rate) + abs(shift)
+    )
+    if out_of_the_money <= 1e-14 * scale:
         return 0.0
 
     def error(deviation: float) -> float:

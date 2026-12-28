@@ -62,6 +62,21 @@ def test_get_amihud_illiquidity_multi_period(recorder):
     )
 
 
+def test_get_amihud_illiquidity_empty_multi_period():
+    index = pd.MultiIndex.from_arrays(
+        [pd.PeriodIndex([], freq="Q"), pd.DatetimeIndex([])],
+        names=["period", "date"],
+    )
+    data = pd.DataFrame(index=index, columns=["AAPL", "MSFT"], dtype=float)
+
+    result = market_liquidity_model.get_amihud_illiquidity(data, data)
+
+    expected = pd.DataFrame(
+        index=index.get_level_values("period"), columns=data.columns, dtype=float
+    )
+    pd.testing.assert_frame_equal(result, expected)
+
+
 def test_get_amihud_illiquidity_invalid_type():
     try:
         market_liquidity_model.get_amihud_illiquidity(1, 2)  # type: ignore
@@ -1112,3 +1127,14 @@ def test_the_invariance_illiquidity_of_the_benchmark_stock_is_one():
 
     assert invariance.iloc[0] == pytest.approx(1)
     assert abs(market_liquidity_model.INVARIANCE_BENCHMARK_SCALE - 4641.59) < 0.01
+
+
+def test_the_share_turnover_matches_tickers_by_label():
+    days = pd.period_range("2024-01-01", periods=60, freq="D")
+    volume = pd.DataFrame({"A": 1.0, "B": 2.0}, index=days)
+    shares = pd.DataFrame({"B": 10.0, "A": 10.0}, index=days)
+
+    turnover = market_liquidity_model.get_share_turnover(volume, shares, "monthly")
+
+    assert turnover["A"].tolist() == pytest.approx([3.1, 2.9])
+    assert turnover["B"].tolist() == pytest.approx([6.2, 5.8])

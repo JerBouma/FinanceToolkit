@@ -14,7 +14,10 @@ from financetoolkit.economics.helpers import (
     keep_quarter_end_of_repeated_quarters,
     require_columns,
 )
+from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.requests_model import get_request
+
+logger = get_logger()
 
 # Version 2 of the BIS SDMX API, asking for the latest version of every dataflow (~), so
 # that a new version of a dataset does not break the request.
@@ -390,7 +393,10 @@ def get_commercial_property_prices(start_date: str, end_date: str) -> pd.DataFra
     or city, and all commercial property (A) before offices (B), retail (C), office and
     retail (D) and industrial property (G), in that order. Among regions the lowest BIS
     area code is taken. Indices of dwellings, land, agricultural property and real prices
-    are left out, so a country without a nominal commercial property index has no column.
+    are left out. The BIS publishes some series as prices per square metre or per property
+    in a currency instead (such as the United Arab Emirates and Argentina); these are not
+    indices, so a country with only such series has no column, which is logged. The base
+    year of the indices differs by country.
 
     Args:
         start_date (str): The start date (YYYY-MM-DD).
@@ -417,6 +423,24 @@ def get_commercial_property_prices(start_date: str, end_date: str) -> pd.DataFra
         # cache joins ranges, which would otherwise join different series (such as a
         # region of Saudi Arabia before 2021 and the whole country after).
         keys = commercial_series(series_keys).copy()
+
+        # The BIS codes an index as a number ("Index, 2010 = 100") and a price as its currency
+        # (AED, USD), so a series is an index when its UNIT_MEASURE is a number.
+        is_index = keys["UNIT_MEASURE"].str.isdigit()
+        indexed = set(keys.loc[is_index, "REF_AREA"])
+        priced = keys.loc[~is_index, ["REF_AREA", "UNIT_MEASURE"]].drop_duplicates(
+            "REF_AREA"
+        )
+        for area, unit in priced.itertuples(index=False):
+            if area not in indexed:
+                logger.warning(
+                    "The BIS publishes the commercial property prices of %s only as prices in %s, "
+                    "not as an index, so the country has no column.",
+                    COUNTRY_CODES.get(area, area),
+                    unit,
+                )
+        keys = keys[is_index].copy()
+
         keys["area"] = pd.to_numeric(keys["COVERED_AREA"], errors="coerce")
         keys["type"] = keys["RE_TYPE"].astype(str).map(COMMERCIAL_PROPERTY_TYPES.index)
         keys["whole_country"] = keys["area"] == 0
@@ -427,7 +451,9 @@ def get_commercial_property_prices(start_date: str, end_date: str) -> pd.DataFra
             kind="stable",
         ).drop_duplicates(subset="REF_AREA")
 
-        return chosen.drop(columns=["area", "type", "whole_country", "preferred"])
+        return chosen.drop(
+            columns=["area", "type", "whole_country", "preferred", "UNIT_MEASURE"]
+        )
 
     def fetch(fetch_start: str, fetch_end: str) -> pd.DataFrame:
         text = request_csv(
@@ -452,10 +478,12 @@ def get_commercial_property_prices(start_date: str, end_date: str) -> pd.DataFra
         if data.empty:
             return pd.DataFrame()
 
+        # The series keys with their attributes (detail=nodata), which carry the UNIT_MEASURE
+        # that the observations do not.
         series_keys = pd.read_csv(
             io.StringIO(
                 request_csv(
-                    f"{BASE_URL}WS_CPP/~/Q.......?format=csv&detail=serieskeysonly",
+                    f"{BASE_URL}WS_CPP/~/Q.......?format=csv&detail=nodata",
                     timeout=120,
                 )
             )
@@ -465,9 +493,11 @@ def get_commercial_property_prices(start_date: str, end_date: str) -> pd.DataFra
             for column in data.columns
             if column not in ("FREQ", "TIME_PERIOD", "OBS_VALUE")
         ]
-        require_columns(series_keys, set(series_columns), description)
+        require_columns(
+            series_keys, set(series_columns) | {"UNIT_MEASURE"}, description
+        )
         chosen = choose_series(
-            series_keys[series_columns].drop_duplicates().astype(str)
+            series_keys[series_columns + ["UNIT_MEASURE"]].drop_duplicates().astype(str)
         )
 
         data = data.astype({column: str for column in series_columns}).merge(
@@ -489,7 +519,9 @@ def get_commercial_property_prices(start_date: str, end_date: str) -> pd.DataFra
     return collect_ranged_data(
         source=policy_model.BANK_FOR_INTERNATIONAL_SETTLEMENTS,
         dataset="commercial_property",
-        entity="WS_CPP",
+        # The index-only selection is its own entity, so the cached columns of the earlier
+        # selection (which took prices per square metre too) are not served again.
+        entity="WS_CPP/index",
         fetch=fetch,
         start_date=start_date,
         end_date=end_date,

@@ -25,6 +25,7 @@ from financetoolkit.economics.sources import (
     ilo_model,
     oecd_model,
     ons_model,
+    un_sdg_model,
     world_bank_model,
 )
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -126,8 +127,8 @@ class JobsEconomics:
 
         The OECD publishes the gross savings rate in its Household Dashboard from the national accounts of its member
         countries, for households and the non-profit institutions serving them, seasonally adjusted, as a share of
-        adjusted gross disposable income: a decimal fraction (0.1177 for 11.77%). Saving is not measured directly but is
-        what is left of disposable income after consumption. It comes quarterly (the default) or yearly.
+        adjusted gross disposable income: a decimal fraction (0.1177 for 11.77%). It comes quarterly (the default) or
+        yearly.
 
         The formula for the household savings rate is as follows:
 
@@ -142,17 +143,6 @@ class JobsEconomics:
         their jobs or face higher interest rates, or to income they cannot spend, as during lockdowns. Together with total
         consumption it shows how much of household income is spent and how much is set aside, and the rate compares best
         with the country's own history.
-
-        Because the denominator is adjusted for the net change in pension entitlements and the numerator is gross rather
-        than net saving, the rate sits above the personal saving rate the BEA publishes for the United States. As a
-        residual of two large aggregates, saving absorbs the revisions to both, so early estimates can change
-        substantially. Countries differ in how much retirement saving runs through households or through pension funds and
-        the government, and in whether self-employed businesses count as households, so cross-country levels reflect
-        institutions as well as thrift. Capital gains on homes and shares are not income here, so households can feel
-        richer and save less without the savings rate showing why.
-
-        Close relatives are the total consumption, the household debt to income ratio, the real personal income, the
-        consumer confidence index and the total consumption to GDP ratio.
 
         For more information, see the following sources:
 
@@ -194,6 +184,18 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Household Savings Rate.
+
+        Notes:
+        - Saving is not measured directly but is what is left of disposable income after consumption.
+        - Because the denominator of the household savings rate is adjusted for the net change in pension entitlements and
+          the numerator is gross rather than net saving, the rate sits above the personal saving rate the BEA publishes
+          for the United States. As a residual of two large aggregates, saving absorbs the revisions to both, so early
+          estimates can change substantially. Countries differ in how much retirement saving runs through households or
+          through pension funds and the government, and in whether self-employed businesses count as households, so
+          cross-country levels reflect institutions as well as thrift. Capital gains on homes and shares are not income
+          here, so households can feel richer and save less without the savings rate showing why.
+        - Close relatives are the total consumption, the household debt to income ratio, the real personal income, the
+          consumer confidence index and the total consumption to GDP ratio.
 
         As an example:
 
@@ -271,10 +273,8 @@ class JobsEconomics:
         interest rates.
 
         The OECD publishes it in its Household Dashboard from the national accounts of its member countries, for
-        households and the non-profit institutions serving them. Debt is the stock of their loans, mostly mortgages and
-        consumer credit, and debt securities at the end of the period; gross disposable income is what they earn from
-        work, property and transfers after taxes and social contributions, before depreciation. It comes quarterly (the
-        default) or yearly, as a decimal ratio (1.0014 means debt equals 100.14% of income).
+        households and the non-profit institutions serving them. It comes quarterly (the default) or yearly, as a decimal
+        ratio (1.0014 means debt equals 100.14% of income).
 
         A high or rapidly rising ratio means households are more exposed to income shocks or interest rate increases, as
         debt-servicing costs rise directly with the rates on variable-rate or refinanced debt. Across 30 countries, Mian,
@@ -282,16 +282,6 @@ class JobsEconomics:
         unemployment over the following years. It is the household counterpart of the government debt to GDP ratio; the
         two together give a fuller picture of an economy's overall leverage. The ratio compares best with the country's
         own history and with countries of a similar housing finance system.
-
-        The ratio sets a stock against a yearly flow and leaves out what households own, so countries where households
-        hold large pension savings and housing wealth can carry high gross debt with little risk, while a lower ratio can
-        be risky where debt is concentrated among low-income households. It also says nothing about the cost of the debt:
-        the same ratio weighs far more at high interest rates and short maturities, which the debt service ratio captures.
-        Mortgage systems, tax relief on mortgage interest and the share of renters differ widely, so cross-country levels
-        mostly reflect institutions. National accounts revisions change both terms.
-
-        Close relatives are the debt service ratio, the credit to GDP ratio and gap, the household savings rate, the house
-        prices and the government debt to GDP ratio.
 
         For more information, see the following sources:
 
@@ -333,6 +323,20 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Household Debt to Income Ratio.
+
+        Notes:
+        - The household debt to income ratio sets a stock against a yearly flow and leaves out what households own, so
+          countries where households hold large pension savings and housing wealth can carry high gross debt with little
+          risk, while a lower ratio can be risky where debt is concentrated among low-income households. It also says
+          nothing about the cost of the debt: the same ratio weighs far more at high interest rates and short
+          maturities, which the debt service ratio captures. Mortgage systems, tax relief on mortgage interest and the
+          share of renters differ widely, so cross-country levels mostly reflect institutions. National accounts
+          revisions change both terms.
+        - Close relatives are the debt service ratio, the credit to GDP ratio and gap, the household savings rate, the
+          house prices and the government debt to GDP ratio.
+        - In the household debt to income ratio, debt is the stock of the loans of households, mostly mortgages and
+          consumer credit, and debt securities at the end of the period; gross disposable income is what they earn from
+          work, property and transfers after taxes and social contributions, before depreciation.
 
         As an example:
 
@@ -409,18 +413,11 @@ class JobsEconomics:
 
         The unemployment rate is the share of the labour force that is without work but available for and looking for
         work. The unemployed are people of working age who are without work, are available for work and have taken
-        specific steps to find work, and the labour force is the unemployed plus those in employment. Applying this
-        definition uniformly gives unemployment rates that are more internationally comparable than those based on
-        national definitions of unemployment. The data is based on labour force surveys (LFS) and seasonally adjusted,
-        and the rate is a decimal fraction of the labour force (0.036 for 3.6%).
+        specific steps to find work, and the labour force is the unemployed plus those in employment.
 
-        Monthly, every country comes from its most current publisher. Eurostat covers the euro area and the countries it
-        publishes for, estimating the monthly figures of European Union countries without a monthly labour force survey.
-        The Office for National Statistics covers the United Kingdom and the IBGE Brazil, both as the average of the
-        three months ending in each month, as their labour force surveys report it. Eurostat and the ONS publish weeks
-        before the OECD republishes their figures; every other country comes from the OECD. The United States is extended
-        with the months the Bureau of Labor Statistics has published since. The Global Macro Database (GMDB) is an
-        alternative, annual source with the same decimal fractions.
+        The data is based on labour force surveys (LFS) and seasonally adjusted, and the rate is a decimal fraction of the
+        labour force (0.036 for 3.6%). The Global Macro Database (GMDB) is an alternative, annual source with the same
+        decimal fractions.
 
         The unemployment rate is a lagging indicator: it tends to rise only once a slowdown is under way, so its change
         matters more than its level. The Sahm rule, for example, flags a US recession when the three-month average rises
@@ -428,12 +425,9 @@ class JobsEconomics:
         reasons (labour market rules, participation), so compare a country with its own history or its estimated natural
         rate rather than with other countries.
 
-        The unemployment gap is the unemployment rate minus its natural rate, the labour market slack that Phillips
-        curves and Taylor rules use: a negative gap means a labour market tighter than its sustainable level. The natural
-        rate is the Congressional Budget Office's noncyclical rate of unemployment (FRED series NROU), the rate that
-        arises from all sources except fluctuations in aggregate demand, which the CBO estimates as part of its potential
-        output (Shackleton, 2018). It is published quarterly for the United States only; for any country, the
-        Hodrick-Prescott cycle gives the deviation from a statistical trend instead.
+        The unemployment gap is the unemployment rate minus its natural rate, the labour market slack that Phillips curves
+        and Taylor rules use: a negative gap means a labour market tighter than its sustainable level. The natural rate is
+        that of the Congressional Budget Office, published for the United States only.
 
         The formula for the unemployment gap is as follows:
 
@@ -514,6 +508,19 @@ class JobsEconomics:
         - For the unemployment gap each month takes the natural rate of its quarter and a year the average of its
           quarters. It needs a FRED API key, and other countries, which have no such published estimate, are left out
           with a warning (the `hp_cycle` transform gives the deviation from a statistical trend).
+        - Applying the labour force definition of the unemployed uniformly gives unemployment rates that are more
+          internationally comparable than those based on national definitions of unemployment.
+        - For the monthly unemployment rate, every country comes from its most current publisher. Eurostat covers the euro
+          area and the countries it publishes for, estimating the monthly figures of European Union countries without a
+          monthly labour force survey. The Office for National Statistics covers the United Kingdom as the average of the
+          three months centred on each month (a quarter's figure equals its middle month), and the IBGE covers Brazil as
+          the average of the three months ending in each month, as its labour force survey reports it. Eurostat and the
+          ONS publish weeks before the OECD republishes their figures; every other country comes from the OECD. The United
+          States is extended with the months the Bureau of Labor Statistics has published since.
+        - The natural rate of the unemployment gap is the Congressional Budget Office's noncyclical rate of unemployment
+          (FRED series NROU), the rate that arises from all sources except fluctuations in aggregate demand, which the CBO
+          estimates as part of its potential output (Shackleton, 2018). It is published quarterly for the United States
+          only; for any country, the Hodrick-Prescott cycle gives the deviation from a statistical trend instead.
 
         As an example:
 
@@ -685,11 +692,8 @@ class JobsEconomics:
         $$min(X, 12)$$ is the lowest value of X over 12 months. The low leaves the current month out, so the indicator
         turns negative when the average falls to a new low.
 
-        The unemployment rate is the monthly unemployment rate (from the OECD, Eurostat, the ONS, the IBGE and the
-        Bureau of Labor Statistics), as a decimal, so a Sahm Rule of 0.005 is 0.5 percentage points. The figures use the
-        unemployment rates as published after revisions, so they equal the Federal Reserve Bank of St. Louis' SAHMCURRENT
-        for the United States. Its real-time version (SAHMREALTIME) uses the rates as first published each month, which
-        differ from the revised ones by up to a few hundredths of a percentage point.
+        The unemployment rate is the monthly unemployment rate (from the OECD, Eurostat, the ONS, the IBGE and the Bureau
+        of Labor Statistics), as a decimal, so a Sahm Rule of 0.005 is 0.5 percentage points.
 
         For more information, see the following source:
 
@@ -736,6 +740,9 @@ class JobsEconomics:
         - Countries that publish their unemployment rate quarterly only, such as New Zealand, are not included.
         - A month without a figure (the US October 2025, not published during the government shutdown) is left out of
           the three-month average, which then covers the other two months.
+        - The Sahm rule figures use the unemployment rates as published after revisions, so they equal the Federal Reserve
+          Bank of St. Louis' SAHMCURRENT for the United States. Its real-time version (SAHMREALTIME) uses the rates as
+          first published each month, which differ from the revised ones by up to a few hundredths of a percentage point.
 
         As an example:
 
@@ -924,22 +931,21 @@ class JobsEconomics:
         of the curve a change in how well job seekers and vacancies are matched. A high vacancy rate next to low
         unemployment points to a tight labour market and, in time, wage pressure.
 
-        Each country comes from its official publisher, seasonally adjusted:
+        Each country comes from its official publisher, seasonally adjusted: Eurostat for the euro area, the European
+        Union and around 30 European countries (quarterly) and the Bureau of Labor Statistics for the United States
+        (monthly).
 
-        - Eurostat for the euro area, the European Union and around 30 European countries:
-          the job vacancy statistics (Regulation (EC) No 453/2008) of industry,
-          construction and services (NACE Rev. 2.1 B-T), quarterly from 2006 for the euro
-          area and starting between 2008 and 2017 for most countries (Denmark from 2026Q1).
-        - The Bureau of Labor Statistics for the United States: the job openings rate of
-          total nonfarm from the Job Openings and Labor Turnover Survey (JOLTS), monthly
-          from December 2000, with the full history through FRED (series JTSJOR), which republishes it.
-
-        Both define the rate the same way, as the vacancies (job openings) on a reference day over the occupied posts
-        (employment) plus the vacancies, a decimal (0.045 for 4.5%).
+        Eurostat and the Bureau of Labor Statistics define the job vacancy rate the same way, as the vacancies (job
+        openings) on a reference day over the occupied posts (employment) plus the vacancies, a decimal (0.045 for 4.5%).
 
         The formula is as follows:
 
         - Job Vacancy Rate = Job Vacancies / (Occupied Posts + Job Vacancies)
+
+        The job vacancy rate is the share of posts, occupied or not, that employers are trying to fill, so it measures
+        unmet labour demand. Read it with the unemployment rate: a high vacancy rate beside a low unemployment rate
+        points to a tight labour market, while a shift of the Beveridge curve, vacancies against unemployment, means the
+        matching of vacancies and job seekers has changed.
 
         For more information, see the following sources:
 
@@ -991,6 +997,14 @@ class JobsEconomics:
         - The BLS API returns about the last three years; with a FRED API key the full history comes from FRED.
         - The rate is the publishers' own figure, published in percent and divided by 100 here.
         - The quarterly US value is the average of its three months, for complete quarters only.
+        - The job vacancy rate of each publisher:
+          - Eurostat for the euro area, the European Union and around 30 European countries:
+            the job vacancy statistics (Regulation (EC) No 453/2008) of industry,
+            construction and services (NACE Rev. 2.1 B-T), quarterly from 2006 for the euro
+            area and starting between 2008 and 2017 for most countries (Denmark from 2026Q1).
+          - The Bureau of Labor Statistics for the United States: the job openings rate of
+            total nonfarm from the Job Openings and Labor Turnover Survey (JOLTS), monthly
+            from December 2000, with the full history through FRED (series JTSJOR), which republishes it.
 
         As an example:
 
@@ -1098,13 +1112,10 @@ class JobsEconomics:
         Get Okun's law of a variety of countries: how many percentage points the unemployment rate moves for each
         percentage point of real GDP growth, and the growth at which it stays unchanged.
 
-        Okun's law is the relation between output and unemployment: how many percentage points the unemployment rate
-        moves for each percentage point of real GDP growth. Okun (1962) found that US unemployment rose by about a third
-        of a point for every point output grew less than its potential. Ball, Leigh and Loungani (2017) estimate the
-        difference version of the law, the change in the unemployment rate on the growth of real GDP, for twenty advanced
-        economies and find it holds in every one of them, with coefficients from about -0.15 (Japan) to -0.85 (Spain)
-        that differ with the labour market institutions of each country. The growth at which the unemployment rate is
-        unchanged is an estimate of the potential growth of the economy.
+        Okun's law is the relation between output and unemployment: how many percentage points the unemployment rate moves
+        for each percentage point of real GDP growth. Okun (1962) found that US unemployment rose by about a third of a
+        point for every point output grew less than its potential. The growth at which the unemployment rate is unchanged
+        is an estimate of the potential growth of the economy.
 
         The formula is as follows, with Unemployment Change the change in the unemployment rate,
         $$bar(Unemployment Change)$$ its average over the T periods and $$Error_t$$ the residuals:
@@ -1113,14 +1124,15 @@ class JobsEconomics:
         - Potential Growth = -Intercept / Okun Coefficient
         - R Squared = 1 - sum(t=1..T, Error_t^2) / sum(t=1..T, (Unemployment Change_t - bar(Unemployment Change))^2)
 
-        Both changes are over a year: on quarterly data the change of the unemployment rate and the growth of real GDP on
-        the same quarter a year earlier (overlapping, as Ball, Leigh and Loungani's annual changes measured every
-        quarter), on yearly data on the year before. The coefficients are the ordinary least squares estimates on the
-        periods both series have within the date range.
-
         Quarterly data comes from the OECD's unemployment rate and the year-over-year growth
         of real GDP (see the gross domestic product growth), yearly data from the Global Macro Database (the unemployment
         rate and real GDP).
+
+        Each coefficient is one regression over the sample, or over a rolling window when window is set, so a rolling
+        coefficient shows whether the link between growth and unemployment has changed. The potential growth moves with
+        the intercept, so it is less certain when the sample is short, and the R squared is the share of the variation
+        in yearly unemployment changes that growth explains, so a low value means growth says little about unemployment
+        in that sample.
 
         For more information, see the following sources:
 
@@ -1163,6 +1175,16 @@ class JobsEconomics:
         Returns:
             pd.DataFrame: The Okun Coefficient, Intercept, Potential Growth, R Squared and Observations per country,
             or with a window, per period with a (Country, statistic) column each.
+
+        Notes:
+        - Both changes in Okun's law are over a year: on quarterly data the change of the unemployment rate and the
+          growth of real GDP on the same quarter a year earlier (overlapping, as Ball, Leigh and Loungani's annual
+          changes measured every quarter), on yearly data on the year before. The coefficients are the ordinary least
+          squares estimates on the periods both series have within the date range.
+        - Ball, Leigh and Loungani (2017) estimate the difference version of Okun's law, the change in the unemployment
+          rate on the growth of real GDP, for twenty advanced economies and find it holds in every one of them, with
+          coefficients from about -0.15 (Japan) to -0.85 (Spain) that differ with the labour market institutions of each
+          country.
 
         As an example:
 
@@ -1357,6 +1379,9 @@ class JobsEconomics:
 
         Notes:
         - The quarterly unemployment rate is the average of its months, for complete quarters only.
+        - Tightness moves with either of its two rates, so a rise can come from fewer unemployed people or from more
+          vacancies, and the two causes say different things about the market. A high ratio with unemployment rising too
+          points to vacancies and job seekers failing to match rather than to stronger demand alone.
 
         As an example:
 
@@ -1455,15 +1480,9 @@ class JobsEconomics:
         pushes up unit labour costs. Real wage growth, after consumer price inflation, shows
         whether households' purchasing power rises.
 
-        Two measures cover the countries:
-
-        - Average hourly earnings for the United States: the average hourly earnings of all employees on private
-          nonfarm payrolls from the Bureau of Labor Statistics' Current Employment Statistics, monthly and seasonally
-          adjusted (series CES0500000003), from March 2006 through FRED. As an average over all employees it moves
-          with the mix of jobs: it jumped in 2020 when lower-paid jobs were lost first.
-        - The labour cost index for the euro area, the European Union and around 30 European countries: Eurostat's
-          index of wages and salaries per hour worked in industry, construction and services (Regulation (EC) No
-          450/2003), quarterly, seasonally and calendar adjusted, which keeps the mix of industries fixed.
+        Two measures cover the countries: the average hourly earnings of the Bureau of Labor Statistics for the United
+        States (monthly) and Eurostat's labour cost index for the euro area, the European Union and around 30 European
+        countries (quarterly).
 
         The formula is as follows, with Wage(t-n) the wage a year earlier ($$n = 12$$ months, 4 quarters or 1 year):
 
@@ -1472,6 +1491,10 @@ class JobsEconomics:
 
         The inflation rate is the change of the consumer price index on a year earlier (the harmonised index for the
         countries of Eurostat). The result is a decimal (0.04 for 4%).
+
+        A negative real wage growth means pay bought less than a year earlier, the squeeze households feel when
+        inflation outruns pay. Both series are changes on the same period a year earlier, so a single month's or quarter's move is
+        read against the same period of the year before rather than the one before it.
 
         For more information, see the following sources:
 
@@ -1534,6 +1557,14 @@ class JobsEconomics:
           FRED.
         - Quarterly and yearly wages are the average of their months (or quarters), and the inflation rate is
           averaged to quarters and years from its months, for complete periods only.
+        - The two measures of wage growth:
+          - Average hourly earnings for the United States: the average hourly earnings of all employees on private
+            nonfarm payrolls from the Bureau of Labor Statistics' Current Employment Statistics, monthly and seasonally
+            adjusted (series CES0500000003), from March 2006 through FRED. As an average over all employees it moves
+            with the mix of jobs: it jumped in 2020 when lower-paid jobs were lost first.
+          - The labour cost index for the euro area, the European Union and around 30 European countries: Eurostat's
+            index of wages and salaries per hour worked in industry, construction and services (Regulation (EC) No
+            450/2003), quarterly, seasonally and calendar adjusted, which keeps the mix of industries fixed.
 
         As an example:
 
@@ -1692,6 +1723,10 @@ class JobsEconomics:
         - Labour Force Participation Rate = (Employed + Unemployed) / Population
         - Employment to Population Ratio = Employed / Population
 
+        A fall in participation with a steady unemployment rate means people left the labour force rather than that jobs
+        were lost, so read the two ratios together with the unemployment rate. The ratios cover people aged 15 and over,
+        so an ageing population moves them without any change in behaviour.
+
         For more information, see the following source:
 
         - International Labour Organization (2013). Resolution concerning statistics of work, employment and labour
@@ -1818,6 +1853,9 @@ class JobsEconomics:
         The data is the ILO's modelled estimates, yearly from 2004 for around 190 countries, with GDP at basic prices
         less taxes on production. The latest years are estimates the ILO revises.
 
+        The labour share moves with the profit share and wage growth, so read a change alongside them to see where the
+        shift went.
+
         For more information, see the following source:
 
         - International Labour Organization (2019). "The Global Labour Income Share and Distribution." ILO Department
@@ -1937,18 +1975,6 @@ class JobsEconomics:
         summarises how a period or a government's term felt to households. It compares best with the country's own
         history, and across countries with the same definitions of unemployment and inflation.
 
-        Adding the two rates gives them equal weight, but people do not feel them equally: Di Tella, MacCulloch and Oswald
-        (2001) find from surveys of happiness that people would trade a one percentage point rise in unemployment for
-        about a 1.7 point rise in inflation. Unemployment also falls on few people while inflation falls on everyone,
-        which a sum does not show. Deflation lowers the index even when falling prices come with a weak economy, and a low
-        index can hide underemployment, discouraged workers who stopped looking, or a sharp rise in housing costs that the
-        consumer price index captures with a lag. Unemployment rates follow the ILO definition in most countries but
-        differ in national details, and with the OECD as the source the unemployment rate and the inflation rate come from
-        different databases.
-
-        Close relatives are the unemployment rate, the inflation rate, the Sahm rule, Okun's law and the real interest
-        rate.
-
         For more information, see the following source:
 
         - Di Tella, R., MacCulloch, R. J. and Oswald, A. J. (2001). "Preferences over Inflation and Unemployment: Evidence
@@ -1994,6 +2020,18 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Misery Index
+
+        Notes:
+        - Adding the unemployment rate and the inflation rate in the Misery Index gives them equal weight, but people do
+          not feel them equally: Di Tella, MacCulloch and Oswald (2001) find from surveys of happiness that people would
+          trade a one percentage point rise in unemployment for about a 1.7 point rise in inflation. Unemployment also
+          falls on few people while inflation falls on everyone, which a sum does not show. Deflation lowers the Misery
+          Index even when falling prices come with a weak economy, and a low index can hide underemployment, discouraged
+          workers who stopped looking, or a sharp rise in housing costs that the consumer price index captures with a lag.
+          Unemployment rates follow the ILO definition in most countries but differ in national details, and with the OECD
+          as the source the unemployment rate and the inflation rate come from different databases.
+        - Close relatives are the unemployment rate, the inflation rate, the Sahm rule, Okun's law and the real interest
+          rate.
 
         As an example:
 
@@ -2198,9 +2236,10 @@ class JobsEconomics:
 
         - Unit Labour Costs = (Compensation of Employees / Employees) / (Real GDP / Total Employment)
 
-        They are published quarterly, seasonally adjusted, as an index with 2015 = 100 in national currency, so compare
-        their growth rather than their level between countries. The growth over a lag of 4 gives the change on the same
-        quarter a year earlier as a decimal.
+        They are published quarterly, seasonally adjusted, as an index with 2015 = 100 in national currency.
+
+        Compare the growth of unit labour costs rather than their level between countries. The growth over a lag of 4
+        gives the change on the same quarter a year earlier as a decimal.
 
         Also known as: unit labor costs, ULC, labour cost per unit of output.
 
@@ -2307,13 +2346,9 @@ class JobsEconomics:
         here with the Gini coefficient. It answers whether the income an economy generates is shared broadly or
         concentrated in few hands, after the government's taxes and cash transfers.
 
-        Income is household disposable income in a particular year: earnings, self-employment and capital income and
-        public cash transfers, less the income taxes and social security contributions households pay. The income of a
-        household is attributed to each of its members, with an adjustment for the different needs of households of
-        different sizes (the OECD divides by the square root of the number of members). The Gini coefficient, introduced
-        by Gini (1912), compares the cumulative proportions of the population with the cumulative proportions of income
-        they receive: plotted against each other they give the Lorenz curve, which runs along the diagonal under perfect
-        equality.
+        The Gini coefficient, introduced by Gini (1912), compares the cumulative proportions of the population with the
+        cumulative proportions of income they receive: plotted against each other they give the Lorenz curve, which runs
+        along the diagonal under perfect equality.
 
         The formula for the Gini coefficient is as follows:
 
@@ -2327,16 +2362,6 @@ class JobsEconomics:
         A higher Gini means a more unequal distribution of disposable income. Comparing it with the Gini before taxes and
         transfers shows how much the government redistributes, and it compares best with the country's own history and
         with countries of a similar income level and welfare system.
-
-        One number cannot rank every distribution: when two Lorenz curves cross, one country can be more unequal at the
-        bottom and less at the top, and Atkinson (1970) shows that the ranking then depends on how much weight a measure
-        gives to each part of the distribution. The Gini reacts most to changes in the middle and less to the very top,
-        which household surveys also capture poorly, as the richest households are rarely sampled and often underreport.
-        Income leaves out wealth, imputed rent and public services such as health care and education, and the figures come
-        from surveys and registers with different methods and years across countries, often with a lag of two or more
-        years.
-
-        Close relatives are the poverty rate, the labour share, the real GDP per capita and the household savings rate.
 
         For more information, see the following sources:
 
@@ -2381,6 +2406,19 @@ class JobsEconomics:
         Notes:
         - The other inequality measures published alongside the Gini coefficient in the same dataflow (the P90/P10,
           P90/P50 and P50/P10 decile ratios, the Palma ratio and the S80/S20 quintile share) are not returned.
+        - One number cannot rank every distribution: when two Lorenz curves cross, one country can be more unequal at
+          the bottom and less at the top, and Atkinson (1970) shows that the ranking then depends on how much weight a
+          measure gives to each part of the distribution. The Gini reacts most to changes in the middle and less to the
+          very top, which household surveys also capture poorly, as the richest households are rarely sampled and often
+          underreport. Income leaves out wealth, imputed rent and public services such as health care and education, and
+          the figures come from surveys and registers with different methods and years across countries, often with a
+          lag of two or more years.
+        - Close relatives are the poverty rate, the labour share, the real GDP per capita and the household savings
+          rate.
+        - For the Gini coefficient, income is household disposable income in a particular year: earnings, self-employment
+          and capital income and public cash transfers, less the income taxes and social security contributions households
+          pay. The income of a household is attributed to each of its members, with an adjustment for the different needs
+          of households of different sizes (the OECD divides by the square root of the number of members).
 
         As an example:
 
@@ -2578,6 +2616,737 @@ class JobsEconomics:
         )
 
     @handle_errors
+    def get_under_five_mortality_rate(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the under-five mortality rate of a variety of countries: the deaths of children before their fifth birthday, per
+        1,000 live births.
+
+        The under-five mortality rate is the probability that a child born in a year dies before reaching the age of five,
+        per 1,000 live births. It is the main indicator of child survival (Sustainable Development Goal 3.2, which asks
+        for a rate of at most 25 per 1,000 in every country by 2030) and reflects the state of health care, nutrition,
+        sanitation and income: it falls fast as a country develops, and its level is one of the clearest differences
+        between rich and poor countries.
+
+        The figures are modelled estimates of the United Nations Inter-agency Group for Child Mortality Estimation, which
+        combines the household surveys, censuses and registration data of each country into a smooth series with an
+        uncertainty range, so the latest years are projections of the trend where new data is missing and the figures are
+        revised with every release. The rate is published for both sexes together.
+
+        A lower under-five mortality rate means more children survive to their fifth birthday, and a fall of the
+        same number of deaths is a far larger step where the rate is already low. Compare countries at a similar
+        income, and do not read a small yearly change in the modelled figures as a measured one.
+
+        Close relatives are the maternal mortality ratio, the life tables and the poverty rate.
+
+        For more information, see the following sources:
+
+        - United Nations Inter-agency Group for Child Mortality Estimation (UN IGME), Levels and Trends in Child Mortality: https://childmortality.org
+        - United Nations Statistics Division, SDG indicator 3.2.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-03-02-01.pdf
+
+        Also known as: child mortality, infant mortality, U5MR, child survival.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series SH_DYN_MORT (SDG indicator 3.2.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Under-Five Mortality Rate.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The rate is in deaths per 1,000 live births, as published, for both sexes.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2010-01-01", end_date="2023-12-31")
+
+        economics.get_under_five_mortality_rate(countries=['Netherlands', 'United States', 'Vietnam'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   Vietnam |
+        |:-----|--------------:|----------------:|----------:|
+        | 2010 |        4.4442 |          7.3059 |   23.1132 |
+        | 2011 |        4.3328 |          7.1665 |   22.8129 |
+        | 2012 |        4.2428 |          7.0423 |   22.5459 |
+        | 2013 |        4.1713 |          6.9345 |   22.2512 |
+        | 2014 |        4.1168 |          6.839  |   21.9513 |
+        | 2015 |        4.0785 |          6.7529 |   21.6353 |
+        | 2016 |        4.055  |          6.6741 |   21.2857 |
+        | 2017 |        4.0421 |          6.6023 |   20.8883 |
+        | 2018 |        4.0321 |          6.54   |   20.4683 |
+        | 2019 |        4.0209 |          6.4939 |   20.0095 |
+        | 2020 |        4.0048 |          6.4699 |   19.4923 |
+        | 2021 |        3.982  |          6.465  |   18.9442 |
+        | 2022 |        3.9532 |          6.4733 |   18.3796 |
+        | 2023 |        3.9202 |          6.4826 |   17.8254 |
+        """
+        under_five_mortality_rate_df = un_sdg_model.get_under_five_mortality_rate(
+            countries=countries
+        )
+
+        return finalize_dataset(
+            dataset=under_five_mortality_rate_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Under-Five Mortality Rate",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_maternal_mortality_ratio(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the maternal mortality ratio of a variety of countries: the deaths of women from pregnancy and childbirth, per
+        100,000 live births.
+
+        The maternal mortality ratio is the number of women who die from pregnancy-related causes during pregnancy or
+        within 42 days of its end, per 100,000 live births. It measures the safety of childbirth and so the reach and
+        quality of health care for women (Sustainable Development Goal 3.1, which asks for fewer than 70 per 100,000 live
+        births in every country by 2030).
+
+        The formula is as follows:
+
+        - Maternal Mortality Ratio = Maternal Deaths / Live Births * 100000
+
+        The figures are modelled estimates of the United Nations Maternal Mortality Estimation Inter-Agency Group (the
+        World Health Organization, UNICEF, UNFPA, the World Bank Group and the United Nations Population Division),
+        which adjusts for the underreporting and misclassification of maternal deaths in civil registration. They are
+        revised with each round and the ratio of a country with few births moves strongly from year to year.
+
+        A higher maternal mortality ratio means childbirth is more dangerous, which points to weak access to skilled
+        care. Read the trend over several years rather than one year, above all for a country with few births.
+
+        Close relatives are the under-five mortality rate, the life tables and the poverty rate.
+
+        For more information, see the following sources:
+
+        - World Health Organization, Trends in maternal mortality 2000 to 2023: https://www.who.int/publications/i/item/9789240108462
+        - United Nations Statistics Division, SDG indicator 3.1.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-03-01-01.pdf
+
+        Also known as: maternal deaths, MMR, childbirth mortality.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series SH_STA_MORT (SDG indicator 3.1.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Maternal Mortality Ratio.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The ratio is in deaths per 100,000 live births, as published.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2010-01-01", end_date="2022-12-31")
+
+        economics.get_maternal_mortality_ratio(countries=['Netherlands', 'United States', 'Vietnam'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   Vietnam |
+        |:-----|--------------:|----------------:|----------:|
+        | 2010 |        6.4446 |         14.5839 |   62.3189 |
+        | 2011 |        6.5866 |         15.3436 |   61.0552 |
+        | 2012 |        6.0639 |         15.6815 |   60.4216 |
+        | 2013 |        5.6158 |         16.0628 |   59.6567 |
+        | 2014 |        5.4729 |         16.5358 |   59.0146 |
+        | 2015 |        5.1286 |         17.0217 |   57.6287 |
+        | 2016 |        5.2649 |         17.7895 |   56.0467 |
+        | 2017 |        5.0108 |         17.8565 |   54.7343 |
+        | 2018 |        4.7895 |         17.5501 |   53.1889 |
+        | 2019 |        4.814  |         17.519  |   52.2033 |
+        | 2020 |        3.8157 |         22.4582 |   51.3338 |
+        | 2021 |        4.9279 |         31.2146 |   52.2359 |
+        | 2022 |        4.4097 |         20.0367 |   49.1046 |
+        """
+        maternal_mortality_ratio_df = un_sdg_model.get_maternal_mortality_ratio(
+            countries=countries
+        )
+
+        return finalize_dataset(
+            dataset=maternal_mortality_ratio_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Maternal Mortality Ratio",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_women_in_parliament(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the share of women in parliament of a variety of countries: the seats of the national parliament that women hold.
+
+        The proportion of seats held by women in national parliaments is the number of seats held by women over the total
+        number of seats, on 1 February of the year (Sustainable Development Goal 5.5.1). It is the standard measure of
+        the political representation of women, and tracks wider differences in the position of women in society and in
+        the economy.
+
+        The formula is as follows:
+
+        - Women in Parliament = Seats Held by Women / Total Number of Seats
+
+        For a parliament with two chambers the figure covers the lower chamber, or the single chamber, as the
+        Inter-Parliamentary Union reports it. A quota system raises the share quickly, so the level reflects the rules of
+        the electoral system as much as the attitudes of voters, and it can fall in the year of an election.
+
+        Close relatives are the labour force participation, the labour share and the income inequality.
+
+        For more information, see the following sources:
+
+        - Inter-Parliamentary Union, Women in national parliaments: https://data.ipu.org/women-ranking
+        - United Nations Statistics Division, SDG indicator 5.5.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-05-05-01a.pdf
+
+        Also known as: female representation, women in politics, gender parity in parliament.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series SG_GEN_PARL (SDG indicator 5.5.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Women in Parliament.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The figure is the share of the seats on 1 February of each year, as the Inter-Parliamentary Union reports it.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2015-01-01", end_date="2024-12-31")
+
+        economics.get_women_in_parliament(countries=['Netherlands', 'United States', 'Vietnam'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   Vietnam |
+        |:-----|--------------:|----------------:|----------:|
+        | 2015 |        0.3733 |          0.1935 |    0.243  |
+        | 2016 |        0.3733 |          0.1935 |    0.243  |
+        | 2017 |        0.38   |          0.1908 |    0.2672 |
+        | 2018 |        0.36   |          0.1949 |    0.2672 |
+        | 2019 |        0.3133 |          0.2356 |    0.2672 |
+        | 2020 |        0.3333 |          0.2343 |    0.2672 |
+        | 2021 |        0.3333 |          0.2725 |    0.2672 |
+        | 2022 |        0.4067 |          0.2771 |    0.3026 |
+        | 2023 |        0.4067 |          0.2943 |    0.3026 |
+        | 2024 |        0.3867 |          0.291  |    0.3063 |
+        """
+        women_in_parliament_df = un_sdg_model.get_women_in_parliament(
+            countries=countries
+        )
+
+        return finalize_dataset(
+            dataset=women_in_parliament_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Women in Parliament",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_internet_usage(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the internet usage of a variety of countries: the share of the population that uses the internet.
+
+        The proportion of individuals using the internet is the number of people who used the internet in the last three
+        months over the population (Sustainable Development Goal 17.8.1; the International Telecommunication Union is its
+        custodian). It measures the digital reach of an economy, and with it the market for online services and the
+        access to information and finance.
+
+        The formula is as follows:
+
+        - Internet Usage = Individuals Using the Internet / Population
+
+        The estimate comes from household surveys, which most countries run only every few years, so the years between
+        them and the latest years are modelled and the figure is revised when a new survey arrives. The internet can be
+        accessed from any device, so the measure includes mobile use.
+
+        A higher share of internet users means more of the population can be reached online, with less room left for
+        the number of users to grow. It counts any use in the last three months, so it does not say how good or
+        affordable the connection is.
+
+        Close relatives are the labour productivity, the education completion rate and the electricity access.
+
+        For more information, see the following sources:
+
+        - International Telecommunication Union, Measuring digital development: https://www.itu.int/en/ITU-D/Statistics/Pages/default.aspx
+        - United Nations Statistics Division, SDG indicator 17.8.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-17-08-01.pdf
+
+        Also known as: internet penetration, internet users, digital access, online population.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series IT_USE_ii99 (SDG indicator 17.8.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Internet Usage.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The share is the publisher's own figure for both sexes, published in percent and divided by 100 here.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2015-01-01", end_date="2024-12-31")
+
+        economics.get_internet_usage(countries=['Netherlands', 'United States', 'Vietnam'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   Vietnam |
+        |:-----|--------------:|----------------:|----------:|
+        | 2015 |         0.917 |           0.746 |     0.45  |
+        | 2016 |         0.904 |           0.855 |     0.53  |
+        | 2017 |         0.932 |           0.873 |     0.581 |
+        | 2018 |         0.919 |           0.885 |     0.698 |
+        | 2019 |         0.933 |           0.894 |     0.687 |
+        | 2020 |         0.913 |           0.903 |     0.703 |
+        | 2021 |         0.921 |           0.913 |     0.742 |
+        | 2022 |         0.925 |           0.927 |     0.786 |
+        | 2023 |         0.97  |           0.935 |     0.781 |
+        | 2024 |         0.97  |           0.947 |     0.842 |
+        """
+        internet_usage_df = un_sdg_model.get_internet_usage(countries=countries)
+
+        return finalize_dataset(
+            dataset=internet_usage_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Internet Usage",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_homicide_rate(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the homicide rate of a variety of countries: the victims of intentional homicide per 100,000 people.
+
+        The intentional homicide rate is the number of victims of the unlawful death inflicted on a person with the intent
+        to cause death or serious injury, per 100,000 people (Sustainable Development Goal 16.1.1; the United Nations
+        Office on Drugs and Crime is its custodian). It is the best-measured indicator of violence and a proxy for
+        security and the rule of law, which investors weigh in the risk of a country.
+
+        The formula is as follows:
+
+        - Homicide Rate = Victims of Intentional Homicide / Population * 100000
+
+        The figures come from the criminal justice or public health records of the countries, which classify homicide in
+        different ways, and a country with few homicides shows a rate that moves with a handful of cases. A country that
+        does not report to the United Nations Office on Drugs and Crime has no value.
+
+        Close relatives are the poverty rate, the income inequality and the unemployment rate.
+
+        For more information, see the following sources:
+
+        - United Nations Office on Drugs and Crime, Global Study on Homicide: https://www.unodc.org/unodc/en/data-and-analysis/global-study-on-homicide.html
+        - United Nations Statistics Division, SDG indicator 16.1.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-16-01-01.pdf
+
+        Also known as: murder rate, violent crime, intentional homicide.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series VC_IHR_PSRC (SDG indicator 16.1.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Homicide Rate.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The rate is in victims per 100,000 people, as published, for both sexes.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2015-01-01", end_date="2023-12-31")
+
+        economics.get_homicide_rate(countries=['Netherlands', 'Germany', 'Brazil'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   Germany |   Brazil |
+        |:-----|--------------:|----------:|---------:|
+        | 2015 |          0.61 |      0.83 |    28.85 |
+        | 2016 |          0.55 |      1.16 |    30.12 |
+        | 2017 |          0.76 |      0.98 |    31.16 |
+        | 2018 |          0.57 |      0.95 |    27.16 |
+        | 2019 |          0.71 |      0.75 |    21.24 |
+        | 2020 |          0.69 |      0.94 |    22.87 |
+        | 2021 |          0.71 |      0.83 |    21.74 |
+        | 2022 |          0.8  |      0.82 |    21.1  |
+        | 2023 |          0.69 |      0.91 |    20.58 |
+        """
+        homicide_rate_df = un_sdg_model.get_homicide_rate(countries=countries)
+
+        return finalize_dataset(
+            dataset=homicide_rate_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Homicide Rate",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_education_completion_rate(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+        level: str = "upper_secondary",
+    ):
+        """
+        Get the education completion rate of a variety of countries: the share of young people who finish primary, lower
+        secondary or upper secondary school.
+
+        The completion rate is the share of children and young people three to five years older than the intended age of
+        entry into the last grade of a level who have completed that level (Sustainable Development Goal 4.1.2; the
+        UNESCO Institute for Statistics is its custodian). It measures how many people finish school rather than only how
+        many enrol, and so the human capital of the future labour force.
+
+        The formula is as follows:
+
+        - Completion Rate = Completers / Age Group Population
+
+        The figure comes from household and labour force surveys, so many countries have a value only for the survey years.
+        It covers both sexes, all areas and all wealth groups together; the
+        rate can exceed the share who finish on time, because the age group sits three to five years above the intended
+        age.
+
+        Close relatives are the labour force participation, the labour productivity and the poverty rate.
+
+        For more information, see the following sources:
+
+        - UNESCO Institute for Statistics, SDG 4 data and indicators: https://uis.unesco.org
+        - United Nations Statistics Division, SDG indicator 4.1.2 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-04-01-02.pdf
+
+        Also known as: school completion, graduation rate, educational attainment, schooling.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series SE_TOT_CPLR (SDG indicator 4.1.2): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+            level (str, optional): The education level. Options are: "primary" (primary education), "lower_secondary"
+                (lower secondary education), "upper_secondary" (upper secondary education). Defaults to "upper_secondary".
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Education Completion Rate.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The rate is the publisher's own figure for both sexes, all areas and all wealth quintiles, published in percent and divided by 100 here.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2010-01-01", end_date="2023-12-31")
+
+        economics.get_education_completion_rate(countries=['United States', 'Vietnam', 'Brazil'])
+        ```
+
+        Which returns:
+
+        |      |   United States |   Vietnam |   Brazil |
+        |:-----|----------------:|----------:|---------:|
+        | 2010 |          0.9012 |           |          |
+        | 2011 |                 |    0.4839 |    0.587 |
+        | 2012 |                 |           |    0.586 |
+        | 2013 |          0.9153 |           |    0.601 |
+        | 2014 |                 |    0.5511 |    0.611 |
+        | 2015 |          0.9299 |           |    0.633 |
+        | 2016 |          0.9359 |           |    0.64  |
+        | 2017 |          0.9396 |           |    0.642 |
+        | 2018 |          0.9264 |           |    0.663 |
+        | 2019 |          0.934  |           |    0.693 |
+        | 2020 |          0.9504 |           |    0.73  |
+        | 2021 |          0.9458 |    0.5789 |    0.734 |
+        | 2022 |          0.9254 |           |    0.735 |
+        | 2023 |          0.9285 |           |    0.737 |
+        """
+        education_completion_rate_df = un_sdg_model.get_education_completion_rate(
+            countries=countries, level=level
+        )
+
+        return finalize_dataset(
+            dataset=education_completion_rate_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Education Completion Rate",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
     def get_poverty_rate(
         self,
         countries: list[str] | str | None = None,
@@ -2597,28 +3366,19 @@ class JobsEconomics:
         household disposable income of the total population. It answers how many people live with an income far below what
         is usual in their own country, a relative measure of poverty rather than one of absolute deprivation.
 
-        The OECD publishes it in its Income Distribution Database, yearly, after taxes and transfers. Disposable income is
-        the household's earnings, self-employment and capital income and public cash transfers, less the income taxes and
-        social security contributions it pays. Each household's income is divided by the square root of the number of its
-        members, the OECD's equivalence scale, so that households of different sizes compare, and every member counts as a
-        person with that income. The rate is a decimal fraction of the population (0.1808 for 18.08%), for the total
-        population and on the OECD's income definition in use since 2012.
+        Disposable income is the household's earnings, self-employment and capital income and public cash transfers,
+        less the income taxes and social security contributions it pays. Each household's income is divided by the
+        square root of the number of its members, the OECD's equivalence scale, so that households of different sizes
+        compare, and every member counts as a person with that income. The rate is a decimal fraction of the population
+        (0.1808 for 18.08%).
+
+        The OECD publishes the poverty rate in its Income Distribution Database, yearly, after taxes and transfers, for
+        the total population and on the OECD's income definition in use since 2012.
 
         A higher rate means more people fall far behind the middle of the income distribution, which taxes and transfers
         can narrow; comparing it with the rate before taxes and transfers shows how much the welfare state reduces
         poverty. The rate compares best with the country's own history and with countries of a similar income level,
         alongside the income inequality, which describes the whole distribution rather than its lower part.
-
-        Because the line moves with the median, the rate is about distance rather than hardship: if all incomes rise or
-        fall in step it does not change, and in a recession that lowers the median it can fall while the poor are no
-        better off. Two countries with the same poverty rate may still differ in the relative income level of the poor,
-        since the rate counts heads below the line and not how far below they are; Foster, Greer and Thorbecke (1984)
-        define the poverty gap measures that capture that depth. Income leaves out wealth, imputed rent and public
-        services such as health care and education, which matter most for low-income households. The figures come from
-        household surveys and tax records with different years and methods across countries, often with a lag of two or
-        more years and not for every year, and Eurostat's line at 60% of the median gives materially higher rates.
-
-        Close relatives are the income inequality, the unemployment rate, the household savings rate and the misery index.
 
         For more information, see the following sources:
 
@@ -2659,6 +3419,19 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Poverty Rates.
+
+        Notes:
+        - Because the poverty line moves with the median, the rate is about distance rather than hardship: if all
+          incomes rise or fall in step it does not change, and in a recession that lowers the median it can fall while
+          the poor are no better off. Two countries with the same poverty rate may still differ in the relative income
+          level of the poor, since the rate counts heads below the line and not how far below they are; Foster, Greer
+          and Thorbecke (1984) define the poverty gap measures that capture that depth. Income leaves out wealth,
+          imputed rent and public services such as health care and education, which matter most for low-income
+          households. The figures come from household surveys and tax records with different years and methods across
+          countries, often with a lag of two or more years and not for every year, and Eurostat's line at 60% of the
+          median gives materially higher rates.
+        - Close relatives are the income inequality, the unemployment rate, the household savings rate and the misery
+          index.
 
         As an example:
 
@@ -2728,27 +3501,14 @@ class JobsEconomics:
 
         The Bureau of Labor Statistics estimates them in its Current Employment Statistics survey of businesses and
         government agencies, counting everyone on a payroll for any part of the pay period that includes the 12th of the
-        month. The count excludes proprietors, the unincorporated self-employed, unpaid volunteers, farm employees and
-        private household employees. The series is the monthly level of employment in thousands of jobs, seasonally
-        adjusted, so 156857 means 156.857 million jobs. It is not the monthly change the headline "jobs added" number
-        refers to; the growth gives that change. FRED republishes the series from 1939; without a FRED key the BLS gives
-        about the last three years.
+        month. The series is the monthly level of employment in thousands of jobs, seasonally adjusted, so 156857 means
+        156.857 million jobs. It is not the monthly change the headline "jobs added" number refers to; the growth gives
+        that change.
 
         Payrolls rise in expansions and fall in recessions, and they are one of the monthly indicators the NBER's Business
         Cycle Dating Committee dates recessions from. The monthly change compares best with its own recent average, with
         the growth of the labour force (which sets how many jobs an economy needs to add to keep unemployment steady) and
         with the household survey, which counts employed people rather than jobs.
-
-        The series counts jobs, not people, so someone with two jobs counts twice, and it misses the self-employed and gig
-        workers. The first estimate for a month is revised in each of the two following months as more businesses report,
-        and once a year the level is benchmarked to the near-complete count of jobs from unemployment insurance tax
-        records, which can move it noticeably. Jobs at businesses that open or close between samples are estimated with a
-        model, which errs most at turning points. Strikes, storms and the timing of the survey week can shift a month, and
-        the monthly change carries a sampling error that the BLS publishes with its estimates, so single months say less
-        than a trend.
-
-        Close relatives are the household survey, the unemployment rate, the initial and continuing jobless claims, the
-        recession indicator, the Sahm rule and the wage growth.
 
         For more information, see the following sources:
 
@@ -2797,6 +3557,18 @@ class JobsEconomics:
         - Without a FRED API key the data comes from the Bureau of Labor Statistics' API, which gives the same
           figures but only for about the last three years. The full history, from 1939, comes from FRED when a FRED
           API key is set on the Economics class.
+        - The nonfarm payroll count excludes proprietors, the unincorporated self-employed, unpaid volunteers, farm
+          employees and private household employees.
+        - FRED republishes the series from 1939; without a FRED key the BLS gives about the last three years.
+        - The nonfarm payroll series counts jobs, not people, so someone with two jobs counts twice, and it misses the
+          self-employed and gig workers. The first estimate for a month is revised in each of the two following months as
+          more businesses report, and once a year the level is benchmarked to the near-complete count of jobs from
+          unemployment insurance tax records, which can move it noticeably. Jobs at businesses that open or close between
+          samples are estimated with a model, which errs most at turning points. Strikes, storms and the timing of the
+          survey week can shift a month, and the monthly change carries a sampling error that the BLS publishes with its
+          estimates, so single months say less than a trend.
+        - Close relatives are the household survey, the unemployment rate, the initial and continuing jobless claims, the
+          recession indicator, the Sahm rule and the wage growth.
 
         As an example:
 
@@ -2969,7 +3741,7 @@ class JobsEconomics:
         | 2025-07 |         170412 |     163140 |         7272 |                103373 |
         | 2025-08 |         170750 |     163370 |         7380 |                103251 |
         | 2025-09 |         171261 |     163656 |         7605 |                102964 |
-        | 2025-10 |         171401 |     163708 |         7693 |                103028 |
+        | 2025-10 |                |            |              |                       |
         | 2025-11 |         171541 |     163760 |         7781 |                103092 |
         | 2025-12 |         171495 |     163992 |         7503 |                103321 |
         """
@@ -3103,11 +3875,10 @@ class JobsEconomics:
         layoffs.
 
         The Department of Labor compiles them from the state unemployment insurance programmes and publishes them weekly,
-        seasonally adjusted, and FRED republishes them. Because they are reported weekly, where nonfarm payrolls are
-        monthly, they show a rise in layoffs within weeks. The continued claims of the same report count the people who
-        keep receiving benefits. Each week is dated by the Saturday it ends, the week the claims were filed. On monthly,
-        quarterly or yearly data the weeks are combined into that period: by default their average, as FRED converts its
-        weekly series, or the highest, lowest or last week of the period.
+        seasonally adjusted, and FRED republishes them.
+
+        Because initial claims are reported weekly, where nonfarm payrolls are monthly, they show a rise in layoffs
+        within weeks. The continued claims of the same report count the people who keep receiving benefits.
 
         The formula for the monthly claims is as follows, with $$Claims_w$$ the claims of week w of the N weeks ending in
         the month:
@@ -3122,16 +3893,6 @@ class JobsEconomics:
         long people stay there, so the two together show whether job losers find new work quickly. Claims compare best
         with their own recent level and their four-week average, which the Department of Labor reports to smooth single
         weeks.
-
-        Weekly figures are noisy: holidays, storms, the summer retooling of car plants and the seasonal factors themselves
-        move single weeks, and the seasonal adjustment struggles when claims change as abruptly as in 2020. Claims cover
-        only people eligible and willing to file: the self-employed, those who quit and new entrants to the labour force
-        are not in them, and eligibility rules and the ease of filing differ by state and change over time, so the level
-        compares poorly across decades. Fraudulent and duplicate claims can inflate the count, and the latest week is
-        revised the week after.
-
-        Close relatives are the continuing jobless claims, the insured unemployment rate, the nonfarm payrolls, the
-        unemployment rate, the Sahm rule and the recession indicator.
 
         For more information, see the following source:
 
@@ -3191,6 +3952,17 @@ class JobsEconomics:
         - Without a FRED API key the data comes from the Department of Labor's weekly claims report directly, which
           gives the same figures, although FRED adds the latest weeks before the report includes them. When a FRED API
           key is set on the Economics class, it comes from FRED.
+        - Weekly figures are noisy: holidays, storms, the summer retooling of car plants and the seasonal factors
+          themselves move single weeks, and the seasonal adjustment struggles when claims change as abruptly as in 2020.
+          Claims cover only people eligible and willing to file: the self-employed, those who quit and new entrants to
+          the labour force are not in them, and eligibility rules and the ease of filing differ by state and change over
+          time, so the level compares poorly across decades. Fraudulent and duplicate claims can inflate the count, and
+          the latest week is revised the week after.
+        - Close relatives are the continuing jobless claims, the insured unemployment rate, the nonfarm payrolls, the
+          unemployment rate, the Sahm rule and the recession indicator.
+        - Each week of the initial claims is dated by the Saturday it ends, the week the claims were filed. On monthly,
+          quarterly or yearly data the weeks are combined into that period: by default their average, as FRED converts its
+          weekly series, or the highest, lowest or last week of the period.
 
         As an example:
 
@@ -3250,16 +4022,9 @@ class JobsEconomics:
 
         Continued claims count the people in the United States who already receive unemployment insurance and claim it
         for another week: the stock of insured unemployed, where initial claims (see the initial jobless claims) are the
-        inflow. Rising continued claims with steady initial claims mean that people who lose their job take longer to
-        find a new one. The Department of Labor publishes them weekly, and FRED
-        republishes them.
+        inflow.
 
-        Each week is dated by the Saturday ending the week of unemployment the claims count, as FRED dates CCSA and the
-        Department of Labor's weekly claims report does. That week lies a week before the week the claims are filed, so
-        the weekly news release reports the continued claims a week behind the initial claims: a release with the initial
-        claims of the week ending November 14 gives the continued claims of the week ending November 7. On monthly,
-        quarterly or yearly data the weeks are combined into that period as for the initial claims: by default their
-        average, or the highest, lowest or last week.
+        The Department of Labor publishes continued claims weekly, and FRED republishes them.
 
         The formula is as follows, with $$Claims_w$$ the continued claims of week w of the N weeks ending in the month:
 
@@ -3267,6 +4032,13 @@ class JobsEconomics:
         - Highest Monthly Claims = max(Claims_w)
 
         The average is the default.
+
+        Rising continued claims with steady initial claims means that people who lose their jobs take longer to find new
+        ones, since the level is a stock of insured unemployed and not a flow of new claims. Line each value up with the
+        initial claims by the week of unemployment it covers rather than by the release date.
+
+        The highest monthly claims are the largest weekly figure in the period, which catches a spike that the average
+        smooths out, so read it beside the average when claims move in a short burst.
 
         Also known as: continuing claims, continued claims, insured unemployment, ongoing
         jobless claims.
@@ -3319,6 +4091,12 @@ class JobsEconomics:
         - Without a FRED API key the data comes from the Department of Labor's weekly claims report directly, which
           gives the same figures, although FRED adds the latest weeks before the report includes them. When a FRED API
           key is set on the Economics class, it comes from FRED.
+        - Each week of the continued claims is dated by the Saturday ending the week of unemployment the claims count, as
+          FRED dates CCSA and the Department of Labor's weekly claims report does. That week lies a week before the week
+          the claims are filed, so the weekly news release reports the continued claims a week behind the initial claims:
+          a release with the initial claims of the week ending November 14 gives the continued claims of the week ending
+          November 7. On monthly, quarterly or yearly data the weeks are combined into that period as for the initial
+          claims: by default their average, or the highest, lowest or last week.
 
         As an example:
 
@@ -3392,6 +4170,10 @@ class JobsEconomics:
         Each week is dated like the continued claims, by the Saturday ending the week of unemployment, as FRED dates
         IURSA. On monthly, quarterly or yearly data the weeks are combined into that period as for the initial claims: by
         default their average, or the highest, lowest or last week.
+
+        The rate is narrower than the unemployment rate because it counts only people receiving state benefits, so a
+        rise shows more people claiming benefits and not all unemployment. Compare it with the unemployment rate for the
+        wider picture.
 
         Also known as: IUR, insured unemployment rate, covered unemployment rate.
 
@@ -3508,6 +4290,10 @@ class JobsEconomics:
 
         For countries outside Europe the UN World Population Prospects publish life tables for every country (bulk files
         at population.un.org/wpp), and the Human Mortality Database long national histories (with free registration).
+
+        The drop in survivors from one age to the next is the number dying at that age, so the steps in lx show where
+        deaths concentrate, and life expectancy at birth is ex at age 0. Probabilities and rates are fractions while
+        survivors and years are counts, so check the measure before comparing levels across tables.
 
         Also known as: mortality table, qx table, survival table, actuarial table.
 

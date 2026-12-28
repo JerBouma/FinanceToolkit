@@ -773,6 +773,57 @@ def test_get_tracking_error_and_information_ratio_per_column():
     pd.testing.assert_series_equal(information_ratio, active.mean() / active.std())
 
 
+def test_the_benchmark_can_be_one_column_per_asset():
+    # Asset B listed within the first period, so it has its own benchmark return for it.
+    returns = pd.DataFrame({"A": [0.10, 0.05], "B": [0.02, 0.08]})
+    benchmark = pd.DataFrame({"B": [0.01, 0.04], "A": [0.07, 0.04]})
+    benchmark_volatility = pd.DataFrame({"B": [0.10, 0.15], "A": [0.20, 0.15]})
+    beta = pd.DataFrame({"A": [1.1, 0.9], "B": [1.4, 1.2]})
+    volatility = pd.DataFrame({"A": [0.25, 0.20], "B": [0.30, 0.35]})
+    rate = pd.Series([0.01, 0.02])
+
+    alpha = performance_model.get_alpha(returns, benchmark)
+    jensens_alpha = performance_model.get_jensens_alpha(returns, rate, beta, benchmark)
+    m2_ratio = performance_model.get_m2_ratio(
+        returns, rate, volatility, benchmark_volatility
+    )
+    selectivity, diversification = performance_model.get_fama_decomposition(
+        returns, rate, beta, benchmark, volatility, benchmark_volatility
+    )
+
+    for asset in returns.columns:
+        own = [asset]
+        pd.testing.assert_series_equal(
+            alpha[asset],
+            performance_model.get_alpha(returns[own], benchmark[asset])[asset],
+        )
+        pd.testing.assert_series_equal(
+            jensens_alpha[asset],
+            performance_model.get_jensens_alpha(
+                returns[own], rate, beta[own], benchmark[asset]
+            )[asset],
+        )
+        pd.testing.assert_series_equal(
+            m2_ratio[asset],
+            performance_model.get_m2_ratio(
+                returns[own], rate, volatility[own], benchmark_volatility[asset]
+            )[asset],
+        )
+        expected = performance_model.get_fama_decomposition(
+            returns[own],
+            rate,
+            beta[own],
+            benchmark[asset],
+            volatility[own],
+            benchmark_volatility[asset],
+        )
+        pd.testing.assert_series_equal(selectivity[asset], expected[0][asset])
+        pd.testing.assert_series_equal(diversification[asset], expected[1][asset])
+
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_alpha(returns, benchmark.rename(columns={"B": "C"}))
+
+
 def test_capture_ratios_use_geometric_averages():
     benchmark = pd.Series([0.02, -0.01, 0.03, -0.02, 0.01], name="Benchmark")
     returns = pd.DataFrame({"A": [0.03, -0.02, 0.01, -0.01, 0.02]})
@@ -2857,10 +2908,32 @@ def test_ledoit_wolf_sharpe_difference_matches_a_hac_delta_method(lags):
         first, second, "ledoit_wolf", lags=lags
     )
 
-    assert result["Sharpe Difference"] == pytest.approx(difference(moments), abs=1e-14)
+    # The point estimate is the difference of the Sharpe ratios with the sample standard
+    # deviation; the moments with the population variance only enter the standard error.
+    sharpe_difference = a.mean() / a.std(ddof=1) - b.mean() / b.std(ddof=1)
+    assert result["Sharpe Difference"] == pytest.approx(sharpe_difference, abs=1e-14)
     assert result["Standard Error"] == pytest.approx(standard_error, rel=1e-7)
     assert result["P-Value"] == pytest.approx(
-        2 * stats.norm.sf(abs(difference(moments) / standard_error)), rel=1e-6
+        2 * stats.norm.sf(abs(sharpe_difference / standard_error)), rel=1e-6
+    )
+
+
+def test_ledoit_wolf_sharpe_difference_is_the_difference_of_sharpe_ratios():
+    # The Sharpe ratios as get_sharpe_ratio takes them, mean over the sample standard deviation
+    # (ddof 1). Expected difference from plain Python statistics.mean and statistics.stdev of
+    # the two series below, the same as the Memmel test uses.
+    first = pd.Series([0.012, -0.008, 0.021, 0.003, -0.015, 0.009, 0.017, -0.004])
+    second = pd.Series([0.006, -0.002, 0.011, 0.001, -0.009, 0.004, 0.008, -0.001])
+
+    result = performance_model.get_sharpe_ratio_difference(first, second, "ledoit_wolf")
+
+    assert result["Sharpe Difference"] == pytest.approx(
+        -0.007040573342131706, abs=1e-15
+    )
+    assert result["Sharpe Difference"] == pytest.approx(
+        performance_model.get_sharpe_ratio(first)
+        - performance_model.get_sharpe_ratio(second),
+        abs=1e-15,
     )
 
 
@@ -3329,3 +3402,113 @@ def test_get_fama_and_french_model_multi_full_results_match_statsmodels():
         excess_returns=excess_returns, factor_dataset=factors
     )
     assert "Mkt-RF Standard Error" not in without_statistics
+
+
+def test_co_moment_matches_the_standardized_formula_worked_out_by_hand():
+    # Origin: numpy on six hand-written returns, co-moment = E[e_i * e_m^p] / (sqrt(E[e_i^2]) * E[e_m^2]^(p/2))
+    # with population moments and demeaned series (Harvey and Siddique, 2000), 0.09960524614951063 for p = 2
+    # and 1.5428342722702437 for p = 3.
+    index = pd.bdate_range("2021-01-04", periods=6)
+    asset = pd.Series([0.012, -0.015, 0.01, 0.0, 0.02, -0.02], index=index)
+    market = pd.Series([0.01, -0.02, 0.015, -0.005, 0.03, -0.01], index=index)
+
+    assert performance_model.get_co_moment(
+        asset, market, power=2, method="standardized"
+    ) == pytest.approx(0.09960524614951063, rel=1e-10)
+    assert performance_model.get_co_moment(
+        asset, market, power=3, method="standardized"
+    ) == pytest.approx(1.5428342722702437, rel=1e-10)
+
+
+def test_backtest_statistics_table_passes_each_columns_argument_to_its_statistic():
+    # Origin: the column means of the same six returns scaled by 2 (asset) and 3 (benchmark), computed by hand.
+    index = pd.bdate_range("2021-01-04", periods=6)
+    returns = pd.DataFrame(
+        {
+            "A": [0.012, -0.015, 0.01, 0.0, 0.02, -0.02],
+            "B": [0.01, -0.02, 0.015, -0.005, 0.03, -0.01],
+        },
+        index=index,
+    )
+
+    def scaled_mean(column_returns, scale):
+        return pd.Series({"Scaled Mean": column_returns.mean() * scale})
+
+    table = performance_model.get_backtest_statistics_table(
+        returns=returns, statistic=scaled_mean, scale=pd.Series({"A": 2.0, "B": 3.0})
+    )
+
+    assert table.loc["Scaled Mean", "A"] == pytest.approx(0.0023333333333333, rel=1e-9)
+    assert table.loc["Scaled Mean", "B"] == pytest.approx(0.01, rel=1e-9)
+
+
+def test_a_series_asset_with_a_benchmark_per_asset_raises():
+    asset = pd.Series([0.10, 0.05], name="A")
+    benchmark = pd.DataFrame({"A": [0.07, 0.04]})
+
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_jensens_alpha(asset, 0.01, 1.1, benchmark)
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_m2_ratio(asset, 0.01, 0.2, benchmark)
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_fama_decomposition(asset, 0.01, 1.1, benchmark, 0.2, 0.15)
+
+
+def test_beta_estimates_take_a_benchmark_per_asset():
+    returns = pd.DataFrame(
+        {
+            "A": [0.02, -0.01, 0.03, 0.01, -0.02, 0.04, 0.00, 0.02],
+            "B": [0.01, 0.02, -0.03, 0.02, 0.01, -0.01, 0.03, -0.02],
+        }
+    )
+    benchmark = pd.DataFrame(
+        {
+            "A": [0.01, -0.02, 0.02, 0.02, -0.01, 0.03, 0.01, 0.01],
+            "B": [-0.01, 0.03, -0.02, 0.01, 0.02, -0.02, 0.02, -0.01],
+        }
+    )
+
+    for method, window in [("blume", None), ("blume", 4), ("scholes_williams", 4)]:
+        estimates = performance_model.get_beta_estimate(
+            returns, benchmark, method=method, window_size=window
+        )
+        for asset in returns.columns:
+            expected = performance_model.get_beta_estimate(
+                returns[[asset]],
+                benchmark[asset],
+                method=method,
+                window_size=window,
+            )
+            if window is None:
+                assert estimates[asset] == pytest.approx(expected[asset])
+            else:
+                pd.testing.assert_series_equal(estimates[asset], expected[asset])
+
+
+@pytest.mark.parametrize("window", [None, 5])
+def test_residual_standard_deviation_takes_a_benchmark_per_asset_with_gaps(window):
+    # A seven-day asset calendar, on which the benchmark has no value at weekends.
+    dates = pd.date_range("2024-01-01", periods=21, freq="D")
+    generator = np.random.default_rng(0)
+    returns = pd.DataFrame(
+        generator.normal(0, 0.01, (21, 2)), index=dates, columns=["A", "B"]
+    )
+    benchmark = pd.Series(generator.normal(0, 0.01, 21), index=dates).where(
+        dates.dayofweek < 5
+    )
+
+    check = (
+        pd.testing.assert_series_equal
+        if window is None
+        else pd.testing.assert_frame_equal
+    )
+    check(
+        performance_model.get_residual_standard_deviation(
+            returns,
+            pd.DataFrame({"A": benchmark, "B": benchmark}),
+            window=window,
+        ),
+        performance_model.get_residual_standard_deviation(
+            returns, benchmark, window=window
+        ),
+    )

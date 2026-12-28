@@ -34,6 +34,7 @@ SOURCE_NAMES = {
     policy_model.OFFICE_FOR_NATIONAL_STATISTICS: "Office for National Statistics",
     policy_model.STATISTICS_BUREAU_OF_JAPAN: "Statistics Bureau of Japan",
     policy_model.US_TREASURY: "U.S. Department of the Treasury",
+    policy_model.DTCC: "DTCC Data Repository",
     policy_model.BUREAU_OF_LABOR_STATISTICS: "U.S. Bureau of Labor Statistics",
     policy_model.FREDDIE_MAC: "Freddie Mac",
     policy_model.DEPARTMENT_OF_LABOR: "U.S. Department of Labor",
@@ -51,6 +52,7 @@ SOURCE_NAMES = {
     policy_model.INTERNATIONAL_MONETARY_FUND: "International Monetary Fund",
     policy_model.SHILLER: "Robert Shiller (Yale)",
     policy_model.WORLD_BANK: "World Bank",
+    policy_model.UNITED_NATIONS: "United Nations Statistics Division (Global SDG Indicators Database)",
     policy_model.INTERNATIONAL_LABOUR_ORGANIZATION: "International Labour Organization (ILOSTAT)",
     policy_model.IMF_PORTWATCH: "IMF PortWatch (UN Global Platform)",
     policy_model.CBOE: "Cboe",
@@ -95,6 +97,7 @@ HOST_SOURCES = {
     "ons.gov.uk": policy_model.OFFICE_FOR_NATIONAL_STATISTICS,
     "stat.go.jp": policy_model.STATISTICS_BUREAU_OF_JAPAN,
     "treasury.gov": policy_model.US_TREASURY,
+    "dtcc.com": policy_model.DTCC,
     "treasurydirect.gov": policy_model.US_TREASURY,
     "bls.gov": policy_model.BUREAU_OF_LABOR_STATISTICS,
     "freddiemac.com": policy_model.FREDDIE_MAC,
@@ -114,6 +117,7 @@ HOST_SOURCES = {
     # Shiller's site links its data file on the image host of its website builder.
     "img1.wsimg.com": policy_model.SHILLER,
     "worldbank.org": policy_model.WORLD_BANK,
+    "unstats.un.org": policy_model.UNITED_NATIONS,
     "ilo.org": policy_model.INTERNATIONAL_LABOUR_ORGANIZATION,
     # IMF PortWatch publishes its data through ArcGIS Online.
     "services9.arcgis.com": policy_model.IMF_PORTWATCH,

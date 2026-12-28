@@ -79,18 +79,6 @@ class ActivityEconomics:
         than the level, and the index compares best with its own history and with consumption, retail sales and the
         household savings rate of the same country.
 
-        Confidence and spending do not move one for one. Ludvigson (2004) finds that consumer confidence surveys hold some
-        information about future consumer spending, but that much of it is also contained in other economic indicators
-        such as income, interest rates and stock prices. Answers react to news headlines, petrol prices and politics, so
-        confidence can fall sharply without households cutting their spending, and the gap between what people say and
-        what they do is widest in such moments. The answers are qualitative balances that show how many households feel
-        better or worse, not by how much. The amplitude adjustment is re-estimated as new data arrive, so recent values
-        are revised, and the level of 100 is relative to each country's own history, so levels of confidence do not
-        compare across countries.
-
-        Close relatives are the business confidence index, the composite leading indicator, the consumer inflation
-        expectations, the household savings rate, the retail sales and the total consumption.
-
         For more information, see the following sources:
 
         - OECD, Consumer confidence index (CCI):
@@ -129,6 +117,18 @@ class ActivityEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Consumer Confidence Index.
+
+        Notes:
+        - Confidence and spending do not move one for one. Ludvigson (2004) finds that consumer confidence surveys hold
+          some information about future consumer spending, but that much of it is also contained in other economic
+          indicators such as income, interest rates and stock prices. Answers react to news headlines, petrol prices and
+          politics, so confidence can fall sharply without households cutting their spending, and the gap between what
+          people say and what they do is widest in such moments. The answers are qualitative balances that show how many
+          households feel better or worse, not by how much. The amplitude adjustment is re-estimated as new data arrive,
+          so recent values are revised, and the level of 100 is relative to each country's own history, so levels of
+          confidence do not compare across countries.
+        - Close relatives are the business confidence index, the composite leading indicator, the consumer inflation
+          expectations, the household savings rate, the retail sales and the total consumption.
 
         As an example:
 
@@ -208,16 +208,6 @@ class ActivityEconomics:
         and Westerlund (1996) study how such confidence indicators relate to changes in economic activity across OECD
         countries.
 
-        The index covers manufacturing, while services make up most of the output of advanced economies, so it can miss a
-        slowdown or recovery that starts elsewhere. Surveys record opinions, which can react to news and politics without
-        a change in orders, and the answers are qualitative balances: a reading says how many firms see things improving,
-        not by how much. The amplitude adjustment and the long-run average are re-estimated as new data arrive, so recent
-        values are revised, and the level of 100 is relative to a country's own history, so it does not compare levels of
-        confidence across countries.
-
-        Close relatives are the consumer confidence index, the composite leading indicator, the industrial production
-        index, the capacity utilization and the supply chain pressure index.
-
         For more information, see the following sources:
 
         - OECD, Business confidence index (BCI):
@@ -256,6 +246,16 @@ class ActivityEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Business Confidence Index.
+
+        Notes:
+        - The Business Confidence Index covers manufacturing, while services make up most of the output of advanced
+          economies, so it can miss a slowdown or recovery that starts elsewhere. Surveys record opinions, which can
+          react to news and politics without a change in orders, and the answers are qualitative balances: a reading
+          says how many firms see things improving, not by how much. The amplitude adjustment and the long-run average
+          are re-estimated as new data arrive, so recent values are revised, and the level of 100 is relative to a
+          country's own history, so it does not compare levels of confidence across countries.
+        - Close relatives are the consumer confidence index, the composite leading indicator, the industrial production
+          index, the capacity utilization and the supply chain pressure index.
 
         As an example:
 
@@ -323,8 +323,9 @@ class ActivityEconomics:
         in qualitative rather than quantitative terms.
 
         The OECD publishes it as a harmonised, amplitude-adjusted index at monthly frequency, oscillating around a
-        long-run average of 100, for around 22 countries and aggregates. A reading
-        above 100 points to above-trend activity ahead and a reading below 100 to below-trend activity.
+        long-run average of 100, for around 22 countries and aggregates.
+
+        A reading above 100 points to above-trend activity ahead and a reading below 100 to below-trend activity.
 
         The CLI is read for its direction and turning points rather than its level: a reading below 100 that is still
         rising signals a recovery ahead, one above 100 that is falling a slowdown. The latest months are estimated from
@@ -445,17 +446,6 @@ class ActivityEconomics:
         large part of the variation in annual US stock returns. A level of 120 means prices are 20% above their 2015
         average, so the index compares with its own history and, in growth rates, across countries.
 
-        As a predictor of the economy the stock market is unreliable: Stock and Watson (2003) find that the forecasting
-        power of asset prices for output and inflation is unstable, working in some countries and periods and not in
-        others. The index leaves out dividends, which understates the return to investors, most of all in markets with
-        high dividend yields. It is nominal and in national currency, so inflation and the exchange rate have to be taken
-        out before comparing real returns across countries. Monthly averaging smooths and delays the moves of daily
-        prices. National indices are dominated by their largest companies, which may earn most of their profits abroad, so
-        the index can say more about a few sectors or the world economy than about the country.
-
-        Close relatives are the Shiller stock market data, the long-run asset returns, the equity-bond yield gap, the
-        excess CAPE yield, the implied volatility and the consumer confidence index.
-
         For more information, see the following sources:
 
         - OECD, Share prices: https://www.oecd.org/en/data/indicators/share-prices.html
@@ -498,6 +488,17 @@ class ActivityEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Share Prices.
+
+        Notes:
+        - As a predictor of the economy the stock market is unreliable: Stock and Watson (2003) find that the
+          forecasting power of asset prices for output and inflation is unstable, working in some countries and periods
+          and not in others. The index leaves out dividends, which understates the return to investors, most of all in
+          markets with high dividend yields. It is nominal and in national currency, so inflation and the exchange rate
+          have to be taken out before comparing real returns across countries. Monthly averaging smooths and delays the
+          moves of daily prices. National indices are dominated by their largest companies, which may earn most of their
+          profits abroad, so the index can say more about a few sectors or the world economy than about the country.
+        - Close relatives are the Shiller stock market data, the long-run asset returns, the equity-bond yield gap, the
+          excess CAPE yield, the implied volatility and the consumer confidence index.
 
         As an example:
 
@@ -587,6 +588,9 @@ class ActivityEconomics:
 
         - Real Retail Sales = Retail Sales * CPI_Latest / CPI
 
+        The growth to read is the change from the month before or the year before, since the advance estimate is revised
+        in later releases and the latest month can change after publication.
+
         For more information, see the following source:
 
         - Higgins, P. C. (2014). "GDPNow: A Model for GDP 'Nowcasting'." Federal Reserve Bank of Atlanta Working Paper
@@ -643,6 +647,8 @@ class ActivityEconomics:
         - The consumer price index is not seasonally adjusted, so the real change is best read over 12 months (a lag
           of 12), and a month without a published index, such as October 2025 or a month whose index is not released
           yet, has no real value.
+        - The retail sales series covers retail trade and food services only, so it leaves out most spending on services,
+          which is a large part of household consumption.
 
         As an example:
 
@@ -756,15 +762,6 @@ class ActivityEconomics:
         Its growth on the same month a year earlier compares with its own history; set against the capacity of the same
         industries it gives the capacity utilization.
 
-        Industry, mining and utilities make up a small and shrinking share of the US economy, so the index can fall while
-        services carry the economy forward, and the reverse. Utilities' output follows the weather: a cold winter or a hot
-        summer moves it without any change in economic activity. Mining follows oil and gas drilling, and through that the
-        oil price. Estimates based on hours worked mix output with productivity. The figures are revised in the following
-        months and in an annual revision, which can change the path of recent years.
-
-        Close relatives are the capacity utilization, the business confidence index, the nonfarm payrolls, the real
-        personal income, the national activity index and the recession indicator.
-
         For more information, see the following sources:
 
         - Board of Governors of the Federal Reserve System, Industrial Production and Capacity Utilization (G.17), About:
@@ -811,6 +808,13 @@ class ActivityEconomics:
         Notes:
         - The data comes from the Federal Reserve's G.17 release directly without a FRED API key, and from FRED when a
           FRED API key is set on the Economics class; both give the same figures.
+        - Industry, mining and utilities make up a small and shrinking share of the US economy, so the index can fall
+          while services carry the economy forward, and the reverse. Utilities' output follows the weather: a cold
+          winter or a hot summer moves it without any change in economic activity. Mining follows oil and gas drilling,
+          and through that the oil price. Estimates based on hours worked mix output with productivity. The figures are
+          revised in the following months and in an annual revision, which can change the path of recent years.
+        - Close relatives are the capacity utilization, the business confidence index, the nonfarm payrolls, the real
+          personal income, the national activity index and the recession indicator.
 
         As an example:
 
@@ -882,27 +886,19 @@ class ActivityEconomics:
         to an economy producing below its potential. It moves with the business cycle alongside
         industrial production.
 
-        The two publishers measure it differently, so compare each country with its own history rather than levels
-        between the United States and Europe:
+        The Federal Reserve covers the United States (total industry, monthly) and Eurostat the euro area, the European
+        Union and around 30 European countries (manufacturing, quarterly).
 
-        - The Federal Reserve for the United States (G.17 release, the source of FRED's TCU
-          series): the capacity utilization of total industry (manufacturing, mining and
-          electric and gas utilities), monthly from 1967. It is computed rather than
-          surveyed, as the industrial production index over the Federal Reserve's index
-          of capacity, the sustainable maximum output, which it estimates from industry
-          capacity data and surveys of plant utilization.
-        - Eurostat for the euro area, the European Union and around 30 European countries:
-          the capacity utilization of manufacturing from the quarterly business survey of
-          the Joint Harmonised EU Programme of Business and Consumer Surveys (indicator
-          BS-ICU-PC), quarterly from 1980. It is surveyed: manufacturers answer at what
-          percentage of full capacity their company operates in the first month of the
-          quarter, so the value of a quarter is known in that month.
-
-        Both are seasonally adjusted and a decimal fraction of capacity (0.764 for 76.4%).
+        Both utilization rates are seasonally adjusted and a decimal fraction of capacity (0.764 for 76.4%).
 
         The formula of the Federal Reserve's rate is as follows:
 
         - Capacity Utilization = Industrial Production Index / Capacity Index
+
+        A high share means little spare capacity, so price pressure tends to build, and a low share means slack. The two
+        countries measure different things: the United States is industry's output over the Federal Reserve's estimate
+        of sustainable maximum output, while the euro area is manufacturers' own answer on how full their capacity is,
+        so read each against its own history.
 
         For more information, see the following sources:
 
@@ -953,6 +949,19 @@ class ActivityEconomics:
         Notes:
         - The rates are the publishers' own figures, published in percent and divided by 100 here.
         - The quarterly US value is the average of its three months, for complete quarters only.
+        - How each publisher measures capacity utilization:
+          - The Federal Reserve for the United States (G.17 release, the source of FRED's TCU
+            series): the capacity utilization of total industry (manufacturing, mining and
+            electric and gas utilities), monthly from 1967. It is computed rather than
+            surveyed, as the industrial production index over the Federal Reserve's index
+            of capacity, the sustainable maximum output, which it estimates from industry
+            capacity data and surveys of plant utilization.
+          - Eurostat for the euro area, the European Union and around 30 European countries:
+            the capacity utilization of manufacturing from the quarterly business survey of
+            the Joint Harmonised EU Programme of Business and Consumer Surveys (indicator
+            BS-ICU-PC), quarterly from 1980. It is surveyed: manufacturers answer at what
+            percentage of full capacity their company operates in the first month of the
+            quarter, so the value of a quarter is known in that month.
 
         As an example:
 
@@ -1085,16 +1094,6 @@ class ActivityEconomics:
         with their own history, with building permits, house prices and mortgage rates, and with household formation,
         which sets how many homes the population needs over time.
 
-        The monthly estimate rests on a sample, and the Census Bureau's confidence intervals are often wider than the
-        change from one month to the next, so a single month's move is frequently not statistically significant; several
-        months together say more. Multifamily starts are lumpy, as one large apartment complex moves the total, and
-        weather can delay or advance the start of work. Starts count units, not their size or value, and say nothing about
-        whether they are finished: completions can lag starts by many months, and in a downturn some projects stall. The
-        estimates are revised in the following months and with the seasonal factors.
-
-        Close relatives are the 30-year mortgage rate, the house prices, the rent prices, the fixed investment and the
-        recession indicator.
-
         For more information, see the following sources:
 
         - U.S. Census Bureau, New Residential Construction, Methodology:
@@ -1140,6 +1139,15 @@ class ActivityEconomics:
         Notes:
         - The data comes from the Census Bureau directly without a FRED API key, and from FRED when a FRED API key is
           set on the Economics class; both give the same figures.
+        - The monthly estimate of housing starts rests on a sample, and the Census Bureau's confidence intervals are
+          often wider than the change from one month to the next, so a single month's move is frequently not
+          statistically significant; several months together say more. Multifamily starts are lumpy, as one large
+          apartment complex moves the total, and weather can delay or advance the start of work. Starts count units, not
+          their size or value, and say nothing about whether they are finished: completions can lag starts by many
+          months, and in a downturn some projects stall. The estimates are revised in the following months and with the
+          seasonal factors.
+        - Close relatives are the 30-year mortgage rate, the house prices, the rent prices, the fixed investment and the
+          recession indicator.
 
         As an example:
 
@@ -1224,16 +1232,6 @@ class ActivityEconomics:
         by the household survey. It compares with its own history, in growth rates, and with real consumption: when
         consumption grows faster for long, households save less or borrow more.
 
-        Monthly figures move with one-off payments, such as special dividends, bonuses or a change in the timing of farm
-        subsidies, so a single month says little. The figures are revised in the following months and in the BEA's annual
-        and comprehensive updates, which can change the path of recent years substantially. Chained dollars do not add up
-        across components, and the base year changes with comprehensive updates. Leaving out transfers can also mislead
-        the other way: in a recession with large support payments, households' total income can rise while this series
-        falls.
-
-        Close relatives are the household savings rate, the total consumption, the nonfarm payrolls, the industrial
-        production index, the recession indicator and the wage growth.
-
         For more information, see the following sources:
 
         - U.S. Bureau of Economic Analysis, NIPA Handbook: Concepts and Methods of the U.S. National Income and Product
@@ -1281,6 +1279,14 @@ class ActivityEconomics:
         Notes:
         - The data comes from the Bureau of Economic Analysis directly without a FRED API key, and from FRED when a
           FRED API key is set on the Economics class; both give the same figures.
+        - Monthly figures move with one-off payments, such as special dividends, bonuses or a change in the timing of
+          farm subsidies, so a single month says little. The figures are revised in the following months and in the
+          BEA's annual and comprehensive updates, which can change the path of recent years substantially. Chained
+          dollars do not add up across components, and the base year changes with comprehensive updates. Leaving out
+          transfers can also mislead the other way: in a recession with large support payments, households' total income
+          can rise while this series falls.
+        - Close relatives are the household savings rate, the total consumption, the nonfarm payrolls, the industrial
+          production index, the recession indicator and the wage growth.
 
         As an example:
 
@@ -1357,23 +1363,11 @@ class ActivityEconomics:
         dates retrospectively from a broad set of indicators: real personal income less transfers, nonfarm payroll
         employment, real personal consumption expenditures, real manufacturing and trade sales, employment as measured by
         the household survey and industrial production, and on a quarterly basis real GDP and real gross domestic income.
-        It does not use the rule of thumb of two consecutive quarters of negative GDP growth. The series runs from the
-        month after a business cycle peak through the trough month, the way FRED builds its USREC series; FRED republishes
-        it, and without a FRED key it is built from the NBER's own dates.
+        It does not use the rule of thumb of two consecutive quarters of negative GDP growth.
 
         The series serves as the recession label to backtest whether other indicators lead, lag or coincide with
         recessions, from the yield curve slope to the Sahm rule, and to condition returns or other data on the phase of
         the cycle.
-
-        The dates are announced long after the fact: the Committee waits until there is no doubt, and its announcements
-        have come between four and 21 months after the turning point. A backtest that uses the indicator as if it were
-        known in real time therefore looks ahead, as the last months of the series stay 0 until a peak is announced. The
-        series is monthly and binary, so it does not show how deep a recession is, and a recession as short as the two
-        months of 2020 counts the same as a long one. It covers only the United States; other countries have their own
-        committees or none.
-
-        Close relatives are the Sahm rule, the yield curve recession probability, the yield curve slope, the nonfarm
-        payrolls, the industrial production index and the real personal income.
 
         For more information, see the following source:
 
@@ -1419,6 +1413,16 @@ class ActivityEconomics:
         Notes:
         - Without a FRED API key the data is built from the NBER's business cycle dates directly, the way FRED builds
           USREC, which gives the same figures. When a FRED API key is set on the Economics class, it comes from FRED.
+        - Close relatives are the Sahm rule, the yield curve recession probability, the yield curve slope, the nonfarm
+          payrolls, the industrial production index and the real personal income.
+        - The NBER recession indicator runs from the month after a business cycle peak through the trough month, the way
+          FRED builds its USREC series; FRED republishes it, and without a FRED key it is built from the NBER's own dates.
+        - The NBER recession dates are announced long after the fact: the Committee waits until there is no doubt, and its
+          announcements have come between four and 21 months after the turning point. A backtest that uses the indicator
+          as if it were known in real time therefore looks ahead, as the last months of the series stay 0 until a peak is
+          announced. The NBER recession series is monthly and binary, so it does not show how deep a recession is, and a
+          recession as short as the two months of 2020 counts the same as a long one. It covers only the United States;
+          other countries have their own committees or none.
 
         As an example:
 
@@ -1482,15 +1486,21 @@ class ActivityEconomics:
         global supply chains are, in standard deviations from their average, monthly from 1998.
 
         The Global Supply Chain Pressure Index (GSCPI) of the Federal Reserve Bank of New York measures how strained
-        global supply chains are, monthly from 1998. It combines 27 series. Shipping costs come from the Baltic Dry
-        Index, the Harpex index of container ship charter rates and the US Bureau of Labor Statistics air freight price
-        indices; the rest are the delivery times, backlogs and purchased stocks of the manufacturing purchasing managers'
-        surveys of the euro area, China, Japan, South Korea, Taiwan, the United Kingdom and the United States.
+        global supply chains are, monthly from 1998.
+
+        The GSCPI combines 27 series. Shipping costs come from the Baltic Dry Index, the Harpex index of container ship
+        charter rates and the US Bureau of Labor Statistics air freight price indices; the rest are the delivery times,
+        backlogs and purchased stocks of the manufacturing purchasing managers' surveys of the euro area, China, Japan,
+        South Korea, Taiwan, the United Kingdom and the United States.
 
         The index is the first principal component of the series after removing the part explained by demand, measured in
         standard deviations from its average: zero is the average pressure and 1 is one standard deviation above it. It
         is not a rate, so it is not a decimal fraction. The index peaked in December 2021 at more than four standard
         deviations, when the reopening after COVID-19 met congested ports.
+
+        A rise is more strain on supply chains, which tends to reach goods prices with a lag, and not a sign of stronger
+        activity. Its monthly values move with the survey and freight inputs, so a single month is read against the
+        trend of the index.
 
         For more information, see the following sources:
 
@@ -1590,11 +1600,14 @@ class ActivityEconomics:
         trend, monthly from 1967, with its three-month moving average and diffusion index.
 
         The Chicago Fed National Activity Index (CFNAI) shows whether the US economy grows faster or slower than its
-        trend, monthly from 1967. It is a weighted average of 85 monthly indicators of US economic activity in four
-        groups: production and income; employment, unemployment and hours; personal consumption and housing; and sales,
-        orders and inventories. It is the common factor of the indicators, as Stock and Watson built it, with each
-        indicator made stationary and standardized, so the index is in standard deviations: zero is growth at the trend
-        rate, a positive value growth above trend and a negative value growth below it.
+        trend, monthly from 1967.
+
+        The CFNAI is a weighted average of 85 monthly indicators of US economic activity in four groups: production and
+        income; employment, unemployment and hours; personal consumption and housing; and sales, orders and inventories.
+
+        The CFNAI is the common factor of the indicators, as Stock and Watson built it, with each indicator made
+        stationary and standardized, so the index is in standard deviations: zero is growth at the trend rate, a positive
+        value growth above trend and a negative value growth below it.
 
         The formula is as follows, with $$Weight_i$$ the weight and $$Indicator_i$$ the standardized value of each of the
         85 indicators, and CFNAI(t-1) the index of the month before:
@@ -1728,6 +1741,9 @@ class ActivityEconomics:
         advance estimate; for a quarter the BEA has published, the value is the final nowcast before that estimate. It is
         a model estimate, not an official forecast of the Atlanta Fed.
 
+        The nowcast is an annualized rate, so 0.025 is 2.5% a year for that quarter and not the growth over the quarter,
+        and it compares with the BEA's advance estimate only once that estimate is out.
+
         For more information, see the following sources:
 
         - Higgins, P. C. (2014). GDPNow: A Model for GDP "Nowcasting". Federal Reserve Bank of Atlanta Working Paper
@@ -1842,12 +1858,6 @@ class ActivityEconomics:
         Sea, the monthly transits of the Bab el-Mandeb Strait fell from 2,438 in October 2023 to 1,013 in February 2024
         while those around the Cape of Good Hope rose from 1,561 to 2,487.
 
-        PortWatch reads the transits from the Automatic Identification System (AIS) signals ships broadcast, as collected
-        by satellites for the UN Global Platform. A ship is counted when it crosses a chokepoint's boundary, once per
-        transit and not again within 48 hours. Its trade volume is its deadweight tonnage (the most it can carry) times
-        its load factor, which PortWatch estimates from the ship's draft and dimensions. It is an estimate: on a day with
-        few transits it can be zero while ships passed.
-
         Also known as: shipping traffic, strait of Hormuz tanker traffic, Suez Canal
         transits, Red Sea shipping, maritime trade disruptions, oil flows.
 
@@ -1897,6 +1907,11 @@ class ActivityEconomics:
         - The days are in Coordinated Universal Time (UTC).
         - With a period, the days are summed by week (Monday to Sunday), month, quarter or year. Only complete periods
           are returned, since PortWatch adds the latest days once a week.
+        - PortWatch reads the transits from the Automatic Identification System (AIS) signals ships broadcast, as
+          collected by satellites for the UN Global Platform. A ship is counted when it crosses a chokepoint's boundary,
+          once per transit and not again within 48 hours. Its trade volume is its deadweight tonnage (the most it can
+          carry) times its load factor, which PortWatch estimates from the ship's draft and dimensions. It is an estimate:
+          on a day with few transits it can be zero while ships passed.
 
         As an example:
 
@@ -2045,19 +2060,13 @@ class ActivityEconomics:
         gives the latest purchasing managers' indices with their consensus, figures that are otherwise only available as
         licensed data.
 
-        Releases quoted in percent, such as an inflation or unemployment rate, are decimals, as is the change, so an
-        unemployment rate of 4.1% is 0.041. Releases in other units, such as thousands of jobs or index points, keep
-        their values, as do survey levels such as PMIs and confidence indices, which the calendar sometimes labels "%" as
-        well. The currency is that of the market a release concerns, not the unit of its value: China's balance of trade
-        is in US dollars while its row shows CNY (the yuan figure is the separate "Balance of Trade Yuan").
-
-        Each release is dated by the local date and time of its country, in the time zone of its capital (New York for
-        the United States, Luxembourg for the euro area), as it is announced there: Japan's GDP at 8:50 on a Monday in
-        Tokyo is on that Monday, although it is still Sunday in UTC. The start and end date select those local dates.
-
         As time series, the releases give the actual value of every event by the period it covers, with the consensus
         estimate next to it. The series can be analysed further with the Econometrics class, for example how unusual the
         latest value is or how long it has been above or below zero.
+
+        Releases quoted in percent are decimals, so 4.1% is stored as 0.041, while survey levels such as the PMI and the
+        confidence indices keep their points. The change column is in the unit of the value it changes, so compare a
+        release only with earlier values of the same event.
 
         Also known as: economic calendar, macro calendar, economic releases.
 
@@ -2111,6 +2120,14 @@ class ActivityEconomics:
         - Without a start date and end date the dates this Economics instance was created with are used, and without
           those the last 90 days. The endpoint returns at most 90 days per request, so a longer range is retrieved in
           90-day windows. This requires a FinancialModelingPrep API key, passed when initializing.
+        - Each release is dated by the local date and time of its country, in the time zone of its capital (New York for
+          the United States, Luxembourg for the euro area), as it is announced there: Japan's GDP at 8:50 on a Monday in
+          Tokyo is on that Monday, although it is still Sunday in UTC. The start and end date select those local dates.
+        - Releases quoted in percent, such as an inflation or unemployment rate, are decimals, as is the change, so an
+          unemployment rate of 4.1% is 0.041. Releases in other units, such as thousands of jobs or index points, keep
+          their values, as do survey levels such as PMIs and confidence indices, which the calendar sometimes labels "%"
+          as well. The currency is that of the market a release concerns, not the unit of its value: China's balance of
+          trade is in US dollars while its row shows CNY (the yuan figure is the separate "Balance of Trade Yuan").
 
         As an example:
 

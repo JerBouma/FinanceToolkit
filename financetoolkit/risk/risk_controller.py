@@ -7,7 +7,11 @@ from functools import cached_property
 
 import pandas as pd
 
-from financetoolkit.helpers import LazyDict, handle_portfolio
+from financetoolkit.helpers import (
+    LazyDict,
+    handle_portfolio,
+    mask_non_trading_days,
+)
 from financetoolkit.risk.dependence.dependence_controller import DependenceRisk
 from financetoolkit.risk.distribution.distribution_controller import DistributionRisk
 from financetoolkit.risk.drawdown.drawdown_controller import DrawdownRisk
@@ -15,7 +19,6 @@ from financetoolkit.risk.helpers import (
     check_rolling,
     determine_within_historical_data,
     get_risk_free_rate_per_ticker,
-    mask_non_trading_days,
 )
 from financetoolkit.risk.liquidity.liquidity_controller import LiquidityRisk
 from financetoolkit.risk.value_at_risk.value_at_risk_controller import ValueAtRiskRisk
@@ -669,6 +672,14 @@ class Risk(
         alpha and beta. The Per Period Return turns a mean return over h periods into one period and the Per Period
         Standard Error divides its standard error by $$sqrt(h)$$. The standard error of a quantile is the standard
         deviation of its return over the T periods divided by $$sqrt(T)$$.
+
+        A positive mean IC means that the higher the metric, the higher the later return, and for a risk metric the sign
+        answers whether the riskier tickers returned more or less. A high IC information ratio says the IC is consistent
+        rather than driven by a few periods, so read the t-statistic and its p-value with the mean IC: a large mean IC
+        with a small t-statistic means the periods disagree. The top minus bottom spread and the alpha show what the
+        long-short portfolio earned, so a metric with a small IC can still show a large spread if the extremes differ
+        most. The turnover of the top and bottom quantiles is a cost, and a high value makes the spread harder to
+        capture after trading costs.
 
         Shares similar logic:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28

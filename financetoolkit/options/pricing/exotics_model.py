@@ -3,7 +3,7 @@
 __docformat__ = "google"
 
 import numpy as np
-from scipy.special import ndtr
+from scipy.special import log_ndtr, ndtr
 
 from financetoolkit.options.helpers import (
     validate_numeric_inputs,
@@ -72,40 +72,77 @@ def _barrier_term(
             phi * x2 - phi * volatility_time
         )
 
+    # C and D contain a power of the barrier ratio times a normal tail.
+    # The power alone can overflow at low volatility even when the product is small.
+    log_barrier = np.log(barrier / stock_price)
+    distance = log_barrier
     if term == "C":
-        y1 = (
-            np.log(barrier**2 / (stock_price * strike_price)) / volatility_time
-            + (1 + mu) * volatility_time
-        )
-        return phi * stock_price * np.exp(
-            (cost_of_carry - risk_free_rate) * time_to_expiration
-        ) * (barrier / stock_price) ** (2 * (mu + 1)) * ndtr(
-            eta * y1
-        ) - phi * strike_price * np.exp(
-            -risk_free_rate * time_to_expiration
-        ) * (
-            barrier / stock_price
-        ) ** (
-            2 * mu
-        ) * ndtr(
-            eta * y1 - eta * volatility_time
-        )
-
-    # The remaining term is D.
-    y2 = np.log(barrier / stock_price) / volatility_time + (1 + mu) * volatility_time
+        # C is only used for strikes on the live side of the barrier. For the
+        # other strikes evaluate D to avoid overflowing an unused image term.
+        log_strike = np.log(barrier / strike_price)
+        distance = log_barrier + np.where(eta * log_strike < 0, log_strike, 0.0)
+    y = distance / volatility_time + (1 + mu) * volatility_time
     return phi * stock_price * np.exp(
         (cost_of_carry - risk_free_rate) * time_to_expiration
-    ) * (barrier / stock_price) ** (2 * (mu + 1)) * ndtr(
-        eta * y2
+        + 2 * (mu + 1) * log_barrier
+        + log_ndtr(eta * y)
     ) - phi * strike_price * np.exp(
         -risk_free_rate * time_to_expiration
-    ) * (
-        barrier / stock_price
-    ) ** (
-        2 * mu
-    ) * ndtr(
-        eta * y2 - eta * volatility_time
+        + 2 * mu * log_barrier
+        + log_ndtr(eta * (y - volatility_time))
     )
+
+
+def _value_paid_at_hit(
+    log_barrier: float | np.ndarray,
+    direction: int,
+    mu: float | np.ndarray,
+    risk_free_rate: float | np.ndarray,
+    volatility: float | np.ndarray,
+    time_to_expiration: float | np.ndarray,
+) -> float | np.ndarray:
+    """
+    The value of one unit of cash that is paid when the stock price reaches a barrier H
+    before expiration (Reiner & Rubinstein, 1991). The formula is as follows:
+
+    - lambda = sqrt(mu^2 + 2 * r / sigma^2)
+    - z = ln(H / S) / (sigma * sqrt(T)) + lambda * sigma * sqrt(T)
+    - Value = (H / S)^(mu + lambda) * N(eta * z) +
+      (H / S)^(mu - lambda) * N(eta * z - 2 * eta * lambda * sigma * sqrt(T))
+
+    With a negative risk-free rate lambda can be the root of a negative number. The two terms
+    are then complex conjugates, so their sum is still a real number.
+
+    Args:
+        log_barrier (float | np.ndarray): ln(H / S), the barrier relative to the stock price.
+        direction (int): 1 for a barrier below the stock price, -1 for one above it.
+        mu (float | np.ndarray): The drift of the logarithm of the stock price over its variance.
+        risk_free_rate (float | np.ndarray): The risk-free interest rate.
+        volatility (float | np.ndarray): The volatility of the stock.
+        time_to_expiration (float | np.ndarray): The time to expiration in years.
+
+    Returns:
+        float | np.ndarray: The value of the payment.
+    """
+    deviation = volatility * np.sqrt(time_to_expiration)
+    lambda_ = np.emath.sqrt(mu**2 + 2 * risk_free_rate / volatility**2)
+    distance = log_barrier / deviation
+
+    # (H / S)^p * N(y) is taken as e^(p * h + ln N(y)): at a low volatility the powers grow
+    # like 1/σ², so the power overflows where N is 0, while the product stays finite.
+    value = np.real(
+        np.exp(
+            (mu + lambda_) * log_barrier
+            + log_ndtr(direction * (distance + lambda_ * deviation))
+        )
+        + np.exp(
+            (mu - lambda_) * log_barrier
+            + log_ndtr(direction * (distance - lambda_ * deviation))
+        )
+    )
+
+    # At expiration the barrier is no longer reached.
+    return np.where(deviation > 0, value, 0.0)
 
 
 @np.errstate(divide="ignore", invalid="ignore")
@@ -218,10 +255,18 @@ def get_barrier_option(
     cost_of_carry = risk_free_rate - dividend_yield
     volatility_time = volatility * np.sqrt(time_to_expiration)
     mu = (cost_of_carry - volatility**2 / 2) / volatility**2
-    lambda_ = np.sqrt(mu**2 + 2 * risk_free_rate / volatility**2)
 
     phi = -1 if put_option else 1
     eta = 1 if barrier_direction == "down" else -1
+
+    breached = (
+        stock_price <= barrier
+        if barrier_direction == "down"
+        else stock_price >= barrier
+    )
+    # The breached entries are replaced below. Evaluate their unused image
+    # terms at the spot so a mixed grid cannot overflow before the selection.
+    barrier = np.where(breached, stock_price, barrier)
 
     kwargs = {
         "phi": phi,
@@ -241,8 +286,8 @@ def get_barrier_option(
     D = _barrier_term(term="D", **kwargs)
 
     x2 = np.log(stock_price / barrier) / volatility_time + (1 + mu) * volatility_time
-    y2 = np.log(barrier / stock_price) / volatility_time + (1 + mu) * volatility_time
-    z = np.log(barrier / stock_price) / volatility_time + lambda_ * volatility_time
+    log_barrier = np.log(barrier / stock_price)
+    y2 = log_barrier / volatility_time + (1 + mu) * volatility_time
 
     # Rebate terms: E pays at expiration for a knock-in, F on a knock-out touch.
     E = (
@@ -250,14 +295,16 @@ def get_barrier_option(
         * np.exp(-risk_free_rate * time_to_expiration)
         * (
             ndtr(eta * x2 - eta * volatility_time)
-            - (barrier / stock_price) ** (2 * mu)
-            * ndtr(eta * y2 - eta * volatility_time)
+            - np.exp(2 * mu * log_barrier + log_ndtr(eta * (y2 - volatility_time)))
         )
     )
-    F = rebate * (
-        (barrier / stock_price) ** (mu + lambda_) * ndtr(eta * z)
-        + (barrier / stock_price) ** (mu - lambda_)
-        * ndtr(eta * z - 2 * eta * lambda_ * volatility_time)
+    F = rebate * _value_paid_at_hit(
+        log_barrier,
+        eta,
+        mu,
+        risk_free_rate,
+        volatility,
+        time_to_expiration,
     )
 
     # The formula per option, barrier direction and knock type, as the value with the strike
@@ -282,15 +329,7 @@ def get_barrier_option(
 
     value = np.where(strike_price > barrier, beyond, other)
 
-    # The formulas assume the barrier has not been reached yet. Once it has, a knock-out
-    # option is gone and pays its rebate, and a knock-in option is a regular option;
-    # the formulas would otherwise give e.g. a negative knock-out price.
-    breached = (
-        stock_price <= barrier
-        if barrier_direction == "down"
-        else stock_price >= barrier
-    )
-
+    # A breached knock-out pays its rebate and a breached knock-in is a regular option.
     if knock_type == "out":
         value = np.where(breached, rebate, value)
     elif np.any(breached):

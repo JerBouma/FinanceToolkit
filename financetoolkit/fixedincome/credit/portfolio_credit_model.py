@@ -31,7 +31,8 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 from scipy.integrate import quad
-from scipy.special import gamma, ndtr, roots_genlaguerre, roots_hermitenorm
+from scipy.linalg import eigh_tridiagonal
+from scipy.special import ndtr, roots_hermitenorm
 from scipy.stats import (
     norm,
     t as student_t,
@@ -328,6 +329,19 @@ def get_vasicek_tranche_loss(
     )
 
 
+def _laguerre_nodes(points: int, alpha: float) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The nodes and the weights, normalised to sum to one, of the generalised Gauss-Laguerre rule for
+    the weight x^alpha e^(-x). They are the eigenvalues of the Jacobi matrix and the squared first
+    components of its eigenvectors (Golub and Welsch, 1969), which stay finite for any number of
+    points where the root finder of `scipy.special.roots_genlaguerre` overflows.
+    """
+    order = np.arange(points)
+    off_diagonal = np.sqrt(order[1:] * (order[1:] + alpha))
+    nodes, vectors = eigh_tridiagonal(2 * order + alpha + 1, off_diagonal)
+    return nodes, vectors[0] ** 2
+
+
 def _factor_nodes(
     copula: str, degrees_of_freedom: float | None, integration_points: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -348,10 +362,9 @@ def _factor_nodes(
         raise InvalidArgumentError(
             "The Student-t copula needs positive degrees of freedom."
         )
-    gamma_nodes, gamma_weights = roots_genlaguerre(
+    gamma_nodes, gamma_weights = _laguerre_nodes(
         integration_points, degrees_of_freedom / 2 - 1
     )
-    gamma_weights = gamma_weights / gamma(degrees_of_freedom / 2)
     scales = np.sqrt(2 * gamma_nodes / degrees_of_freedom)
     return (
         np.repeat(factor, integration_points),
@@ -809,6 +822,11 @@ def get_nth_to_default_swap(
     Returns:
         pd.Series: The Par Spread, RPV01, Full RPV01, Protection Leg, Premium Leg, Accrued
         Premium, Upfront and Mark-to-Market of `cds_model.get_credit_default_swap`.
+
+        The accrued premium is the premium accrued from the last premium date to the valuation date, which is
+        zero when the valuation falls on a premium date. The premium accrued up to a default in between is paid
+        as well, and is part of the Full RPV01 but not of the accrued premium, as in the ISDA CDS Standard Model
+        (`cds_model`). The year fractions of the premiums follow the ACT/360 accrual of that model.
 
     As an example:
 

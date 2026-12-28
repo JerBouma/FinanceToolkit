@@ -22,7 +22,7 @@ InvestingCashFlow,Cash Flow from Investing
 CashFlowFromContinuingInvestingActivities,Cash Flow from Continuing Investing Activities
 NetPPEPurchaseAndSale,"Property, Plant and Equipment"
 PurchaseOfPPE,"Purchase of Property, Plant and Equipment"
-NetBusinessPurchaseAndSale,Net Business Purchase and Sale
+NetBusinessPurchaseAndSale,Acquisitions
 PurchaseOfBusiness,Purchase of Business
 NetInvestmentPurchaseAndSale,Net Investment Purchase and Sale
 PurchaseOfInvestment,Purchases of Investments
@@ -53,3 +53,4 @@ RepaymentOfDebt,Debt Repayment
 RepurchaseOfCapitalStock,Repurchase of Capital Stock
 FreeCashFlow,Free Cash Flow
 PreferredStockDividendPaid,Preferred Dividends Paid
+NetPreferredStockIssuance,Net Preferred Stock Issued

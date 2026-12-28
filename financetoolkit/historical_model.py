@@ -3,6 +3,7 @@
 __docformat__ = "google"
 
 import contextlib
+import logging
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -244,6 +245,7 @@ def get_historical_data(
     sleep_timer: bool = True,
     show_ticker_separation: bool = True,
     show_errors: bool = False,
+    fallback_subject: str | None = None,
     log_message: str = "Obtaining historical data",
     user_subscription: str = "Free",
     cache: Cache | None = None,
@@ -285,6 +287,9 @@ def get_historical_data(
         show_ticker_separation (bool, optional): A boolean representing whether to show which tickers
         acquired data from FinancialModelingPrep and which tickers acquired data from YahooFinance.
         show_errors (bool, optional): A boolean representing whether to show errors. Defaults to False.
+        fallback_subject (str, optional): What the data is, such as "the Treasury yields", for a note that
+        says it came from Yahoo Finance when FinancialModelingPrep gave none, also when errors are not
+        shown. Defaults to None, which leaves that note to the errors.
         log_message (str, optional): A string representing the message to show in the log output.
         user_subscription (str, optional): The FinancialModelingPrep plan, which governs the retry
         behaviour and the available history. Defaults to "Free".
@@ -336,9 +341,13 @@ def get_historical_data(
     }
     # yfinance before 1.6 returned the repaired prices of a listing quoted in pence (GBp, ZAc,
     # ILA) in pounds, rand or shekels, so Yahoo Finance frames stored before it are not used.
+    # The same goes for coins stored as the other token of their name (ARB-USD).
     cache_parameters_by_source = {
         policy_model.FINANCIAL_MODELING_PREP: cache_parameters,
-        policy_model.YAHOO_FINANCE: {**cache_parameters, "prices": "quote currency"},
+        policy_model.YAHOO_FINANCE: {
+            **cache_parameters,
+            "prices": "quote currency, own coins",
+        },
     }
     cache_dataset = (
         "intraday" if interval not in ("1d", "1wk", "1mo", "1y") else "historical"
@@ -346,16 +355,24 @@ def get_historical_data(
 
     # Stored under the provider that served it, as `enforce_source` names it.
     candidate_sources = (
-        # Only FinancialModelingPrep publishes intraday bars, so there is no second.
-        (policy_model.FINANCIAL_MODELING_PREP,)
-        if cache_dataset == "intraday"
-        else (policy_model.FINANCIAL_MODELING_PREP, policy_model.YAHOO_FINANCE)
+        policy_model.FINANCIAL_MODELING_PREP,
+        policy_model.YAHOO_FINANCE,
     )
     cache_sources = [
         source
         for source in candidate_sources
         if enforce_source is None or enforce_source == source
     ]
+
+    if cache_dataset == "intraday":
+        # Yahoo Finance keeps intraday bars for a short time, so a stored copy of them would soon
+        # have gaps, and it is all a key on the Free plan has.
+        cache_sources = [
+            source
+            for source in cache_sources
+            if source == policy_model.FINANCIAL_MODELING_PREP
+            and not fmp_model.is_free_plan_key(api_key)
+        ]
 
     # With a FinancialModelingPrep key its data is wanted, so a copy that Yahoo Finance
     # served earlier (e.g. before the key was set, or on a hosted MCP server, which never
@@ -471,50 +488,56 @@ def get_historical_data(
             truncated_data = pd.DataFrame()
             attempted_fmp = False
 
-            if api_key and interval in [
-                "1min",
-                "5min",
-                "15min",
-                "30min",
-                "1hour",
-                "4hour",
-            ]:
-                # Intraday comes only from FinancialModelingPrep, so there is no fallback.
-                historical_data = fmp_model.get_intraday_data(
-                    ticker=ticker,
-                    api_key=api_key,
-                    start=fetch_start,
-                    end=fetch_end,
-                    interval=interval,
-                    return_column=return_column,
-                    sleep_timer=sleep_timer,
-                    user_subscription=user_subscription,
-                    exchange_timezone=get_bar_timezone(
+            if cache_dataset == "intraday":
+                if enforce_source == "FinancialModelingPrep" and not api_key:
+                    raise ValueError(
+                        "The requested data requires the api_key parameter to be set, consider "
+                        "obtaining a key with the following link: "
+                        "https://www.jeroenbouma.com/fmp"
+                    )
+
+                # The Free plan has no intraday prices, so it is not asked for the time zone
+                # of its bars either.
+                on_free_plan = fmp_model.is_free_plan_key(api_key)
+
+                if prefers_fmp and (
+                    not on_free_plan or enforce_source == "FinancialModelingPrep"
+                ):
+                    historical_data = fmp_model.get_intraday_data(
                         ticker=ticker,
                         api_key=api_key,
+                        start=fetch_start,
+                        end=fetch_end,
+                        interval=interval,
+                        return_column=return_column,
+                        sleep_timer=sleep_timer,
                         user_subscription=user_subscription,
-                    ),
-                )
+                        exchange_timezone=(
+                            None
+                            if on_free_plan
+                            else get_bar_timezone(
+                                ticker=ticker,
+                                api_key=api_key,
+                                user_subscription=user_subscription,
+                            )
+                        ),
+                    )
 
                 if not historical_data.empty:
                     cache_source = policy_model.FINANCIAL_MODELING_PREP
+                elif enforce_source != "FinancialModelingPrep":
+                    # Without a source to store it under, see `cache_sources`.
+                    yahoo_data = yfinance_model.get_intraday_data(
+                        ticker=ticker,
+                        start=fetch_start,
+                        end=fetch_end,
+                        interval=interval,
+                        return_column=return_column,
+                    )
 
-            elif not api_key and interval in [
-                "1min",
-                "5min",
-                "15min",
-                "30min",
-                "1hour",
-                "4hour",
-            ]:
-                raise ValueError(
-                    "The requested data requires the api_key parameter to be set, consider "
-                    "obtaining a key with the following link: "
-                    "https://www.jeroenbouma.com/fmp"
-                    "\nThe free plan allows for 250 requests per day, a limit of 5 years and has no "
-                    "quarterly data. Consider upgrading your plan. You can get 15% off by using the "
-                    "above affiliate link which also supports the project."
-                )
+                    # Without data from either, FinancialModelingPrep's reason is reported.
+                    if not yahoo_data.empty:
+                        historical_data = yahoo_data
             else:
                 if api_key and enforce_source in [None, "FinancialModelingPrep"]:
                     historical_data = fmp_model.get_historical_data(
@@ -640,7 +663,26 @@ def get_historical_data(
                 # retrieved again, from the provider that has it now.
                 full_data, full_provider, full_cache_source = fetch(start, end)
 
-                if not full_data.empty:
+                # The few days of intraday bars Yahoo Finance keeps do not take the place of a
+                # longer history in the cache.
+                keeps_cached_bars = (
+                    cache_dataset == "intraday"
+                    and full_cache_source is None
+                    and len(frame_model.slice_frame(cached_data, start, end))
+                    > len(full_data)
+                )
+
+                if keeps_cached_bars:
+                    logger.warning(
+                        "The %s prices of %s could not be updated by Financial Modeling Prep, "
+                        "so they end on %s.",
+                        interval,
+                        ticker,
+                        cached_data.index.max(),
+                        extra=logger_model.QUALIFIES_ANSWER,
+                    )
+
+                if not full_data.empty and not keeps_cached_bars:
                     historical_data, provider, cache_source = (
                         full_data,
                         full_provider,
@@ -783,7 +825,26 @@ def get_historical_data(
         )
 
     # FinancialModelingPrep was asked first (a key, no source enforced) but Yahoo Finance
-    # answered for every ticker.
+    # answered for every ticker. The Free plan never holds these series, so there it is expected
+    # and does not qualify the answer.
+    if (
+        yf_tickers
+        and not fmp_tickers
+        and api_key
+        and enforce_source is None
+        and fallback_subject
+        and not show_errors
+    ):
+        free_plan = fmp_model.is_free_plan_key(api_key)
+        logger.log(
+            logging.INFO if free_plan else logging.WARNING,
+            "%s (%s) came from Yahoo Finance, as Financial Modeling Prep gave none, usually due to "
+            "its API limits or the Free plan.",
+            fallback_subject[0].upper() + fallback_subject[1:],
+            ", ".join(yf_tickers),
+            extra={} if free_plan else QUALIFIES_ANSWER,
+        )
+
     if (
         yf_tickers
         and not fmp_tickers
@@ -927,7 +988,7 @@ def fill_non_trading_days(
     exchange or the benchmark's trading days, while each ticker keeps its own trading days.
 
     Nothing traded on a filled date, so it gets the last price as a flat bar (Open, High,
-    Low and Close at the last close) with a volume of 0, and no Return. The return of the
+    Low and Close at the last close) with a volume and dividend of 0, and no Return. The return of the
     next trading day stays the move since the ticker's previous trading day. Measures over
     the returns, such as volatility, Value at Risk and drawdowns, therefore count the
     ticker's own trading days only, and are the same whichever other tickers or benchmark
@@ -965,6 +1026,14 @@ def fill_non_trading_days(
 
     if "Volume" in filled_data.columns:
         filled_data["Volume"] = filled_data["Volume"].mask(filled, 0).to_numpy()
+
+    if "Dividends" in filled_data.columns:
+        # A dividend is paid once, on its own ex-date. Dividends that could not be retrieved
+        # are unknown on every date, so they stay NaN rather than 0.
+        known = historical_data["Dividends"].notna().any()
+        filled_data["Dividends"] = (
+            filled_data["Dividends"].mask(filled & known, 0).to_numpy()
+        )
 
     return filled_data
 
@@ -1306,6 +1375,7 @@ def calculate_period_average(
     daily_data: pd.DataFrame,
     columns: list[str] | None = None,
     rounding: int | None = None,
+    observed_days: pd.Index | None = None,
 ) -> pd.DataFrame:
     """
     Averages daily observations over each week, month, quarter or year.
@@ -1325,6 +1395,9 @@ def calculate_period_average(
             column is left out of the result. Defaults to None, which averages every column.
         rounding (int | None, optional): The number of decimals to round to, or None for no
             rounding. Defaults to None.
+        observed_days (pd.Index | None, optional): The days the data was observed on, when it
+            also holds values carried over other days, which then carry no weight in a period
+            with an observation. Defaults to None, which counts every day.
 
     Returns:
         pd.DataFrame: The average per period, indexed by the periods and with the columns of
@@ -1345,6 +1418,16 @@ def calculate_period_average(
     dates.name = "Date"
 
     period_average = daily_data.groupby(dates).mean().sort_index()
+
+    if observed_days is not None:
+        observed = daily_data.index.isin(observed_days)
+        period_average = (
+            daily_data[observed]
+            .groupby(dates[observed])
+            .mean()
+            .reindex(period_average.index)
+            .fillna(period_average)
+        )
 
     return period_average if rounding is None else period_average.round(rounding)
 

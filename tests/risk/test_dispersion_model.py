@@ -6,6 +6,7 @@ import pytest
 
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.distribution import dispersion_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # Twenty returns; the reference values below come from riskfolio-lib 7.4.1, skfolio and the
 # formulas of PerformanceAnalytics (R) on these returns.
@@ -232,6 +233,15 @@ def test_return_histogram_needs_a_positive_width():
         dispersion_model.get_return_histogram(pd.DataFrame({"A": [0.01]}), 0)
 
 
+def test_return_histogram_puts_a_return_on_a_bin_edge_in_the_upper_bin():
+    # 0.15 / 0.1 is 1.4999999999999998 in floating point, but 0.15 is exactly the lower edge of
+    # the 0.2 bin under the half-open rule [(k - 0.5) * width, (k + 0.5) * width).
+    counts = dispersion_model.get_return_histogram(pd.DataFrame({"A": [0.15]}), 0.1)
+
+    assert counts.index.tolist() == [0.2]
+    assert counts.loc[0.2, "A"] == 1
+
+
 def test_mean_absolute_deviation_matches_riskfolio():
     # riskfolio-lib 7.4.1 RiskFunctions.MAD on RETURNS.
     result = risk_model.get_mean_absolute_deviation(
@@ -259,3 +269,46 @@ def test_return_histogram_matches_scipy_binned_statistic():
         [-0.04, -0.03, -0.02, -0.01, 0.0, 0.01, 0.02, 0.03, 0.04]
     )
     assert result["A"].tolist() == [1, 1, 2, 3, 4, 4, 2, 2, 1]
+
+
+def test_owa_weights_match_riskfolio():
+    # riskfolio-lib 7.4.1 OwaWeights.owa_cvar(10, alpha=0.25), with the sign reversed (its losses
+    # are positive); the tail holds 2.5 observations, so the third one counts with half its weight.
+    assert dispersion_model.get_owa_cvar_weights(10, 0.25) == pytest.approx(
+        [0.4, 0.4, 0.2] + [0.0] * 7, abs=1e-12
+    )
+    # riskfolio-lib 7.4.1 OwaWeights.owa_l_moment_crm(10, k=3, method="CRRA", g=0.2, max_phi=0.5).
+    assert dispersion_model.get_owa_l_moment_crm_weights(
+        10, 3, "crra", 0.2, 0.5
+    ) == pytest.approx(
+        [
+            -0.1,
+            -0.065079365079,
+            -0.034920634921,
+            -0.009523809524,
+            0.011111111111,
+            0.026984126984,
+            0.038095238095,
+            0.044444444444,
+            0.046031746032,
+            0.046031746032,
+        ],
+        abs=1e-11,
+    )
+
+
+def test_the_l_moment_risk_of_too_few_returns_is_empty_for_that_ticker_only(caplog):
+    returns = pd.DataFrame(
+        {"LONG": np.random.default_rng(1).normal(0, 0.01, 250), "SHORT": np.nan}
+    )
+    returns.loc[246:, "SHORT"] = [0.01, -0.02, 0.03, 0.01]
+
+    result = dispersion_model.get_l_moment_risk_measure(returns)
+
+    assert result["LONG"] == pytest.approx(
+        dispersion_model.get_l_moment_risk_measure(returns["LONG"])
+    )
+    assert np.isnan(result["SHORT"])
+    assert "empty where there are 4 returns" in caplog.text
+    with pytest.raises(InvalidArgumentError, match="No L-moment weights"):
+        dispersion_model.get_l_moment_risk_measure(returns[["SHORT"]])

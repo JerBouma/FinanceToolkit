@@ -1184,23 +1184,35 @@ def get_heikin_ashi(
     Returns:
         pd.DataFrame: The Heikin-Ashi Open, High, Low and Close per candle.
     """
-    ha_close = prices_open + prices_high + prices_low + prices_close
-    ha_close = ha_close / 4.0
+    # A day without a full set of prices has no candle: the candles are built on the days with prices
+    # only, so the next candle opens from the last one, and the day without prices stays empty.
+    priced = (
+        prices_open.notna()
+        & prices_high.notna()
+        & prices_low.notna()
+        & prices_close.notna()
+    )
+    opens, highs, lows, closes = (
+        prices[priced]
+        for prices in (prices_open, prices_high, prices_low, prices_close)
+    )
+    ha_close = (opens + highs + lows + closes) / 4.0
 
     # HA Open(t) = 1/2 HA Open(t-1) + 1/2 HA Close(t-1): an exponential average of the previous
     # HA Closes that starts from the first candle's (Open + Close) / 2.
     previous_close = ha_close.shift(1)
-    previous_close.iloc[:1] = (prices_open.iloc[:1] + prices_close.iloc[:1]) / 2.0
+    previous_close.iloc[:1] = (opens.iloc[:1] + closes.iloc[:1]) / 2.0
     ha_open = previous_close.ewm(alpha=0.5, adjust=False).mean()
 
-    return pd.DataFrame(
+    candles = pd.DataFrame(
         {
             "Open": ha_open,
-            "High": pd.concat([prices_high, ha_open, ha_close], axis=1).max(axis=1),
-            "Low": pd.concat([prices_low, ha_open, ha_close], axis=1).min(axis=1),
+            "High": pd.concat([highs, ha_open, ha_close], axis=1).max(axis=1),
+            "Low": pd.concat([lows, ha_open, ha_close], axis=1).min(axis=1),
             "Close": ha_close,
         }
     )
+    return candles.reindex(prices_open.index)
 
 
 def get_williams_fractal(
@@ -1660,7 +1672,14 @@ def get_period_signals(
     # A year of periods, which is 365 days for a ticker that trades on weekends.
     if high_low_window is not None:
         window = high_low_window
-    elif period in ("daily", "intraday"):
+    elif period == "intraday":
+        # A year of intraday bars: the trading days of a year, each with its number of bars.
+        priced = prices.dropna()
+        bars_per_day = priced.groupby(priced.index.normalize()).size()
+        window = get_observations_per_year(prices) * (
+            max(1, int(round(bars_per_day.median()))) if len(bars_per_day) else 1
+        )
+    elif period == "daily":
         window = get_observations_per_year(prices)
     else:
         window = PERIODS_PER_YEAR[period]

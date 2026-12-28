@@ -9,6 +9,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import calculate_each
 from financetoolkit.ratios import valuation_model
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.risk.dependence import copula_model, covar_model, systemic_model
@@ -337,6 +338,14 @@ class DependenceRisk:
         Student-T, with $$t_{v+1}$$ the Student-T distribution function with $$v + 1$$ degrees of freedom, and 0
         otherwise.
 
+        Compare the copula parameters across the families of the same pair, since the AIC is only comparable between
+        families fitted to the same ranks: a lower AIC means the family fits the pair better after counting its
+        parameters. The sign of Rho sets the direction of the dependence for the Gaussian and Student-T copulas, and the
+        sign of Theta does so for Frank, while Clayton and Gumbel describe positive dependence only. A Theta at the
+        independence end of its range means the family finds almost no dependence: the lower end for Clayton and Gumbel,
+        zero for Frank. The implied tail dependence is the chance that one asset is in its worst (or best) tail when the
+        other is, so compare it across pairs rather than reading it as a precise probability.
+
         For more information about the method, see:
 
         - Sklar, A. (1959). Publications de l'Institut de Statistique de
@@ -441,10 +450,11 @@ class DependenceRisk:
                 result, rounding if rounding is not None else self._rounding
             )
 
-        results = {
-            (pair_a, pair_b): fit_functions[copula](returns[pair_a], returns[pair_b])
-            for pair_a, pair_b in ticker_pairs
-        }
+        results = calculate_each(
+            ticker_pairs,
+            lambda pair: fit_functions[copula](returns[pair[0]], returns[pair[1]]),
+            "copula",
+        )
 
         result_df = pd.DataFrame(results).T
         result_df.index.names = ["Ticker A", "Ticker B"]
@@ -492,6 +502,12 @@ class DependenceRisk:
         $$sqrt(v / W)$$, with W drawn from the chi-squared distribution with v degrees of freedom, and maps them with the
         Student-T distribution function; the Clayton, Gumbel and Frank copulas draw U and T uniformly and solve C(V | U) =
         T for V.
+
+        Read the simulated pairs against the copula parameters rather than the margins alone: when the two simulated
+        returns fall together in the same draws more often than a gaussian simulation with the same correlation would,
+        the family's tail dependence is doing the work. Every simulated return lies between the worst and the best
+        return in that asset's own history, because each draw is mapped through the empirical quantile, so the
+        simulation cannot produce a loss the history never showed.
 
         Also known as: copula Monte Carlo.
 
@@ -619,17 +635,17 @@ class DependenceRisk:
             )
 
         simulation = pd.concat(
-            {
-                (pair_a, pair_b): self._simulate_copula_pair(
-                    pair_a,
-                    pair_b,
+            calculate_each(
+                ticker_pairs,
+                lambda pair: self._simulate_copula_pair(
+                    *pair,
                     returns,
                     fit_functions[copula],
                     simulate_functions[copula],
                     empirical_margins,
-                )
-                for pair_a, pair_b in ticker_pairs
-            },
+                ),
+                "copula",
+            ),
             axis=1,
         )
         simulation.columns.names = ["Ticker A", "Ticker B", None]
@@ -816,12 +832,13 @@ class DependenceRisk:
 
         # One row per pair: only the lowest-AIC family, which sorts first, is kept.
         comparison_df = pd.concat(
-            {
-                (pair_a, pair_b): self._compare_copula_pair(
-                    pair_a, pair_b, returns, fit_functions
-                ).iloc[[0]]
-                for pair_a, pair_b in ticker_pairs
-            }
+            calculate_each(
+                ticker_pairs,
+                lambda pair: self._compare_copula_pair(
+                    *pair, returns, fit_functions
+                ).iloc[[0]],
+                "copula",
+            )
         )
         comparison_df.index.names = ["Ticker A", "Ticker B", "Best Copula"]
         comparison_df = comparison_df.reset_index(level="Best Copula")
@@ -895,6 +912,12 @@ class DependenceRisk:
 
         Because the quantile regression is fitted at the alpha quantile, it needs several years of daily data, and the
         result is a statement about co-movement in the tails, not about causality.
+
+        A more negative Delta CoVaR means the tail risk of the asset gets worse when the conditioning asset is in
+        distress, beyond how the two usually move together. Where the two move together (a positive slope), a larger
+        negative value is a larger spillover, and a value near zero says distress in the conditioning asset barely
+        changes the tail of the asset. The figure describes the pair rather than the asset on its own, so compare the
+        same asset against different conditioning assets over the same dates.
 
         For more information about the method, see the following paper:
 
@@ -1033,6 +1056,12 @@ class DependenceRisk:
 
         Where $$VaR_alpha$$ is the alpha-quantile of the market returns within the period, interpolated linearly between
         the two nearest returns, so the MES is the average return on the days the market return is at or below it.
+
+        A more negative MES means the asset loses more on the days the market is in its worst alpha tail, so it measures
+        exposure to a market crash rather than to an ordinary day. Compare it with the asset's average return over all
+        periods: an MES well below that average says the asset is more exposed to the market's tail than to ordinary
+        market days. The figures are comparable across tickers because they use the same market days, and at an alpha of
+        0.05 each one rests on about one day in twenty of the sample.
 
         For more information about the method, see the following paper:
 
@@ -1197,6 +1226,12 @@ class DependenceRisk:
         Total Liabilities those of the balance sheet, Market Cap the market value of the equity and N the number of
         tickers. The LRMES is the approximation V-Lab publishes ($$1 - exp(log(1 - d) * Beta)$$), and $$1 + LRMES$$ is the
         share of the equity left after the crisis.
+
+        A positive SRISK is a capital shortfall: the equity the firm would need to raise in the crisis, in the currency
+        of its figures, while a negative SRISK is a surplus. The SRISK share ranks only the firms with a shortfall, so a
+        firm with a surplus shows a share of zero, which is not the same as being safe. The LRMES behind it is the fall
+        in equity in the crisis, and it is more negative for a larger beta, so a high-beta firm carries more of the
+        shortfall for the same liabilities.
 
         For more information about the method, see the following papers:
 

@@ -362,3 +362,47 @@ def test_decycler_and_roofing_filter():
         cycle, 48, "roofing", smooth_window=10
     )
     assert kept.iloc[-40:].abs().max() > 0.5
+
+
+def test_super_smoother_two_poles_match_talib_up_to_the_root_two_rounding():
+    result = cycle_model.get_super_smoother_filter(_cycle_prices(), 10, 2)
+
+    # TA-Lib's SSF, which writes Ehlers' 1.414 for the square root of two; the exact root gives a
+    # gap of about 4e-6 relative after the start has settled.
+    assert result.iloc[[63, 149]].tolist() == pytest.approx(
+        [103.75938583808883, 109.72085381176358], rel=1e-5
+    )
+
+
+def test_cycle_indicators_match_talib_on_the_aapl_close():
+    dataset = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    close = dataset[("Close", "AAPL")].astype(float)
+    close.index = close.index.to_timestamp()
+
+    # TA-Lib's HT_DCPERIOD, HT_DCPHASE, MAMA and FAMA and HT_TRENDMODE on the same 757 closes.
+    period = cycle_model.get_hilbert_dominant_cycle_period(close)
+    assert period.iloc[[32, 200, 756]].tolist() == pytest.approx(
+        [15.646696015449784, 22.607775748112292, 19.20270157138335]
+    )
+    phase = cycle_model.get_hilbert_dominant_cycle_phase(close)
+    assert phase.iloc[[63, 400, 756]].tolist() == pytest.approx(
+        [29.637809965383273, 215.88206248392459, 3.9770144601352513]
+    )
+    mama = cycle_model.get_mesa_adaptive_moving_average(close)
+    assert mama["MAMA"].iloc[[100, 756]].tolist() == pytest.approx(
+        [78.78249485770469, 131.93844799156403]
+    )
+    assert mama["FAMA"].iloc[756] == pytest.approx(138.43433147082945)
+    trend_mode = cycle_model.get_hilbert_trend_mode(close)
+    assert trend_mode.iloc[63:].sum() == 618
+    assert trend_mode.iloc[63:].notna().sum() == 694
+
+
+def test_dominant_cycle_period_finds_a_sine_wave_period_as_talib_does():
+    steps = np.arange(500)
+    sine = pd.Series(100 + 0.02 * steps + 3 * np.sin(2 * np.pi * steps / 20))
+
+    # TA-Lib's HT_DCPERIOD on the last bar of a 20-period sine wave (20.15) and the period
+    # the Toolkit measures there.
+    result = cycle_model.get_hilbert_dominant_cycle_period(sine)
+    assert result.iloc[499] == pytest.approx(20.15008633748719)

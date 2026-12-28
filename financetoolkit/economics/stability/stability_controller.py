@@ -212,16 +212,6 @@ class StabilityEconomics:
         banking crises, the twin crises, and that both tend to follow a boom in credit. A country's record compares with
         its own history and with countries that share its exchange rate regime and inflation record.
 
-        A threshold on the depreciation alone counts any large fall, including steady depreciations in countries with high
-        inflation that are not crises in the usual sense, which is why other chronologies add the acceleration condition.
-        It misses attacks that a central bank defends with reserves or sharp rate rises, and the depreciations that
-        capital controls or an official rate hide while a parallel market rate collapses. A dummy treats a 16% fall and a
-        collapse of the currency alike, and different chronologies give different crisis years for the same country.
-        Recent years are filled in with a lag.
-
-        Close relatives are the banking crisis and sovereign debt crisis indicators, the exchange rates, the real
-        effective exchange rate, the foreign exchange reserves and the current account balance to GDP ratio.
-
         For more information, see the following sources:
 
         - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly. Princeton
@@ -269,6 +259,14 @@ class StabilityEconomics:
         Notes:
         - The crisis dating stops short of the present and ends in a different year per country, so the years after
           it are NaN rather than 0.
+        - A threshold on the depreciation alone counts any large fall, including steady depreciations in countries with
+          high inflation that are not crises in the usual sense, which is why other chronologies add the acceleration
+          condition. It misses attacks that a central bank defends with reserves or sharp rate rises, and the
+          depreciations that capital controls or an official rate hide while a parallel market rate collapses. A dummy
+          treats a 16% fall and a collapse of the currency alike, and different chronologies give different crisis years
+          for the same country. Recent years are filled in with a lag.
+        - Close relatives are the banking crisis and sovereign debt crisis indicators, the exchange rates, the real
+          effective exchange rate, the foreign exchange reserves and the current account balance to GDP ratio.
 
         As an example:
 
@@ -1005,28 +1003,16 @@ class StabilityEconomics:
 
         Implied volatility is the volatility the option markets price: the market's expectation of how much prices will
         move until the options expire. Its term structure, how it rises or falls with the time to expiry, is the
-        market-consistent target for calibrating the volatility of equity, rate and commodity models. The volatility
-        indices of Cboe, STOXX and ICE publish it per market and maturity.
+        market-consistent target for calibrating the volatility of equity, rate and commodity models.
+
+        The volatility indices of Cboe, STOXX and ICE publish implied volatility per market and maturity.
 
         The markets and their maturities:
-        - "US Equity": S&P 500 options, the Cboe VIX family: 9 days (VIX9D, from 2011), 1
-          month (VIX, from 1990), 3 months (VIX3M), 6 months (VIX6M) and 1 year (VIX1Y, from
-          2007).
-        - "Euro Area Equity": EURO STOXX 50 options, the VSTOXX sub-indices from 1 to 24
-          months, from 1999.
-        - "Emerging Markets Equity": options on the MSCI Emerging Markets ETF (Cboe VXEEM),
-          1 month, from 2011.
-        - "US Equity Volatility": the volatility of the VIX itself (Cboe VVIX), 1 month, from
-          2006.
-        - "US Treasury Bonds": options on the 20+ year Treasury bond ETF (Cboe VXTLT), the
-          price volatility of long Treasuries, 1 month, from 2004.
-        - "Crude Oil" and "Gold": options on the oil and gold ETFs (Cboe OVX and GVZ), 1
-          month, from 2009.
-        - "US Treasury Rates": the ICE BofA MOVE index, the normal (basis point) volatility of
-          Treasury yields implied by 1-month options on 2, 5, 10 and 30-year Treasuries, from
-          2002.
-        - "Japan Government Bonds": the S&P/JPX JGB VIX, from options on JGB futures, 1
-          month, from 2015.
+        - "US Equity" (S&P 500): 9 days to 1 year.
+        - "Euro Area Equity" (EURO STOXX 50): 1 to 24 months.
+        - "Emerging Markets Equity", "US Equity Volatility", "US Treasury Bonds", "Crude Oil" and "Gold": 1 month.
+        - "US Treasury Rates": the MOVE index, 1 month.
+        - "Japan Government Bonds": 1 month.
 
         The volatility is a decimal fraction per annum (0.155 for a VIX of 15.5), and the MOVE a decimal yield change per
         annum (0.0105 for a MOVE of 105 basis points). The Cboe SKEW index is not included since it is not a volatility.
@@ -1092,6 +1078,16 @@ class StabilityEconomics:
         - The MOVE and the JGB VIX require a FinancialModelingPrep API key on the Economics class.
         - There is one column per market and maturity. Weekly and monthly periods take the value on the last trading
           day of each period.
+        - "US Equity" is the Cboe VIX family on S&P 500 options: 9 days (VIX9D, from 2011), 1 month (VIX, from 1990), 3
+          months (VIX3M), 6 months (VIX6M) and 1 year (VIX1Y, from 2007). "Euro Area Equity" is the VSTOXX sub-indices
+          on EURO STOXX 50 options, from 1999.
+        - "Emerging Markets Equity" comes from options on the MSCI Emerging Markets ETF (Cboe VXEEM, from 2011), "US
+          Equity Volatility" is the volatility of the VIX itself (Cboe VVIX, from 2006) and "US Treasury Bonds" the
+          price volatility of long Treasuries from options on the 20+ year Treasury bond ETF (Cboe VXTLT, from 2004).
+          "Crude Oil" and "Gold" come from options on the oil and gold ETFs (Cboe OVX and GVZ, from 2009).
+        - "US Treasury Rates" is the ICE BofA MOVE index, the normal (basis point) volatility of Treasury yields implied
+          by 1-month options on 2, 5, 10 and 30-year Treasuries, from 2002. "Japan Government Bonds" is the S&P/JPX JGB
+          VIX, from options on JGB futures, from 2015.
 
         As an example:
 
@@ -1396,21 +1392,6 @@ class StabilityEconomics:
         Where the country risk premium is zero for a market without default risk, so its total premium equals the mature
         market premium.
 
-        The market risk premium is a key input of the Capital Asset Pricing Model (CAPM) and with that of the cost of
-        equity and the WACC. In the CAPM the cost of equity is the risk-free rate plus beta times the total equity risk
-        premium. The premium that applies to a company is that of the country where it earns its revenue rather than where
-        it is listed (weighted by revenue for a company active in several countries), with a risk-free rate consistent
-        with the one the premium was estimated against.
-
-        The premiums are estimates, not observed prices: the mature market premium depends on the method behind it, and
-        historical and implied premiums differ, while a premium based on ratings moves in steps when a rating changes and
-        lags the market. The premiums are in US dollar terms, so a cost of equity in another currency needs the inflation
-        difference between the two added. Adding a country premium on top of a beta estimated against a local index can
-        count country risk twice, and a snapshot taken at one date is stale after a market shock.
-
-        Close relatives are the implied equity risk premium, the excess CAPE yield, the equity-bond yield gap and the cost
-        of equity and weighted average cost of capital of the Toolkit.
-
         For more information, see the following sources:
 
         - Damodaran, A. (2012). Investment Valuation: Tools and Techniques for Determining the Value of Any Asset. Wiley,
@@ -1439,6 +1420,19 @@ class StabilityEconomics:
         Notes:
         - The same data is available from the Toolkit's market risk premium; both share one cached copy. This requires a
           FinancialModelingPrep API key, passed when initializing.
+        - The market risk premium is a key input of the Capital Asset Pricing Model (CAPM) and with that of the cost of
+          equity and the WACC. In the CAPM the cost of equity is the risk-free rate plus beta times the total equity
+          risk premium. The premium that applies to a company is that of the country where it earns its revenue rather
+          than where it is listed (weighted by revenue for a company active in several countries), with a risk-free rate
+          consistent with the one the premium was estimated against.
+        - The premiums are estimates, not observed prices: the mature market premium depends on the method behind it,
+          and historical and implied premiums differ, while a premium based on ratings moves in steps when a rating
+          changes and lags the market. The premiums are in US dollar terms, so a cost of equity in another currency
+          needs the inflation difference between the two added. Adding a country premium on top of a beta estimated
+          against a local index can count country risk twice, and a snapshot taken at one date is stale after a market
+          shock.
+        - Close relatives are the implied equity risk premium, the excess CAPE yield, the equity-bond yield gap and the
+          cost of equity and weighted average cost of capital of the Toolkit.
 
         As an example:
 

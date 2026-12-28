@@ -3113,9 +3113,10 @@ class OptimizationConstruction:
         Calculate the weights of the portfolio with the highest Omega ratio over the historical
         returns: the gains above a minimum acceptable return divided by the losses below it.
 
-        The Omega ratio of Keating and Shadwick (2002) divides the gains above a minimum acceptable return by the
-        losses below it. It uses the whole return distribution instead of its mean and variance, so it rewards
-        positive skew and penalizes fat left tails that a Sharpe ratio overlooks.
+        The maximum Omega portfolio is the mix of assets whose returns above a minimum acceptable return, zero by
+        default, most outweigh its shortfalls below it. It maximizes the Omega ratio of Keating and Shadwick (2002), the
+        gains above that return divided by the losses below it, which uses the whole return distribution instead of its
+        mean and variance, so it rewards positive skew and penalizes fat left tails that a Sharpe ratio overlooks.
 
         With $$tau$$ the minimum acceptable return, $$Omega(w) = 1 + (bar(r)' * w - tau) / E(max(0, tau - r_t' * w))$$.
         This ratio is maximized exactly as a linear programme with the Charnes-Cooper
@@ -5486,9 +5487,10 @@ class OptimizationConstruction:
         """
         Calculate the Black-Litterman expected returns and the weights they lead to.
 
-        Historical average returns make mean-variance weights extreme and unstable. Black-Litterman expected returns start
-        from the returns at which holding the market portfolio is optimal, so that without views the weights are the
-        market weights, and only the views of the investor move them away, in proportion to the confidence in each.
+        Black-Litterman builds a portfolio from the market's weights and an investor's own views on what assets will
+        return: without views it holds the market, and each view tilts the weights away from it, in proportion to the
+        confidence in that view. It exists because historical average returns make mean-variance weights extreme and
+        unstable, so the expected returns start instead from those at which holding the market portfolio is optimal.
 
         Views are absolute ({"AAPL": 0.10}: AAPL returns 10% a year in total, risk free rate included) or relative
         ({"AAPL-MSFT": 0.02}: AAPL beats MSFT by 2% a year). Without a confidence, a view is as uncertain as the
@@ -5957,12 +5959,12 @@ class OptimizationConstruction:
         those held now or those of a proposal, against the same limits. The weights are checked as they are given:
         they are not scaled to sum to one and nothing is optimized. Every limit is read as the optimizers read it:
 
-        - Per asset, the weight $$w_i$$ against `minimum_weight` and `maximum_weight`.
+        - Per asset, the weight $$w_i$$ against the minimum and maximum weight.
         - Per sector and country with bounds, the total weight of its assets, the sum of their $$w_i$$.
-        - The net exposure $$sum(i=1..N, w_i)$$, which the optimizers hold at exactly `net_exposure`.
-        - The gross exposure $$sum(i=1..N, abs(w_i))$$ against `gross_exposure`, when given.
+        - The net exposure $$sum(i=1..N, w_i)$$, which the optimizers hold at exactly the net exposure asked for.
+        - The gross exposure $$sum(i=1..N, abs(w_i))$$ against the gross exposure limit, when given.
         - The turnover $$sum(i=1..N, abs(w_i - w_{0,i}))$$ from the current weights $$w_{0,i}$$ against
-          `maximum_turnover`, when there are current weights.
+          the maximum turnover, when there are current weights.
 
         Read each row as one limit: a Difference of zero, shown as Within in the Result column, means the weights meet
         it, and a positive or negative Difference is the amount by which the value is over the maximum or under the
@@ -6049,7 +6051,7 @@ class OptimizationConstruction:
           its maximum) are refused.
         - The sector and country of each asset are those of its company profile, as for
           the optimizers (an asset without one, such as the benchmark, is in none). With
-          `look_through=True` they are what the assets hold, also as for the optimizers:
+          look-through they are what the assets hold, also as for the optimizers:
           the Value of a sector or country is $$sum(i=1..N, s_{i,g} * w_i)$$, a fund by its
           share $$s_{i,g}$$ in it and a stock fully towards its own.
 

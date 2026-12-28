@@ -2625,35 +2625,13 @@ class Toolkit:
         measured as follows:
 
         - The EPS Surprise and Revenue Surprise are (reported - estimate) / |estimate|.
-        - The SUE (standardized unexpected earnings) divides the EPS surprise (reported - estimate) by the sample
-          standard deviation of the EPS surprises of the announcements in the SUE window before it. Only surprises
-          known at the time are used, so it can be compared across companies and over time. This follows Livnat and
-          Mendenhall (2006), "Comparing the Post-Earnings Announcement Drift for Surprises Calculated from Analyst and
-          Time Series Forecasts", with the analyst consensus as the expectation. Bernard and Thomas (1989),
-          "Post-Earnings-Announcement Drift: Delayed Price Response or Risk Premium?", scale a time-series surprise
-          the same way and show that shares keep drifting in the direction of the SUE for weeks after the
-          announcement.
-        - The Reaction compounds the share's (dividend-adjusted) returns over the trading days from window days before
-          to window days after the announcement. Day 0 is the announcement date or, when that isn't a trading day, the
-          next one.
-        - The Benchmark Reaction is the benchmark's return between the same dates, and the Abnormal Reaction is the
-          Reaction minus the Benchmark Reaction (a market-adjusted return). Both need the Toolkit's `benchmark_ticker`.
-        - The Analyst Optimism is the estimate minus the reported EPS, divided by P, and the Forecast Error is the absolute value of that difference, also divided by P, with P
-          the share price at the close before day 0 (Frankel and Lee, 1998). A positive optimism is a consensus that
-          was too high; scaled by the price, both compare across companies. P is the close as traded, as the EPS of
-          that day is: the dividend-adjusted close falls with every later dividend. It is taken in the currency and
-          unit of the EPS, which FinancialModelingPrep publishes in dollars for a listing in dollars and in the
-          currency the company reports in for any other listing (pounds or dollars for a London share quoted in
-          pence), so both measures are the same with any currency of the Toolkit. A company that changed the
-          currency it reports in has each announcement taken in the currency of the period it reports on.
-        - The Surprise Streak counts the announcements in a row that beat (+1, +2, ...) or missed (-1, -2, ...) the
-          consensus, the earnings streak of Loh and Warachka (2012), who find that investors underreact to a streak of
-          surprises of the same sign.
-
-        The source doesn't say whether a company reported before the open or after the close. A window of one day on
-        either side, the default, covers days -1, 0 and +1, so the reaction is captured either way: on day 0 for a
-        report before the open and on day +1 for one after the close. This is the three-day window of the
-        post-earnings drift literature.
+        - The SUE (standardized unexpected earnings) divides the EPS surprise by the standard deviation of the
+          earlier EPS surprises.
+        - The Reaction is the share's return over the trading days around the announcement, the Benchmark Reaction
+          that of the benchmark and the Abnormal Reaction the difference.
+        - The Analyst Optimism is the estimate minus the reported EPS, divided by the share price, and the Forecast
+          Error the absolute value of that difference.
+        - The Surprise Streak counts the announcements in a row that beat or missed the consensus.
 
         This data requires a Premium FMP subscription.
 
@@ -2708,6 +2686,30 @@ class Toolkit:
             - Each ticker's own trading days are used. An announcement too close to the start date or end date of the
               Toolkit for its window has no reaction, and the SUE needs as many earlier announcements as its window.
               The full reporting history is retrieved for this, so it is usually available.
+        - The SUE uses the sample standard deviation of the EPS surprises of the announcements in the SUE window before
+          it. Only surprises known at the time are used, so it can be compared across companies and over time. This
+          follows Livnat and Mendenhall (2006), "Comparing the Post-Earnings Announcement Drift for Surprises Calculated
+          from Analyst and Time Series Forecasts", with the analyst consensus as the expectation. Bernard and Thomas
+          (1989), "Post-Earnings-Announcement Drift: Delayed Price Response or Risk Premium?", scale a time-series
+          surprise the same way and show that shares keep drifting in the direction of the SUE for weeks after the
+          announcement.
+        - The Reaction compounds the share's (dividend-adjusted) returns from window days before to window days after
+          the announcement. Day 0 is the announcement date or, when that isn't a trading day, the next one.
+        - The Abnormal Reaction is a market-adjusted return. It and the Benchmark Reaction need the Toolkit's
+          `benchmark_ticker`.
+        - The Analyst Optimism and Forecast Error are scaled by P, the share price at the close before day 0 (Frankel
+          and Lee, 1998), so both compare across companies; a positive optimism is a consensus that was too high. P is
+          the close as traded, as the EPS of that day is: the dividend-adjusted close falls with every later dividend.
+          It is taken in the currency and unit of the EPS, which FinancialModelingPrep publishes in dollars for a
+          listing in dollars and in the currency the company reports in for any other listing (pounds or dollars for a
+          London share quoted in pence), so both measures are the same with any currency of the Toolkit. A company that
+          changed the currency it reports in has each announcement taken in the currency of the period it reports on.
+        - The Surprise Streak counts +1, +2, ... for beats and -1, -2, ... for misses, the earnings streak of Loh and
+          Warachka (2012), who find that investors underreact to a streak of surprises of the same sign.
+        - The source doesn't say whether a company reported before the open or after the close. A window of one day on
+          either side, the default, covers days -1, 0 and +1, so the reaction is captured either way: on day 0 for a
+          report before the open and on day +1 for one after the close. This is the three-day window of the
+          post-earnings drift literature.
 
         As an example:
 

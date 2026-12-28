@@ -4063,21 +4063,21 @@ class Performance:
         Beta close to zero or below it, which makes the ratio very large or turns its sign around, so it no longer
         ranks investments.
 
-        The Modified Treynor Ratio of Bacon (2008) divides by the systematic risk instead, Beta times the volatility
-        of the benchmark, which expresses the excess return per unit of market-driven volatility like a Sharpe
-        ratio.
+        The Modified Treynor Ratio of Bacon (2008) is the return above the risk-free rate per unit of systematic risk,
+        Beta times the volatility of the benchmark, which expresses the excess return per unit of market-driven
+        volatility like a Sharpe ratio.
 
         The formula for the Modified Treynor Ratio is as follows:
 
         - Modified Treynor Ratio = (Portfolio Return - Risk Free Rate) / (Portfolio Beta * Benchmark Volatility)
 
-        Where the benchmark volatility is the standard deviation of its daily returns within the
-        period scaled to the period ($$sqrt(252)$$ for a year), or the standard deviation of its returns
-        over the rolling window.
+        Where the Portfolio Return is the daily returns within each period compounded and the benchmark volatility is
+        the standard deviation of its daily returns within the period scaled to the period ($$sqrt(252)$$ for a year),
+        or the standard deviation of its returns over the rolling window.
 
-        A higher Modified Treynor Ratio means more excess return per unit of market-driven volatility. Compare it
-        with the benchmark's own value, which is its Sharpe ratio, as the benchmark's Beta is 1. A Beta close to
-        zero or below it distorts it as it does the Treynor Ratio.
+        A higher Modified Treynor Ratio means more excess return per unit of market-driven volatility. Compare it with
+        the benchmark's own value, which is its Sharpe ratio, as the benchmark's Beta is 1. A Beta close to zero or
+        below it makes the ratio very large or turns its sign around.
 
         Also known as: Treynor's measure, reward-to-volatility ratio.
 
@@ -5966,20 +5966,20 @@ class Performance:
         ratio falls as an asset stays below its peak longer, and it is only comparable across assets measured over the
         same period and frequency.
 
-        The Modified Burke Ratio of Bacon (2008) divides by the root mean square drawdown instead, so that it does
-        not shrink as the number of observations grows.
+        The Modified Burke Ratio of Bacon (2008) is the return above the risk-free rate divided by the root mean square
+        of the drawdowns from the running peak, so that it does not shrink as the number of observations grows.
 
         The formula for the Modified Burke Ratio is as follows:
 
         - Modified Burke Ratio = (Return - Risk Free Rate) / sqrt(sum(d=1..D, Drawdown_d^2) / N)
 
-        Where N is the number of observations the drawdowns are measured over, so the Modified Burke Ratio equals the
+        Where $$Drawdown_d$$ is the drawdown from the running peak at every observation on which the asset is below that
+        peak and N is the number of observations the drawdowns are measured over, so the Modified Burke Ratio equals the
         Burke Ratio times $$sqrt(N)$$.
 
-        Read the Modified Burke Ratio like the Burke Ratio, on the scale of a root mean square drawdown: a higher value
-        means more excess return per unit of typical drawdown depth, and it does not shrink with the length of the
-        sample. Since it equals the Burke Ratio times the square root of N, the two rank assets the same way only over
-        the same number of observations.
+        A higher Modified Burke Ratio means more excess return per unit of typical drawdown depth, and it does not
+        shrink with the length of the sample. Since it equals the Burke Ratio times the square root of N, the two rank
+        assets the same way only over the same number of observations.
 
         For more information, see the following sources:
 
@@ -6310,7 +6310,8 @@ class Performance:
         portfolio more volatile than the benchmark is scaled down and a less volatile one is scaled up, so the M2 Ratio
         only compares portfolios measured against the same benchmark.
 
-        The M2 for Sortino of Bacon (2008) matches the downside risk of the benchmark instead of its total risk.
+        The M2 for Sortino of Bacon (2008) is the return the portfolio would have earned had it been leveraged or
+        de-leveraged, via risk-free borrowing or lending, until its downside risk matched that of the benchmark.
 
         The formula for the M2 for Sortino is as follows:
 
@@ -6328,9 +6329,10 @@ class Performance:
         - Arithmetic M Squared Excess Return = M Squared - Benchmark Return
         - Geometric M Squared Excess Return = (1 + M Squared) / (1 + Benchmark Return) - 1
 
-        Read the M2 for Sortino against the benchmark's return, as for the M2 Ratio: above it the portfolio earned more
-        per unit of downside risk than the benchmark did. The two can disagree when the total and the downside risk of a
-        portfolio move apart, as the M2 Ratio scales by volatility and this one by downside deviation.
+        Read the M2 for Sortino against the benchmark's return: above it the portfolio earned more per unit of downside
+        risk than the benchmark did. The M2 Ratio and the M2 for Sortino can disagree when the total and the downside
+        risk of a portfolio move apart, as the M2 Ratio scales by volatility and the M2 for Sortino by downside
+        deviation.
 
         For more information, see the following sources:
 
@@ -9343,9 +9345,9 @@ class Performance:
         dominates. It ignores the order of the returns: the same losses spread out or in a row give the same ratio,
         while the drawdown an investor lives through is very different.
 
-        The Omega-Sharpe Ratio of Kazemi, Schneeweis and Gupta (2004) measures the same against a minimum acceptable
-        return (MAR), and equals the Omega Ratio minus 1: the sum of the returns above the MAR per unit of the
-        shortfalls below it.
+        The Omega-Sharpe Ratio of Kazemi, Schneeweis and Gupta (2004) is the sum of all returns in excess of a minimum
+        acceptable return (MAR) per unit of the shortfalls below it: the net return earned above the MAR for each unit
+        of return missed. It equals the Omega Ratio minus 1.
 
         The formula for the Omega-Sharpe Ratio is as follows:
 

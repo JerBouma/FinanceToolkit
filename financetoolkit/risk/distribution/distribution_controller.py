@@ -551,16 +551,17 @@ class DistributionRisk:
         Calculate the Hill Estimator of the tail index of returns: how heavy the tail of each asset's
         return distribution is, smaller for a heavier tail.
 
-        The Hill, Pickands and Moment Estimators measure how heavy the tail of a return distribution is through the tail
-        index: how fast the probability of an extreme return falls as the return gets more extreme. Financial returns have
-        fat tails: crashes and spikes occur far more often than the normal distribution allows, and the sample skewness
-        and kurtosis say little about how fat, as a handful of observations dominate them and the population values need
-        not even exist. Extreme value theory describes the tail with a power law instead, in which the probability of a
-        loss larger than x falls as x to the power minus alpha, the tail index. Its reciprocal $$xi = 1 / alpha$$ is the
-        shape of the tail, the extreme value index: a positive shape is a heavy, power-law tail (as in the Student-t
-        distribution), a shape of 0 a thin tail that falls exponentially (as in the normal distribution) and a negative
-        shape a tail with an end point. The estimators use only the k largest losses, the order statistics of the tail, so
-        they describe the tail without assuming a distribution for the rest of the returns.
+        Hill's estimator measures how heavy the tail of a return distribution is through the tail index, and the
+        Pickands and Moment Estimators do the same in other ways. The tail index is how fast the probability of an
+        extreme return falls as the return gets more extreme. Financial returns have fat tails: crashes and spikes occur
+        far more often than the normal distribution allows, and the sample skewness and kurtosis say little about how
+        fat, as a handful of observations dominate them and the population values need not even exist. Extreme value
+        theory describes the tail with a power law instead, in which the probability of a loss larger than x falls as x
+        to the power minus alpha, the tail index. Its reciprocal $$xi = 1 / alpha$$ is the shape of the tail, the
+        extreme value index: a positive shape is a heavy, power-law tail (as in the Student-t distribution), a shape of
+        0 a thin tail that falls exponentially (as in the normal distribution) and a negative shape a tail with an end
+        point. The estimators use only the k largest losses, the order statistics of the tail, so they describe the tail
+        without assuming a distribution for the rest of the returns.
 
         The smaller the tail index, the heavier the tail: every moment of an order at or above the tail index is
         infinite, so with a tail index below 4 the kurtosis does not exist and below 2 not even the variance. For

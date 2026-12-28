@@ -380,9 +380,7 @@ moneyness:
     that the stock gets there before expiration. Options at the money hold the most time value and are the most
     sensitive to volatility and time.
 
-    Moneyness is measured as a ratio or a log ratio of the strike and the price, and for comparisons across
-    maturities against the forward price rather than the spot price, as the forward is where the stock is expected
-    to stand at expiration under risk-neutral pricing.
+    Moneyness is measured as a ratio or a log ratio of the strike and the price.
 
     The formula for the log-forward moneyness is as follows:
 
@@ -393,10 +391,11 @@ moneyness:
     dividend yield and t the time to expiration in years. It is negative for a strike below the forward, zero at
     the money forward and positive above.
 
-    Moneyness is measured against the forward price, not the stock price: a log-forward moneyness above zero means the
-    strike sits above the forward, so a call is out of the money even when the stock is close to the strike. Compare
-    options across expiries by moneyness rather than by strike, since the forward moves with the rate and the dividend
-    yield. The value nearest zero is the strike closest to the forward, where time value is largest.
+    Moneyness is measured against the forward price, not the stock price, as the forward is where the stock is
+    expected to stand at expiration under risk-neutral pricing: a log-forward moneyness above zero means the strike
+    sits above the forward, so a call is out of the money even when the stock is close to the strike. Compare options
+    across expiries by moneyness rather than by strike, since the forward moves with the rate and the dividend yield.
+    The value nearest zero is the strike closest to the forward, where time value is largest.
 
     The delta of an option is a second measure of moneyness: about 0.5 at the money and closer to 1 or 0 deeper in
     or further out of the money, so skew can be compared at the 25-delta and 10-delta options. In the Finance

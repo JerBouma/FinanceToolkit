@@ -1359,10 +1359,10 @@ class ValueAtRiskRisk:
         |:-----------------------|---------:|---------:|---------:|------------:|
         | Threshold              |   0.0315 |   0.0116 |   0.0113 |      0.0118 |
         | Exceedances            | 183      | 126      | 130      |    126      |
-        | Exceedance Probability |   0.1003 |   0.1005 |   0.1    |      0.1005 |
-        | Shape (xi)             |   0.0296 |   0.0425 |   0.0318 |      0.0893 |
-        | Scale (beta)           |   0.022  |   0.0074 |   0.0071 |      0.0069 |
-        | Shape Standard Error   |   0.0761 |   0.0929 |   0.0905 |      0.097  |
+        | Exceedance Probability |   0.1003 |   0.1005 |   0.1006 |      0.1005 |
+        | Shape (xi)             |   0.0296 |   0.0425 |   0.0415 |      0.0893 |
+        | Scale (beta)           |   0.022  |   0.0074 |   0.007  |      0.0069 |
+        | Shape Standard Error   |   0.0761 |   0.0929 |   0.0913 |      0.097  |
         | Scale Standard Error   |   0.0023 |   0.001  |   0.0009 |      0.0009 |
         """
         period = period if period else "daily"
@@ -2155,7 +2155,9 @@ class ValueAtRiskRisk:
         $$Beta_i < 0$$) indicates a diversifying holding. The beta-based sensitivity is exact for a zero-mean elliptical
         distribution and an approximation otherwise.
 
-        The Gaussian Marginal Value at Risk uses the exact derivative instead of the beta-based sensitivity.
+        The Gaussian Marginal Value at Risk is how much the Value at Risk of a portfolio changes with a little more
+        weight in one asset when returns are normally distributed. It is the exact derivative of the Gaussian Value at
+        Risk, not a beta-based sensitivity.
 
         The formula for the Gaussian Marginal Value at Risk is as follows:
 

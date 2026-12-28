@@ -103,9 +103,9 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
 
         The speed of reversion sets the half-life of a shock, and a half-life that is long against the length of the
         sample means the rate barely reverted within it, so the long-run mean is poorly estimated and should not be
-        trusted as a level. Read the Feller ratio next to the CIR results, since a ratio below 1 means the model's rate
-        can reach zero. A large Curve RMSE means the model's curve misses today's market by that much, so check it
-        before pricing with the model.
+        trusted as a level. Read the Feller ratio next to the CIR results, since a ratio below 1 means the model's
+        rate can reach zero. A large Curve RMSE means the model's curve misses today's market by that much, so check
+        it before pricing with the model.
 
         For more information, see the following papers:
 

@@ -188,28 +188,11 @@ class EnvironmentEconomics:
         indirectly, expressed in tonnes of carbon dioxide (CO2) equivalent. Per person, it answers how much greenhouse gas
         the consumption of a country's residents causes, wherever in the world the emissions take place.
 
-        It is a subset of the ecological footprint and of the more comprehensive Life Cycle Assessment (LCA). The carbon
-        footprint of a person, nation or organization is measured with a greenhouse gas emissions assessment or another
-        form of carbon accounting. For a country, a footprint follows the emissions along supply chains to the final
-        demand that causes them: it adds the emissions embodied in imports and subtracts those embodied in exports, unlike
-        the territorial emissions that countries report under the climate conventions. Peters (2008) sets out this
-        consumption-based accounting and Davis and Caldeira (2010) apply it across countries. The figures are those of the
-        OECD's How's Life? well-being database: tonnes of CO2 equivalent per person, per year.
-
         A higher footprint means a lifestyle that causes more emissions. Comparing it with territorial emissions per
         person shows whether a country imports or exports emissions: Davis and Caldeira (2010) find that a large share of
         the emissions of developing exporters such as China serve consumption in Western Europe and the United States,
         whose footprints exceed the emissions on their territory. The footprint compares with its own history, where a
         fall can come from cleaner production at home or abroad, and across countries of a similar income level.
-
-        Footprints are model estimates: they rest on multi-regional input-output tables that assume one emission intensity
-        per industry and country, so they miss differences between products and firms, and they are revised as the tables
-        are. The tables come with a lag of several years, which is why the series ends years before the present.
-        Converting gases into CO2 equivalents uses global warming potentials whose values and time horizon are
-        conventions, and land use emissions are hard to attribute. Per person figures fall with population growth even
-        when total emissions rise.
-
-        Close relatives are the renewable energy, the carbon price and the climate scenario.
 
         For more information, see the following sources:
 
@@ -253,6 +236,21 @@ class EnvironmentEconomics:
         Notes:
         - The data is the OECD dataset `DSD_HSL@DF_HSL_FWB`, indicator 12_9. The series ends in 2020, so a date range
           that starts after 2020 gives an empty DataFrame and later years are absent rather than NaN.
+        - The carbon footprint is a subset of the ecological footprint and of the more comprehensive Life Cycle
+          Assessment (LCA). The carbon footprint of a person, nation or organization is measured with a greenhouse gas
+          emissions assessment or another form of carbon accounting. For a country, a footprint follows the emissions
+          along supply chains to the final demand that causes them: it adds the emissions embodied in imports and
+          subtracts those embodied in exports, unlike the territorial emissions that countries report under the climate
+          conventions. Peters (2008) sets out this consumption-based accounting and Davis and Caldeira (2010) apply it
+          across countries. The figures are those of the OECD's How's Life? well-being database: tonnes of CO2
+          equivalent per person, per year.
+        - Footprints are model estimates: they rest on multi-regional input-output tables that assume one emission
+          intensity per industry and country, so they miss differences between products and firms, and they are revised
+          as the tables are. The tables come with a lag of several years, which is why the series ends years before the
+          present. Converting gases into CO2 equivalents uses global warming potentials whose values and time horizon
+          are conventions, and land use emissions are hard to attribute. Per person figures fall with population growth
+          even when total emissions rise.
+        - Close relatives are the renewable energy, the carbon price and the climate scenario.
 
         As an example:
 
@@ -1654,13 +1652,6 @@ class EnvironmentEconomics:
         answers what emitters in the covered sectors pay for each tonne they emit, and so how strongly the market pushes
         power producers and industry towards cleaner technologies.
 
-        The EU ETS is a cap-and-trade system set up by Directive 2003/87/EC: the European Union caps the emissions of
-        power plants, energy-intensive industry and aviation, and lowers the cap over time; emitters must surrender one
-        allowance per tonne of CO2 equivalent and can buy and sell allowances. Most allowances are sold in the primary
-        auctions of EU emission allowances (EUAs), which the European Energy Exchange holds almost every trading day for
-        the European Union, Germany and Poland. The price of a day is the average clearing price of its auctions of
-        general allowances, in euro per tonne of CO2, daily from 2020, or weekly and monthly.
-
         A higher price raises the cost of emitting, favouring gas over coal in power generation and investment in
         low-carbon technologies. The price moves with the expected scarcity of allowances, from the cap and the reserve
         that withdraws surplus allowances, with energy prices, as the gap between gas and coal prices sets the cost of
@@ -1668,14 +1659,6 @@ class EnvironmentEconomics:
         fell sharply in the first trading period once the first verified emissions showed that more allowances had been
         issued than emitters needed. The price compares with its own history and with the projected paths of climate
         scenarios.
-
-        The price covers only the sectors in the EU ETS, so it is not a price on all European emissions, and other
-        systems, from the UK ETS to those of China and California, trade at very different prices. Auction prices follow
-        the secondary market, where futures trade, closely but not exactly, and auction days and volumes vary. A market
-        price reflects policy and the supply of allowances, not the damage a tonne of CO2 causes, the social cost of
-        carbon. The series is nominal, in euros, and starts in 2020.
-
-        Close relatives are the climate scenario, the carbon footprint, the renewable energy and the commodity prices.
 
         For more information, see the following sources:
 
@@ -1722,6 +1705,18 @@ class EnvironmentEconomics:
 
         Notes:
         - Weekly and monthly periods take the price of the last auction of each period.
+        - The EU ETS is a cap-and-trade system set up by Directive 2003/87/EC: the European Union caps the emissions of
+          power plants, energy-intensive industry and aviation, and lowers the cap over time; emitters must surrender
+          one allowance per tonne of CO2 equivalent and can buy and sell allowances. Most allowances are sold in the
+          primary auctions of EU emission allowances (EUAs), which the European Energy Exchange holds almost every
+          trading day for the European Union, Germany and Poland. The price of a day is the average clearing price of
+          its auctions of general allowances, in euro per tonne of CO2, daily from 2020, or weekly and monthly.
+        - The carbon price covers only the sectors in the EU ETS, so it is not a price on all European emissions, and
+          other systems, from the UK ETS to those of China and California, trade at very different prices. Auction
+          prices follow the secondary market, where futures trade, closely but not exactly, and auction days and volumes
+          vary. A market price reflects policy and the supply of allowances, not the damage a tonne of CO2 causes, the
+          social cost of carbon. The series is nominal, in euros, and starts in 2020.
+        - Close relatives are the climate scenario, the carbon footprint, the renewable energy and the commodity prices.
 
         As an example:
 

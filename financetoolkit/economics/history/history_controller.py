@@ -82,19 +82,8 @@ class HistoryEconomics(PricesEconomics):
         across wars, depressions and inflations is what calibrates the long-run trend, the equity and housing risk premia
         and the cycles of scenario generators for 50 to 100-year horizons.
 
-        The asset classes are equity (dividends reinvested), housing (rental income included), long-term government bonds
-        (coupons included), short-term government bills, risky assets (a wealth-weighted mix of equity and housing), safe
-        assets (a mix of bonds and bills) and wealth (all of them weighted by their share of national wealth). The
-        countries are Australia, Belgium, Canada, Denmark, Finland, France, Germany, Ireland, Italy, Japan, the
-        Netherlands, Norway, Portugal, Spain, Sweden, Switzerland, the United Kingdom and the United States, with gaps in
-        the war years.
-
         Returns are decimal fractions (0.08 for 8%) in local currency, and in real terms they are deflated by consumer
         price inflation.
-
-        The database is licensed under CC BY-NC-SA 4.0: it may be used for non-commercial purposes with attribution, and
-        its authors expressly exclude commercial data providers. Accepting the licence confirms that the use is
-        non-commercial.
 
         The returns are nominal unless real is set, which divides each year's return by that year's CPI change, so a
         high return in a high-inflation decade may not be a gain in purchasing power. Set equity and housing returns
@@ -147,6 +136,15 @@ class HistoryEconomics(PricesEconomics):
 
         Notes:
         - The data is retrieved from macrohistory.net when needed and is not distributed with the Finance Toolkit.
+        - The asset classes are equity (dividends reinvested), housing (rental income included), long-term government
+          bonds (coupons included), short-term government bills, risky assets (a wealth-weighted mix of equity and
+          housing), safe assets (a mix of bonds and bills) and wealth (all of them weighted by their share of national
+          wealth). The countries are Australia, Belgium, Canada, Denmark, Finland, France, Germany, Ireland, Italy,
+          Japan, the Netherlands, Norway, Portugal, Spain, Sweden, Switzerland, the United Kingdom and the United
+          States, with gaps in the war years.
+        - The Jordà-Schularick-Taylor database is licensed under CC BY-NC-SA 4.0: it may be used for non-commercial
+          purposes with attribution, and its authors expressly exclude commercial data providers. Accepting the licence
+          confirms that the use is non-commercial.
 
         As an example:
 
@@ -234,12 +232,6 @@ class HistoryEconomics(PricesEconomics):
         and "$/£ exchange rate". Rates, growth rates and shares of GDP are decimal fractions (0.05 for 5%); levels,
         indices and exchange rates are as published.
 
-        Deflated with a country's prices, every series is in real terms: in the money of the latest year of that
-        country's yearly consumer price index up to the end date. The dollar oil price ("$
-        Oil prices") in 2025 dollars, deflated with the United States, compares the oil price of 1864 with that of 2008.
-        Only series in money, such as prices, in the currency of that country should be deflated: rates, indices and
-        growth rates are not amounts of money.
-
         The formula is as follows, with $$CPI_Latest$$ the index of the latest year:
 
         - Real Value = Value * CPI_Latest / CPI
@@ -293,6 +285,11 @@ class HistoryEconomics(PricesEconomics):
         - A second column of a series, such as its growth rate or its share of GDP, carries that unit in brackets.
         - A year before the first year of the consumer price index has no real value.
         - The workbook is large (around 28 MB), so it is cached for a year.
+        - Deflated with a country's prices, every series is in real terms: in the money of the latest year of that
+          country's yearly consumer price index up to the end date. The dollar oil price ("$ Oil prices") in 2025
+          dollars, deflated with the United States, compares the oil price of 1864 with that of 2008. Only series in
+          money, such as prices, in the currency of that country should be deflated: rates, indices and growth rates are
+          not amounts of money.
 
         As an example:
 
@@ -393,17 +390,6 @@ class HistoryEconomics(PricesEconomics):
         generator, which makes the set a reference to calibrate and validate an own scenario generator against, both for
         the real-world distribution and for the market-consistent one.
 
-        The set available is that of De Nederlandsche Bank (DNB), which Dutch pension funds use for their feasibility
-        test and the transition to the new pension contract. It holds 20,000 scenarios over a horizon of 100 years,
-        generated every quarter with the model the Commissie Parameters 2022 specified, under the real-world measure (the
-        P-set) and under the market-consistent measure (the Q-set, arbitrage-free and calibrated to market prices
-        including swaptions).
-
-        The variables are decimals per year of the horizon, where year 0 is the end of the quarter the set is for. They
-        are the annually compounded nominal zero rates "Nominal rate 1Y", "5Y", "10Y", "20Y" and "30Y" and the euro area
-        "Real rate EU 10Y", derived from the model's term structure, and the annual "Equity return", "Inflation EU" and
-        "Inflation NL" (from year 1).
-
         The distribution per year, the quantiles of the 20,000 scenarios and their mean, summarises the set; every single
         scenario is available as well (20,000 columns per variable).
 
@@ -448,6 +434,15 @@ class HistoryEconomics(PricesEconomics):
         Notes:
         - The set is a large workbook (around 180 MB) that takes a minute or two to download and read the first
           time; it is cached for 30 days.
+        - The set available is that of De Nederlandsche Bank (DNB), which Dutch pension funds use for their feasibility
+          test and the transition to the new pension contract. It holds 20,000 scenarios over a horizon of 100 years,
+          generated every quarter with the model the Commissie Parameters 2022 specified, under the real-world measure
+          (the P-set) and under the market-consistent measure (the Q-set, arbitrage-free and calibrated to market prices
+          including swaptions).
+        - The variables are decimals per year of the horizon, where year 0 is the end of the quarter the set is for.
+          They are the annually compounded nominal zero rates "Nominal rate 1Y", "5Y", "10Y", "20Y" and "30Y" and the
+          euro area "Real rate EU 10Y", derived from the model's term structure, and the annual "Equity return",
+          "Inflation EU" and "Inflation NL" (from year 1).
 
         As an example:
 
@@ -573,10 +568,6 @@ class HistoryEconomics(PricesEconomics):
         A return is the change of the dividend-adjusted price over each period, as a decimal, in US dollars. The prices
         come from FinancialModelingPrep when an API key is set on the Economics class and from Yahoo Finance otherwise.
 
-        The proxies are listed funds, so their prices move daily with the market, and their correlation with equities
-        partly reflects the listing and not only the underlying assets. Each proxy starts at its own date, so compare
-        the returns over the period all of them cover.
-
         Also known as: private market proxies, listed private equity, alternative asset
         returns, hedge fund replication.
 
@@ -622,6 +613,9 @@ class HistoryEconomics(PricesEconomics):
 
         Notes:
         - Without returns the dividend-adjusted price itself is returned.
+        - The proxies are listed funds, so their prices move daily with the market, and their correlation with equities
+          partly reflects the listing and not only the underlying assets. Each proxy starts at its own date, so compare
+          the returns over the period all of them cover.
 
         As an example:
 
@@ -746,9 +740,6 @@ class HistoryEconomics(PricesEconomics):
         twelve months, and the cyclically adjusted price-earnings ratio (CAPE), over the average of ten years of real
         earnings, over more than 150 years of history.
 
-        Prices are monthly averages of daily closes and dividends and earnings are trailing twelve-month totals. The long
-        interest rate is a decimal fraction (0.0475 for 4.75%).
-
         The CAPE is a long-run valuation gauge. Across the history of the data, higher starting CAPE
         ratios have gone with lower average returns over the following ten years, while saying little about returns over
         the next year, so it is not a timing tool. Comparisons with the distant past are imperfect, as accounting rules,
@@ -794,6 +785,8 @@ class HistoryEconomics(PricesEconomics):
 
         Notes:
         - The dividends and earnings of the latest months are not yet published.
+        - Prices are monthly averages of daily closes and dividends and earnings are trailing twelve-month totals. The
+          long interest rate is a decimal fraction (0.0475 for 4.75%).
 
         As an example:
 
@@ -870,11 +863,6 @@ class HistoryEconomics(PricesEconomics):
         growth of the earnings over the next five years (the analysts' consensus), after which the cash flows grow at the
         Treasury bond rate. The Expected Return is the Treasury bond rate plus the premium.
 
-        The variants replace the trailing cash flow by one that the company can sustain (the earnings times the payout
-        that the expected growth leaves, $$1 - g / ROE$$), by the average of the last ten years (normalized), or by the
-        ten-year average payout with the average growth of the last ten years (smoothed). The yearly series also has the
-        premium of the dividends alone.
-
         The premium rises when prices fall for the same cash flows, as in late 2008 (above 6%), and falls in a rally.
 
         For more information, see the following sources:
@@ -926,6 +914,10 @@ class HistoryEconomics(PricesEconomics):
           2012, the normalized one in October 2015 and the one with a sustainable payout in 2016.
         - The premium is the one a company in the United States (a mature market) uses in the Capital Asset
           Pricing Model; the market risk premium adds the country risk premium of other countries.
+        - The variants replace the trailing cash flow by one that the company can sustain (the earnings times the payout
+          that the expected growth leaves, $$1 - g / ROE$$), by the average of the last ten years (normalized), or by
+          the ten-year average payout with the average growth of the last ten years (smoothed). The yearly series also
+          has the premium of the dividends alone.
 
         As an example:
 
@@ -1125,17 +1117,6 @@ class HistoryEconomics(PricesEconomics):
         cheap against bonds, and a negative gap the opposite. The gap compares with its own history, with the excess CAPE
         yield and with the implied equity risk premium.
 
-        Asness (2003) showed that it compares a real yield (earnings grow with inflation) with a nominal one and does not
-        predict long-term stock returns; the excess CAPE yield compares with a real bond yield instead. Modigliani and
-        Cohn (1979) argued that investors discount real earnings at nominal rates and so undervalue stocks when inflation
-        is high; a model that ties earnings yields to nominal bond yields builds this money illusion in. Trailing earnings
-        fall sharply in recessions, through write-offs and losses, so the earnings yield drops just when prices are low
-        and the gap then signals that stocks are dear. Reported earnings follow accounting rules that have changed over
-        the decades, and the monthly average price lags the moves within the month. The data cover the United States only.
-
-        Close relatives are the excess CAPE yield, the implied equity risk premium, the market risk premium, the Shiller
-        stock market data and the long-term interest rate.
-
         For more information, see the following sources:
 
         - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
@@ -1168,6 +1149,16 @@ class HistoryEconomics(PricesEconomics):
         - The Equity Bond Yield Gap is the column Equity-Bond Yield Gap.
         - The earnings of the latest months are not published yet, so they are empty.
         - The 10-year Treasury yield is GS10, a monthly average of bond-equivalent yields.
+        - Asness (2003) showed that it compares a real yield (earnings grow with inflation) with a nominal one and does
+          not predict long-term stock returns; the excess CAPE yield compares with a real bond yield instead. Modigliani
+          and Cohn (1979) argued that investors discount real earnings at nominal rates and so undervalue stocks when
+          inflation is high; a model that ties earnings yields to nominal bond yields builds this money illusion in.
+          Trailing earnings fall sharply in recessions, through write-offs and losses, so the earnings yield drops just
+          when prices are low and the gap then signals that stocks are dear. Reported earnings follow accounting rules
+          that have changed over the decades, and the monthly average price lags the moves within the month. The data
+          cover the United States only.
+        - Close relatives are the excess CAPE yield, the implied equity risk premium, the market risk premium, the
+          Shiller stock market data and the long-term interest rate.
 
         As an example:
 

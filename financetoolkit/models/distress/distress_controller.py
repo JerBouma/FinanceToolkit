@@ -3190,9 +3190,9 @@ class DistressModels:
 
         toolkit = Toolkit(
             ["BYND", "RIVN"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
             start_date="2022-01-01",
             end_date="2025-12-31",
-            enforce_source="YahooFinance",
         )
 
         toolkit.models.get_cash_runway()
@@ -3200,14 +3200,14 @@ class DistressModels:
 
         Which returns:
 
-        |      |                                 |        2022 |        2023 |        2024 |        2025 |
-        |:-----|:--------------------------------|------------:|------------:|------------:|------------:|
-        | BYND | Cash and Short Term Investments | 3.09922e+08 | 1.90505e+08 | 1.31913e+08 | 2.0389e+08  |
-        | BYND | Monthly Cash Burn               | 2.6687e+07  | 8.98542e+06 | 8.23442e+06 | 1.20776e+07 |
-        | BYND | Cash Runway                     |     11.6132 |     21.2016 |     16.0197 |     16.8817 |
-        | RIVN | Cash and Short Term Investments | 1.1568e+10  | 9.368e+09   | 7.7e+09     | 6.082e+09   |
-        | RIVN | Monthly Cash Burn               | 4.21e+08    | 4.055e+08   | 1.43e+08    | 6.49167e+07 |
-        | RIVN | Cash Runway                     |     27.4774 |     23.1023 |     53.8462 |     93.6893 |
+        |      |                                 |         2022 |         2023 |         2024 |         2025 |
+        |:-----|:--------------------------------|-------------:|-------------:|-------------:|-------------:|
+        | BYND | Cash and Short Term Investments |  3.09922e+08 |  1.90505e+08 |  1.31913e+08 |  2.0824e+08  |
+        | BYND | Monthly Cash Burn               |  2.6687e+07  |  8.98542e+06 |  8.23442e+06 |  1.20776e+07 |
+        | BYND | Cash Runway                     | 11.6132      | 21.2016      | 16.0197      | 17.2419      |
+        | RIVN | Cash and Short Term Investments |  1.1568e+10  |  9.368e+09   |  7.7e+09     |  6.082e+09   |
+        | RIVN | Monthly Cash Burn               |  4.21e+08    |  4.055e+08   |  1.43e+08    |  6.49167e+07 |
+        | RIVN | Cash Runway                     | 27.4774      | 23.1023      | 53.8462      | 93.6893      |
         """
         trailing, periods_per_year = self._annual_trailing(trailing)
         months = (trailing or 1) * 12 / periods_per_year

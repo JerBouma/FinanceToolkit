@@ -655,11 +655,11 @@ class VolatilityRisk:
         Calculate the GARCH variance forecast ($$sigma_2$$): the conditional variance a GARCH model expects for each
         period after the last return, as a volatility shock fades towards its long-run level.
 
-        The GARCH variance forecast is the conditional variance that a fitted GARCH model expects for each period after
-        the last return. GARCH (Generalized Autoregressive Conditional Heteroskedasticity) is a stochastic model for time
-        series that captures volatility clusters, used for instance for stock returns and inflation, and generalises the
-        ARCH models. After a shock the forecast fades from the latest variance towards the long-run level of the model,
-        at a speed set by its persistence.
+        The GARCH volatility forecast is given as a variance, the square of the volatility: the conditional variance
+        that a fitted GARCH model expects for each period after the last return. GARCH (Generalized Autoregressive
+        Conditional Heteroskedasticity) is a stochastic model for time series that captures volatility clusters, used
+        for instance for stock returns and inflation, and generalises the ARCH models. After a shock the forecast fades
+        from the latest variance towards the long-run level of the model, at a speed set by its persistence.
 
         The model is a GARCH(1, 1) or one of its variants: the asymmetric GJR-GARCH(1, 1, 1) and EGARCH(1, 1),
         IGARCH(1, 1), APARCH(1, 1), the TGARCH, NGARCH, AVGARCH and NAGARCH sub-models of family GARCH, the component

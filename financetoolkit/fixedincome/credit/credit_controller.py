@@ -82,10 +82,12 @@ class CreditFixedIncome:
         maturity or rating category pay over a spot Treasury curve once their embedded options are taken out, the
         compensation investors demand for credit risk.
 
-        The ICE BofA Option-Adjusted Spreads (OASs) are the spreads of the ICE BofA US corporate bond indices over
-        the spot Treasury curve, per maturity and per rating category. ICE Data Indices calculates them and FRED
-        (Federal Reserve Bank of St. Louis) republishes them. They measure the extra yield investors demand for the
+        The ICE BofA Option-Adjusted Spreads (OASs) are the spreads of the ICE BofA US corporate bond indices over the
+        spot Treasury curve, per maturity and per rating category. They measure the extra yield investors demand for the
         credit risk of corporate bonds once the embedded options are taken out.
+
+        ICE Data Indices calculates the ICE BofA Option-Adjusted Spreads and FRED (Federal Reserve Bank of St. Louis)
+        republishes them.
 
         The Option-Adjusted Spread (OAS) of a bond is the constant spread over the Treasury curve at which a model of
         its embedded options, discounting its possible cash flows, reproduces the bond's market price. ICE adds it to
@@ -199,9 +201,12 @@ class CreditFixedIncome:
         or rating category pay, an index of the cost of corporate borrowing.
 
         The effective yield of an ICE BofA index is the yield of the US corporate bonds of a given maturity or rating
-        category as a whole, an index of the cost of corporate borrowing. ICE Data Indices calculates it and FRED
-        (Federal Reserve Bank of St. Louis) republishes it. It answers what companies of a given credit quality pay to
-        borrow in the bond market, and what an investor locks in by buying the market today, before defaults.
+        category as a whole, an index of the cost of corporate borrowing. It answers what companies of a given credit
+        quality pay to borrow in the bond market, and what an investor locks in by buying the market today, before
+        defaults.
+
+        ICE Data Indices calculates the ICE BofA effective yields and FRED (Federal Reserve Bank of St. Louis)
+        republishes them.
 
         The investment grade indices hold US dollar corporate bonds publicly issued in the US domestic market with an
         investment grade rating, based on the average of Moody's, S&P and Fitch, at least one year to final maturity, a
@@ -224,12 +229,6 @@ class CreditFixedIncome:
         indices is the part above Treasuries, so a rise in the effective yield with an unchanged spread is a rate move,
         and one with a widening spread is a credit move. The higher the rating, the closer the yield to Treasuries; the
         gap between BBB and BB marks the step from investment grade to high yield, which many investors cannot cross.
-
-        A yield is not an expected return: defaults and downgrades take part of it, the more so the lower the rating,
-        and Elton, Gruber, Agrawal and Mann (2001) find that expected default losses explain only a small part of
-        corporate spreads, with taxes and a risk premium making up most of the rest. For callable bonds, common in high
-        yield, the yield to worst of the same indices is the more conservative figure. The index changes composition
-        every month as bonds enter and leave, so a change in yield can come from a change in its maturity or rating mix.
 
         For more information, see the following sources:
 
@@ -273,6 +272,12 @@ class CreditFixedIncome:
         - The FRED series are published in percent and are converted to decimals, so a 5.40% BBB index yield is
           returned as 0.054.
         - For the yield of a single bond, see the "Yield to Maturity" of the bond statistics.
+        - A yield is not an expected return: defaults and downgrades take part of it, the more so the lower the rating,
+          and Elton, Gruber, Agrawal and Mann (2001) find that expected default losses explain only a small part of
+          corporate spreads, with taxes and a risk premium making up most of the rest. For callable bonds, common in
+          high yield, the yield to worst of the same indices is the more conservative figure. The index changes
+          composition every month as bonds enter and leave, so a change in yield can come from a change in its maturity
+          or rating mix.
 
         Returns:
             pd.DataFrame: A DataFrame containing the ICE BofA Effective Yield
@@ -344,9 +349,11 @@ class CreditFixedIncome:
         maturity or rating category, coupons and price changes included.
 
         The total return of an ICE BofA index is the gain of holding the US corporate bonds of a given maturity or
-        rating category, coupons and price changes included, as an index value. ICE Data Indices calculates it and FRED
-        (Federal Reserve Bank of St. Louis) republishes it. It answers what an investor in the corporate bond market
-        earned, the number to compare with the returns of stocks, Treasuries or a bond fund.
+        rating category, coupons and price changes included, as an index value. It answers what an investor in the
+        corporate bond market earned, the number to compare with the returns of stocks, Treasuries or a bond fund.
+
+        ICE Data Indices calculates the ICE BofA total return indices and FRED (Federal Reserve Bank of St. Louis)
+        republishes them.
 
         The investment grade indices hold US dollar corporate bonds publicly issued in the US domestic market with an
         investment grade rating, based on the average of Moody's, S&P and Fitch, at least one year to final maturity, a
@@ -369,12 +376,6 @@ class CreditFixedIncome:
         maturity index reacts more, through its duration) and in credit spreads (a lower rated index reacts more).
         Compare the rating indices with each other to see the reward for credit risk, and with Treasury returns of the
         same duration to separate it from the interest rate effect.
-
-        The index is not investable at no cost: a fund that tracks it pays transaction costs and fees, and corporate
-        bonds are expensive to trade, so fund returns fall short of the index. Bonds leave the index when they are
-        downgraded out of their rating category or fall below a year to maturity, so a rating index sells its fallen
-        angels after their price has already dropped, which lowers its return compared with holding the bonds. The index
-        values are levels, comparable only as returns over the same dates.
 
         For more information, see the following source:
 
@@ -412,6 +413,11 @@ class CreditFixedIncome:
             histories.
         - When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
           result of month ending accrued interest adjustments.
+        - An ICE BofA index is not investable at no cost: a fund that tracks it pays transaction costs and fees, and
+          corporate bonds are expensive to trade, so fund returns fall short of the index. Bonds leave the index when
+          they are downgraded out of their rating category or fall below a year to maturity, so a rating index sells its
+          fallen angels after their price has already dropped, which lowers its return compared with holding the bonds.
+          The index values are levels, comparable only as returns over the same dates.
 
         Returns:
             pd.DataFrame: A DataFrame containing the ICE BofA Total Return, as an index level rather
@@ -485,9 +491,12 @@ class CreditFixedIncome:
         investors.
 
         The yield to worst of an ICE BofA index is the lowest yield the US corporate bonds of a given maturity or rating
-        category pay, short of a default, if their issuers redeem them at the least favourable moment for investors. ICE
-        Data Indices calculates it and FRED (Federal Reserve Bank of St. Louis) republishes it. It answers what an
-        investor can count on at the least, given that issuers call their bonds when refinancing is cheaper.
+        category pay, short of a default, if their issuers redeem them at the least favourable moment for investors. It
+        answers what an investor can count on at the least, given that issuers call their bonds when refinancing is
+        cheaper.
+
+        ICE Data Indices calculates the ICE BofA yields to worst and FRED (Federal Reserve Bank of St. Louis)
+        republishes them.
 
         The formula for the yield to worst of a bond is as follows:
 
@@ -509,12 +518,6 @@ class CreditFixedIncome:
         bonds rise above their call prices. Compare the yield to worst with the effective yield of the same index to see
         how much call risk the index carries, and with the yield of Treasuries of a similar maturity for the credit
         spread.
-
-        The yield to worst assumes the issuer acts at the worst moment for the investor and that the bond does not
-        default, so for low rated bonds it still overstates what investors receive on average. Calls depend on future
-        rates, which the yield to worst replaces with a single worst case; the option-adjusted spread of the same
-        indices values the call option with a model instead. Elton, Gruber, Agrawal and Mann (2001) show that most of
-        the spread over Treasuries is not compensation for expected defaults, which a yield does not show.
 
         For more information, see the following sources:
 
@@ -555,6 +558,11 @@ class CreditFixedIncome:
             histories.
         - When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
           result of month ending accrued interest adjustments.
+        - The yield to worst assumes the issuer acts at the worst moment for the investor and that the bond does not
+          default, so for low rated bonds it still overstates what investors receive on average. Calls depend on future
+          rates, which the yield to worst replaces with a single worst case; the option-adjusted spread of the same
+          indices values the call option with a model instead. Elton, Gruber, Agrawal and Mann (2001) show that most of
+          the spread over Treasuries is not compensation for expected defaults, which a yield does not show.
 
         Returns:
             pd.DataFrame: A DataFrame containing the ICE BofA Yield to Worst. The FRED series are
@@ -629,12 +637,12 @@ class CreditFixedIncome:
         Department of the Treasury: the yields of high quality (AAA, AA and A rated) US
         corporate bonds by maturity, from 6 months to 100 years, monthly from 1984.
 
-        The High Quality Market (HQM) corporate bond yield curve is the curve of yields of high
-        quality (AAA, AA and A rated) US corporate bonds by maturity, from 6 months to 100 years,
-        that the U.S. Department of the Treasury publishes monthly from 1984. The Treasury builds it
-        for discounting long-dated liabilities, which is why it is the prescribed discount curve for
-        US corporate pension obligations, and its long history makes it a natural basis for
-        modelling how corporate yields and spreads move.
+        The High Quality Market (HQM) corporate bond yield curve is the curve of yields of high quality (AAA, AA and A
+        rated) US corporate bonds by maturity, from 6 months to 100 years. The Treasury builds it for discounting
+        long-dated liabilities, which is why it is the prescribed discount curve for US corporate pension obligations,
+        and its long history makes it a natural basis for modelling how corporate yields and spreads move.
+
+        The U.S. Department of the Treasury publishes the HQM curve monthly from 1984.
 
         There are two curves. Spot rates are zero-coupon yields, the rate to discount a single
         payment at that maturity, for 17 maturities. Par yields are the coupons a bond priced at
@@ -766,9 +774,6 @@ class CreditFixedIncome:
 
         - HQM Spread(T) = HQM Corporate Par Yield(T) - Treasury Constant Maturity Yield(T)
 
-        Both yields are semi-annual bond-equivalent par yields, compounded twice a year, so the spread
-        is a difference of semi-annually compounded rates.
-
         Read the spread as the credit compensation for investment grade companies at each maturity, so a wider value
         means more is asked for default and liquidity risk at that horizon. Because it subtracts a Treasury yield of
         the same maturity, a move in both yields that leaves the spread unchanged is a rate move and not a credit move.
@@ -820,6 +825,8 @@ class CreditFixedIncome:
           FRED's constant maturity series, from 1984.
         - The spreads are returned as decimal fractions (0.0079 for 0.79 percentage points).
         - Related measures: the ICE BofA option-adjusted spread, the HQM corporate bond yield curve.
+        - Both yields are semi-annual bond-equivalent par yields, compounded twice a year, so the spread is a difference
+          of semi-annually compounded rates.
 
         As an example:
 
@@ -1634,12 +1641,6 @@ class CreditFixedIncome:
         and R the recovery rate. The default integral is exact on the grid of the curve, hazard rate and coupon dates
         (ISDA CDS Standard Model). The credit triangle λ ≈ s / (1 - R) is its first-order version.
 
-        By maturity, the curve is bootstrapped from the six maturity buckets of the ICE BofA
-        US Corporate Index (investment grade), each taken at its middle: 2, 4, 6, 8.5 and 12.5
-        years, and 20 years for 15+ years. By rating, each rating index (AAA to CCC and lower)
-        has a single spread and so a flat hazard rate, bootstrapped from a par bond of 7 years;
-        the hazard rate moves by less than 0.2% between 5 and 10 years.
-
         Spreads also pay for liquidity and the uncertainty of losses, so these risk-neutral
         survival probabilities are below those of the default rates observed.
 
@@ -1696,6 +1697,10 @@ class CreditFixedIncome:
           one of the same day (or the last day before it).
         - Related measures: the implied default probability (the credit triangle), the default rates,
           the credit default swap spread.
+        - By maturity, the curve is bootstrapped from the six maturity buckets of the ICE BofA US Corporate Index
+          (investment grade), each taken at its middle: 2, 4, 6, 8.5 and 12.5 years, and 20 years for 15+ years. By
+          rating, each rating index (AAA to CCC and lower) has a single spread and so a flat hazard rate, bootstrapped
+          from a par bond of 7 years; the hazard rate moves by less than 0.2% between 5 and 10 years.
 
         As an example:
 
@@ -1780,11 +1785,6 @@ class CreditFixedIncome:
         Treasury zero-coupon curve, $$Q(t)$$ the survival probability of the piecewise flat hazard rate
         curve and R the recovery rate. The spread is a simple annual rate on that ACT/360 accrual.
 
-        The integrals are exact on the grid of the curve, hazard rate and premium dates, as in the
-        standard model. The spreads are discounted on the Treasury curve, the curve the
-        option-adjusted spreads are measured over, rather than the swap curve dealers use, and the
-        protection starts today without the standard model's step-in day.
-
         The gap between a CDS-equivalent spread and the bond spread at the same maturity is a
         model basis: a bond loses its price less the recovery at default while a CDS pays the
         face value less the recovery, and the CDS premium stops at default. Traded CDS spreads
@@ -1839,6 +1839,9 @@ class CreditFixedIncome:
         - The survival curves are calculated as in the survival curve.
         - For a single name with spreads or hazard rates of your own, use `cds_model.get_credit_default_swap` and
           `cds_model.get_cds_implied_hazard_rates`.
+        - The integrals are exact on the grid of the curve, hazard rate and premium dates, as in the standard model. The
+          spreads are discounted on the Treasury curve, the curve the option-adjusted spreads are measured over, rather
+          than the swap curve dealers use, and the protection starts today without the standard model's step-in day.
 
         As an example:
 
@@ -1903,10 +1906,11 @@ class CreditFixedIncome:
         riskiest investment grade companies pay to borrow, daily from 1986 and monthly from
         1919.
 
-        Moody's seasoned corporate bond yields are the yields of US corporate bonds rated Aaa (the
-        highest rating) and Baa (the lowest investment grade rating), which Moody's publishes and
-        FRED (Federal Reserve Bank of St. Louis) republishes. They show what the safest and the
-        riskiest investment grade companies pay to borrow, daily from 1986 and monthly from 1919.
+        Moody's seasoned corporate bond yields are the yields of US corporate bonds rated Aaa (the highest rating) and
+        Baa (the lowest investment grade rating). They show what the safest and the riskiest investment grade companies
+        pay to borrow, daily from 1986 and monthly from 1919.
+
+        Moody's publishes the yields and FRED (Federal Reserve Bank of St. Louis) republishes them.
 
         The yields can also be expressed as spreads over the 10-year Treasury yield, together with
         the Baa minus Aaa spread, a measure of default risk close to the default spread of Fama
@@ -2089,11 +2093,6 @@ class CreditFixedIncome:
         negative one points to loose credit conditions. The recession probability puts the premium on a scale that is
         easier to read, and the financial stress index measures stress across all markets.
 
-        The premium is an estimate, so its values depend on the model and on the sample of bonds. It covers US
-        non-financial companies only, so stress among banks or abroad shows only through its effect on US corporate
-        bonds. The premium is a residual, so it absorbs anything the model leaves out, such as liquidity in the bond
-        market, not only risk appetite.
-
         For more information, see the following sources:
 
         - Gilchrist, S., & Zakrajšek, E. (2012). Credit Spreads and Business Cycle Fluctuations. American Economic
@@ -2134,6 +2133,10 @@ class CreditFixedIncome:
         - The recession probability is the Recession Probability column.
         - The spread and premium are returned as decimal fractions (0.0084 for 0.84 percentage points) and the
           probability as a fraction (0.108 for 10.8%).
+        - The excess bond premium is an estimate, so its values depend on the model and on the sample of bonds. It
+          covers US non-financial companies only, so stress among banks or abroad shows only through its effect on US
+          corporate bonds. The premium is a residual, so it absorbs anything the model leaves out, such as liquidity in
+          the bond market, not only risk appetite.
 
         As an example:
 
@@ -2189,9 +2192,10 @@ class CreditFixedIncome:
         average interest rate on new bank loans to companies across maturities and loan sizes.
 
         The composite cost of borrowing for non-financial corporations is the average interest rate on new bank loans to
-        companies across maturities and loan sizes, which the European Central Bank publishes monthly from 2003 for the
-        euro area and every member. It answers what companies pay for bank credit, a large source of debt financing in
-        the euro area, and so how the ECB's policy rates pass through to the economy.
+        companies across maturities and loan sizes. It answers what companies pay for bank credit, a large source of
+        debt financing in the euro area, and so how the ECB's policy rates pass through to the economy.
+
+        The European Central Bank publishes the cost of borrowing monthly from 2003 for the euro area and every member.
 
         The ECB builds it from its MFI interest rate statistics: the banks of every member report the rates on the new
         loans they grant each month, by maturity and size, and the composite weighs the rates of these loan categories
@@ -2210,12 +2214,6 @@ class CreditFixedIncome:
         companies in some countries paid far more than in others for the same policy rate. Compare it with the Euribor
         and the ECB's policy rates to see how much of a change passed through, and with the corporate bond yields of the
         ICE BofA indices, as large companies can borrow in the bond market instead.
-
-        The rate covers new business only, so it moves faster than the average rate companies pay on their existing
-        debt. The agreed rate leaves out fees and other charges of the loan, so the total cost of a loan is higher. A
-        change in the mix of loans, such as more short-term borrowing when short rates are low, moves the composite
-        without any change in the price of a given loan. It is unlike euro area corporate bond indices, which are
-        licensed data, in that it is freely available.
 
         For more information, see the following source:
 
@@ -2254,6 +2252,11 @@ class CreditFixedIncome:
 
         Notes:
         - The rate is a decimal fraction (0.0377 for 3.77%).
+        - The cost of borrowing covers new business only, so it moves faster than the average rate companies pay on
+          their existing debt. The agreed rate leaves out fees and other charges of the loan, so the total cost of a
+          loan is higher. A change in the mix of loans, such as more short-term borrowing when short rates are low,
+          moves the composite without any change in the price of a given loan. It is unlike euro area corporate bond
+          indices, which are licensed data, in that it is freely available.
 
         As an example:
 
@@ -2316,19 +2319,12 @@ class CreditFixedIncome:
         publishes daily for the euro area, its largest members, the United Kingdom, the United
         States and China, back to 1980 for some.
 
-        The Composite Indicator of Systemic Stress (CISS) is an index of financial stress the European Central Bank
-        publishes daily for the euro area, its largest members, the United Kingdom, the United States and China, back to
-        1980 for some (Hollo, Kremer and Lo Duca, 2012). It answers how stressed the financial system is as a whole,
-        rather than one market, and so whether a sell-off is a market correction or a systemic event that threatens
-        lending and growth.
+        The Composite Indicator of Systemic Stress (CISS) is an index of financial stress (Hollo, Kremer and Lo Duca,
+        2012). It answers how stressed the financial system is as a whole, rather than one market, and so whether a
+        sell-off is a market correction or a systemic event that threatens lending and growth.
 
-        The CISS combines stress in five segments of the financial system: money markets, bond markets, equity markets,
-        financial intermediaries and foreign exchange markets. Each segment is measured by a few market indicators, such
-        as realized volatilities, spreads and the largest losses over a window, each turned into a number between 0 and
-        1 by its rank in its own history (its empirical distribution function), so that the indicators are comparable.
-        The segments are then combined as in portfolio theory, weighting them by their correlations over time: when the
-        segments are stressed at the same time, the index rises far more than when one segment is stressed alone. The
-        result is a number between 0 (calm) and 1 (crisis).
+        The European Central Bank publishes the CISS daily for the euro area, its largest members, the United Kingdom,
+        the United States and China, back to 1980 for some.
 
         A rising CISS means stress is building and spreading across markets. It peaked in 2008 and in the euro area debt
         crisis. Hollo, Kremer and Lo Duca find that high readings go with a weakening of economic activity, which makes
@@ -2379,6 +2375,13 @@ class CreditFixedIncome:
 
         Notes:
         - Weekly and monthly periods take the index on the last day of each period.
+        - The CISS combines stress in five segments of the financial system: money markets, bond markets, equity
+          markets, financial intermediaries and foreign exchange markets. Each segment is measured by a few market
+          indicators, such as realized volatilities, spreads and the largest losses over a window, each turned into a
+          number between 0 and 1 by its rank in its own history (its empirical distribution function), so that the
+          indicators are comparable. The segments are then combined as in portfolio theory, weighting them by their
+          correlations over time: when the segments are stressed at the same time, the index rises far more than when
+          one segment is stressed alone. The result is a number between 0 (calm) and 1 (crisis).
 
         As an example:
 

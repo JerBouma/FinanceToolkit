@@ -676,10 +676,8 @@ class PatternTechnicals:
         Count Tom DeMark's TD Sequential for every ticker: the TD Setup of nine closes in a row beyond the close
         four bars earlier, and the TD Countdown to 13 that follows it.
 
-        The TD Sequential is Tom DeMark's count of where a trend exhausts itself. It has two phases: a setup of
-        nine closes in a row beyond the close four bars earlier, and a countdown to 13 that follows it. A completed
-        buy setup (nine lower closes) and above all a completed buy countdown (13) point to a low, a completed sell
-        setup and countdown to a high.
+        The TD Sequential is Tom DeMark's count of where a trend exhausts itself. It has two phases: a setup of nine
+        closes in a row beyond the close four bars earlier, and a countdown to 13 that follows it.
 
         The rules are DeMark's:
 
@@ -699,9 +697,10 @@ class PatternTechnicals:
           high (the high, or the previous close when higher) of its nine bars; a sell countdown
           ends on a completed buy setup or a close below the lowest true low of its setup.
 
-        A completed count is a possible turn, not a certain one: DeMark reads a completed buy countdown as a low and a
-        completed sell countdown as a high. The cancellation rules decide whether a count still stands when the other
-        side completes, so check them before reading a completed count as a turn.
+        A completed count is a possible turn, not a certain one: DeMark reads a completed buy setup (nine lower closes),
+        and above all a completed buy countdown (13), as a low, and a completed sell setup and countdown as a high. The
+        cancellation rules decide whether a count still stands when the other side completes, so check them before
+        reading a completed count as a turn.
 
         For more information, see the following sources:
 

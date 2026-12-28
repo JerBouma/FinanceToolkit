@@ -146,12 +146,14 @@ class MarketsFixedIncome(CurvesFixedIncome):
         yield it sold at, how many times the offering was bid (the bid-to-cover ratio) and
         who bought it.
 
-        Treasury auction results record every bill, note, bond, TIPS and floating rate note the US
-        Treasury sold: the yield it sold at, how many times the offering was bid (the bid-to-cover
-        ratio) and who bought it. The U.S. Department of the Treasury publishes them through its Fiscal
-        Data API, from 1979 on. Auction results show the demand for US government debt at issuance: a
-        lower bid-to-cover ratio means fewer bids for every dollar offered, and the share for indirect
-        bidders (which include foreign central banks) shows who bought.
+        Treasury auction results record every bill, note, bond, TIPS and floating rate note the US Treasury sold: the
+        yield it sold at, how many times the offering was bid (the bid-to-cover ratio) and who bought it.
+
+        The U.S. Department of the Treasury publishes the auction results through its Fiscal Data API, from 1979 on.
+
+        Auction results show the demand for US government debt at issuance: a lower bid-to-cover ratio means fewer bids
+        for every dollar offered, and the share for indirect bidders (which include foreign central banks) shows who
+        bought.
 
         The yield of notes and bonds is the high yield of the auction, a bond-equivalent yield compounded
         twice a year, and that of bills the investment rate (the bond equivalent yield); the high discount
@@ -688,14 +690,6 @@ class MarketsFixedIncome(CurvesFixedIncome):
         in distress, where the near-term default risk dominates. Compare issuers of the same rating and sector at the
         same maturity, and an issuer's spread with its rating to see whether the market agrees with the agencies.
 
-        A spread is not only credit risk: Elton, Gruber, Agrawal and Mann (2001) find that expected default losses
-        explain a small part of corporate spreads, with state taxes on corporate interest and a risk premium making up
-        most of the rest, and illiquid bonds trade at wider spreads than liquid ones of the same issuer. The G-Spread
-        compares with a par yield of the same maturity, not with a bond of the same cash flows, so a high coupon bond
-        and a low coupon bond of one issuer can differ in spread; the Z-spread of the bonds module avoids that. An
-        issuer with bonds at only a few maturities gets its curve from straight lines between them. Callable bonds and
-        bonds with other features carry spreads for their options, not only for the credit.
-
         For more information, see the following sources:
 
         - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
@@ -743,6 +737,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Requires a FinancialModelingPrep API key for the holdings.
         - The bonds and their G-Spreads come from the bond universe. Bonds of the same maturity count with their
           average spread.
+        - A spread is not only credit risk: Elton, Gruber, Agrawal and Mann (2001) find that expected default losses
+          explain a small part of corporate spreads, with state taxes on corporate interest and a risk premium making up
+          most of the rest, and illiquid bonds trade at wider spreads than liquid ones of the same issuer. The G-Spread
+          compares with a par yield of the same maturity, not with a bond of the same cash flows, so a high coupon bond
+          and a low coupon bond of one issuer can differ in spread; the Z-spread of the bonds module avoids that. An
+          issuer with bonds at only a few maturities gets its curve from straight lines between them. Callable bonds and
+          bonds with other features carry spreads for their options, not only for the credit.
 
         As an example:
 
@@ -830,12 +831,6 @@ class MarketsFixedIncome(CurvesFixedIncome):
         nominal annual rates compounded twice a year (bond-equivalent), as the Treasury quotes them. For
         TIPS the price is per 100 of inflation-adjusted principal, so the yield is the real yield.
 
-        Floating rate notes accrue at the 13-week bill rate plus a spread, which resets every week: their
-        yield is the index rate plus the discount margin, simple interest on actual/360 compounded at each
-        quarterly payment, the rate at which the Treasury's pricing formula gives the price, and their
-        duration that to the index rate, which their coupons follow, so it is close to zero. The Coupon of
-        a floating rate note is the rate it accrues at, as FedInvest lists it.
-
         The yield of each security is the one its own price implies, so an older and a newer issue of the same maturity
         can show different yields. The gap comes from the coupon and liquidity of each issue rather than from a
         mispricing.
@@ -892,6 +887,11 @@ class MarketsFixedIncome(CurvesFixedIncome):
           Macaulay Duration is calculated as in the duration.
         - The floating rate notes are priced as in the Treasury floating rate notes; for TIPS, see
           the Treasury inflation protected securities for the index ratio and breakeven.
+        - Floating rate notes accrue at the 13-week bill rate plus a spread, which resets every week: their yield is the
+          index rate plus the discount margin, simple interest on actual/360 compounded at each quarterly payment, the
+          rate at which the Treasury's pricing formula gives the price, and their duration that to the index rate, which
+          their coupons follow, so it is close to zero. The Coupon of a floating rate note is the rate it accrues at, as
+          FedInvest lists it.
 
         As an example:
 

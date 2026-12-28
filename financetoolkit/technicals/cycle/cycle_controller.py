@@ -267,13 +267,11 @@ class CycleTechnicals:
         Calculate the Hilbert Transform Dominant Cycle Period (`HT_DCPERIOD`): the length, in periods, of the main
         cycle in the prices.
 
-        The dominant cycle period is the length, in periods, of the cycle that dominates the price,
-        measured with Ehlers' homodyne discriminator. The smoothed and detrended price is split by the
-        Hilbert transform into an in-phase and a quadrature component, the two sides of an analytic
-        signal whose angle advances 360 degrees per cycle. Multiplying the signal with that of the
-        period before gives the change of the angle per period, and 360 degrees divided by that change
-        is the period of the cycle. A short period means the price swings quickly, a long one that it
-        moves in slow waves or trends.
+        The dominant cycle period is the length, in periods, of the cycle that dominates the price, measured with
+        Ehlers' homodyne discriminator. The smoothed and detrended price is split by the Hilbert transform into an
+        in-phase and a quadrature component, the two sides of an analytic signal whose angle advances 360 degrees per
+        cycle. Multiplying the signal with that of the period before gives the change of the angle per period, and 360
+        degrees divided by that change is the period of the cycle.
 
         The formula for the Hilbert Transform Dominant Cycle Period is as follows:
 
@@ -1126,12 +1124,9 @@ class CycleTechnicals:
         Calculate the MESA Adaptive Moving Average (MAMA) and the Following Adaptive Moving Average (FAMA): averages
         that adapt to the speed of the prices' cycle, so they follow fast moves and stay flat in a range.
 
-        MAMA is an exponential moving average whose smoothing factor follows the rate at which the phase
-        of the price cycle changes, measured with the Hilbert transform. When the phase jumps, as at the
-        start of a move, the smoothing factor is the fast limit and MAMA follows the price closely; when
-        the phase advances slowly, the factor falls towards the slow limit and MAMA flattens. FAMA applies
-        half the smoothing factor to MAMA, so that it follows MAMA, and Ehlers reads the crossings of the
-        two lines as changes of direction.
+        MAMA is an exponential moving average whose smoothing factor falls as the phase of the price cycle, measured
+        with the Hilbert transform, changes faster. FAMA applies half the smoothing factor to MAMA, so that it follows
+        MAMA, and Ehlers reads the crossings of the two lines as changes of direction.
 
         The formula for the MESA Adaptive Moving Average is as follows:
 
@@ -1292,13 +1287,14 @@ class CycleTechnicals:
         Calculate Ehlers' Swiss Army Knife filter, decycler or roofing filter: filters that remove the trend
         (high-pass), the noise (low-pass, decycler) or both (band-pass, roofing filter) from the prices.
 
-        A filter in the sense of digital signal processing separates the movements of the price by their length: a
-        high-pass filter keeps the short cycles and removes the trend, a low-pass filter keeps the trend and removes the
-        short cycles (the noise), and a band-pass filter keeps only the cycles around one length. John Ehlers' Swiss
-        Army Knife indicator (2006) writes them all as one second-order recursive filter, a weighted sum of the latest
-        prices and the filter's own last two values, whose coefficients select its response; his decycler and roofing
-        filter (2013) combine such filters. Each takes a cutoff period n: the cycle length that separates what the
-        filter keeps from what it removes. Unlike a moving average, these filters remove what they are designed to
+        John Ehlers' Swiss Army Knife indicator (2006) is one recursive filter of the price that can act as a band-pass,
+        high-pass, low-pass and other filters, depending on its coefficients. A filter in the sense of digital signal
+        processing separates the movements of the price by their length: a high-pass filter keeps the short cycles and
+        removes the trend, a low-pass filter keeps the trend and removes the short cycles (the noise), and a band-pass
+        filter keeps only the cycles around one length. The Swiss Army Knife writes them all as one second-order
+        recursive filter, a weighted sum of the latest prices and the filter's own last two values; his decycler and
+        roofing filter (2013) combine such filters. Each takes a cutoff period n: the cycle length that separates what
+        the filter keeps from what it removes. Unlike a moving average, these filters remove what they are designed to
         remove with little lag, which is why Ehlers builds his cycle indicators on them.
 
         The Band-Pass Filter keeps only the cycles around a centre period n and removes both the trend and the shorter
@@ -1911,10 +1907,8 @@ class CycleTechnicals:
         which marks the turning points of the cycle with little lag.
 
         The Center of Gravity Oscillator of Ehlers (2002) is the balance point of the prices in the window, with the
-        latest price at position 1, turned negative. When prices rise, the weight shifts to the latest prices and
-        the balance point moves towards them, so the oscillator rises with the price, smoothed and with almost no
-        lag. The trigger is the previous value, and a crossing of the two marks a turn. Ehlers sets the window to
-        half the dominant cycle.
+        latest price at position 1, turned negative. When prices rise, the weight shifts to the latest prices and the
+        balance point moves towards them, so the oscillator rises with the price, smoothed and with almost no lag.
 
         The formula for the Center of Gravity Oscillator is as follows:
 

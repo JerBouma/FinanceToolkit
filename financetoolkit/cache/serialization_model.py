@@ -192,9 +192,12 @@ def _encode_index(index: pd.Index) -> dict[str, Any]:
     # read back without it is not the frame that was stored. Only a frequency its
     # string form reproduces exactly is stored, so a custom calendar is left out
     # rather than read back as a different one.
-    if isinstance(index, pd.DatetimeIndex | pd.TimedeltaIndex) and index.freq:
-        if pd.tseries.frequencies.to_offset(index.freqstr) == index.freq:
-            encoded["freq"] = index.freqstr
+    if (
+        isinstance(index, pd.DatetimeIndex | pd.TimedeltaIndex)
+        and index.freq
+        and pd.tseries.frequencies.to_offset(index.freqstr) == index.freq
+    ):
+        encoded["freq"] = index.freqstr
 
     return encoded
 

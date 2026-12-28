@@ -373,6 +373,9 @@ MISSING_DATA_PATTERN = re.compile(
     r"|^The following countries are not available for\b"
     # The metrics a factor analysis cannot rank, left out of an answer for the others.
     r"|\bleft out of the factor analysis\b"
+    # A ticker or pair whose data cannot carry a measure (helpers.calculate_each), and the
+    # periods with too few returns for one.
+    r"|^No .+, which is left out: |^The L-moment risk measure is empty where\b"
     # A matrix of a handful of returns (1 and -1 for two), weights scaled to one and prices
     # left in another currency: an answer with data that reads otherwise.
     r"|\btoo few for a covariance or correlation\b|^The weights sum to\b"

@@ -4856,3 +4856,62 @@ def test_the_quality_score_leaves_out_years_that_are_not_reported(monkeypatch):
     alone, next_to_others = scores
     assert alone.notna().any(axis=None)
     pd.testing.assert_frame_equal(alone, next_to_others[alone.columns])
+
+
+def test_monte_carlo_rates_that_work_for_no_company_are_refused(models_module):
+    from financetoolkit.utilities.error_model import InvalidArgumentError
+
+    with pytest.raises(InvalidArgumentError, match="below the perpetual growth rate"):
+        models_module.get_monte_carlo_intrinsic_valuation(
+            perpetual_growth_rate=0.09, weighted_average_cost_of_capital=0.05
+        )
+
+
+def test_monte_carlo_names_a_company_without_a_cash_flow(
+    models_module, monkeypatch, caplog
+):
+    cash_flows = models_module._valuation_cash_flows(
+        "Free Cash Flow to Firm", None
+    ).copy()
+    cash_flows.loc["MSFT"] = float("nan")
+    monkeypatch.setattr(
+        models_module, "_valuation_cash_flows", lambda *_: cash_flows, raising=False
+    )
+
+    result = models_module.get_monte_carlo_intrinsic_valuation(
+        weighted_average_cost_of_capital=0.09
+    )
+
+    assert list(result.index) == ["AAPL"]
+    assert "intrinsic value for MSFT, which is left out" in caplog.text
+
+    cash_flows.loc["AAPL"] = float("nan")
+    assert models_module.get_monte_carlo_intrinsic_valuation().empty
+    assert "it has no cash flow" in caplog.text
+
+
+def test_monte_carlo_with_rates_of_the_data_does_not_blame_the_call(
+    models_module, monkeypatch
+):
+    # A company with a low beta: its own discount rate lies below the growth rate.
+    monkeypatch.setattr(
+        models_module,
+        "_latest_weighted_average_cost_of_capital",
+        lambda: pd.Series({"AAPL": 0.001, "MSFT": 0.001}),
+        raising=False,
+    )
+
+    assert models_module.get_monte_carlo_intrinsic_valuation(
+        perpetual_growth_rate=0.025
+    ).empty
+
+
+def test_monte_carlo_simulates_equal_mean_rates(models_module):
+    # The draws with the discount rate above the growth rate still have a value.
+    result = models_module.get_monte_carlo_intrinsic_valuation(
+        perpetual_growth_rate=0.05,
+        weighted_average_cost_of_capital=0.05,
+        weighted_average_cost_of_capital_volatility=0.02,
+    )
+
+    assert result["Mean"].notna().all()

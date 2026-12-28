@@ -9,6 +9,10 @@ import pandas as pd
 import pytest
 
 from financetoolkit import helpers
+from financetoolkit.mcp_server.registry.diagnostics_model import (
+    MISSING_DATA_PATTERN,
+    qualifies_answer,
+)
 from financetoolkit.utilities import error_model
 
 
@@ -1439,6 +1443,9 @@ def test_calculate_each_leaves_out_only_the_names_without_a_result(caplog):
 
     assert result == {"A": "AA", "C": "CC"}
     assert "No sign bias test for B, which is left out: it has no data." in caplog.text
+    # The MCP server names it beside the answer, which it still caches.
+    assert MISSING_DATA_PATTERN.search(caplog.records[-1].getMessage())
+    assert not qualifies_answer(caplog.records[-1])
 
 
 def test_calculate_each_raises_when_nothing_has_a_result_or_the_call_is_wrong(

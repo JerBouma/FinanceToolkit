@@ -2116,6 +2116,8 @@ def calculate_each(
         raise next(iter(failures.values()))
 
     for name, error in failures.items():
+        # The MCP server knows this warning by its words (MISSING_DATA_PATTERN), so its answer
+        # says what it leaves out and is still cached: the data will not be there next time.
         logger.warning(
             "No %s for %s, which is left out: %s",
             measure,

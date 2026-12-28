@@ -11,6 +11,7 @@ from dateutil.relativedelta import relativedelta
 
 from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.curves import curve_model
+from financetoolkit.fixedincome.helpers import days_in_year_after
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # US Treasuries and corporate bonds pay their coupon twice a year.
@@ -318,7 +319,7 @@ def get_bill_price(years_to_maturity: float, yield_to_maturity: float) -> float:
     - Price = 100 / (1 + y * t) if t <= 0.5
     - Price = 100 / ((1 + y / 2) * (1 + y * (t - 0.5))) if t > 0.5
 
-    where y is the bond-equivalent yield and t the days to maturity divided by 365. Up to
+    where y is the bond-equivalent yield and t the days to maturity divided by the days in the year (365 or 366). Up to
     half a year the yield is simple interest; beyond it an equivalent note would have paid
     a coupon after half a year, so the yield compounds once.
 
@@ -326,7 +327,7 @@ def get_bill_price(years_to_maturity: float, yield_to_maturity: float) -> float:
     - QuantLib, ZeroCouponBond: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_coupon_bond.html
 
     Args:
-        years_to_maturity (float): The days to maturity divided by 365.
+        years_to_maturity (float): The days to maturity divided by the days in the year.
         yield_to_maturity (float): The bond-equivalent yield (decimal).
 
     Returns:
@@ -373,7 +374,7 @@ def get_bill_measures(years_to_maturity: float, yield_to_maturity: float) -> dic
     - QuantLib, ZeroCouponBond: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_coupon_bond.html
 
     Args:
-        years_to_maturity (float): The days to maturity divided by 365.
+        years_to_maturity (float): The days to maturity divided by the days in the year.
         yield_to_maturity (float): The bond-equivalent yield (decimal).
 
     Returns:
@@ -407,7 +408,9 @@ def get_bill_measures(years_to_maturity: float, yield_to_maturity: float) -> dic
     }
 
 
-def get_bill_analytics(days_to_maturity: int, price: float) -> tuple[float, float]:
+def get_bill_analytics(
+    days_to_maturity: int, price: float, days_in_year: int = 365
+) -> tuple[float, float]:
     """
     The bond-equivalent yield and modified duration of a Treasury bill from its price.
 
@@ -418,6 +421,8 @@ def get_bill_analytics(days_to_maturity: int, price: float) -> tuple[float, floa
     Args:
         days_to_maturity (int): The calendar days until the bill matures.
         price (float): The price per 100 of face value.
+        days_in_year (int): The days in the year following the date of the price, 365 or
+            366. Defaults to 365.
 
     Returns:
         tuple[float, float]: The bond-equivalent yield and the modified duration.
@@ -427,9 +432,11 @@ def get_bill_analytics(days_to_maturity: int, price: float) -> tuple[float, floa
 
     discount_yield = (100 - price) / 100 * 360 / days_to_maturity
     yield_to_maturity = float(
-        bond_model.get_bond_equivalent_yield(discount_yield, days_to_maturity)
+        bond_model.get_bond_equivalent_yield(
+            discount_yield, days_to_maturity, days_in_year
+        )
     )
-    duration = get_bill_measures(days_to_maturity / 365, yield_to_maturity)[
+    duration = get_bill_measures(days_to_maturity / days_in_year, yield_to_maturity)[
         "Modified Duration"
     ]
     return yield_to_maturity, duration
@@ -456,7 +463,11 @@ def get_security_analytics(
     if security["Security Type"] == "FRN":
         return np.nan, np.nan
     if security["Security Type"] == "Bill":
-        return get_bill_analytics((maturity - price_date).days, security["Price"])
+        return get_bill_analytics(
+            (maturity - price_date).days,
+            security["Price"],
+            days_in_year_after(price_date),
+        )
     return get_bond_analytics(
         security["Coupon"],
         get_years_to_maturity(price_date, maturity),

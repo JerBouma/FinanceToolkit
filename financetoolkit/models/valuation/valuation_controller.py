@@ -8943,17 +8943,6 @@ class ValuationModels:
             "weighted average cost of capital",
             self._latest_weighted_average_cost_of_capital,
         )
-        # Rates of the caller that leave no company with a value are a mistake in the call; a
-        # rate from a company's own data only leaves out that company.
-        if (
-            weighted_average_cost_of_capital is not None
-            and perpetual_growth_rate is not None
-            and all(wacc[ticker] <= perpetual[ticker] for ticker in self._tickers)
-        ):
-            raise InvalidArgumentError(
-                "The Weighted Average Cost of Capital must be greater than the Perpetual Growth "
-                "Rate: lower the growth rate or raise the discount rate."
-            )
         cash_flows = self._valuation_cash_flows(cash_flow_type, trailing)
 
         def simulate(ticker: str) -> dict[str, float]:
@@ -8962,19 +8951,28 @@ class ValuationModels:
             history = cash_flows.loc[ticker].dropna()
             if history.empty:
                 raise ValueError("it has no cash flow.")
-            values = intrinsic_model.get_monte_carlo_intrinsic_value(
-                cash_flow=float(history.iloc[-1]),
-                growth_rate=growth[ticker],  # type: ignore[arg-type]
-                growth_rate_volatility=growth_rate_volatility,
-                perpetual_growth_rate=perpetual[ticker],  # type: ignore[arg-type]
-                perpetual_growth_rate_volatility=perpetual_growth_rate_volatility,
-                weighted_average_cost_of_capital=wacc[ticker],
-                weighted_average_cost_of_capital_volatility=weighted_average_cost_of_capital_volatility,
-                **self._latest_capital(ticker),
-                periods=periods,
-                simulations=simulations,
-                seed=seed,
-            )
+            try:
+                values = intrinsic_model.get_monte_carlo_intrinsic_value(
+                    cash_flow=float(history.iloc[-1]),
+                    growth_rate=growth[ticker],  # type: ignore[arg-type]
+                    growth_rate_volatility=growth_rate_volatility,
+                    perpetual_growth_rate=perpetual[ticker],  # type: ignore[arg-type]
+                    perpetual_growth_rate_volatility=perpetual_growth_rate_volatility,
+                    weighted_average_cost_of_capital=wacc[ticker],
+                    weighted_average_cost_of_capital_volatility=weighted_average_cost_of_capital_volatility,
+                    **self._latest_capital(ticker),
+                    periods=periods,
+                    simulations=simulations,
+                    seed=seed,
+                )
+            except ValueError as error:
+                # One discount and one growth rate for every company fail for all of them, which
+                # is a mistake in the call; a rate of its own only leaves out that company.
+                if np.isscalar(weighted_average_cost_of_capital) and np.isscalar(
+                    perpetual_growth_rate
+                ):
+                    raise InvalidArgumentError(str(error)) from error
+                raise
             share_price = self._latest_price(ticker)
             percentiles = pd.Series(values).quantile([0.05, 0.25, 0.5, 0.75, 0.95])
             return {

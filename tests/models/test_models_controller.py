@@ -4861,9 +4861,7 @@ def test_the_quality_score_leaves_out_years_that_are_not_reported(monkeypatch):
 def test_monte_carlo_rates_that_work_for_no_company_are_refused(models_module):
     from financetoolkit.utilities.error_model import InvalidArgumentError
 
-    with pytest.raises(
-        InvalidArgumentError, match="must be greater than the Perpetual"
-    ):
+    with pytest.raises(InvalidArgumentError, match="below the perpetual growth rate"):
         models_module.get_monte_carlo_intrinsic_valuation(
             perpetual_growth_rate=0.09, weighted_average_cost_of_capital=0.05
         )
@@ -4906,3 +4904,14 @@ def test_monte_carlo_with_rates_of_the_data_does_not_blame_the_call(
     assert models_module.get_monte_carlo_intrinsic_valuation(
         perpetual_growth_rate=0.025
     ).empty
+
+
+def test_monte_carlo_simulates_equal_mean_rates(models_module):
+    # The draws with the discount rate above the growth rate still have a value.
+    result = models_module.get_monte_carlo_intrinsic_valuation(
+        perpetual_growth_rate=0.05,
+        weighted_average_cost_of_capital=0.05,
+        weighted_average_cost_of_capital_volatility=0.02,
+    )
+
+    assert result["Mean"].notna().all()

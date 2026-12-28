@@ -543,12 +543,13 @@ def get_l_moment_risk_measure(
             "The maximum weight times the number of L-moments must be at least 1."
         )
 
-    settings = (order, method, risk_aversion, max_weight)
     infeasible: dict[int, ValueError] = {}
 
     def weigh(samples: np.ndarray) -> np.ndarray:
         try:
-            weights = get_owa_l_moment_crm_weights(samples.shape[1], *settings)
+            weights = get_owa_l_moment_crm_weights(
+                samples.shape[1], order, method, risk_aversion, max_weight
+            )
         except InvalidArgumentError:
             raise
         except ValueError as error:
@@ -566,18 +567,11 @@ def get_l_moment_risk_measure(
     if infeasible:
         if not np.any(pd.notna(result)):
             raise InvalidArgumentError(str(infeasible[max(infeasible)]))
-        # Some value was calculated, so a number of returns that is enough exists.
-        enough = max(infeasible) + 1
-        while True:
-            try:
-                get_owa_l_moment_crm_weights(enough, *settings)
-                break
-            except ValueError:
-                enough += 1
         logger.warning(
-            "The L-moment risk measure is empty where there are fewer than %s returns, which its "
-            "weights need with these settings; method='crra' needs no minimum.",
-            enough,
+            "The L-moment risk measure is empty where there are %s returns, for which no weights "
+            "meet the constraints: use more returns, a higher max_weight or order, or "
+            "method='crra'.",
+            ", ".join(str(count) for count in sorted(infeasible)),
         )
 
     return result

@@ -463,3 +463,55 @@ def test_an_endpoint_address_with_a_trailing_space_dot_or_line_break_is_served()
         "/health .",
     ]
     assert seen[0][1] == b"/mcp"
+
+
+def test_rovo_setup_and_removal_preserve_other_servers(monkeypatch, tmp_path):
+    import json
+
+    from financetoolkit.mcp_server import mcp_controller
+    from financetoolkit.mcp_server.setup import setup_model
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(setup_model.pathlib.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(setup_model, "get_global_env_path", lambda: tmp_path / ".env")
+    monkeypatch.delenv("COPILOT_HOME", raising=False)
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    monkeypatch.setattr(setup_model, "discover_api_key", lambda: ("", ""))
+    monkeypatch.setattr(setup_model, "discover_fred_api_key", lambda: ("", ""))
+    monkeypatch.setattr(sys, "argv", ["financetoolkit-mcp-setup", "--client", "rovo"])
+    path = tmp_path / ".rovo" / "mcp.json"
+    path.parent.mkdir()
+    original = {"mcpServers": {"other": {"command": "other"}}, "settings": {}}
+    path.write_text(json.dumps(original))
+
+    mcp_controller.setup()
+    entry = json.loads(path.read_text())["mcpServers"]["finance-toolkit"]
+    assert entry["transport"] == "stdio"
+    assert entry["command"] == "uvx"
+    assert entry["args"] == ["--from", "financetoolkit[mcp]", "financetoolkit-mcp"]
+    assert not (tmp_path / ".rovodev").exists()
+
+    monkeypatch.setattr(setup_model.Confirm, "ask", lambda *args, **kwargs: True)
+    setup_model.remove_all_configs(tmp_path)
+    assert json.loads(path.read_text()) == original
+
+
+def test_rovo_setup_preserves_conflicts_until_overwrite(monkeypatch, tmp_path):
+    import json
+
+    from financetoolkit.mcp_server.setup import setup_model
+
+    monkeypatch.setattr(setup_model.pathlib.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(setup_model, "get_global_env_path", lambda: tmp_path / ".env")
+    path = tmp_path / ".rovo" / "mcp.json"
+    setup_model.write_rovo_config("FIRST")
+    before = path.read_bytes()
+    assert json.loads(before)["mcpServers"]["finance-toolkit"]["transport"] == "stdio"
+    setup_model.write_client_config_uvx("rovo", tmp_path, api_key="SECOND")
+    assert path.read_bytes() == before
+    setup_model.write_client_config_uvx(
+        "rovo", tmp_path, overwrite=True, api_key="SECOND"
+    )
+    entry = json.loads(path.read_text())["mcpServers"]["finance-toolkit"]
+    assert entry["transport"] == "stdio"
+    assert entry["env"]["FINANCIAL_MODELING_PREP_API_KEY"] == "SECOND"

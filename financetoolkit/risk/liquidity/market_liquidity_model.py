@@ -855,11 +855,10 @@ def get_share_turnover(
     dates = get_period_labels(volume.index, period)
 
     turnover = daily_turnover.groupby(dates).sum(min_count=1)
-    complete = (
+    missing_days = volume.notna().groupby(dates).sum() - (
         daily_turnover.notna().groupby(dates).sum()
-        == volume.notna().groupby(dates).sum()
     )
-    turnover = turnover.where(complete)
+    turnover = turnover.where(missing_days == 0)
 
     if rolling and len(turnover):
         # A period without any trading day in the data (a halt) is a row of its own, so a window always spans `rolling` periods and one that holds such a period is NaN.  # noqa: E501

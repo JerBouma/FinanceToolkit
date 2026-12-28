@@ -921,3 +921,70 @@ def test_barrier_option_value_dispatches_to_each_barrier_type():
         ),
         rel=1e-12,
     )
+
+
+@pytest.mark.parametrize("window", ["start", "end"])
+@pytest.mark.parametrize("volatility", [0.002, 0.01, 0.02, 0.3])
+def test_partial_time_barrier_lies_between_the_full_barrier_and_the_option(
+    volatility, window
+):
+    """Watching a barrier for longer never makes a knock-out worth more, at any volatility."""
+    strikes, expirations = np.array([60.0, 100.0, 140.0]), np.array([0.1, 1.0, 10.0])
+    for barrier, direction in ((85.0, "down"), (115.0, "up")):
+        for put_option in (False, True):
+            arguments = {
+                "stock_price": 100.0,
+                "strike_price": strikes[None],
+                "barrier": barrier,
+                "risk_free_rate": 0.05,
+                "volatility": volatility,
+                "time_to_expiration": expirations[:, None],
+                "dividend_yield": 0.03,
+                "put_option": put_option,
+                "barrier_direction": direction,
+            }
+            values = [
+                path_dependent_model.get_partial_time_barrier_option(
+                    **arguments, barrier_window=window, window_share=share
+                )
+                for share in (0.001, 0.3, 0.6, 0.9, 1.0)
+            ]
+            assert np.isfinite(values).all()
+            assert (np.diff(values, axis=0) <= 1e-9).all()
+
+
+def test_partial_time_barrier_at_a_low_volatility():
+    """The expectation over the price at t1 from scipy's adaptive quadrature."""
+    value = path_dependent_model.get_partial_time_barrier_option(
+        100.0, 120.0, 85.0, -0.01, 0.02, 10.0, 0.03, True, "down", "out", "start", 0.5
+    )
+
+    assert value == pytest.approx(8.624120174512848, abs=1e-8)
+
+
+@pytest.mark.parametrize("volatility", [2.5, 6.0, 15.0])
+def test_partial_time_barrier_at_a_very_high_volatility(volatility):
+    """A regular call is worth the stock, and nearly all paths end below a down barrier."""
+    for window, share in (("end", 0.05), ("start", 0.5), ("end", 0.9)):
+        for direction, barrier in (("down", 85.0), ("up", 115.0)):
+            for put_option in (False, True):
+                arguments = (100.0, np.array([60.0, 100.0]), barrier, 0.05, volatility)
+                arguments += (30.0, 0.0, put_option, direction)
+                out, knock_in = (
+                    path_dependent_model.get_partial_time_barrier_option(
+                        *arguments, knock_type, window, share
+                    )
+                    for knock_type in ("out", "in")
+                )
+                vanilla = black_scholes_model.get_black_scholes(
+                    100.0,
+                    np.array([60.0, 100.0]),
+                    0.05,
+                    volatility,
+                    30.0,
+                    0.0,
+                    put_option,
+                )
+                assert np.isfinite(out).all()
+                assert (out >= 0).all()
+                assert out + knock_in == pytest.approx(vanilla)

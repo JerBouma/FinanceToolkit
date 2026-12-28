@@ -6,7 +6,7 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
-from financetoolkit.models.helpers import broadcast_scalar, least_squares_coefficients
+from financetoolkit.models.helpers import align_inputs, least_squares_coefficients
 from financetoolkit.performance import performance_model
 from financetoolkit.ratios import profitability_model, valuation_model
 from financetoolkit.utilities.dataframe_model import concat_frames
@@ -121,6 +121,10 @@ def get_corporate_tax_rate(
     profit nor shielded by the interest (Damodaran, Investment Valuation). The rate is 0 rather
     than the undefined or sign-flipped ratio of a tax benefit to a loss.
     """
+    income_tax_expense, income_before_tax = align_inputs(
+        income_tax_expense, income_before_tax
+    )
+
     # Clip the effective tax rate to [0, 1]: a negative rate (a tax benefit on a profit) or a rate above 1 (tax above the profit) is not a marginal rate a tax shield or NOPAT can use.  # noqa: E501
     corporate_tax_rate = np.clip(
         profitability_model.get_effective_tax_rate(
@@ -225,25 +229,39 @@ def get_weighted_average_cost_of_capital(
             cost_of_debt=None if cost_of_debt is None else pd.Series([cost_of_debt]),
         )
 
+    cost_of_equity = get_cost_of_equity(risk_free_rate, beta, benchmark_returns)
+    if not np.isscalar(cost_of_equity):
+        cost_of_equity = cost_of_equity.T
+    market_value_debt = total_debt if market_value_debt is None else market_value_debt
+
+    # Every input takes the companies and periods here, once, so what follows works the same
+    # whichever inputs are a constant or hold one value per company or period.
+    (
+        share_price,
+        total_shares_outstanding,
+        interest_expense,
+        total_debt,
+        income_tax_expense,
+        income_before_tax,
+        market_value_debt,
+        cost_of_debt,
+        cost_of_equity,
+    ) = align_inputs(
+        share_price,
+        total_shares_outstanding,
+        interest_expense,
+        total_debt,
+        income_tax_expense,
+        income_before_tax,
+        market_value_debt,
+        cost_of_debt,
+        cost_of_equity,
+    )
+
     # Calculate the Market Value of Equity
     market_value_equity = valuation_model.get_market_cap(
         share_price, total_shares_outstanding
     )
-
-    cost_of_equity = get_cost_of_equity(risk_free_rate, beta, benchmark_returns).T
-    market_value_debt = total_debt if market_value_debt is None else market_value_debt
-
-    if np.isscalar(market_value_equity):
-        # A constant equity value follows the debt balance or the cost of equity.
-        reference = (
-            market_value_debt
-            if isinstance(market_value_debt, pd.Series | pd.DataFrame)
-            else cost_of_equity
-        )
-        market_value_equity = broadcast_scalar(market_value_equity, reference)
-
-    if np.isscalar(market_value_debt):
-        market_value_debt = broadcast_scalar(market_value_debt, market_value_equity)
 
     # Calculate the Total Market Value
     market_value_total = market_value_equity + market_value_debt
@@ -255,8 +273,6 @@ def get_weighted_average_cost_of_capital(
     # Calculate the Cost of Debt
     if cost_of_debt is None:
         cost_of_debt = get_cost_of_debt(interest_expense, total_debt)
-    elif np.isscalar(cost_of_debt):
-        cost_of_debt = broadcast_scalar(cost_of_debt, market_value_total)
 
     # If the cost of debt is infinite, change it to 0; note that a negative infinity is just as possible as a positive one (a net interest income against zero debt) and must be caught too, which a membership test against np.inf alone would miss  # noqa: E501
     if np.isinf(cost_of_debt.to_numpy()).any():

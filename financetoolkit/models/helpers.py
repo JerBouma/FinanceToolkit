@@ -474,3 +474,42 @@ def broadcast_scalar(
     if isinstance(reference, pd.DataFrame):
         return pd.DataFrame(value, index=reference.index, columns=reference.columns)
     return pd.Series(value, index=reference.index)
+
+
+def align_inputs(*values) -> list:
+    """
+    Give every input of a model the companies and periods of the first DataFrame among them, so
+    a constant, a value per company and a value per period all combine with it.
+
+    Arithmetic matches a Series with the columns of a DataFrame, so a value per company next to
+    a company by period DataFrame would otherwise find no label in common and give only NaN.
+
+    Args:
+        *values (float | pd.Series | pd.DataFrame | None): The inputs, with the companies in the
+            rows and the periods in the columns of a DataFrame.
+
+    Returns:
+        list: The inputs in the same order: DataFrames and None as they are, the others as a
+        DataFrame. Without a DataFrame the constants take the labels of the first Series, and
+        without any labels nothing changes.
+    """
+    labelled = [
+        value for value in values if isinstance(value, pd.Series | pd.DataFrame)
+    ]
+    if not labelled:
+        return list(values)
+    reference = next(
+        (value for value in labelled if isinstance(value, pd.DataFrame)), labelled[0]
+    )
+
+    def align(value):
+        if value is not None and np.isscalar(value):
+            return broadcast_scalar(value, reference)
+        if isinstance(value, pd.Series) and isinstance(reference, pd.DataFrame):
+            per_company = value.index.isin(reference.index).any()
+            return broadcast_scalar(1.0, reference).mul(
+                value, axis="index" if per_company else "columns"
+            )
+        return value
+
+    return [align(value) for value in values]

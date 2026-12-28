@@ -1,5 +1,7 @@
 """Quality Model Tests"""
 
+import inspect
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -795,3 +797,29 @@ def test_the_conservatism_of_the_year_after_an_unreported_one_is_empty():
 
     assert np.isnan(result.loc["A", pd.Period("2021", "Y")])
     assert result.loc["A", pd.Period("2022", "Y")] == pytest.approx(-0.03)
+
+
+@pytest.mark.parametrize(
+    "function", [quality_model.get_graham_criteria, quality_model.get_mohanram_g_score]
+)
+def test_the_scores_match_companies_by_label(function):
+    """An input with the companies in another order gives the same score."""
+    generator = np.random.default_rng(3)
+    companies, periods = list("ABCDE"), pd.period_range("1998", periods=24, freq="Y")
+    inputs = {
+        name: pd.DataFrame(
+            generator.uniform(1, 10, (len(companies), len(periods))),
+            index=companies,
+            columns=periods,
+        )
+        for name, parameter in inspect.signature(function).parameters.items()
+        if parameter.default is parameter.empty
+    }
+    expected = function(**inputs)
+
+    for name in inputs:
+        reordered = inputs | {name: inputs[name].iloc[::-1]}
+        for criterion, result in function(**reordered).items():
+            pd.testing.assert_frame_equal(
+                result.loc[companies], expected[criterion], obj=f"{name}: {criterion}"
+            )

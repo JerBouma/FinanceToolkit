@@ -1,4 +1,6 @@
 """WACC Model Tests""" ""
+import itertools
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -411,3 +413,93 @@ def test_cost_of_equity_by_capm_by_hand():
     )
 
     assert cost.iloc[0] == pytest.approx(0.09)
+
+
+def test_weighted_average_cost_of_capital_takes_any_input_as_a_constant():
+    """One number for every company gives what the same number per company gives."""
+    periods, companies = ["2020", "2021"], ["A", "B"]
+    constants = {
+        "share_price": 10.0,
+        "total_shares_outstanding": 5.0,
+        "interest_expense": 1.0,
+        "total_debt": 20.0,
+        "risk_free_rate": 0.02,
+        "beta": 1.2,
+        "benchmark_returns": 0.08,
+        "income_tax_expense": 3.0,
+        "income_before_tax": 12.0,
+    }
+    labelled = {
+        name: pd.DataFrame(value, index=companies, columns=periods)
+        for name, value in constants.items()
+    }
+    labelled["beta"] = labelled["beta"].T
+    for name in ("risk_free_rate", "benchmark_returns"):
+        labelled[name] = pd.Series(constants[name], index=periods)
+    expected = wacc_model.get_weighted_average_cost_of_capital(**labelled).sort_index()
+
+    for count in range(1, len(constants)):
+        for names in itertools.combinations(constants, count):
+            inputs = labelled | {name: constants[name] for name in names}
+            if not any(
+                isinstance(value, pd.DataFrame)
+                for name, value in inputs.items()
+                if name != "beta"
+            ):
+                continue
+            result = wacc_model.get_weighted_average_cost_of_capital(**inputs)
+            pd.testing.assert_frame_equal(
+                result.sort_index(), expected, check_names=False, obj=str(names)
+            )
+
+
+def test_the_tax_rate_takes_a_constant_profit():
+    tax = pd.Series({"A": 3.0, "B": 0.0})
+
+    assert wacc_model.get_corporate_tax_rate(tax, 12.0).tolist() == [0.25, 0.0]
+    assert wacc_model.get_corporate_tax_rate(tax, -12.0).tolist() == [0.0, 0.0]
+
+
+def test_weighted_average_cost_of_capital_takes_a_beta_per_company():
+    periods, companies = ["2020", "2021"], ["A", "B"]
+
+    def table(value):
+        return pd.DataFrame(value, index=companies, columns=periods)
+
+    arguments = {
+        "share_price": table(10.0),
+        "total_shares_outstanding": 5.0,
+        "interest_expense": pd.Series({"A": 1.0, "B": 2.0}),
+        "total_debt": pd.Series({"2020": 20.0, "2021": 40.0}),
+        "risk_free_rate": 0.02,
+        "beta": pd.Series({"A": 1.2, "B": 0.8}),
+        "benchmark_returns": 0.08,
+        "income_tax_expense": 3.0,
+        "income_before_tax": 12.0,
+    }
+    result = wacc_model.get_weighted_average_cost_of_capital(**arguments)
+
+    assert list(result.columns) == periods
+    assert result.loc[("A", "Cost of Equity")].tolist() == pytest.approx([0.092] * 2)
+    assert result.loc[("B", "Cost of Equity")].tolist() == pytest.approx([0.068] * 2)
+    assert result.loc[("B", "Cost of Debt")].tolist() == pytest.approx([0.1, 0.05])
+    assert result.notna().all().all()
+
+
+def test_weighted_average_cost_of_capital_of_one_company_with_a_beta_table():
+    periods = ["2020", "2021"]
+    result = wacc_model.get_weighted_average_cost_of_capital(
+        share_price=pd.Series(10.0, index=periods),
+        total_shares_outstanding=5.0,
+        interest_expense=pd.Series(1.0, index=periods),
+        total_debt=pd.Series(20.0, index=periods),
+        risk_free_rate=pd.Series(0.02, index=periods),
+        beta=pd.DataFrame({"A": [1.2, 1.2]}, index=periods),
+        benchmark_returns=pd.Series(0.08, index=periods),
+        income_tax_expense=pd.Series(3.0, index=periods),
+        income_before_tax=pd.Series(12.0, index=periods),
+    )
+
+    assert result.loc[
+        ("A", "Weighted Average Cost of Capital")
+    ].tolist() == pytest.approx([50 / 70 * 0.092 + 20 / 70 * 0.05 * 0.75] * 2)

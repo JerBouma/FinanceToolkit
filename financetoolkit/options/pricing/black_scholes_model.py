@@ -1168,16 +1168,29 @@ def _american_call_binomial_value(
     probability = (np.exp(cost_of_carry * time_delta) - down) / (up - down)
     discount = np.exp(-risk_free_rate * time_delta)
 
-    # The prices at the last step, from all down moves to all up moves.
-    prices = stock_price * down**steps * (up / down) ** np.arange(steps + 1)
-    values = np.maximum(prices - strike_price, 0.0)
+    # The option is valued relative to the stock price of each node, which stays between 0 and 1
+    # where the price itself grows out of range at a high volatility.
+    log_moneyness = (
+        np.log(strike_price / stock_price)
+        - cost_of_carry * time_to_expiration
+        - volatility * np.sqrt(time_delta) * (2 * np.arange(steps + 1) - steps)
+    )
+
+    def exercise_values(log_moneyness: np.ndarray) -> np.ndarray:
+        # A strike above the price is not exercised, however far above it is.
+        return np.maximum(1 - np.exp(np.minimum(log_moneyness, 1.0)), 0.0)
+
+    log_down = cost_of_carry * time_delta - volatility * np.sqrt(time_delta)
+    shares = exercise_values(log_moneyness)
 
     for _ in range(steps):
-        prices = prices[:-1] / down
-        values = discount * (probability * values[1:] + (1 - probability) * values[:-1])
-        values = np.maximum(values, prices - strike_price)
+        log_moneyness = log_moneyness[:-1] + log_down
+        shares = discount * (
+            probability * up * shares[1:] + (1 - probability) * down * shares[:-1]
+        )
+        shares = np.maximum(shares, exercise_values(log_moneyness))
 
-    return float(values[0])
+    return float(stock_price * shares[0])
 
 
 # The binomial tree of an option with two exercise boundaries is averaged over this many steps

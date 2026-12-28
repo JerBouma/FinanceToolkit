@@ -761,3 +761,35 @@ def test_competitive_advantage_period_counts_the_years_the_price_pays_for():
             105, 100, 0.1, 0.08, 0.1, 0, 0, 10
         )[1]
     )
+
+
+@pytest.mark.parametrize(
+    "function",
+    [
+        intrinsic_model.get_justified_price_to_earnings,
+        intrinsic_model.get_justified_price_to_book,
+    ],
+)
+def test_the_justified_multiples_match_companies_by_label(function):
+    ratio = pd.DataFrame({"2024": [0.4, 0.2]}, index=["A", "B"])
+    growth = pd.DataFrame({"2024": [0.02, 0.09]}, index=["A", "B"])
+    rate = pd.DataFrame({"2024": [0.08, 0.1]}, index=["B", "A"])
+
+    result = function(ratio, rate, growth)
+
+    assert result.loc["A", "2024"] == pytest.approx(
+        function(ratio, 0.1, growth).loc["A", "2024"]
+    )
+    # The growth of B is above its rate of return.
+    assert np.isnan(result.loc["B", "2024"])
+
+
+def test_the_justified_multiples_take_a_growth_rate_per_company():
+    rate = pd.DataFrame(0.1, index=["A", "B"], columns=["2023", "2024"])
+    growth = pd.Series({"A": 0.02, "B": 0.05})
+    ratio = pd.Series({"A": 0.4, "B": 0.4})
+
+    result = intrinsic_model.get_justified_price_to_earnings(ratio, rate, growth)
+
+    assert result.loc["A"].tolist() == pytest.approx([0.4 * 1.02 / 0.08] * 2)
+    assert result.loc["B"].tolist() == pytest.approx([0.4 * 1.05 / 0.05] * 2)

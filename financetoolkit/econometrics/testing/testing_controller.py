@@ -94,9 +94,9 @@ class TestingEconometrics:
         returns by default) differ by more than chance explains, or a nonparametric test of
         their distributions or a test of equal variances.
 
-        A two-sample test asks whether two samples, such as the daily returns of two assets, could come from the same
-        distribution, or whether they differ by more than chance explains. The tests differ in what they compare: the
-        means, the whole distribution, the differences paired by date, or the variances, and in what they assume about
+        A two-sample t-test asks whether two samples, such as the daily returns of two assets, have the same mean, or
+        whether their means differ by more than chance explains. The other two-sample tests compare the whole
+        distribution, the differences paired by date or the variances; the tests also differ in what they assume about
         the shape of the returns, where fat tails break the normality that the classical tests rest on.
 
         The Two-Sample t-Test compares the means of two samples. Student (1908) derived the t-distribution for a mean
@@ -1206,13 +1206,12 @@ class TestingEconometrics:
         autocorrelation), or the Breusch-Godfrey test of autocorrelation up to a number of
         lags.
 
-        The Durbin-Watson statistic and the Breusch-Godfrey test are tests of autocorrelation: they ask whether the
-        residuals of a regression are uncorrelated over time, the null hypothesis, or correlated with their own past,
-        the alternative. OLS standard errors assume that the residuals of consecutive periods are uncorrelated. When
-        they are autocorrelated, the coefficients stay unbiased but the standard errors are unreliable, and positive
-        autocorrelation in the residuals can signal an omitted trend or lagged effect. A rejection calls for a HAC
-        (heteroskedasticity and autocorrelation consistent) covariance or generalised least squares with autocorrelated
-        errors.
+        Durbin-Watson's statistic measures whether each residual of a regression is correlated with the one before it,
+        the null hypothesis being that it is not. The Breusch-Godfrey test asks the same of several lags at once. OLS
+        standard errors assume that the residuals of consecutive periods are uncorrelated. When they are autocorrelated,
+        the coefficients stay unbiased but the standard errors are unreliable, and positive autocorrelation in the
+        residuals can signal an omitted trend or lagged effect. A rejection calls for a HAC (heteroskedasticity and
+        autocorrelation consistent) covariance or generalised least squares with autocorrelated errors.
 
         The Durbin-Watson Test of Durbin and Watson (1950, 1951) is the classical test of first-order autocorrelation in
         the residuals of a regression: it compares each residual with the one before it.

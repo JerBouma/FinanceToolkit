@@ -712,8 +712,9 @@ class ETF:
             a single ticker), with the Shares the fund holds, the Weight of the ticker in the fund (a decimal) and
             the Market Value of the position in the fund's own currency. None without an API key.
 
-        The rows are reported as the source gives them and are not checked: some carry implausible figures,
-        such as more shares than the ETF has in issue, or a weight above 1 next to zero shares.
+        Notes:
+        - The rows are reported as the source gives them and are not checked: some carry implausible figures,
+          such as more shares than the ETF has in issue, or a weight above 1 next to zero shares.
 
         As an example:
 

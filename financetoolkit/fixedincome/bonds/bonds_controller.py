@@ -696,23 +696,11 @@ class BondsFixedIncome(MarketsFixedIncome):
         current coupon period (0 on a coupon date) and $$s(t)$$ the zero-coupon rate at t years from the zero coupon curve
         on the price date, on semi-annual compounding.
 
-        The zero-coupon rates are restated from annual to semi-annual compounding and interpolated linearly between the
-        bills and the half-yearly coupon dates of the bootstrap. Each payment is discounted at its own rate rather than at
-        one yield, so the price reflects the shape of the curve. TIPS are left out, since their inflation-linked payments
-        can't be discounted on the nominal curve.
-
         A corporate bond trades below its present value, as investors want compensation for default and illiquidity; the
         larger the gap, the more the market charges for the issuer's risk. A Treasury that trades above its present
         value is in demand (often the most recently auctioned issue, or one that is cheap to deliver into a futures
         contract), one that trades below it is cheap against the curve, which relative value traders look for. Compare
         the present value with the price shown next to it, and the gap across bonds of the same issuer.
-
-        The present value depends on the curve: the zero-coupon curve is bootstrapped from par yields of the most
-        recently auctioned Treasuries and interpolated between them, so a bond whose payments fall between nodes is
-        valued with interpolated rates, and small differences of a few cents per 100 can come from the curve rather than
-        from the bond. Calls, puts and sinking funds are ignored, so a callable bond's present value is that of a bond
-        that runs to maturity, too high when the call is likely. The yield to maturity, the Z-spread and the duration of
-        the same module build on the same cash flows.
 
         For more information, see the following book:
 
@@ -762,6 +750,16 @@ class BondsFixedIncome(MarketsFixedIncome):
         - To price terms of your own, use `bond_model.get_bond_price` (at one yield) or
           `bond_model.get_bond_price_from_curve` (on a curve).
         - Related measures: the Z-spread.
+        - The zero-coupon rates are restated from annual to semi-annual compounding and interpolated linearly between
+          the bills and the half-yearly coupon dates of the bootstrap. Each payment is discounted at its own rate rather
+          than at one yield, so the price reflects the shape of the curve. TIPS are left out, since their
+          inflation-linked payments can't be discounted on the nominal curve.
+        - The present value depends on the curve: the zero-coupon curve is bootstrapped from par yields of the most
+          recently auctioned Treasuries and interpolated between them, so a bond whose payments fall between nodes is
+          valued with interpolated rates, and small differences of a few cents per 100 can come from the curve rather
+          than from the bond. Calls, puts and sinking funds are ignored, so a callable bond's present value is that of a
+          bond that runs to maturity, too high when the call is likely. The yield to maturity, the Z-spread and the
+          duration of the same module build on the same cash flows.
 
         As an example:
 
@@ -2077,12 +2075,6 @@ class BondsFixedIncome(MarketsFixedIncome):
         - BEY = (-2 * t + 2 * sqrt(t^2 - (2 * t - 1) * (1 - 100 / Price))) / (2 * t - 1) if Days to Maturity > 182.5
         - t = Days to Maturity / 365
 
-        A bill with half a year or less remaining takes the simple restatement onto the purchase price and a
-        365-day year. Beyond that an equivalent coupon-bearing note would have paid a coupon at the six month
-        point, so the U.S. Treasury's semi-annually compounded solution (31 CFR 356, Appendix B) is used instead.
-        Applying the simple formula to a 52-week bill instead overstates its yield, by about 4 to 7 basis points at
-        discount yields of 4 to 5% (4.2265% instead of 4.1829% at a 4% discount yield).
-
         The bond-equivalent yield is the figure to set against a coupon yield or a Treasury note, since it puts a bill
         on the same basis. It is above the discount yield quoted for the bill, and the gap grows with the days to
         maturity, with the semi-annual solution taking over beyond half a year. A value below the discount yield would
@@ -2118,6 +2110,11 @@ class BondsFixedIncome(MarketsFixedIncome):
         Notes:
         - The prices come from the Treasury securities. To convert a discount yield of your own, use
           `bond_model.get_bond_equivalent_yield`.
+        - A bill with half a year or less remaining takes the simple restatement onto the purchase price and a 365-day
+          year. Beyond that an equivalent coupon-bearing note would have paid a coupon at the six month point, so the
+          U.S. Treasury's semi-annually compounded solution (31 CFR 356, Appendix B) is used instead. Applying the
+          simple formula to a 52-week bill instead overstates its yield, by about 4 to 7 basis points at discount yields
+          of 4 to 5% (4.2265% instead of 4.1829% at a 4% discount yield).
 
         As an example:
 
@@ -2201,18 +2198,13 @@ class BondsFixedIncome(MarketsFixedIncome):
         change in that yield.
 
         A fixed-rate bond is described by its coupon rate, its years to maturity and how often it pays, and priced by
-        discounting its coupons and principal at one rate, the yield to maturity. Given the yield, that gives the
-        price; given the price, the yield is the rate that discounts the cash flows to it. From the same discounting
-        follow the measures of interest rate risk. The Macaulay Duration is the average time until the cash flows
-        arrive, each weighted by its present value as a share of the price, which Macaulay (1938) introduced to
-        compare bonds with different coupons. Hicks (1939) showed that it is also the elasticity of the price with
-        respect to one plus the yield; divided by one plus the per-period yield it becomes the Modified Duration, the
-        percentage price change for a change in the yield itself. The Effective Duration measures the
-        same by repricing at a yield one percentage point lower and higher, the Dollar Duration and DV01 turn it
-        into an amount per face value, and the Convexity measures how much the duration itself changes with the
-        yield, the curvature that makes the price rise more when yields fall than it falls when they rise
-        (Redington, 1952). With a yield change, the Taylor estimate of the price change combines the Modified
-        Duration and Convexity.
+        discounting its coupons and principal at one rate, the yield to maturity. Given the yield, that gives the price;
+        given the price, the yield is the rate that discounts the cash flows to it.
+
+        From the same discounting follow the measures of interest rate risk: the Macaulay Duration, the average time
+        until the cash flows arrive, the Modified and Effective Duration, the percentage price change for a change in
+        the yield, the Dollar Duration and DV01, that change as an amount, and the Convexity, how much the duration
+        itself changes with the yield.
 
         The sums run over the remaining payment times t in years, with m coupons a year of Par Value * Coupon / m
         and the principal repaid with the last coupon, all discounted at the yield to maturity YTM compounded m times a
@@ -2297,6 +2289,14 @@ class BondsFixedIncome(MarketsFixedIncome):
         - A price that no yield gives (such as one far above the sum of the cash flows) leaves the yield and the
           measures of that bond empty, with a warning.
         - For real bonds priced in the market, use the bond statistics, the duration and the convexity.
+        - The Macaulay Duration weighs each payment time by its present value as a share of the price; Macaulay (1938)
+          introduced it to compare bonds with different coupons. Hicks (1939) showed that it is also the elasticity of
+          the price with respect to one plus the yield, and divided by one plus the per-period yield it becomes the
+          Modified Duration.
+        - The Effective Duration reprices the bond at a yield one percentage point lower and higher. The curvature that
+          the Convexity measures makes the price rise more when yields fall than it falls when they rise (Redington,
+          1952). With a yield change, the Taylor estimate of the price change combines the Modified Duration and
+          Convexity.
 
         As an example:
 

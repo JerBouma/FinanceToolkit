@@ -1461,9 +1461,9 @@ class ProfitabilityModels:
 
         toolkit = Toolkit(
             ["CRM", "DDOG", "HUBS"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
             start_date="2022-01-01",
             end_date="2025-12-31",
-            enforce_source="YahooFinance",
         )
 
         toolkit.models.get_sales_efficiency()
@@ -1471,17 +1471,17 @@ class ProfitabilityModels:
 
         Which returns:
 
-        |      |                |   2022 |    2023 |    2024 |    2025 |
-        |:-----|:---------------|-------:|--------:|--------:|--------:|
-        | CRM  | Gross Margin   | 0.7334 |   0.755 |  0.7719 |         |
-        | CRM  | Magic Number   |        |  0.2591 |  0.2535 |         |
-        | CRM  | Payback Period |        | 61.3384 |  61.333 |         |
-        | DDOG | Gross Margin   |  0.793 |  0.8074 |  0.8079 |  0.7996 |
-        | DDOG | Magic Number   |        |  0.9151 |  0.9124 |  0.9819 |
-        | DDOG | Payback Period |        | 16.2405 | 16.2781 | 15.2856 |
-        | HUBS | Gross Margin   | 0.8221 |  0.8441 |  0.8503 |  0.8376 |
-        | HUBS | Magic Number   |        |  0.4957 |   0.428 |  0.4133 |
-        | HUBS | Payback Period |        | 28.6773 | 32.9746 | 34.6654 |
+        |      |                |    2022 |    2023 |    2024 |    2025 |
+        |:-----|:---------------|--------:|--------:|--------:|--------:|
+        | CRM  | Gross Margin   |  0.7334 |  0.755  |  0.7719 |         |
+        | CRM  | Magic Number   |  0.41   |  0.2591 |  0.2359 |         |
+        | CRM  | Payback Period | 39.9149 | 61.3384 | 65.8923 |         |
+        | DDOG | Gross Margin   |  0.793  |  0.8074 |  0.8079 |  0.7996 |
+        | DDOG | Magic Number   |  2.158  |  0.9151 |  0.9124 |  0.9819 |
+        | DDOG | Payback Period |  7.0122 | 16.2405 | 16.2781 | 15.2856 |
+        | HUBS | Gross Margin   |  0.8221 |  0.8441 |  0.8503 |  0.8376 |
+        | HUBS | Magic Number   |  0.6623 |  0.4957 |  0.428  |  0.4133 |
+        | HUBS | Payback Period | 22.0394 | 28.6773 | 32.9746 | 34.6669 |
         """
         trailing, periods_per_year = self._annual_trailing(trailing)
         window = trailing or 1

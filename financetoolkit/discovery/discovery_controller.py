@@ -3002,33 +3002,8 @@ class Discovery:
         in the United States and 48,000 globally) at the start of each year, and publishes them every January. The
         figures are therefore a snapshot at the start of the current year and do not change during it.
 
-        The averages come in eight datasets:
-
-        - Betas: the average levered Beta (2-year and 5-year weekly regressions), D/E Ratio, Effective Tax rate,
-          Unlevered beta, Cash/Firm value, the Unlevered beta corrected for cash, HiLo Risk and the standard
-          deviations of equity and operating income.
-        - Total betas: the market betas next to the Total Unlevered and Levered Beta, the beta divided by the
-          correlation with the market, for an investor who is not diversified.
-        - Cost of capital: Beta, Cost of Equity, E/(D+E), Cost of Debt, Tax Rate, After-tax Cost of Debt, D/(D+E) and
-          Cost of Capital, from the treasury rate and implied equity risk premium of the start of the year.
-        - Margins: gross, net, operating (unadjusted, lease adjusted, lease and R&D adjusted, before and after tax)
-          and EBITDA margins, and expense ratios.
-        - Price to earnings: the Current, Trailing and Forward PE, aggregate multiples, the expected growth of the
-          next five years and the PEG Ratio.
-        - Price to book: PBV, ROE, EV/ Invested Capital and ROIC.
-        - Price to sales: Price/Sales, Net Margin, EV/Sales and the pre-tax operating margin.
-        - Enterprise value multiples: EV/EBITDAR&D, EV/EBITDA, EV/EBIT and EV/EBIT (1-t), for firms with a positive
-          EBITDA and for all firms.
-
-        The regions are the United States, Europe, Japan, Australia, New Zealand and Canada, Emerging Markets, China,
-        India and Global. Rates, margins and returns are decimals (0.08 is 8%), betas and multiples plain numbers.
-
-        The column names are Damodaran's own. The Unlevered beta is the beta of the business without its debt, the
-        Unlevered beta corrected for cash also takes out the cash, which has a beta of about zero, and Cash/Firm value
-        is the share of the cash in the value of the firm. HiLo Risk measures risk from the spread between the highest
-        and the lowest share price over the year, a check on the betas that needs no market index. The averages are
-        aggregate or simple averages over the companies of an industry, so an industry with few companies or a few
-        very large ones gives a noisy average.
+        The averages come in eight datasets: betas, total betas, cost of capital, margins, price to earnings, price to
+        book, price to sales and enterprise value multiples.
 
         A company's own figure is read against its industry's and the same region's: a beta above the industry's means
         more sensitivity to the market than its peers, and a multiple above the industry's average means the market
@@ -3068,6 +3043,28 @@ class Discovery:
               denominators) for margins and multiples, as Damodaran computes them.
             - The source is Damodaran's data page, https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html,
               which also lists the companies in each industry.
+        - The Betas dataset holds the average levered Beta (2-year and 5-year weekly regressions), D/E Ratio, Effective
+          Tax rate, Unlevered beta, Cash/Firm value, the Unlevered beta corrected for cash, HiLo Risk and the standard
+          deviations of equity and operating income.
+        - Total betas gives the market betas next to the Total Unlevered and Levered Beta, the beta divided by the
+          correlation with the market.
+        - Cost of capital holds Beta, Cost of Equity, E/(D+E), Cost of Debt, Tax Rate, After-tax Cost of Debt, D/(D+E)
+          and Cost of Capital, from the treasury rate and implied equity risk premium of the start of the year.
+        - Margins holds gross, net, operating (unadjusted, lease adjusted, lease and R&D adjusted, before and after tax)
+          and EBITDA margins, and expense ratios.
+        - Price to earnings holds the Current, Trailing and Forward PE, aggregate multiples, the expected growth of the
+          next five years and the PEG Ratio; price to book holds PBV, ROE, EV/ Invested Capital and ROIC; price to sales
+          holds Price/Sales, Net Margin, EV/Sales and the pre-tax operating margin.
+        - Enterprise value multiples holds EV/EBITDAR&D, EV/EBITDA, EV/EBIT and EV/EBIT (1-t), for firms with a positive
+          EBITDA and for all firms.
+        - The column names are Damodaran's own. The Unlevered beta is the beta of the business without its debt, the
+          Unlevered beta corrected for cash also takes out the cash, which has a beta of about zero, and Cash/Firm value
+          is the share of the cash in the value of the firm. HiLo Risk measures risk from the spread between the highest
+          and the lowest share price over the year, a check on the betas that needs no market index. The averages are
+          aggregate or simple averages over the companies of an industry, so an industry with few companies or a few
+          very large ones gives a noisy average.
+        - The regions are the United States, Europe, Japan, Australia, New Zealand and Canada, Emerging Markets, China,
+          India and Global. Rates, margins and returns are decimals (0.08 is 8%), betas and multiples plain numbers.
 
         References:
             - Damodaran, A. (2012). Investment Valuation: Tools and Techniques for

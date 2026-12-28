@@ -2073,10 +2073,11 @@ class StationarityEconometrics:
         Calculate the GSADF test of Phillips, Shi and Yu (2015) or the SADF test of Phillips, Wu
         and Yu (2011) for explosive behaviour, a bubble, in the log prices, per asset.
 
-        A bubble test asks whether a price grows explosively, faster than a random walk, at some point in the sample:
-        the null hypothesis is a random walk, the alternative explosive behaviour somewhere in the sample. The ADF
-        test looks for mean reversion (a left tail); these tests look at the right tail: a price that grows faster
-        than a random walk, as in a bubble, gives a large positive ADF statistic over the window of the bubble.
+        A GSADF test asks whether a price grew explosively, faster than a random walk, at some point in the sample, as
+        in a bubble, and the SADF test asks the same from a fixed starting point: the null hypothesis is a random walk,
+        the alternative explosive behaviour somewhere in the sample. The ADF test looks for mean reversion (a left
+        tail); these tests look at the right tail: a price that grows faster than a random walk, as in a bubble, gives a
+        large positive ADF statistic over the window of the bubble.
 
         The SADF test of Phillips, Wu and Yu (2011) runs the ADF regression on every window from the first observation
         that is at least the minimum window long and takes the largest statistic. The GSADF test of Phillips, Shi and

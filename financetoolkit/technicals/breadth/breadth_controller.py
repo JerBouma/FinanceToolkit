@@ -477,9 +477,10 @@ class BreadthTechnicals:
         Calculate the advance/decline signal: whether each ticker closed higher (1) or lower (-1) than the period
         before, the building block of the market breadth measures.
 
-        Advancers and decliners are the stocks that closed higher and lower than the period before. Counted across a
-        market, they show how many stocks take part in a move; applied to a single ticker they become a directional
-        signal, which feeds the McClellan Oscillator.
+        Advancers and decliners count the stocks that closed higher and lower than the period before, and their ratio,
+        the number of advancers for each decliner, shows how many stocks take part in a move. Counted across a market
+        this measures breadth; applied to a single ticker they become a directional signal, which feeds the McClellan
+        Oscillator.
 
         The formula for the advance/decline signal is as follows:
 
@@ -1529,12 +1530,15 @@ class BreadthTechnicals:
         Calculate the Negative or the Positive Volume Index (NVI or PVI), which separates the trades of informed
         investors from those of the crowd.
 
+        The Negative and Positive Volume Index are two running indices of the price: the first moves only on periods
+        when the volume falls, the second only when it rises.
+
         The Negative Volume Index (NVI) is a running index of the price that only moves on periods when the volume
         falls. It rests on the premise that informed investors, the smart money, trade on quiet days while the crowd
         trades on busy ones, so the price changes on days of lower volume show what informed investors do. Paul Dysart
-        first tracked the market on days of falling volume, and Norman Fosback developed the index into its common
-        form, which compounds the price change of each quiet period onto the index and keeps the index unchanged on
-        all other periods.
+        first tracked the market on days of falling volume, and Norman Fosback developed the index into its common form,
+        which compounds the price change of each quiet period onto the index and keeps the index unchanged on all other
+        periods.
 
         The formula for the Negative Volume Index compounds the return of the close onto the index of the period
         before when the volume fell, and keeps the index unchanged when the volume rose or stayed the same:

@@ -842,10 +842,6 @@ class SwapsFixedIncome(MarketsFixedIncome):
         floating rates see it (O'Kane, 2000, "Introduction to Asset Swaps", Lehman Brothers;
         Tuckman and Serrat, 2022, Fixed Income Securities, ch. 18).
 
-        In a par asset swap the investor pays par for the bond and the swap together, and the
-        swap settles the difference between par and the bond's price; in a market value asset
-        swap the investor pays the bond's price and the floating leg runs on that amount.
-
         The formula for the asset swap spreads is as follows:
 
         - Curve Price = 100 * (sum(c / 2 * P(t_i)) + P(t_n))
@@ -861,11 +857,6 @@ class SwapsFixedIncome(MarketsFixedIncome):
         the accrual of the floating periods from the Price Date to maturity (a short first
         period), with m the number of floating payments a year. The spreads are simple annual
         rates on the floating leg.
-
-        The default curve is EIOPA's US dollar risk-free rate term structure, which EIOPA
-        derives from US dollar swap rates, of the last month end on or before each bond's Price
-        Date. The government curve is the Treasury zero-coupon curve of the Price Date instead,
-        which gives the asset swap spread over Treasuries.
 
         Read the spread as the extra over the floating rate that the bond pays on top of the swap curve, so a higher
         value means the bond is cheap against swaps. The par spread assumes the investor pays par, so for a bond priced
@@ -921,6 +912,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The coupon dates and the 30/360 Bond Basis are those with which the bond universe prices the bonds, and the
           number of floating payments a year m is `float_frequency`.
         - For a bond and curve of your own, use `swap_model.get_asset_swap_spread`.
+        - In a par asset swap the investor pays par for the bond and the swap together, and the swap settles the
+          difference between par and the bond's price; in a market value asset swap the investor pays the bond's price
+          and the floating leg runs on that amount.
+        - The default curve is EIOPA's US dollar risk-free rate term structure, which EIOPA derives from US dollar swap
+          rates, of the last month end on or before each bond's Price Date. The government curve is the Treasury
+          zero-coupon curve of the Price Date instead, which gives the asset swap spread over Treasuries.
 
         As an example:
 

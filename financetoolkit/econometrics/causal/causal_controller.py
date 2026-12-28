@@ -239,9 +239,9 @@ class CausalEconometrics:
         - hat(delta) = (mean(y_{treated,post}) - mean(y_{treated,pre})) - (mean(y_{control,post}) - mean(y_{control,pre}))
 
         Where $$y_{i,t}$$ is the return of ticker i on date t, $$Treated_i$$ is 1 for the treated tickers and 0 for the
-        control tickers, and $$Post_t$$ is 1 on or after the event date and 0 before it. The coefficient $$delta$$ of the
-        Treated x Post interaction is the treatment effect, equal to the difference of the four group means in the
-        second line.
+        control tickers, and $$Post_t$$ is 1 on or after the event date and 0 before it. The coefficient $$delta$$ of
+        the Treated x Post interaction is the treatment effect, equal to the change in the average return of the treated
+        tickers from before to after the event minus that of the control tickers.
 
         With returns as the outcome, $$delta$$ is the change in the average return per period after the event, not the
         price impact around it, which an event study measures. The estimate rests on parallel trends, so the first
@@ -1042,11 +1042,11 @@ class CausalEconometrics:
 
         |                                |    Value |
         |:-------------------------------|---------:|
-        | Cumulative Abnormal Return     |   0.2042 |
-        | CAR t-statistic                |   1.8678 |
-        | CAR p-value                    |   0.063  |
+        | Cumulative Abnormal Return     |   0.2041 |
+        | CAR t-statistic                |   1.868  |
+        | CAR p-value                    |   0.0629 |
         | Alpha                          |   0.0018 |
-        | Beta                           |   2.0784 |
+        | Beta                           |   2.0762 |
         | Estimation Window Observations | 250      |
         """
         dependent_ticker = dependent_ticker or self._get_tickers()[0]

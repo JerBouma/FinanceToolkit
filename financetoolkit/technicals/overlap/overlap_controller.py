@@ -1669,11 +1669,11 @@ class OverlapTechnicals:
         """
         Calculate a Price Transform: the average, median, typical or weighted close price of each period.
 
-        A price transform condenses the open, high, low and close of a period into one price. The close alone says
-        where a period ended, not where it traded; averaging it with the high and low, or the open, gives a price that
-        reflects the whole range of the period. Indicators that should reflect the whole bar rather than only the
-        close are built on these prices, and a moving average or oscillator of one of them reacts less to a close at
-        the edge of the range than one of the close.
+        A price transform is one price that stands for a whole period, by default the Typical Price, the average of its
+        high, low and close. The close alone says where a period ended, not where it traded; averaging it with the high
+        and low, or the open, gives a price that reflects the whole range of the period. Indicators that should reflect
+        the whole bar rather than only the close are built on these prices, and a moving average or oscillator of one of
+        them reacts less to a close at the edge of the range than one of the close.
 
         The Typical Price is the average of the high, low and close of a period. Donald Lambert (1980) built the
         Commodity Channel Index on it, and the Money Flow Index and the volume weighted average price use it too.

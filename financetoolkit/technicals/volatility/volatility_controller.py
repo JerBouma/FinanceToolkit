@@ -1306,10 +1306,10 @@ class VolatilityTechnicals:
         Calculate the Supertrend, the Profit Maximizer or the ATR Trailing Stop: a trailing stop that shows the
         direction of the trend and flips when it is crossed.
 
-        The Supertrend, the ATR Trailing Stop and the Profit Maximizer are volatility trailing stops: they follow the
-        price at a distance of a multiple of the Average True Range, so that they sit further away when the market
-        swings more. The distance is measured from the median price for the Supertrend, from the close for the ATR
-        Trailing Stop and from a moving average for the Profit Maximizer.
+        Supertrend is a volatility trailing stop: a line that follows the price at a multiple of the Average True Range
+        and changes sides when the trend turns. The ATR Trailing Stop and the Profit Maximizer are built the same way,
+        each sitting further away when the market swings more. The distance is measured from the median price for
+        Supertrend, from the close for the ATR Trailing Stop and from a moving average for the Profit Maximizer.
 
         The Supertrend is a trailing stop that also marks the direction of the trend: a single line that sits below
         the price in an uptrend and above it in a downtrend, and flips to the other side when the close crosses it. It
@@ -3332,11 +3332,9 @@ class VolatilityTechnicals:
         Calculate Elder's Market Thermometer: how far each period's range pushes outside that of the previous
         period, which shows how hot or quiet the market is.
 
-        The Market Thermometer of Alexander Elder measures how far each period's range pushes outside the previous
-        one: the larger of the rise of the high above the previous high and the fall of the low below the previous
-        low, or 0 for an inside period. Elder compares it with its Exponential Moving Average: a temperature far
-        above the average (Elder uses three times) marks a burst of volatility in which to take profits, and several
-        periods below the average a quiet market that often precedes an explosive move.
+        The Market Thermometer of Alexander Elder measures how far each period's range pushes outside the previous one:
+        the larger of the rise of the high above the previous high and the fall of the low below the previous low, or 0
+        for an inside period.
 
         The formula for the Market Thermometer is as follows:
 

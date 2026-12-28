@@ -284,16 +284,6 @@ class JobsEconomics:
         two together give a fuller picture of an economy's overall leverage. The ratio compares best with the country's
         own history and with countries of a similar housing finance system.
 
-        The ratio sets a stock against a yearly flow and leaves out what households own, so countries where households
-        hold large pension savings and housing wealth can carry high gross debt with little risk, while a lower ratio can
-        be risky where debt is concentrated among low-income households. It also says nothing about the cost of the debt:
-        the same ratio weighs far more at high interest rates and short maturities, which the debt service ratio captures.
-        Mortgage systems, tax relief on mortgage interest and the share of renters differ widely, so cross-country levels
-        mostly reflect institutions. National accounts revisions change both terms.
-
-        Close relatives are the debt service ratio, the credit to GDP ratio and gap, the household savings rate, the house
-        prices and the government debt to GDP ratio.
-
         For more information, see the following sources:
 
         - OECD, Household debt: https://www.oecd.org/en/data/indicators/household-debt.html
@@ -334,6 +324,17 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Household Debt to Income Ratio.
+
+        Notes:
+        - The household debt to income ratio sets a stock against a yearly flow and leaves out what households own, so
+          countries where households hold large pension savings and housing wealth can carry high gross debt with little
+          risk, while a lower ratio can be risky where debt is concentrated among low-income households. It also says
+          nothing about the cost of the debt: the same ratio weighs far more at high interest rates and short
+          maturities, which the debt service ratio captures. Mortgage systems, tax relief on mortgage interest and the
+          share of renters differ widely, so cross-country levels mostly reflect institutions. National accounts
+          revisions change both terms.
+        - Close relatives are the debt service ratio, the credit to GDP ratio and gap, the household savings rate, the
+          house prices and the government debt to GDP ratio.
 
         As an example:
 
@@ -412,17 +413,17 @@ class JobsEconomics:
         work. The unemployed are people of working age who are without work, are available for work and have taken
         specific steps to find work, and the labour force is the unemployed plus those in employment. Applying this
         definition uniformly gives unemployment rates that are more internationally comparable than those based on
-        national definitions of unemployment. The data is based on labour force surveys (LFS) and seasonally adjusted,
-        and the rate is a decimal fraction of the labour force (0.036 for 3.6%).
+        national definitions of unemployment.
 
-        Monthly, every country comes from its most current publisher. Eurostat covers the euro area and the countries it
-        publishes for, estimating the monthly figures of European Union countries without a monthly labour force survey.
-        The Office for National Statistics covers the United Kingdom as the average of the three months centred on each
-        month (a quarter's figure equals its middle month), and the IBGE covers Brazil as the average of the three
-        months ending in each month, as its labour force survey reports it. Eurostat and the ONS publish weeks
-        before the OECD republishes their figures; every other country comes from the OECD. The United States is extended
-        with the months the Bureau of Labor Statistics has published since. The Global Macro Database (GMDB) is an
-        alternative, annual source with the same decimal fractions.
+        The data is based on labour force surveys (LFS) and seasonally adjusted, and the rate is a decimal fraction of
+        the labour force (0.036 for 3.6%). Monthly, every country comes from its most current publisher. Eurostat covers
+        the euro area and the countries it publishes for, estimating the monthly figures of European Union countries
+        without a monthly labour force survey. The Office for National Statistics covers the United Kingdom as the
+        average of the three months centred on each month (a quarter's figure equals its middle month), and the IBGE
+        covers Brazil as the average of the three months ending in each month, as its labour force survey reports it.
+        Eurostat and the ONS publish weeks before the OECD republishes their figures; every other country comes from the
+        OECD. The United States is extended with the months the Bureau of Labor Statistics has published since. The
+        Global Macro Database (GMDB) is an alternative, annual source with the same decimal fractions.
 
         The unemployment rate is a lagging indicator: it tends to rise only once a slowdown is under way, so its change
         matters more than its level. The Sahm rule, for example, flags a US recession when the three-month average rises
@@ -1120,11 +1121,6 @@ class JobsEconomics:
         - Potential Growth = -Intercept / Okun Coefficient
         - R Squared = 1 - sum(t=1..T, Error_t^2) / sum(t=1..T, (Unemployment Change_t - bar(Unemployment Change))^2)
 
-        Both changes are over a year: on quarterly data the change of the unemployment rate and the growth of real GDP on
-        the same quarter a year earlier (overlapping, as Ball, Leigh and Loungani's annual changes measured every
-        quarter), on yearly data on the year before. The coefficients are the ordinary least squares estimates on the
-        periods both series have within the date range.
-
         Quarterly data comes from the OECD's unemployment rate and the year-over-year growth
         of real GDP (see the gross domestic product growth), yearly data from the Global Macro Database (the unemployment
         rate and real GDP).
@@ -1176,6 +1172,12 @@ class JobsEconomics:
         Returns:
             pd.DataFrame: The Okun Coefficient, Intercept, Potential Growth, R Squared and Observations per country,
             or with a window, per period with a (Country, statistic) column each.
+
+        Notes:
+        - Both changes in Okun's law are over a year: on quarterly data the change of the unemployment rate and the
+          growth of real GDP on the same quarter a year earlier (overlapping, as Ball, Leigh and Loungani's annual
+          changes measured every quarter), on yearly data on the year before. The coefficients are the ordinary least
+          squares estimates on the periods both series have within the date range.
 
         As an example:
 
@@ -1312,10 +1314,6 @@ class JobsEconomics:
         the ratio is somewhat lower than the vacancies over the unemployed counted directly; for the United States the
         two differ by the gap between payroll and household survey employment, a few percent.
 
-        Tightness moves with either of its two rates, so a rise can come from fewer unemployed people or from more
-        vacancies, and the two causes say different things about the market. A high ratio with unemployment rising too
-        points to vacancies and job seekers failing to match rather than to stronger demand alone.
-
         For more information, see the following sources:
 
         - Beveridge, W. H. (1944). Full Employment in a Free Society. George Allen & Unwin.
@@ -1374,6 +1372,9 @@ class JobsEconomics:
 
         Notes:
         - The quarterly unemployment rate is the average of its months, for complete quarters only.
+        - Tightness moves with either of its two rates, so a rise can come from fewer unemployed people or from more
+          vacancies, and the two causes say different things about the market. A high ratio with unemployment rising too
+          points to vacancies and job seekers failing to match rather than to stronger demand alone.
 
         As an example:
 
@@ -2226,9 +2227,10 @@ class JobsEconomics:
 
         - Unit Labour Costs = (Compensation of Employees / Employees) / (Real GDP / Total Employment)
 
-        They are published quarterly, seasonally adjusted, as an index with 2015 = 100 in national currency, so compare
-        their growth rather than their level between countries. The growth over a lag of 4 gives the change on the same
-        quarter a year earlier as a decimal.
+        They are published quarterly, seasonally adjusted, as an index with 2015 = 100 in national currency.
+
+        Compare the growth of unit labour costs rather than their level between countries. The growth over a lag of 4
+        gives the change on the same quarter a year earlier as a decimal.
 
         Also known as: unit labor costs, ULC, labour cost per unit of output.
 
@@ -2356,16 +2358,6 @@ class JobsEconomics:
         transfers shows how much the government redistributes, and it compares best with the country's own history and
         with countries of a similar income level and welfare system.
 
-        One number cannot rank every distribution: when two Lorenz curves cross, one country can be more unequal at the
-        bottom and less at the top, and Atkinson (1970) shows that the ranking then depends on how much weight a measure
-        gives to each part of the distribution. The Gini reacts most to changes in the middle and less to the very top,
-        which household surveys also capture poorly, as the richest households are rarely sampled and often underreport.
-        Income leaves out wealth, imputed rent and public services such as health care and education, and the figures come
-        from surveys and registers with different methods and years across countries, often with a lag of two or more
-        years.
-
-        Close relatives are the poverty rate, the labour share, the real GDP per capita and the household savings rate.
-
         For more information, see the following sources:
 
         - OECD, Income inequality: https://www.oecd.org/en/data/indicators/income-inequality.html
@@ -2409,6 +2401,15 @@ class JobsEconomics:
         Notes:
         - The other inequality measures published alongside the Gini coefficient in the same dataflow (the P90/P10,
           P90/P50 and P50/P10 decile ratios, the Palma ratio and the S80/S20 quintile share) are not returned.
+        - One number cannot rank every distribution: when two Lorenz curves cross, one country can be more unequal at
+          the bottom and less at the top, and Atkinson (1970) shows that the ranking then depends on how much weight a
+          measure gives to each part of the distribution. The Gini reacts most to changes in the middle and less to the
+          very top, which household surveys also capture poorly, as the richest households are rarely sampled and often
+          underreport. Income leaves out wealth, imputed rent and public services such as health care and education, and
+          the figures come from surveys and registers with different methods and years across countries, often with a
+          lag of two or more years.
+        - Close relatives are the poverty rate, the labour share, the real GDP per capita and the household savings
+          rate.
 
         As an example:
 
@@ -3356,28 +3357,19 @@ class JobsEconomics:
         household disposable income of the total population. It answers how many people live with an income far below what
         is usual in their own country, a relative measure of poverty rather than one of absolute deprivation.
 
-        The OECD publishes it in its Income Distribution Database, yearly, after taxes and transfers. Disposable income is
-        the household's earnings, self-employment and capital income and public cash transfers, less the income taxes and
-        social security contributions it pays. Each household's income is divided by the square root of the number of its
-        members, the OECD's equivalence scale, so that households of different sizes compare, and every member counts as a
-        person with that income. The rate is a decimal fraction of the population (0.1808 for 18.08%), for the total
-        population and on the OECD's income definition in use since 2012.
+        Disposable income is the household's earnings, self-employment and capital income and public cash transfers,
+        less the income taxes and social security contributions it pays. Each household's income is divided by the
+        square root of the number of its members, the OECD's equivalence scale, so that households of different sizes
+        compare, and every member counts as a person with that income. The rate is a decimal fraction of the population
+        (0.1808 for 18.08%).
+
+        The OECD publishes the poverty rate in its Income Distribution Database, yearly, after taxes and transfers, for
+        the total population and on the OECD's income definition in use since 2012.
 
         A higher rate means more people fall far behind the middle of the income distribution, which taxes and transfers
         can narrow; comparing it with the rate before taxes and transfers shows how much the welfare state reduces
         poverty. The rate compares best with the country's own history and with countries of a similar income level,
         alongside the income inequality, which describes the whole distribution rather than its lower part.
-
-        Because the line moves with the median, the rate is about distance rather than hardship: if all incomes rise or
-        fall in step it does not change, and in a recession that lowers the median it can fall while the poor are no
-        better off. Two countries with the same poverty rate may still differ in the relative income level of the poor,
-        since the rate counts heads below the line and not how far below they are; Foster, Greer and Thorbecke (1984)
-        define the poverty gap measures that capture that depth. Income leaves out wealth, imputed rent and public
-        services such as health care and education, which matter most for low-income households. The figures come from
-        household surveys and tax records with different years and methods across countries, often with a lag of two or
-        more years and not for every year, and Eurostat's line at 60% of the median gives materially higher rates.
-
-        Close relatives are the income inequality, the unemployment rate, the household savings rate and the misery index.
 
         For more information, see the following sources:
 
@@ -3418,6 +3410,19 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Poverty Rates.
+
+        Notes:
+        - Because the poverty line moves with the median, the rate is about distance rather than hardship: if all
+          incomes rise or fall in step it does not change, and in a recession that lowers the median it can fall while
+          the poor are no better off. Two countries with the same poverty rate may still differ in the relative income
+          level of the poor, since the rate counts heads below the line and not how far below they are; Foster, Greer
+          and Thorbecke (1984) define the poverty gap measures that capture that depth. Income leaves out wealth,
+          imputed rent and public services such as health care and education, which matter most for low-income
+          households. The figures come from household surveys and tax records with different years and methods across
+          countries, often with a lag of two or more years and not for every year, and Eurostat's line at 60% of the
+          median gives materially higher rates.
+        - Close relatives are the income inequality, the unemployment rate, the household savings rate and the misery
+          index.
 
         As an example:
 
@@ -3861,12 +3866,13 @@ class JobsEconomics:
         in a given week. They answer how many workers are losing their jobs right now, the most timely official reading of
         layoffs.
 
-        The Department of Labor compiles them from the state unemployment insurance programmes and publishes them weekly,
-        seasonally adjusted, and FRED republishes them. Because they are reported weekly, where nonfarm payrolls are
-        monthly, they show a rise in layoffs within weeks. The continued claims of the same report count the people who
-        keep receiving benefits. Each week is dated by the Saturday it ends, the week the claims were filed. On monthly,
-        quarterly or yearly data the weeks are combined into that period: by default their average, as FRED converts its
-        weekly series, or the highest, lowest or last week of the period.
+        The Department of Labor compiles them from the state unemployment insurance programmes and publishes them
+        weekly, seasonally adjusted, and FRED republishes them. Each week is dated by the Saturday it ends, the week the
+        claims were filed. On monthly, quarterly or yearly data the weeks are combined into that period: by default
+        their average, as FRED converts its weekly series, or the highest, lowest or last week of the period.
+
+        Because initial claims are reported weekly, where nonfarm payrolls are monthly, they show a rise in layoffs
+        within weeks. The continued claims of the same report count the people who keep receiving benefits.
 
         The formula for the monthly claims is as follows, with $$Claims_w$$ the claims of week w of the N weeks ending in
         the month:
@@ -3881,16 +3887,6 @@ class JobsEconomics:
         long people stay there, so the two together show whether job losers find new work quickly. Claims compare best
         with their own recent level and their four-week average, which the Department of Labor reports to smooth single
         weeks.
-
-        Weekly figures are noisy: holidays, storms, the summer retooling of car plants and the seasonal factors themselves
-        move single weeks, and the seasonal adjustment struggles when claims change as abruptly as in 2020. Claims cover
-        only people eligible and willing to file: the self-employed, those who quit and new entrants to the labour force
-        are not in them, and eligibility rules and the ease of filing differ by state and change over time, so the level
-        compares poorly across decades. Fraudulent and duplicate claims can inflate the count, and the latest week is
-        revised the week after.
-
-        Close relatives are the continuing jobless claims, the insured unemployment rate, the nonfarm payrolls, the
-        unemployment rate, the Sahm rule and the recession indicator.
 
         For more information, see the following source:
 
@@ -3950,6 +3946,14 @@ class JobsEconomics:
         - Without a FRED API key the data comes from the Department of Labor's weekly claims report directly, which
           gives the same figures, although FRED adds the latest weeks before the report includes them. When a FRED API
           key is set on the Economics class, it comes from FRED.
+        - Weekly figures are noisy: holidays, storms, the summer retooling of car plants and the seasonal factors
+          themselves move single weeks, and the seasonal adjustment struggles when claims change as abruptly as in 2020.
+          Claims cover only people eligible and willing to file: the self-employed, those who quit and new entrants to
+          the labour force are not in them, and eligibility rules and the ease of filing differ by state and change over
+          time, so the level compares poorly across decades. Fraudulent and duplicate claims can inflate the count, and
+          the latest week is revised the week after.
+        - Close relatives are the continuing jobless claims, the insured unemployment rate, the nonfarm payrolls, the
+          unemployment rate, the Sahm rule and the recession indicator.
 
         As an example:
 
@@ -4009,16 +4013,15 @@ class JobsEconomics:
 
         Continued claims count the people in the United States who already receive unemployment insurance and claim it
         for another week: the stock of insured unemployed, where initial claims (see the initial jobless claims) are the
-        inflow. Rising continued claims with steady initial claims mean that people who lose their job take longer to
-        find a new one. The Department of Labor publishes them weekly, and FRED
-        republishes them.
+        inflow.
 
-        Each week is dated by the Saturday ending the week of unemployment the claims count, as FRED dates CCSA and the
-        Department of Labor's weekly claims report does. That week lies a week before the week the claims are filed, so
-        the weekly news release reports the continued claims a week behind the initial claims: a release with the initial
-        claims of the week ending November 14 gives the continued claims of the week ending November 7. On monthly,
-        quarterly or yearly data the weeks are combined into that period as for the initial claims: by default their
-        average, or the highest, lowest or last week.
+        The Department of Labor publishes continued claims weekly, and FRED republishes them. Each week is dated by the
+        Saturday ending the week of unemployment the claims count, as FRED dates CCSA and the Department of Labor's
+        weekly claims report does. That week lies a week before the week the claims are filed, so the weekly news
+        release reports the continued claims a week behind the initial claims: a release with the initial claims of the
+        week ending November 14 gives the continued claims of the week ending November 7. On monthly, quarterly or
+        yearly data the weeks are combined into that period as for the initial claims: by default their average, or the
+        highest, lowest or last week.
 
         The formula is as follows, with $$Claims_w$$ the continued claims of week w of the N weeks ending in the month:
 
@@ -4028,9 +4031,8 @@ class JobsEconomics:
         The average is the default.
 
         Rising continued claims with steady initial claims means that people who lose their jobs take longer to find new
-        ones, since the level is a stock of insured unemployed and not a flow of new claims. Each value is dated to the
-        week of unemployment it covers, a week before the week it is filed, so line it up with the initial claims by
-        that week rather than by the release date.
+        ones, since the level is a stock of insured unemployed and not a flow of new claims. Line each value up with the
+        initial claims by the week of unemployment it covers rather than by the release date.
 
         The highest monthly claims are the largest weekly figure in the period, which catches a spike that the average
         smooths out, so read it beside the average when claims move in a short burst.

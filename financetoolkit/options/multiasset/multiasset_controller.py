@@ -372,14 +372,13 @@ class MultiAssetOptions:
         - Call = exp(-r * T) * (F_1 * N(d_1) - (F_2 + K) * N(d_2))
         - Put = Call - exp(-r * T) * (F_1 - F_2 - K)
 
-        At a strike of zero b is 1 and the price is Margrabe's exact value. The further the strike lies from zero,
-        the less $$F_2 + K$$ behaves like a lognormal price and the larger the error, which becomes large as $$F_2 + K$$
-        approaches zero (a strike near minus the second asset's forward price): there the put can be worth several
-        tenths where the exact value is close to zero.
+        The further the strike lies from zero, the less $$F_2 + K$$ behaves like a lognormal price and the larger the
+        error, which becomes large as $$F_2 + K$$ approaches zero (a strike near minus the second asset's forward
+        price): there the put can be worth several tenths where the exact value is close to zero.
 
         The gap between the Kirk and Bjerksund-Stensland values is the cost of the Kirk lognormal shortcut, which grows
-        where that approximation is least accurate. At a strike of zero the two agree, so a gap there points to an input
-        problem rather than to the approximation.
+        where that approximation is least accurate. At a strike of zero both are Margrabe's exact value, so a gap there
+        points to an input problem rather than to the approximation.
 
         The Bjerksund-Stensland Approximation (Bjerksund and Stensland, 2014) values the spread option as the strategy
         that exercises when the first asset's forward price at expiration exceeds a boundary in the second asset's

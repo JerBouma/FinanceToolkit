@@ -367,16 +367,9 @@ class RatesEconomics:
         exchange rates are hard to forecast: Meese and Rogoff (1983) find that the structural exchange rate models of the
         time did not forecast better than a random walk out of sample.
 
-        Averages and end-of-period rates answer different questions: averages fit flows such as trade and income over a
-        period, end-of-period rates fit stocks such as debt and reserves at a date, and in a period of sharp moves the two
-        differ widely. A rate against the dollar mixes the country's own news with the dollar's moves against every
-        currency, so a rise in all rates at once points to a stronger dollar rather than to weak economies; the real
-        effective exchange rate removes both the dollar and inflation. Currency reforms that replace an old currency by a
-        new one, and fixed or managed rates that jump when they are abandoned, break long histories, and official rates
-        can differ from the rates paid in parallel markets under capital controls.
-
-        Close relatives are the real effective exchange rate, the foreign exchange reserves, the terms of trade, the
-        current account balance and the inflation rate.
+        An average exchange rate and an end-of-period exchange rate answer different questions: the average fits flows
+        such as trade and income over a period, the end-of-period rate stocks such as debt and reserves at a date, and
+        in a period of sharp moves the two differ widely.
 
         For more information, see the following sources:
 
@@ -441,6 +434,13 @@ class RatesEconomics:
           the period has no effect when it is the source.
         - The BIS rates need no API key. Weekly and quarterly or yearly end-of-period rates take the last observation
           of each period.
+        - A rate against the dollar mixes the country's own news with the dollar's moves against every currency, so a
+          rise in all rates at once points to a stronger dollar rather than to weak economies; the real effective
+          exchange rate removes both the dollar and inflation. Currency reforms that replace an old currency by a new
+          one, and fixed or managed rates that jump when they are abandoned, break long histories, and official rates
+          can differ from the rates paid in parallel markets under capital controls.
+        - Close relatives are the real effective exchange rate, the foreign exchange reserves, the terms of trade, the
+          current account balance and the inflation rate.
 
         As an example:
 
@@ -573,16 +573,6 @@ class RatesEconomics:
         long-run average suggests a currency that is expensive in real terms, and a lasting real appreciation tends to
         weigh on exports and the trade balance with a lag.
 
-        The level of 100 is the 2015 average of each country, so two countries' indices do not show which currency is more
-        overvalued, only how each has moved since. The choice of price index changes the result: consumer prices include
-        non-traded services and taxes, while unit labour costs or export prices track competitiveness in traded goods more
-        closely. Trade weights from one period age as trade patterns shift, for example as a new competitor grows, and
-        countries whose trade is mostly in commodities priced in US dollars are less affected by their REER than the index
-        suggests. Annual averages hide large moves within the year.
-
-        Close relatives are the exchange rates, the terms of trade, the current account balance, the exports and imports,
-        the unit labour costs and the inflation rate.
-
         For more information, see the following sources:
 
         - Chinn, M. D. (2006). "A Primer on Real Effective Exchange Rates: Determinants, Overvaluation, Trade Flows and
@@ -628,6 +618,17 @@ class RatesEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Real Effective Exchange Rate
+
+        Notes:
+        - The level of 100 of the real effective exchange rate is the 2015 average of each country, so two countries'
+          indices do not show which currency is more overvalued, only how each has moved since. The choice of price
+          index changes the result: consumer prices include non-traded services and taxes, while unit labour costs or
+          export prices track competitiveness in traded goods more closely. Trade weights from one period age as trade
+          patterns shift, for example as a new competitor grows, and countries whose trade is mostly in commodities
+          priced in US dollars are less affected by their REER than the index suggests. Annual averages hide large moves
+          within the year.
+        - Close relatives are the exchange rates, the terms of trade, the current account balance, the exports and
+          imports, the unit labour costs and the inflation rate.
 
         As an example:
 
@@ -1144,16 +1145,6 @@ class RatesEconomics:
         rate compares with its own history, with the policy rate and with the rates of countries with a similar inflation
         record.
 
-        An interbank rate includes a premium for the credit risk of banks and for the three-month term, so in a banking
-        crisis it can rise while the central bank cuts its rate, and it then says more about stress in banks than about
-        policy. Several currencies have replaced their interbank offered rates with overnight rates on transactions, which
-        changes the definitions behind national series. Euro area members share one short-term rate, so their rates differ
-        only before they joined. Under capital controls or administered rates the series can stay flat for years without
-        reflecting market conditions.
-
-        Close relatives are the central bank policy rate, the overnight rate, the long-term interest rate, the yield curve
-        slope, the real interest rate and the Taylor rule.
-
         For more information, see the following sources:
 
         - OECD, Short-term interest rates: https://www.oecd.org/en/data/indicators/short-term-interest-rates.html
@@ -1207,6 +1198,14 @@ class RatesEconomics:
         Notes:
         - Only the OECD source supports monthly and quarterly frequency; the GMDB is annual only, so the period has no
           effect when it is the source.
+        - An interbank rate includes a premium for the credit risk of banks and for the three-month term, so in a
+          banking crisis it can rise while the central bank cuts its rate, and it then says more about stress in banks
+          than about policy. Several currencies have replaced their interbank offered rates with overnight rates on
+          transactions, which changes the definitions behind national series. Euro area members share one short-term
+          rate, so their rates differ only before they joined. Under capital controls or administered rates the series
+          can stay flat for years without reflecting market conditions.
+        - Close relatives are the central bank policy rate, the overnight rate, the long-term interest rate, the yield
+          curve slope, the real interest rate and the Taylor rule.
 
         As an example:
 
@@ -1730,12 +1729,6 @@ class RatesEconomics:
         subtracted from its annual long or short-term rate (or the OECD's as the source) or the end-of-year policy rate
         (from the BIS for the euro area and its members).
 
-        This is the ex post real rate: the nominal rate minus the inflation realised in the same year, not the inflation
-        investors expected when the rate was set. It shows how savers and borrowers actually fared; the ex ante real
-        rate subtracts the expected inflation instead, such as the yield on inflation-linked bonds (the real yield curve)
-        or the nominal rate minus survey or breakeven inflation expectations (the inflation expectations,
-        the breakeven inflation expectations).
-
         The gap to the natural rate of interest (r-star) shows the stance of monetary policy: a real policy rate above
         the natural rate restrains the economy, one below it stimulates (Holston, Laubach and Williams, 2017). The
         natural rate is the New York Fed's one-sided Holston-Laubach-Williams estimate (the natural rate of interest) for
@@ -1746,11 +1739,6 @@ class RatesEconomics:
         The formula for the gap to the natural rate is as follows:
 
         - Real Interest Rate Gap = Real Interest Rate - Natural Rate of Interest
-
-        The rate type changes what the figure measures: the policy rate in real terms shows the stance of policy, and
-        the long rate the real cost of long borrowing, so compare the same type over time. The monthly inflation is the
-        year over year change of that month, so a jump in prices lowers the real rate at once, while the nominal rate
-        moves only when markets reprice it.
 
         A positive gap means the real rate restrains the economy and a negative one stimulates it. The natural rate is
         an estimate revised with each quarter's data, so read the trend of the gap rather than its level.
@@ -1845,6 +1833,15 @@ class RatesEconomics:
         - By default the data is monthly. A month the inflation rate is not published yet is empty.
         - The natural rate is quarterly, so a month takes the estimate of its quarter and a year the average of its
           quarters; the months after the latest estimate are empty.
+        - The real interest rate here is the ex post real rate: the nominal rate minus the inflation realised in the
+          same year, not the inflation investors expected when the rate was set. It shows how savers and borrowers
+          actually fared; the ex ante real rate subtracts the expected inflation instead, such as the yield on
+          inflation-linked bonds (the real yield curve) or the nominal rate minus survey or breakeven inflation
+          expectations (the inflation expectations, the breakeven inflation expectations).
+        - The rate type changes what the figure measures: the policy rate in real terms shows the stance of policy, and
+          the long rate the real cost of long borrowing, so compare the same type over time. The monthly inflation is
+          the year over year change of that month, so a jump in prices lowers the real rate at once, while the nominal
+          rate moves only when markets reprice it.
 
         As an example:
 
@@ -2021,17 +2018,6 @@ class RatesEconomics:
         recessions two to six quarters ahead better than other financial and macroeconomic indicators. The slope compares
         with its own history and, translated into a probability, with the yield curve recession probability.
 
-        The slope here uses the 3-month interbank rate, which carries a premium for bank credit risk, so it is lower than
-        a slope against Treasury bills and inverts sooner in banking stress. For euro area members the short rate is
-        common while the 10-year yields differ, so a member's slope includes its sovereign credit spread. The 10-year
-        yield contains a term premium that has varied over time, so the same slope can reflect different expectations;
-        quantitative easing, which lowers long yields directly, can flatten the curve without a weaker outlook. The
-        evidence comes mostly from the United States, the lead time varies from one cycle to the next, and an inversion
-        does not say when a recession starts.
-
-        Close relatives are the yield curve recession probability, the long-term and short-term interest rates, the term
-        premium within the yield decomposition, the recession indicator and the Sahm rule.
-
         For more information, see the following sources:
 
         - Estrella, A. and Hardouvelis, G. A. (1991). "The Term Structure as a Predictor of Real Economic Activity." The
@@ -2091,6 +2077,15 @@ class RatesEconomics:
 
         Notes:
         - The OECD rates are at the requested frequency, monthly by default.
+        - The slope here uses the 3-month interbank rate, which carries a premium for bank credit risk, so it is lower
+          than a slope against Treasury bills and inverts sooner in banking stress. For euro area members the short rate
+          is common while the 10-year yields differ, so a member's slope includes its sovereign credit spread. The
+          10-year yield contains a term premium that has varied over time, so the same slope can reflect different
+          expectations; quantitative easing, which lowers long yields directly, can flatten the curve without a weaker
+          outlook. The evidence comes mostly from the United States, the lead time varies from one cycle to the next,
+          and an inversion does not say when a recession starts.
+        - Close relatives are the yield curve recession probability, the long-term and short-term interest rates, the
+          term premium within the yield decomposition, the recession indicator and the Sahm rule.
 
         As an example:
 
@@ -2462,13 +2457,15 @@ class RatesEconomics:
         of the 10-year Treasury yield over the 3-month Treasury bill implies, as the New York Fed calculates it.
 
         The yield curve recession probability is the chance of a US recession twelve months ahead that the spread of the
-        10-year Treasury yield over the 3-month Treasury bill implies. Estrella and Mishkin (1996, 1998) showed that this
-        term spread predicts US recessions two to six quarters ahead better than other financial and macroeconomic
-        indicators. The Federal Reserve Bank of New York publishes the probability each month from a probit fitted on the
-        monthly average spread, the form Estrella and Trubin (2006) use, with an intercept of -0.5333 and a slope of
-        -0.6330 on the spread in percentage points. These are the New York Fed's coefficients: they reproduce every
-        probability of its published file (allmonth.xls). Estrella and Trubin's own estimate on 1959-2005 Treasury data
-        is -0.6045 and -0.7374.
+        10-year Treasury yield over the 3-month Treasury bill implies. Estrella and Mishkin (1996, 1998) showed that
+        this term spread predicts US recessions two to six quarters ahead better than other financial and macroeconomic
+        indicators.
+
+        The Federal Reserve Bank of New York publishes the probability each month from a probit fitted on the monthly
+        average spread, the form Estrella and Trubin (2006) use, with an intercept of -0.5333 and a slope of -0.6330 on
+        the spread in percentage points. These are the New York Fed's coefficients: they reproduce every probability of
+        its published file (allmonth.xls). Estrella and Trubin's own estimate on 1959-2005 Treasury data is -0.6045 and
+        -0.7374.
 
         The 3-month yield is the bond-equivalent yield of the 3-month bill, both yields are monthly averages and the term
         spread is in percentage points. N is the standard normal cumulative distribution function, Bill Yield and Bill
@@ -2649,16 +2646,6 @@ class RatesEconomics:
         scale back new projects, so it is the interest-rate complement to housing starts. It compares with its own
         history, with the 10-year Treasury yield and with the outstanding mortgage rates households actually pay.
 
-        The rate applies to new loans only: most households hold fixed-rate mortgages taken out earlier, so a rise reaches
-        their payments only when they move or refinance, and the gap between the new and the outstanding rate can lock
-        owners into their homes. It is the rate for a well-qualified borrower; others pay more, and the points and fees
-        paid upfront to lower the rate are not in it. Freddie Mac moved the survey from a weekly poll of lenders to the
-        rates in loan applications, so the long history joins two methods. Weekly figures move with single days of bond
-        market volatility.
-
-        Close relatives are the outstanding mortgage rates, the housing starts, the house prices, the long-term interest
-        rate and the central bank policy rate.
-
         For more information, see the following source:
 
         - Freddie Mac, About the Primary Mortgage Market Survey: https://www.freddiemac.com/pmms/about-pmms
@@ -2705,6 +2692,14 @@ class RatesEconomics:
           is a decimal fraction.
         - The data comes from Freddie Mac's Primary Mortgage Market Survey directly without a FRED API key, and from
           FRED when a FRED API key is set on the Economics class; both give the same figures.
+        - The 30-year mortgage rate applies to new loans only: most households hold fixed-rate mortgages taken out
+          earlier, so a rise reaches their payments only when they move or refinance, and the gap between the new and
+          the outstanding rate can lock owners into their homes. It is the rate for a well-qualified borrower; others
+          pay more, and the points and fees paid upfront to lower the rate are not in it. Freddie Mac moved the survey
+          from a weekly poll of lenders to the rates in loan applications, so the long history joins two methods. Weekly
+          figures move with single days of bond market volatility.
+        - Close relatives are the outstanding mortgage rates, the housing starts, the house prices, the long-term
+          interest rate and the central bank policy rate.
 
         As an example:
 
@@ -2782,9 +2777,9 @@ class RatesEconomics:
         (cumulative) is to be compared with the rate on a new mortgage.
 
         The Market Rate Gap makes that comparison: the 30-year fixed rate on a new mortgage (the quarterly average of
-        Freddie Mac's weekly Primary Mortgage Market Survey, the 30-year mortgage rate) minus the average
-        rate of the outstanding mortgages. A positive gap means the average homeowner would pay more on a new mortgage.
-        Batzer, Coste, Doerner and Seiler (2024) measure the lock-in of a mortgage as the points by which the market rate
+        Freddie Mac's weekly Primary Mortgage Market Survey, the 30-year mortgage rate) minus the average rate of the
+        outstanding mortgages. A positive gap means the average homeowner would pay more on a new mortgage. Batzer,
+        Coste, Doerner and Seiler (2024) measure the lock-in of a mortgage as the points by which the market rate
         exceeds its origination rate (each point lowers the probability of a sale by 18.1%); Fonseca and Liu (2024) use
         the same difference with the opposite sign, the mortgage rate delta.
 
@@ -2814,8 +2809,6 @@ class RatesEconomics:
         NMDB files, "weighted by the number of mortgages at the end of the quarter") and by the unpaid principal balance
         ("balance", VALUE2, "weighted by the value of the unpaid principal balance (UPB) of the mortgage as of the end of
         the quarter"), see the NMDB Aggregate Statistics Data Dictionary.
-
-        See the data: https://www.fhfa.gov/data/national-mortgage-database-aggregate-statistics
 
         A wider gap means more homeowners hold loans far below the market rate and are less likely to move, and the
         shares below each rate bucket show where those loans sit. The gap alone is not enough: it matters only when a
@@ -2888,6 +2881,7 @@ class RatesEconomics:
           every market, region and weighting.
         - The NMDB is published about three months after a quarter ends, so the table, the
           Market Rate included, ends at the latest quarter of the NMDB.
+        - See the data: https://www.fhfa.gov/data/national-mortgage-database-aggregate-statistics
 
         As an example:
 
@@ -4234,11 +4228,12 @@ class RatesEconomics:
         every quarter.
 
         The natural rate of interest cannot be observed, so it is estimated from what it does: a real rate above the
-        natural rate pushes output below its potential, and output below potential lowers inflation. It is the
-        neutral level of the policy rate, as in the Taylor rule. The estimates are uncertain
-        and are revised as data arrive, so they are better read as a broad trend than as a precise level. The New
-        York Fed publishes the one-sided estimates, which use only the data up to each quarter, and re-estimates the
-        whole history with every quarter's data, so past values are revised.
+        natural rate pushes output below its potential, and output below potential lowers inflation. It is the neutral
+        level of the policy rate, as in the Taylor rule. The estimates are uncertain and are revised as data arrive, so
+        they are better read as a broad trend than as a precise level.
+
+        The New York Fed publishes the one-sided estimates, which use only the data up to each quarter, and re-estimates
+        the whole history with every quarter's data, so past values are revised.
 
         The Laubach-Williams Natural Rate of Laubach and Williams (2003) is estimated with a Kalman filter together
         with potential output and its trend growth, from an IS curve, in which a real rate above the natural rate
@@ -4445,10 +4440,6 @@ class RatesEconomics:
         of the mean of those distributions, with the 25th and 75th percentile across respondents as a measure of
         disagreement; the point prediction is the single number a respondent gives when asked directly.
 
-        Household expectations run above those of professional forecasters (see the inflation expectations) and of the
-        bond market (see the breakeven inflation expectations), and react more to the prices households pay often, such
-        as gasoline (Coibion and Gorodnichenko, 2015) and groceries (D'Acunto, Malmendier, Ospina and Weber, 2021).
-
         The 25th and 75th percentiles bound the middle half of the respondents' expectations, so a wider range means
         households disagree more about inflation, which is a separate signal from the median moving up or down.
 
@@ -4502,6 +4493,10 @@ class RatesEconomics:
           are available without charge at http://www.newyorkfed.org/microeconomics/sce and may be used subject to
           license terms posted there. FRBNY disclaims any responsibility for this analysis and interpretation of
           Survey of Consumer Expectations data.
+        - Household expectations run above those of professional forecasters (see the inflation expectations) and of the
+          bond market (see the breakeven inflation expectations), and react more to the prices households pay often,
+          such as gasoline (Coibion and Gorodnichenko, 2015) and groceries (D'Acunto, Malmendier, Ospina and Weber,
+          2021).
 
         As an example:
 

@@ -438,8 +438,10 @@ class PricesEconomics:
         fast prices rise.
 
         The inflation rate is the percentage change in the Consumer Price Index (CPI): how fast the prices consumers pay
-        for goods and services rise. Statistical offices publish it monthly as the annual rate of change, the change in
-        prices over the last twelve months.
+        for goods and services rise.
+
+        Statistical offices publish the inflation rate monthly as the annual rate of change, the change in prices over
+        the last twelve months.
 
         Every country comes from its most current source, each republishing the national consumer price index. Eurostat
         publishes the harmonised index (HICP) for the euro area and the European Economic Area, including the flash
@@ -456,14 +458,6 @@ class PricesEconomics:
         does not), goods, services and, for the United States, shelter. These are monthly, from Eurostat for the euro
         area and the European Economic Area and from the BLS for the United States (the CPI-U, not seasonally adjusted,
         1982-84 = 100, with the full history through FRED). Other countries have all items only.
-
-        For the United States the inflation can also be that of the price index of personal consumption expenditures
-        (PCE), the measure the Federal Reserve's 2% target refers to, and of PCE excluding food and energy (core PCE).
-        They come from the Bureau of Economic Analysis (NIPA table 2.8.4, chain-type, seasonally adjusted, 2017 = 100,
-        monthly from 1959). PCE covers what households and the non-profits serving them buy and what is bought on their
-        behalf (such as medical care paid by insurers and the government), with weights that follow spending each month,
-        so it usually runs a few tenths of a percentage point below CPI inflation (U.S. Bureau of Economic Analysis, NIPA
-        Handbook, chapter 5, "Personal Consumption Expenditures").
 
         A horizon annualizes the inflation over fewer months, such as the three and six-month annualized rates of the
         inflation momentum. It needs seasonally adjusted indices: the PCE indices
@@ -575,6 +569,13 @@ class PricesEconomics:
           before (carried forward by the source, such as Germany's 1913 and 1914, so their inflation is 0 by
           construction) and the hyperinflations (prices rising more than tenfold in a year), after which the yearly
           average still rises sharply even when a currency reform ended them within the year.
+        - For the United States the inflation can also be that of the price index of personal consumption expenditures
+          (PCE), the measure the Federal Reserve's 2% target refers to, and of PCE excluding food and energy (core PCE).
+          They come from the Bureau of Economic Analysis (NIPA table 2.8.4, chain-type, seasonally adjusted, 2017 = 100,
+          monthly from 1959). PCE covers what households and the non-profits serving them buy and what is bought on
+          their behalf (such as medical care paid by insurers and the government), with weights that follow spending
+          each month, so it usually runs a few tenths of a percentage point below CPI inflation (U.S. Bureau of Economic
+          Analysis, NIPA Handbook, chapter 5, "Personal Consumption Expenditures").
 
         As an example:
 
@@ -678,13 +679,6 @@ class PricesEconomics:
         Federal Reserve Bank of Cleveland leave out whatever moved most in the month. They cover US consumer prices,
         monthly from 1983.
 
-        Every month the Cleveland Fed ranks the monthly price changes of the components of the Consumer Price Index by
-        size, each with its expenditure weight in the CPI. The median CPI is the price change of the component at the
-        middle of the weights, and the 16% trimmed-mean CPI the weighted average of the components left after the 8% of
-        the weights with the smallest changes and the 8% with the largest are cut off. Bryan and Cecchetti found such
-        measures to track the trend of inflation better than the CPI and core CPI, as single prices with large moves
-        (weather, oil, tax changes) no longer drive them.
-
         The Cleveland Fed publishes each measure as a seasonally adjusted index (December 1982 = 100), from which the
         changes are calculated. The formula for each change of the index I in month t is as follows:
 
@@ -742,6 +736,12 @@ class PricesEconomics:
         Notes:
         - The data is the Federal Reserve Bank of Cleveland's, retrieved from FRED, which republishes it with
           attribution to the Cleveland Fed; it requires a FRED API key.
+        - Every month the Cleveland Fed ranks the monthly price changes of the components of the Consumer Price Index by
+          size, each with its expenditure weight in the CPI. The median CPI is the price change of the component at the
+          middle of the weights, and the 16% trimmed-mean CPI the weighted average of the components left after the 8%
+          of the weights with the smallest changes and the 8% with the largest are cut off. Bryan and Cecchetti found
+          such measures to track the trend of inflation better than the CPI and core CPI, as single prices with large
+          moves (weather, oil, tax changes) no longer drive them.
 
         As an example:
 
@@ -1509,10 +1509,9 @@ class PricesEconomics:
         the prices it pays for its imports, how many imports a unit of exports buys.
 
         The terms of trade are the prices a country receives for its exports relative to the prices it pays for its
-        imports: how many imports a unit of exports buys. Rising terms of trade raise a country's real income without any
-        change in what it produces. An oil exporter gains when oil prices rise and an energy importer such as the euro
-        area loses, as in 2022. The terms of trade move the current account and, for commodity exporters, the exchange
-        rate.
+        imports: how many imports a unit of exports buys. Rising terms of trade raise a country's real income without
+        any change in what it produces. An oil exporter gains when oil prices rise and an energy importer such as the
+        euro area loses, as in 2022.
 
         The formula is as follows:
 
@@ -1886,12 +1885,11 @@ class PricesEconomics:
 
         The housing rent price index tracks how the prices paid for renting residential property move over time. It
         answers how the cost of housing develops for tenants, and, set against house prices, whether buying a home has
-        become more or less expensive than renting one.
+        become more or less expensive than renting one. Together with the house price index it is a key input into
+        measures such as the price to rent ratio.
 
         The OECD publishes it in its analytical house price database from the rent component of each country's consumer
-        price index, seasonally adjusted, as an index with 2015 = 100, quarterly (the default) or yearly. Together with
-        the house price index it is a key input into measures of affordability and of the profitability of owning a house,
-        such as the price to rent ratio.
+        price index, seasonally adjusted, as an index with 2015 = 100, quarterly (the default) or yearly.
 
         Rising rents show tight housing markets, where demand from new households and migration outpaces the supply of
         homes, and they feed directly into consumer price inflation, where housing has a large weight. When house prices
@@ -1899,17 +1897,6 @@ class PricesEconomics:
         services, either because they expect further price gains or because low mortgage rates make owning cheaper; a
         ratio far above its long-run average points to house prices that rents do not support. The index compares with its
         own history, with house prices and with the consumer price index.
-
-        The index measures the rents that all tenants pay, most of whom are in existing leases, rather than the rents
-        agreed on new leases, so it lags the market: Ambrose, Coulson and Yoshida (2015) find that rent indices built from
-        repeated rents on the same units move differently from the official measures, and Adams, Loewenstein, Montag and
-        Verbrugge (2023) show that an index of rents on new leases leads the consumer price index measure of rents.
-        Regulated and social housing rents, which change by rule rather than with the market, carry large weights in some
-        countries, and quality changes of the housing stock are hard to separate from price changes. The level of 100 is
-        each country's 2015 average, so the index does not compare rent levels across countries.
-
-        Close relatives are the house prices, including their price to rent and price to income ratios, the consumer price
-        index, the inflation rate and the housing starts.
 
         For more information, see the following sources:
 
@@ -1953,6 +1940,18 @@ class PricesEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Rent Prices.
+
+        Notes:
+        - The rent price index measures the rents that all tenants pay, most of whom are in existing leases, rather than
+          the rents agreed on new leases, so it lags the market: Ambrose, Coulson and Yoshida (2015) find that rent
+          indices built from repeated rents on the same units move differently from the official measures, and Adams,
+          Loewenstein, Montag and Verbrugge (2023) show that an index of rents on new leases leads the consumer price
+          index measure of rents. Regulated and social housing rents, which change by rule rather than with the market,
+          carry large weights in some countries, and quality changes of the housing stock are hard to separate from
+          price changes. The level of 100 is each country's 2015 average, so the index does not compare rent levels
+          across countries.
+        - Close relatives are the house prices, including their price to rent and price to income ratios, the consumer
+          price index, the inflation rate and the housing starts.
 
         As an example:
 
@@ -2167,12 +2166,6 @@ class PricesEconomics:
         prices from exchanges reach back to 2000 at most, which leaves out the commodity booms and busts of the 1970s and
         1980s, such as gold's peak of January 1980 and the oil shocks.
 
-        The units are those of the World Bank: US dollars per barrel ($/bbl) for crude oil, per million British thermal
-        units ($/mmbtu) for natural gas, per troy ounce ($/troy oz) for gold, silver and platinum, per metric ton ($/mt)
-        for coal, base metals, grains, oils and fertilizers, per kilogram ($/kg) for cocoa, coffee, tea, sugar, meat,
-        fruit, cotton and rubber, per dry metric ton unit ($/dmtu) for iron ore, per cubic meter for logs and sawnwood
-        and cents per sheet for plywood. The Natural gas index is an index (2010=100).
-
         Deflated with a country's prices, the prices are in real terms: in the money of the latest month of that
         country's consumer price index up to the end date, so that the gold price of 1980
         can be compared with today's.
@@ -2183,10 +2176,6 @@ class PricesEconomics:
         publishes the monthly averages of around 130 currencies against the US dollar from the central banks (the euro as
         the euro area series, from June 1974). The same units then hold in that currency (euros per barrel, euro cents
         per sheet of plywood), except for the Natural gas index, which is not converted.
-
-        With both, the prices are converted first and deflated after, so the deflating country is the country whose money
-        the currency is: euros deflated with the Euro Area give prices in euros of the latest month of the euro area
-        consumer price index.
 
         The formula is as follows, with $$CPI_Latest$$ the index of the latest month:
 
@@ -2276,6 +2265,14 @@ class PricesEconomics:
           nominal price, and a month the consumer price index skipped has no real price.
         - A month without an exchange rate, such as the latest month before the BIS publishes its average a few days
           after the month ends, has no price in the currency (NaN), and a warning names those months.
+        - The units are those of the World Bank: US dollars per barrel ($/bbl) for crude oil, per million British
+          thermal units ($/mmbtu) for natural gas, per troy ounce ($/troy oz) for gold, silver and platinum, per metric
+          ton ($/mt) for coal, base metals, grains, oils and fertilizers, per kilogram ($/kg) for cocoa, coffee, tea,
+          sugar, meat, fruit, cotton and rubber, per dry metric ton unit ($/dmtu) for iron ore, per cubic meter for logs
+          and sawnwood and cents per sheet for plywood. The Natural gas index is an index (2010=100).
+        - Prices that are both converted and deflated are converted first and deflated after, so the deflating country
+          is the country whose money the currency is: euros deflated with the Euro Area give prices in euros of the
+          latest month of the euro area consumer price index.
 
         As an example:
 

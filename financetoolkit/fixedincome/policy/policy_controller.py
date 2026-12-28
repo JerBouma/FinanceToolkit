@@ -60,13 +60,6 @@ class PolicyFixedIncome:
         risk of the panel banks, which widens in a banking crisis, as in 2008 and in the euro area debt crisis, when the
         spread of Euribor over the expected policy rate rose sharply.
 
-        The monthly averages smooth the daily fixings, so a change of policy within a month shows partly in that month
-        and partly in the next. The rate is a benchmark rather than a traded price, so it says what panel banks pay, not
-        what every bank or borrower pays. The real rate deflates the nominal one with inflation and is negative whenever
-        inflation runs above it, which tells more about the stance of monetary policy than the nominal rate does. The
-        ECB rates and the Federal Reserve rates of the same module, and the corporate borrowing cost, are close
-        relatives.
-
         For more information, see the following source:
 
         - European Money Markets Institute, Euribor methodology:
@@ -104,6 +97,12 @@ class PolicyFixedIncome:
         Notes:
         - The 1, 3, 6 and 12-month rates are monthly averages of the daily fixings, from the European Central Bank,
           as decimals.
+        - The monthly averages smooth the daily fixings, so a change of policy within a month shows partly in that month
+          and partly in the next. The rate is a benchmark rather than a traded price, so it says what panel banks pay,
+          not what every bank or borrower pays. The real rate deflates the nominal one with inflation and is negative
+          whenever inflation runs above it, which tells more about the stance of monetary policy than the nominal rate
+          does. The ECB rates and the Federal Reserve rates of the same module, and the corporate borrowing cost, are
+          close relatives.
 
         As an example:
 

@@ -5318,10 +5318,9 @@ class MomentumTechnicals:
         Calculate the Vertical Horizontal Filter (VHF): the range of a window as a share of the path travelled,
         which shows whether prices trend or move sideways.
 
-        The Vertical Horizontal Filter of Adam White (1991) tells a trending market from a congested one by dividing
-        the range of the closes over the window (the vertical move) by the sum of the absolute changes from period to
-        period (the path, horizontal in a range). A high or rising VHF says the price moves in one direction, which
-        suits trend-following indicators; a low or falling VHF says it moves back and forth, which suits oscillators.
+        The Vertical Horizontal Filter of Adam White (1991) tells a trending market from a congested one by dividing the
+        range of the closes over the window (the vertical move) by the sum of the absolute changes from period to period
+        (the path, horizontal in a range).
 
         The formula for the Vertical Horizontal Filter is as follows:
 
@@ -9349,12 +9348,11 @@ class MomentumTechnicals:
         Calculate M.H. Pee's Trend Detection Index (TDI) and its Direction Indicator: how strongly the momentum
         keeps one sign over a window, which shows whether the prices trend and in which direction.
 
-        The Trend Detection Index of M.H. Pee (2001) tells a trending market from a consolidating one. It compares
-        the net momentum over the window with how much the momentum moved over a longer window:
-        when the momentum keeps one sign, its sum outweighs the absolute momentum of the earlier
-        periods and the TDI is positive (a trend); when it changes sign, the sum cancels out and
-        the TDI is negative (a consolidation). The Direction Indicator, the sum of the momentum,
-        says which way the trend goes.
+        The Trend Detection Index (TDI) of M.H. Pee (2001) is a momentum indicator that tells a trending market from a
+        consolidating one. It compares the net momentum over the window with how much the momentum moved over a longer
+        window: when the momentum keeps one sign, its sum outweighs the absolute momentum of the earlier periods and the
+        TDI is positive (a trend); when it changes sign, the sum cancels out and the TDI is negative (a consolidation).
+        The Direction Indicator, the sum of the momentum, says which way the trend goes.
 
         The formula for the Trend Detection Index is as follows:
 

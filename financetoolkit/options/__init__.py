@@ -38,6 +38,12 @@ _MODULES = {
         "get_delta_hedging_simulation",
         "get_hedging_error_approximation",
     ],
+    "financetoolkit.options.market.implied_dividend_model": [
+        "get_american_implied_dividends",
+        "get_implied_discount_factor",
+        "get_implied_dividend_terms",
+        "get_paired_quotes",
+    ],
     "financetoolkit.options.market.market_metrics_model": [
         "get_at_the_money_volatility",
         "get_cboe_skewness",
@@ -107,6 +113,7 @@ _MODULES = {
         "get_trailing_volatility",
     ],
     "financetoolkit.options.pricing.american_model": [
+        "get_american_cash_dividends",
         "get_american_implied_volatility",
         "get_american_option",
         "get_barone_adesi_whaley",
@@ -227,6 +234,8 @@ __all__ = [
     "check_butterfly_arbitrage",
     "check_calendar_arbitrage",
     "convert_ssvi_to_svi",
+    "get_american_cash_dividends",
+    "get_american_implied_dividends",
     "get_american_implied_volatility",
     "get_american_option",
     "get_asian_option",
@@ -291,6 +300,8 @@ __all__ = [
     "get_heston_parameters",
     "get_heston_price",
     "get_implied_correlation",
+    "get_implied_discount_factor",
+    "get_implied_dividend_terms",
     "get_implied_move",
     "get_implied_volatility",
     "get_ju_zhong",
@@ -317,6 +328,7 @@ __all__ = [
     "get_option_payoff_trees",
     "get_option_payoffs",
     "get_out_of_the_money_prices",
+    "get_paired_quotes",
     "get_partial_time_barrier_option",
     "get_projected_dividends",
     "get_put_call_parity",
@@ -406,6 +418,12 @@ if TYPE_CHECKING:
         get_delta_hedging_simulation,
         get_hedging_error_approximation,
     )
+    from financetoolkit.options.market.implied_dividend_model import (
+        get_american_implied_dividends,
+        get_implied_discount_factor,
+        get_implied_dividend_terms,
+        get_paired_quotes,
+    )
     from financetoolkit.options.market.market_metrics_model import (
         get_at_the_money_volatility,
         get_cboe_skewness,
@@ -475,6 +493,7 @@ if TYPE_CHECKING:
         get_trailing_volatility,
     )
     from financetoolkit.options.pricing.american_model import (
+        get_american_cash_dividends,
         get_american_implied_volatility,
         get_american_option,
         get_barone_adesi_whaley,

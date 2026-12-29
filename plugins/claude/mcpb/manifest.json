@@ -155,7 +155,7 @@
     },
     {
       "name": "portfolio_performance",
-      "description": "The value and returns of a portfolio over time, built from one of: transactions (a list of trades), holdings ({'AAPL': 10, 'MSFT': 5}), weights ({'VTI': 0.6, 'BND': 0.4}, invested on start_date and rebalanced as rebalancing= says) or preset (a classic portfolio such as '60/40' or 'All Weather'; get_presets lists them). It gives the overview per position, the performance per period, positions per day, transactions and their results, the money-weighted return (XIRR), return contributions, turnover, gross leverage, round-trip trades with their statistics (win rate, profit factor, expectancy) and position timing. Prices are valued in one currency (currency=). Returns, weights and rates are decimals."
+      "description": "The value and returns of a portfolio over time, built from one of: transactions (a list of trades), holdings ({'AAPL': 10, 'MSFT': 5}), weights ({'VTI': 0.6, 'BND': 0.4}, invested on start_date and rebalanced as rebalancing= says) or preset (a classic portfolio such as '60/40' or 'All Weather'; get_presets lists them). It gives the overview per position, the performance per period, positions per day, transactions and their results, the money-weighted return (XIRR), the public market equivalent (the same money in the benchmark), return contributions, turnover, gross leverage, round-trip trades with their statistics (win rate, profit factor, expectancy) and position timing. Prices are valued in one currency (currency=). Returns, weights and rates are decimals."
     },
     {
       "name": "options",

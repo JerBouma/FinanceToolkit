@@ -3216,13 +3216,24 @@ class Portfolio:
         | EMXC      |   1403.3   |    477.33  |    151.542  |        1373.76 | 2019-05-03          |                  0.079  |
         | Portfolio | 134711     |   8568.1   |  31003.8    |      935121    | 2000-01-07          |                  0.1728 |
         """
+        if not self._collect_data():
+            return pd.DataFrame()
+
+        result, _ = self._get_money_weighted_returns()
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    def _get_money_weighted_returns(self) -> tuple[pd.DataFrame, dict[str, pd.Series]]:
+        """
+        The unrounded table of `get_money_weighted_return` and the cash flows of every position
+        it is made of, dividends included and without the latest value.
+        """
         # Imported here: the attribution model is only needed for this calculation.
         from financetoolkit.portfolio.construction.attribution import (  # noqa: PLC0415
             attribution_model,
         )
-
-        if not self._collect_data():
-            return pd.DataFrame()
 
         # Every transaction, sales included; the transactions overview leaves sold
         # positions out by default.
@@ -3265,6 +3276,7 @@ class Portfolio:
         }
 
         rows = {}
+        position_flows: dict[str, pd.Series] = {}
         latest_values: dict[str, float] = {}
         identifiers = transactions.index.get_level_values("Identifier")
         for identifier in list(dict.fromkeys(identifiers)) + ["Portfolio"]:
@@ -3300,6 +3312,7 @@ class Portfolio:
                     else net_volume * float(self._latest_price.get(identifier, np.nan))
                 )
                 latest_values[identifier] = latest_value
+                position_flows[identifier] = pd.concat([cash_flows, dividends])
             all_flows = pd.concat(
                 [cash_flows, dividends, pd.Series([latest_value], index=[last_date])]
             )
@@ -3344,9 +3357,183 @@ class Portfolio:
         ]
         result[numeric] = result[numeric].astype(float)
 
-        return apply_rounding(
-            result, rounding if rounding is not None else self._rounding
+        return result, position_flows
+
+    def get_public_market_equivalent(
+        self, rounding: int | None = None, show_columns: str | list[str] | None = None
+    ) -> pd.DataFrame:
+        """
+        Compare every position and the whole portfolio with the same money in the benchmark: what it would be worth
+        today if every purchase had bought the benchmark instead and every sale and dividend had been taken out of it,
+        on the same dates.
+
+        A position can have a high return and still have done worse than an index fund. The public market equivalent
+        answers whether picking it was worth it for the money that was really invested, on the days it was invested. It
+        was developed for private equity funds, where the investor picks the fund but not the dates of the payments, and
+        it compares money with money, so a purchase of 10,000 counts ten times as much as one of 1,000.
+
+        The formula for the public market equivalent is as follows:
+
+        - Growth_k = I_T / I_k
+        - Benchmark Value = sum(k=1..K, Contribution_k * Growth_k) - sum(k=1..K, Distribution_k * Growth_k)
+        - PME = (sum(k=1..K, Distribution_k * Growth_k) + Latest Value) / sum(k=1..K, Contribution_k * Growth_k)
+        - sum(k=1..K, CF_k * Growth_k / (1 + Direct Alpha)^(Days_k / 365)) = 0
+
+        Where $$I_k$$ is the total return index of the benchmark on date k and $$I_T$$ that on the last date,
+        $$Contribution_k$$ the money put in on date k (purchases and costs) and $$Distribution_k$$ the money taken out
+        (sales and dividends), $$CF_k$$ the money taken out minus the money put in, with the latest value as the last
+        one, and $$Days_k$$ the days since the first cash flow. The cash flows are those of the money-weighted return.
+
+        Compare the Latest Value with the Benchmark Value: the difference is what the choice of the position earned or
+        cost in money. The Public Market Equivalent gives it as a ratio, above 1 for a position that beat the benchmark
+        and below 1 for one that did not: at 1.20 the money put in became 20% more than it would have in the benchmark.
+        The Direct Alpha turns this into a return per year on top of that of the benchmark, which compares positions
+        held for different lengths of time. The Benchmark Money-Weighted Return is the return the same cash flows would
+        have had in the benchmark, to set against the Money-Weighted Return of the position.
+
+        For more information, see the following papers:
+
+        - Kaplan, S.N. and Schoar, A. (2005). "Private Equity Performance: Returns, Persistence, and Capital Flows."
+          Journal of Finance, 60(4), 1791-1823.
+        - Long, A.M. and Nickels, C.J. (1996). "A Private Investment Benchmark." AIMR Conference on Venture Capital
+          Investing.
+        - Gredil, O., Griffiths, B. and Stucke, R. (2023). "Benchmarking Private Equity: The Direct Alpha Method."
+          Journal of Corporate Finance, 81.
+
+        Also known as: PME, KS-PME, index comparison method, direct alpha, what if I had bought the index.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Portfolio's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per position and for the Portfolio, the money Invested, the money
+            Received from sales, the Dividends received, the Latest Value, the Benchmark Value,
+            the Public Market Equivalent, the annual Direct Alpha, the Money-Weighted Return and
+            the Benchmark Money-Weighted Return.
+
+        Notes:
+        - The benchmark is the one of the Portfolio, set with `benchmark_ticker`. The default, the S&P 500 index
+          (^GSPC), is a price index without dividends, so positions look better next to it than next to a fund an
+          investor can buy. A fund such as SPY includes them.
+        - The dividends of the benchmark are reinvested on their ex-dividend date. The dividends of a position are money
+          received, so the same amount is taken out of the benchmark on that date. A position in the benchmark itself has
+          a Public Market Equivalent of 1 and a Direct Alpha of 0.
+        - The Benchmark Value is negative when more was taken out than the same money in the benchmark had become. The
+          Benchmark Money-Weighted Return may not be defined then.
+        - A short position receives money first, so its rates are the cost of that money and a low one is good. Its
+          Public Market Equivalent reads as that of any other position.
+        - A rate is NaN when the cash flows settle at more than one rate or at none, see `get_money_weighted_return`. A
+          position still held without a price has an unknown value, and so does the Portfolio then.
+
+        As an example:
+
+        ```python
+        import pandas as pd
+
+        from financetoolkit import Portfolio
+
+        transactions = pd.DataFrame(
+            [
+                ("2023-01-10", "AAPL", 20),
+                ("2023-06-15", "KO", 60),
+                ("2024-04-19", "AAPL", 10),
+                ("2025-04-08", "AAPL", 10),
+                ("2025-10-15", "KO", -20),
+            ],
+            columns=["Date", "Ticker", "Volume"],
         )
+
+        portfolio = Portfolio(transactions=transactions, benchmark_ticker="SPY")
+
+        portfolio.get_public_market_equivalent()
+        ```
+
+        Which returns:
+
+        |           |   Invested |   Received |   Dividends |   Latest Value |   Benchmark Value |   Public Market Equivalent |   Direct Alpha |   Money-Weighted Return |   Benchmark Money-Weighted Return |
+        |:----------|-----------:|-----------:|------------:|---------------:|------------------:|---------------------------:|---------------:|------------------------:|----------------------------------:|
+        | AAPL      |     5988.8 |        0   |       127.8 |        13750.4 |           10195.8 |                     1.3432 |         0.0997 |                  0.315  |                            0.1973 |
+        | KO        |     3673.8 |     1341.6 |       368.6 |         3794.4 |            4435.6 |                     0.9002 |        -0.0336 |                  0.1395 |                            0.1785 |
+        | Portfolio |     9662.6 |     1341.6 |       496.4 |        17544.8 |           14631.4 |                     1.1736 |         0.0527 |                  0.2516 |                            0.1898 |
+        """
+        # Imported here: the attribution model is only needed for this calculation.
+        from financetoolkit.portfolio.construction.attribution import (  # noqa: PLC0415
+            attribution_model,
+        )
+
+        if not self._collect_data():
+            return pd.DataFrame()
+
+        returns, flows = self._get_money_weighted_returns()
+        benchmark_growth = self._get_benchmark_growth()
+
+        growth = {
+            ticker: benchmark_growth[ticker].reindex(cash_flows.index).to_numpy()
+            for ticker, cash_flows in flows.items()
+        }
+        # Every position keeps the growth in its own currency in the Portfolio.
+        growth["Portfolio"] = np.concatenate(list(growth.values()))
+        flows["Portfolio"] = pd.concat(list(flows.values()))
+
+        comparison = pd.DataFrame(
+            {
+                identifier: attribution_model.get_public_market_equivalent(
+                    cash_flows,
+                    growth[identifier],
+                    returns.loc[identifier, "Latest Value"],
+                    benchmark_growth.index[-1],
+                )
+                for identifier, cash_flows in flows.items()
+            }
+        ).T
+        undefined = comparison.index[
+            comparison["Benchmark Value"].notna()
+            & returns["Latest Value"].notna()
+            & comparison.isna().any(axis=1)
+        ]
+        if len(undefined):
+            logger.warning(
+                "The cash flows of %s in the benchmark settle at no annual rate or at more than "
+                "one, so that rate is left empty.",
+                ", ".join(map(str, undefined)),
+            )
+
+        return apply_rounding(
+            returns.join(comparison)[
+                [
+                    "Invested",
+                    "Received",
+                    "Dividends",
+                    "Latest Value",
+                    "Benchmark Value",
+                    "Public Market Equivalent",
+                    "Direct Alpha",
+                    "Money-Weighted Return",
+                    "Benchmark Money-Weighted Return",
+                ]
+            ],
+            rounding if rounding is not None else self._rounding,
+        )
+
+    def _get_benchmark_growth(self) -> pd.DataFrame:
+        """
+        What one unit of money put in the benchmark on every date became on the last one, with
+        its dividends reinvested on their ex-dividend date and a column per ticker, as each
+        ticker's transactions buy the benchmark in their own currency.
+        """
+        prices = self._benchmark_prices_per_ticker
+        dividends = self._benchmark_dividends_per_ticker.diff().fillna(0.0)
+        # The first price has none before it, so the index starts there.
+        returns = ((prices + dividends) / prices.shift(1)).fillna(1.0)
+        index = returns.cumprod().where(prices.notna())
+        index.index = pd.to_datetime(index.index.astype(str))
+
+        return index.iloc[-1] / index
 
     def _unrounded_positions(self) -> pd.DataFrame:
         """

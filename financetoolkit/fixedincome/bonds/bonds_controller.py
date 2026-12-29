@@ -14,6 +14,7 @@ from financetoolkit.fixedincome.bonds import (
     bond_model,
     curve_risk_model,
     dedication_model,
+    immunization_model,
 )
 from financetoolkit.fixedincome.curves.curves_controller import BILL_CONVENTIONS
 from financetoolkit.fixedincome.helpers import (
@@ -182,6 +183,56 @@ def _treasury_payments(security: pd.Series, price_date: date_type) -> pd.Series:
     payments.iloc[-1] += PAR_VALUE
 
     return payments
+
+
+def _whole_units(holdings: pd.Series) -> pd.Series:
+    """
+    The holdings, each of 100 of par, rounded up to what can be bought, so the liabilities stay
+    covered. The tolerance keeps the noise of the solver from adding a unit.
+    """
+    units = TREASURY_DENOMINATION / PAR_VALUE
+
+    return np.ceil(holdings / units - 1e-6).clip(lower=0) * units
+
+
+def _purchases(
+    treasuries: pd.DataFrame,
+    holdings: pd.Series,
+    price_date: date_type,
+    cash: float = 0.0,
+) -> pd.DataFrame:
+    """
+    The Treasuries of a portfolio by maturity, with what is bought of each.
+
+    Args:
+        treasuries (pd.DataFrame): The Treasuries by CUSIP, with the Maturity (a timestamp) and
+            the Full Price.
+        holdings (pd.Series): What is bought of each, in units of 100 of par, by CUSIP.
+        price_date (date): The date of the prices.
+        cash (float, optional): The money to set aside, which gets a row of its own when there is
+            any. Defaults to 0.
+
+    Returns:
+        pd.DataFrame: The Treasuries that are bought, with the Par Amount, Cost, Weight and Price
+        Date added.
+    """
+    purchases = treasuries.assign(
+        **{
+            "Par Amount": holdings * PAR_VALUE,
+            "Cost": holdings * treasuries["Full Price"],
+            "Maturity": treasuries["Maturity"].dt.strftime("%Y-%m-%d"),
+        }
+    ).sort_values("Maturity", kind="stable")
+    purchases = purchases[purchases["Par Amount"] > 0]
+    if cash > 0:
+        purchases.loc[dedication_model.CASH, ["Security Type", "Cost"]] = [
+            dedication_model.CASH,
+            cash,
+        ]
+    purchases["Weight"] = purchases["Cost"] / purchases["Cost"].sum()
+    purchases["Price Date"] = str(price_date)
+
+    return purchases.rename_axis("CUSIP")
 
 
 def _described_bonds(
@@ -2457,21 +2508,33 @@ class BondsFixedIncome(MarketsFixedIncome):
             rounding if rounding is not None else self._rounding,
         )
 
-    def _get_dedicated_portfolio(
+    def _treasuries_for_liabilities(
         self,
         liabilities: dict[str, float] | pd.Series | None,
-        reinvestment_rate: float,
         security_type: list[str] | str | None,
         bonds: list[str] | str | None,
         date: str | None,
-    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        in_time: bool,
+    ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, date_type]:
         """
-        The dedicated portfolio and its cash flows, unrounded, see the methods that show them.
+        The Treasuries with fixed payments to pay a series of future amounts with.
+
+        Args:
+            liabilities (dict[str, float] | pd.Series | None): The amounts by the date they are
+                due, or None for 10,000 a year for the next ten years.
+            security_type (list[str] | str | None): The kinds of Treasury to choose from.
+            bonds (list[str] | str | None): The CUSIPs or ISINs to choose from.
+            date (str | None): The day of the prices.
+            in_time (bool): Whether to leave out the Treasuries that mature after the last amount.
+
+        Returns:
+            tuple[pd.DataFrame, pd.DataFrame, pd.Series, date]: The Treasuries by CUSIP with
+            their Accrued Interest and Full Price, what 100 of par of each pays by the years until
+            then, the amounts by date and the price date.
 
         Raises:
-            InvalidArgumentError: If a security type has no fixed payments, a liability has no
-                date, is not above zero or not after the price date, or the reinvestment rate
-                is not above -1.
+            InvalidArgumentError: If a security type has no fixed payments or a liability has no
+                date or is not due after the price date.
             ValueError: If no Treasury matures by the last liability.
         """
         kinds = helpers.split_values(security_type) or list(FIXED_PAYMENT_TYPES)
@@ -2496,9 +2559,10 @@ class BondsFixedIncome(MarketsFixedIncome):
                 f"Every liability must be due after the price date, {price_date}."
             )
 
-        treasuries = treasuries[
-            (treasuries["Maturity"] <= amounts.index.max()) & (treasuries["Price"] > 0)
-        ].set_index("CUSIP")
+        usable = treasuries["Price"] > 0
+        if in_time:
+            usable &= treasuries["Maturity"] <= amounts.index.max()
+        treasuries = treasuries[usable].set_index("CUSIP")
         if treasuries.empty:
             raise ValueError("No Treasury matures by the date of the last liability.")
 
@@ -2509,9 +2573,6 @@ class BondsFixedIncome(MarketsFixedIncome):
             }
         ).fillna(0.0)
         payments.index = _years_until(payments.index, price_date)
-        due = pd.Series(
-            amounts.to_numpy(), index=_years_until(amounts.index, price_date)
-        )
 
         treasuries["Accrued Interest"] = [
             (
@@ -2523,32 +2584,44 @@ class BondsFixedIncome(MarketsFixedIncome):
             )
             for _, security in treasuries.iterrows()
         ]
-        full_prices = treasuries["Price"] + treasuries["Accrued Interest"]
+        treasuries["Full Price"] = treasuries["Price"] + treasuries["Accrued Interest"]
+
+        return treasuries, payments, amounts, price_date
+
+    def _get_dedicated_portfolio(
+        self,
+        liabilities: dict[str, float] | pd.Series | None,
+        reinvestment_rate: float,
+        security_type: list[str] | str | None,
+        bonds: list[str] | str | None,
+        date: str | None,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        The dedicated portfolio and its cash flows, unrounded, see the methods that show them.
+
+        Raises:
+            InvalidArgumentError: If a security type has no fixed payments, a liability has no
+                date, is not above zero or not after the price date, or the reinvestment rate
+                is not above -1.
+            ValueError: If no Treasury matures by the last liability.
+        """
+        treasuries, payments, amounts, price_date = self._treasuries_for_liabilities(
+            liabilities, security_type, bonds, date, in_time=True
+        )
+        due = pd.Series(
+            amounts.to_numpy(), index=_years_until(amounts.index, price_date)
+        )
 
         holdings, discount_factors = dedication_model.get_dedicated_portfolio(
-            full_prices, payments, due, reinvestment_rate
+            treasuries["Full Price"], payments, due, reinvestment_rate
         )
-        # Rounded up to what can be bought, so the liabilities stay covered. The tolerance keeps
-        # the noise of the solver from adding a unit.
-        units = TREASURY_DENOMINATION / PAR_VALUE
-        holdings = np.ceil(holdings / units - 1e-6).clip(lower=0) * units
-        cash = holdings[dedication_model.CASH]
-
-        portfolio = treasuries.assign(
-            **{
-                "Par Amount": holdings.drop(dedication_model.CASH) * PAR_VALUE,
-                "Cost": holdings.drop(dedication_model.CASH) * full_prices,
-                "Maturity": treasuries["Maturity"].dt.strftime("%Y-%m-%d"),
-            }
-        ).sort_values("Maturity", kind="stable")
-        portfolio = portfolio[portfolio["Par Amount"] > 0]
-        if cash > 0:
-            portfolio.loc[dedication_model.CASH, ["Security Type", "Cost"]] = [
-                dedication_model.CASH,
-                cash,
-            ]
-        portfolio["Weight"] = portfolio["Cost"] / portfolio["Cost"].sum()
-        portfolio["Price Date"] = str(price_date)
+        holdings = _whole_units(holdings)
+        portfolio = _purchases(
+            treasuries,
+            holdings.drop(dedication_model.CASH),
+            price_date,
+            cash=holdings[dedication_model.CASH],
+        )
 
         cash_flows = dedication_model.get_dedicated_cash_flows(
             holdings, payments, due, reinvestment_rate
@@ -2556,7 +2629,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         cash_flows["Discount Factor"] = discount_factors
         cash_flows.index = pd.PeriodIndex(amounts.index, freq="D", name="Date")
 
-        return portfolio.rename_axis("CUSIP"), cash_flows
+        return portfolio, cash_flows
 
     @handle_errors
     def get_dedicated_portfolio(
@@ -2791,4 +2864,300 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         return apply_rounding(
             cash_flows, rounding if rounding is not None else self._rounding
+        )
+
+    def _get_immunized_holdings(
+        self,
+        liabilities: dict[str, float] | pd.Series | None,
+        security_type: list[str] | str | None,
+        bonds: list[str] | str | None,
+        date: str | None,
+    ) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series, pd.Series, date_type]:
+        """
+        The immunized portfolio and what it was solved with, see the methods that show it.
+
+        Returns:
+            tuple: The Treasuries by CUSIP, what is bought of each in units of 100 of par, what one
+            unit pays and the liabilities by the years until then, the Treasury zero-coupon curve
+            and the price date.
+
+        Raises:
+            InvalidArgumentError: If a security type has no fixed payments, a liability has no
+                date, is not above zero or not after the price date, or no mix of the Treasuries
+                has the duration and the convexity of the liabilities.
+        """
+        treasuries, payments, amounts, price_date = self._treasuries_for_liabilities(
+            liabilities, security_type, bonds, date, in_time=False
+        )
+        due = pd.Series(
+            amounts.to_numpy(), index=_years_until(amounts.index, price_date)
+        )
+        zero_curve = self._latest_zero_curve("United States", str(price_date))
+        holdings = immunization_model.get_immunized_portfolio(
+            treasuries["Full Price"], payments, due, zero_curve
+        )
+
+        return treasuries, _whole_units(holdings), payments, due, zero_curve, price_date
+
+    @handle_errors
+    def get_immunized_portfolio(
+        self,
+        liabilities: dict[str, float] | pd.Series | None = None,
+        security_type: list[str] | str | None = None,
+        bonds: list[str] | str | None = None,
+        date: str | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Find the US Treasuries that keep up with the value of a series of future amounts when interest rates change:
+        how much of which bill, note and bond to buy today, matched to the amounts by duration and convexity.
+
+        What a future amount is worth today falls when rates rise and goes up when they fall. Bonds with the same value
+        and the same duration gain or lose about as much, so the money for the amount is still there, whatever the rates
+        do. That is what immunization means. Banks, insurers and pension funds use it for liabilities that no bond
+        pays on the exact date. It takes only a few bonds of any maturity, where a dedicated portfolio needs bonds that
+        mature before every amount, and in return it has to be rebalanced from time to time.
+
+        The formula for the immunized portfolio is as follows:
+
+        - Portfolio Convexity = sum(Weight_j * Convexity_j)
+        - Portfolio Convexity >= Liability Convexity
+        - sum(Weight_j * Duration_j) = Liability Duration
+        - sum(Weight_j) = 1
+
+        Where the Portfolio Convexity is as low as possible and $$Weight_j$$ is the value of bond j on the Treasury
+        zero-coupon curve as a share of the value of the liabilities. The Fisher-Weil duration is the average time until
+        the payments and the convexity the average of that time squared, both weighted with the value of each payment on
+        the curve.
+
+        With at least the convexity of the liabilities the bonds do not fall behind when all rates move up or down
+        together. Much more of it means that the payments are spread out further than the amounts, which goes wrong when
+        short and long rates move differently. The portfolio therefore has the lowest convexity that is enough. Among
+        the portfolios with that convexity it is the cheapest one.
+
+        Also known as: duration matching, Redington immunization, asset-liability matching, liability-driven investing,
+        LDI, asset-liability management, ALM.
+
+        For more information, see the following:
+
+        - Redington, F.M. (1952). "Review of the Principles of Life-Office Valuations." Journal of the Institute of
+          Actuaries, 78(3), 286-340.
+        - Fisher, L. and Weil, R.L. (1971). "Coping with the Risk of Interest-Rate Fluctuations." The Journal of
+          Business, 44(4), 408-431.
+        - Zenios, S.A. (2007). "Practical Financial Optimization." Blackwell.
+
+        Referenced against:
+        - Y.K. Kwok, Duration and immunization (example 3.10 of Luenberger's Investment Science):
+          https://www.math.hkust.edu.hk/~maykwok/Web_ppt/Duration/tsld016.htm
+        - GAMSPy model library, Immunization (Consiglio, Nielsen and Zenios, section 4.4):
+          https://gamspy.readthedocs.io/en/latest/examples/model_lib/Immunization.html
+
+        Data source:
+        - U.S. Department of the Treasury, Bureau of the Fiscal Service, FedInvest security prices
+          (selectSecurityPriceDate):
+          https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+        - U.S. Department of the Treasury, Daily Treasury par yield curve rates:
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+
+        Args:
+            liabilities (dict[str, float] | pd.Series | None, optional): The amounts to pay by the date they are due
+                (YYYY-MM-DD), such as {"2036-12-31": 100000}. Defaults to None, 10,000 a year for the next ten years,
+                counted from the date of the prices.
+            security_type (list[str] | str | None, optional): The kind of Treasury to choose from, or several (a list
+                or a comma-separated string). Options are: "Bill", "Note", "Bond", None (all three). Defaults to None.
+            bonds (list[str] | str | None, optional): The CUSIPs (or US ISINs) to choose from, a list or a
+                comma-separated string. Defaults to None, every Treasury bill, note and bond.
+            date (str | None, optional): The day of the prices (YYYY-MM-DD). Defaults to None, the latest day with
+                prices.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which
+                uses the rounding of the class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: One row per Treasury to buy, indexed by CUSIP, with the Security Type, Coupon, Maturity,
+            Price, Accrued Interest, Duration, Convexity, Par Amount, Cost, Weight (the share of the total cost) and
+            Price Date, sorted by maturity.
+
+        Notes:
+        - The par amounts are rounded up to 100, the smallest amount of a Treasury, so the bonds are worth slightly more
+          than the liabilities.
+        - The durations of the bonds and the liabilities move apart as time passes and rates change, so the portfolio
+          has to be solved for again from time to time. The immunized surplus shows both after a change of the rates.
+        - Only a move of all rates by the same amount is covered. The dedicated portfolio does not depend on the rates
+          at all, but needs bonds that mature before every amount.
+        - TIPS and floating rate notes are left out, because what they pay is not known today.
+        - For bonds or a curve of your own use `immunization_model.get_immunized_portfolio`.
+        - Related measures: the immunized surplus, the dedicated portfolio, the duration, the convexity.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome()
+
+        fixedincome.get_immunized_portfolio(liabilities={"2036-12-31": 100000}, date="2026-11-05")
+        ```
+
+        Which returns:
+
+        | CUSIP     | Security Type   |   Coupon | Maturity   |   Price |   Accrued Interest |   Duration |   Convexity |   Par Amount |    Cost |   Weight | Price Date   |
+        |:----------|:----------------|---------:|:-----------|--------:|-------------------:|-----------:|------------:|-------------:|--------:|---------:|:-------------|
+        | 91282CRF0 | Note            |   0.0462 | 2036-08-15 | 98.4375 |             1.0306 |     7.8676 |     71.1491 |        37900 | 37698.4 |   0.6147 | 2026-11-05   |
+        | 912810RU4 | Bond            |   0.0288 | 2046-11-15 | 70.0312 |             1.3594 |    13.8286 |    243.226  |        33100 | 23630.3 |   0.3853 | 2026-11-05   |
+        """
+        treasuries, holdings, payments, _, zero_curve, price_date = (
+            self._get_immunized_holdings(liabilities, security_type, bonds, date)
+        )
+        measures = immunization_model.get_fisher_weil_measures(payments, zero_curve)
+        portfolio = _purchases(treasuries.join(measures), holdings, price_date)
+
+        return apply_rounding(
+            portfolio[
+                [
+                    "Security Type",
+                    "Coupon",
+                    "Maturity",
+                    "Price",
+                    "Accrued Interest",
+                    "Duration",
+                    "Convexity",
+                    "Par Amount",
+                    "Cost",
+                    "Weight",
+                    "Price Date",
+                ]
+            ],
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
+    def get_immunized_surplus(
+        self,
+        liabilities: dict[str, float] | pd.Series | None = None,
+        shifts: list[float] | str | None = None,
+        security_type: list[str] | str | None = None,
+        bonds: list[str] | str | None = None,
+        date: str | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Test an immunized portfolio of US Treasuries: what its bonds and the future amounts they are for are worth when
+        all interest rates rise or fall by the same amount at once, and what is left.
+
+        An immunized portfolio (see the immunized portfolio of the same module) has the value, the duration and at least
+        the convexity of a series of future amounts, so the surplus should stay close to zero or above it for every
+        shift. For a single amount it grows with the size of the shift in both directions.
+
+        The formula for the immunized surplus is as follows:
+
+        - Value_h = sum(CF_t * P(t) * e^(-h * t))
+        - Surplus_h = Bond Value_h - Liability Value_h
+
+        Where $$CF_t$$ is what the bonds pay, or what is due, t years from the date of the prices, $$P(t)$$ the discount
+        factor of the Treasury zero-coupon curve and h the shift of the continuously compounded zero rates.
+
+        The two durations are equal for the rates of today. How far they are apart after a shift tells how soon the
+        portfolio has to be rebalanced. The longer duration is the side that gains more when rates fall further.
+
+        Also known as: immunization test, duration gap analysis, asset-liability stress test, interest rate stress test.
+
+        For more information, see the following:
+
+        - Redington, F.M. (1952). "Review of the Principles of Life-Office Valuations." Journal of the Institute of
+          Actuaries, 78(3), 286-340.
+        - Luenberger, D.G. (1998). "Investment Science." Oxford University Press.
+
+        Referenced against:
+        - Y.K. Kwok, Duration and immunization (table of example 3.10 of Luenberger's Investment Science):
+          https://www.math.hkust.edu.hk/~maykwok/Web_ppt/Duration/Duration.pdf
+
+        Data source:
+        - U.S. Department of the Treasury, Bureau of the Fiscal Service, FedInvest security prices
+          (selectSecurityPriceDate):
+          https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+        - U.S. Department of the Treasury, Daily Treasury par yield curve rates:
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+
+        Args:
+            liabilities (dict[str, float] | pd.Series | None, optional): The amounts to pay by the date they are due
+                (YYYY-MM-DD), such as {"2036-12-31": 100000}. Defaults to None, 10,000 a year for the next ten years,
+                counted from the date of the prices.
+            shifts (list[float] | str | None, optional): The shifts of the zero rates as decimals, e.g. [-0.01, 0.01].
+                Defaults to None, -200, -100, -50, -25, 0, 25, 50, 100 and 200 basis points.
+            security_type (list[str] | str | None, optional): The kind of Treasury to choose from, or several (a list
+                or a comma-separated string). Options are: "Bill", "Note", "Bond", None (all three). Defaults to None.
+            bonds (list[str] | str | None, optional): The CUSIPs (or US ISINs) to choose from, a list or a
+                comma-separated string. Defaults to None, every Treasury bill, note and bond.
+            date (str | None, optional): The day of the prices (YYYY-MM-DD). Defaults to None, the latest day with
+                prices.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which
+                uses the rounding of the class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: One row per shift (labelled in basis points, such as '-100bp') with the Bond Value, the
+            Liability Value, the Surplus, the Bond Duration and the Liability Duration.
+
+        Notes:
+        - The bonds are valued on the Treasury zero-coupon curve, like the liabilities, so their value for no shift
+          differs slightly from the cost of the portfolio.
+        - The par amounts are rounded up to 100, which leaves a small surplus for no shift.
+        - Related measures: the immunized portfolio, the rate shift ladder, the dedicated cash flows.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome()
+
+        fixedincome.get_immunized_surplus(liabilities={"2036-12-31": 100000}, date="2026-11-05")
+        ```
+
+        Which returns:
+
+        | Rate Shift   |   Bond Value |   Liability Value |   Surplus |   Bond Duration |   Liability Duration |
+        |:-------------|-------------:|------------------:|----------:|----------------:|---------------------:|
+        | -200bp       |      75597.6 |           74980.4 |  617.28   |         10.8606 |              10.1616 |
+        | -100bp       |      67937.4 |           67735.5 |  201.98   |         10.5081 |              10.1616 |
+        | -50bp        |      64488.1 |           64379.9 |  108.236  |         10.3346 |              10.1616 |
+        | -25bp        |      62850.1 |           62765   |   85.1154 |         10.2485 |              10.1616 |
+        | 0bp          |      61266.8 |           61190.6 |   76.2356 |         10.1629 |              10.1616 |
+        | +25bp        |      59736.2 |           59655.7 |   80.4871 |         10.0779 |              10.1616 |
+        | +50bp        |      58256.1 |           58159.3 |   96.8264 |          9.9933 |              10.1616 |
+        | +100bp       |      55440   |           55278.1 |  161.899  |          9.8259 |              10.1616 |
+        | +200bp       |      50334.6 |           49936.9 |  397.646  |          9.4975 |              10.1616 |
+        | CUSIP     | Security Type   |   Coupon | Maturity   |    Price |   Accrued Interest |   Duration |   Convexity |   Par Amount |    Cost |   Weight | Price Date   |
+        |:----------|:----------------|---------:|:-----------|---------:|-------------------:|-----------:|------------:|-------------:|--------:|---------:|:-------------|
+        | 91282CLR0 | Note            |   0.0412 | 2029-10-31 |  98.875  |             0.057  |     2.8398 |      8.319  |        36400 | 36011.2 |   0.4601 | 2026-11-05   |
+        | 91282CRV5 | Note            |   0.0488 | 2033-10-31 | 101.062  |             0.0673 |     6.0059 |     39.6525 |        16100 | 16281.9 |   0.208  | 2026-11-05   |
+        | 91282CPZ8 | Note            |   0.0412 | 2036-02-15 |  94.9062 |             0.9192 |     7.6766 |     66.6166 |        27100 | 25968.7 |   0.3318 | 2026-11-05   |
+        """
+        shift_values = (
+            [0.0, *curve_risk_model.DEFAULT_SHIFTS]
+            if shifts is None
+            else [float(value) for value in helpers.split_values(shifts)]
+        )
+        _, holdings, payments, due, zero_curve, _ = self._get_immunized_holdings(
+            liabilities, security_type, bonds, date
+        )
+        surplus = immunization_model.get_immunized_surplus(
+            holdings, payments, due, zero_curve, sorted(set(shift_values))
+        )
+        surplus.index = [
+            f"{shift * 10_000:+g}bp" if shift else "0bp" for shift in surplus.index
+        ]
+
+        return apply_rounding(
+            surplus.rename_axis("Rate Shift"),
+            rounding if rounding is not None else self._rounding,
         )

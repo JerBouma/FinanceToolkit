@@ -61,6 +61,11 @@ _MODULES = {
         "get_swaption_greeks",
         "get_year_on_year_inflation_cap_floor",
     ],
+    "financetoolkit.fixedincome.bonds.immunization_model": [
+        "get_fisher_weil_measures",
+        "get_immunized_portfolio",
+        "get_immunized_surplus",
+    ],
     "financetoolkit.fixedincome.credit.cds_model": [
         "get_cds_implied_hazard_rates",
         "get_cds_option",
@@ -290,6 +295,7 @@ __all__ = [
     "get_effective_yield",
     "get_equity_forward",
     "get_feller_ratio",
+    "get_fisher_weil_measures",
     "get_fitted_bond_prices",
     "get_fitted_curve",
     "get_fitted_discount_factors",
@@ -309,6 +315,8 @@ __all__ = [
     "get_g2_zero_coupon_bond_option",
     "get_hazard_rate",
     "get_i_spread",
+    "get_immunized_portfolio",
+    "get_immunized_surplus",
     "get_implied_default_probability",
     "get_implied_repo_rate",
     "get_implied_volatility",
@@ -434,6 +442,11 @@ if TYPE_CHECKING:
         get_implied_volatility,
         get_swaption_greeks,
         get_year_on_year_inflation_cap_floor,
+    )
+    from financetoolkit.fixedincome.bonds.immunization_model import (
+        get_fisher_weil_measures,
+        get_immunized_portfolio,
+        get_immunized_surplus,
     )
     from financetoolkit.fixedincome.credit.cds_model import (
         get_cds_implied_hazard_rates,

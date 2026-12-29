@@ -12,6 +12,9 @@ import pandas as pd
 from financetoolkit import fmp_model
 from financetoolkit.cache import cache_controller
 from financetoolkit.discovery import discovery_model
+from financetoolkit.discovery.instruments.instruments_controller import (
+    InstrumentsDiscovery,
+)
 from financetoolkit.fmp_model import check_congress_chamber
 from financetoolkit.models.valuation import damodaran_model
 from financetoolkit.utilities import error_model, logger_model, validation_model
@@ -19,7 +22,6 @@ from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
     check_option,
-    handle_errors,
 )
 from financetoolkit.utilities.sources_model import track_sources, without_sources
 from financetoolkit.utilities.transform_model import transform_result
@@ -212,12 +214,12 @@ API_KEY: str | None = os.environ.get("FINANCIAL_MODELING_PREP_API_KEY")
 
 @filter_shown_columns
 @track_sources
-class Discovery:
+class Discovery(InstrumentsDiscovery):
     """
-    The Discovery module contains a collection of functions that are meant to get
-    find companies and other financial instruments. Given that the Toolkit itself expects
-    a ticker symbol, these functions are meant to help find the ticker symbol for a given
-    company or financial instrument.
+    The Discovery module finds companies and other financial instruments. The Toolkit itself
+    expects a ticker symbol, and these functions help to find the symbol of a company or
+    instrument: by searching, by listing those of a sector, country or exchange, or through
+    the news, calendars and movers of the market.
     """
 
     def __init__(
@@ -229,7 +231,10 @@ class Discovery:
         Initializes the Discovery Controller Class.
 
         Args:
-            api_key (str): An API key from FinancialModelingPrep. Obtain one here: https://www.jeroenbouma.com/fmp
+            api_key (str | None): An API key from FinancialModelingPrep. Obtain one here:
+                https://www.jeroenbouma.com/fmp. The search and the lists of instruments work without one,
+                the screener, movers, calendars, news and filings need it. Defaults to the
+                FINANCIAL_MODELING_PREP_API_KEY environment variable.
             use_cached_data (bool | str | None): Whether to serve the discovery endpoints from the cache
                 when a stored response is still fresh. None or True uses the shared cache database in
                 the user configuration directory, False retrieves everything every time and a string is
@@ -243,128 +248,50 @@ class Discovery:
 
         discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
 
-        stock_list = discovery.get_stock_list()
-
-        # The total list equals over 60,000 rows
-        stock_list.iloc[48000:48010]
+        discovery.search_instruments("ASML", limit=5)
         ```
 
         Which returns:
 
-        | Symbol    | Name                                                           |
-        |:----------|:---------------------------------------------------------------|
-        | GREI      | Goldman Sachs Future Real Estate and Infrastructure Equity ETF |
-        | GREK      | Global X - MSCI Greece ETF                                     |
-        | GREN      | Greensmart Corp                                                |
-        | GREN.CN   | Madison Metals Inc.                                            |
-        | GRES      | IQ Global Resources ETF                                        |
-        | GRETEX.NS | Gretex Industries Ltd.                                         |
-        | GREV.PA   | Musée Grévin S.A.                                              |
-        | GREY.CN   | Grey Matters Health Inc.                                       |
-        | GREZF     | GREE, Inc.                                                     |
-        | GRF       | Eagle Capital Growth Fund, Inc.                                |
+        | Symbol   | Name                      | Asset Class   | Currency   | Exchange   |
+        |:---------|:--------------------------|:--------------|:-----------|:-----------|
+        | ASML     | ASML Holding N.V.         | stocks        | USD        | NMS        |
+        | ASMH     | ASML Holding NV ADRhedged | etfs          | USD        | PCX        |
+        | ASMLF    | ASML Holding N.V.         | stocks        | USD        | PNK        |
+        | ASME.F   | ASML Holding N.V.         | stocks        | EUR        | FRA        |
+        | ASMF.F   | ASML Holding N.V.         | stocks        | EUR        | FRA        |
         """
         # A copied documentation example passes the placeholder key, treated as no key at all.
         api_key = validation_model.resolve_api_key(api_key)
 
-        if not api_key:
-            raise ValueError(
-                "Please enter an API key from FinancialModelingPrep. "
-                "For more information, look here: https://www.jeroenbouma.com/fmp"
-            )
-
-        self._api_key = api_key
+        self._fmp_api_key = api_key
 
         self._cache = cache_controller.resolve_cache(use_cached_data)
 
         if self._cache.enabled:
             cache_controller.set_active_cache(self._cache)
 
-        # Determines the plan, which drives the sleep timer and other components.
-        # The plan check is no data of an answer, so it names no source.
-        with without_sources():
-            self._fmp_plan, _ = fmp_model.determine_subscription_plan(api_key=api_key)
+        self._fmp_plan = "Free"
 
-    @handle_errors
-    def search_instruments(
-        self,
-        query: str | None = None,
-        search_method: str = "name",
-        show_columns: str | list[str] | None = None,
-    ) -> pd.DataFrame:
-        """
-        Search for companies and other financial instruments by name or symbol, returning every symbol that matches
-        the query.
+        if api_key:
+            # Determines the plan, which drives the sleep timer and other components.
+            # The plan check is no data of an answer, so it names no source.
+            with without_sources():
+                self._fmp_plan, _ = fmp_model.determine_subscription_plan(
+                    api_key=api_key
+                )
 
-        The instrument search looks up the symbols Financial Modeling Prep covers by name, ticker symbol, CIK, CUSIP
-        or ISIN, and lists every instrument that matches, so the right symbol can be found before loading it into the
-        Toolkit.
-
-        An ISIN or CUSIP search returns every listing of the security, most traded first, so the primary listing leads
-        (e.g. AAPL before AAPL.MX). The market capitalization of each listing is in the listing's own currency.
-
-        A row is one listing, so a company or security with several exchanges or share classes appears on several rows,
-        and the Exchange Code or the symbol suffix says which listing a row is. Only an ISIN or CUSIP search is ranked,
-        by traded volume with the most traded first, while a name or symbol search lists its matches in the provider's
-        order, which does not say which match is the company you mean.
-
-        Also known as: ticker search, symbol lookup, instrument search.
-
-        Args:
-            query (str | None, optional): A query to search for, e.g. 'META'. Defaults to None, but a query is required.
-            search_method (str, optional): The field to search against. Options are: "symbol" (the ticker
-                symbol), "name" (the name), "cik" (the SEC CIK number), "cusip" (the CUSIP), "isin" (the ISIN).
-                Defaults to "name".
-            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
-                on every column level, or the rows when no column has those names (such as the line
-                items of a financial statement). Names that do not exist are logged, and when none
-                exist the result is returned in full. Defaults to None, which keeps every column.
-
-        Returns:
-            pd.DataFrame: A dataframe with all the symbols that match the query.
-
-        As an example:
-
-        ```python
-        from financetoolkit import Discovery
-
-        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
-
-        discovery.search_instruments(query='META')
-        ```
-
-        Which returns:
-
-        | Symbol   | Name             | Currency   | Exchange              | Exchange Code   |
-        |:---------|:-----------------|:-----------|:----------------------|:----------------|
-        | MVCO     | Metavesco, Inc.  | USD        | Other OTC             | OTC             |
-        | MTCR     | Metacrine, Inc.  | USD        | NASDAQ Capital Market | NASDAQ          |
-        | MEVRUSD  | Metaverse VR USD | USD        | CCC                   | CRYPTO          |
-        | MCAPUSD  | Meta Capital USD | USD        | CCC                   | CRYPTO          |
-
-        """
-        check_option(
-            "search_method", search_method, ("symbol", "name", "cik", "cusip", "isin")
-        )
-        if not isinstance(query, str) or not query.strip():
+    @property
+    def _api_key(self) -> str:
+        """The FinancialModelingPrep API key, asked for by the methods that need one."""
+        if not self._fmp_api_key:
             raise InvalidArgumentError(
-                "Please pass a query to search for, e.g. search_instruments(query='META'), "
-                f"not {query!r}."
+                "This needs an API key from FinancialModelingPrep, please pass it as "
+                "Discovery(api_key=...). Obtain one here: https://www.jeroenbouma.com/fmp. "
+                "The search, lists, profiles and listings of instruments work without one."
             )
 
-        symbol_list = discovery_model.get_instruments(
-            api_key=self._api_key,
-            query=query,
-            search_method=search_method,
-            user_subscription=self._fmp_plan,
-        )
-
-        if symbol_list.empty and len(symbol_list.columns) == 0:
-            logger.error(
-                f"No results found for the given query ({query}). Please try a different query."
-            )
-
-        return symbol_list
+        return self._fmp_api_key
 
     def get_stock_screener(
         self,
@@ -566,70 +493,6 @@ class Discovery:
         )
 
         return stock_screener
-
-    def get_stock_list(
-        self, show_columns: str | list[str] | None = None
-    ) -> pd.DataFrame:
-        """
-        Get the complete list of stock symbols that can be used in the Finance Toolkit, with their name, price and
-        exchange.
-
-        The stock list holds every stock symbol Financial Modeling Prep covers, over 60,000 of them, each with the
-        company name, the latest price and the exchange it trades on. Any of these symbols can be loaded into the
-        Finance Toolkit. Stocks outside the United States carry the suffix of their exchange, such as ASML.AS for
-        Euronext Amsterdam, so the list is also the place to find the symbol of a company on a given exchange.
-
-        Each row is a listing, identified by its symbol and name, so a price or a market value has to come from a quote
-        or a profile. A company appears once for every exchange it lists on, so the list holds several symbols for one
-        company, and the exchange suffix tells which listing a symbol is.
-
-        Data source:
-        - FinancialModelingPrep, Company Symbols List (stock-list):
-          https://site.financialmodelingprep.com/developer/docs/stable/company-symbols-list
-
-        Args:
-            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
-                on every column level, or the rows when no column has those names (such as the line
-                items of a financial statement). Names that do not exist are logged, and when none
-                exist the result is returned in full. Defaults to None, which keeps every column.
-
-        Returns:
-            pd.DataFrame: A dataframe with all the symbols in the toolkit.
-
-        As an example:
-
-        ```python
-        from financetoolkit import Discovery
-
-        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
-
-        stock_list = discovery.get_stock_list()
-
-        # The total list equals over 60,000 rows
-        stock_list.iloc[38000:38010]
-        ```
-
-        Which returns:
-
-        | Symbol        | Name                                             |
-        |:--------------|:-------------------------------------------------|
-        | DRNYX         | BNY Mellon New York Tax Exempt Bond Fund, Inc.   |
-        | DRNZ          | REX Drone ETF                                    |
-        | DRO.AX        | DroneShield Limited                              |
-        | DROCX         | Diamond Hill Research Opportunities Fund Class C |
-        | DROME.AT      | Dromeas S.A.                                     |
-        | DRON.DE       | Defiance Drone UCITS ETF USD                     |
-        | DRON.L        | Defiance Drone UCITS ETF USD                     |
-        | DRONACHRYA.BO | Droneacharya Aerial Innovation                   |
-        | DRONE.NS      | Drone Destination Ltd.                           |
-        | DROOF         | Deliveroo plc                                    |
-        """
-
-        stock_list = discovery_model.get_stock_list(
-            api_key=self._api_key, user_subscription=self._fmp_plan
-        )
-
-        return stock_list
 
     def get_stock_shares_float(
         self, show_columns: str | list[str] | None = None
@@ -1089,307 +952,6 @@ class Discovery:
         )
 
         return delisted_stocks
-
-    def get_crypto_list(
-        self, show_columns: str | list[str] | None = None
-    ) -> pd.DataFrame:
-        """
-        Get the complete list of cryptocurrency symbols that can be used in the Finance Toolkit.
-
-        The cryptocurrency list holds every cryptocurrency symbol Financial Modeling Prep covers, over 4,000 of them.
-        Any of these symbols can be loaded into the Finance Toolkit. Each symbol is the coin quoted in a currency,
-        such as BTCUSD for Bitcoin in US dollars.
-
-        A token is quoted against a currency in each row, and Exchange holds the provider's code, such as CCC in the
-        example, rather than a market. A blank supply means the provider gives no figure, which is not the same as a
-        zero, and the ICO Date is the date the provider records for the token's sale, not the date it started trading.
-
-        Data source:
-        - FinancialModelingPrep, Cryptocurrency List (cryptocurrency-list):
-          https://site.financialmodelingprep.com/developer/docs/stable/cryptocurrency-list
-
-        Args:
-            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
-                on every column level, or the rows when no column has those names (such as the line
-                items of a financial statement). Names that do not exist are logged, and when none
-                exist the result is returned in full. Defaults to None, which keeps every column.
-
-        Returns:
-            pd.DataFrame: A dataframe with all the symbols in the toolkit.
-
-        As an example:
-
-        ```python
-        from financetoolkit import Discovery
-
-        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
-
-        crypto_list = discovery.get_crypto_list()
-
-        crypto_list.head(10)
-        ```
-
-        Which returns:
-
-        | Symbol       | Name                                 | Exchange   | ICO Date   |   Circulating Supply |   Total Supply |
-        |:-------------|:-------------------------------------|:-----------|:-----------|---------------------:|---------------:|
-        | .ALPHAUSD    | .Alpha USD                           | CCC        | 2022-03-16 |          0           |                |
-        | 00USD        | 00 Token USD                         | CCC        | 2022-10-11 |          2.32688e+08 |    1e+09       |
-        | 0NEUSD       | Stone USD                            | CCC        | 2022-04-26 |          9.77209e+14 |    9.77213e+14 |
-        | 0X0USD       | 0x0.ai USD                           | CCC        | 2023-01-31 |          8.68563e+08 |    8.9125e+08  |
-        | 0X1USD       | 0x1.tools: AI Multi-tool Plaform USD | CCC        | 2023-01-04 |          0           |                |
-        | 0XAUSD       | 0xApe USD                            | CCC        | 2022-11-26 |          0           |                |
-        | 0XBTCUSD     | 0xBitcoin USD                        | CCC        | 2018-06-04 |          9.70675e+06 |    2.09989e+07 |
-        | 0XENCRYPTUSD | Encryption AI USD                    | CCC        | 2023-04-27 |          8.68563e+08 |                |
-        | 0XGASUSD     | 0xGasless USD                        | CCC        | 2023-06-07 |          9.52864e+06 |                |
-        | 0XMRUSD      | 0xMonero USD                         | CCC        | 2022-09-01 |          1.86525e+06 |    1.86525e+06 |
-        """
-        crypto_list = discovery_model.get_crypto_list(
-            api_key=self._api_key, user_subscription=self._fmp_plan
-        )
-
-        return crypto_list
-
-    def get_forex_list(
-        self, show_columns: str | list[str] | None = None
-    ) -> pd.DataFrame:
-        """
-        Get the complete list of currency pair symbols that can be used in the Finance Toolkit.
-
-        The forex list holds every currency pair Financial Modeling Prep covers, over 1,000 of them. Any of these
-        symbols can be loaded into the Finance Toolkit. Each symbol is the base currency followed by the quote
-        currency, so EURUSD is the price of one euro in US dollars and a rise means the euro strengthened.
-
-        The From Currency is priced in the To Currency in every row, so the direction of a rate comes from those two
-        columns and not from the order of the names. The list shows which pairs the provider covers, not their rate or
-        whether a pair trades at a given moment.
-
-        Data source:
-        - FinancialModelingPrep, Forex List (forex-list):
-          https://site.financialmodelingprep.com/developer/docs/stable/forex-list
-
-        Args:
-            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
-                on every column level, or the rows when no column has those names (such as the line
-                items of a financial statement). Names that do not exist are logged, and when none
-                exist the result is returned in full. Defaults to None, which keeps every column.
-
-        Returns:
-            pd.DataFrame: A dataframe with the forex symbols.
-
-        As an example:
-
-        ```python
-        from financetoolkit import Discovery
-
-        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
-
-        forex_list = discovery.get_forex_list()
-
-        forex_list.head(10)
-        ```
-
-        Which returns:
-
-        | Symbol   | From Currency   | To Currency   | From Name                   | To Name                |
-        |:---------|:----------------|:--------------|:----------------------------|:-----------------------|
-        | AEDAUD   | AED             | AUD           | United Arab Emirates Dirham | Australian Dollar      |
-        | AEDBHD   | AED             | BHD           | United Arab Emirates Dirham | Bahraini Dinar         |
-        | AEDCAD   | AED             | CAD           | United Arab Emirates Dirham | Canadian Dollar        |
-        | AEDCHF   | AED             | CHF           | United Arab Emirates Dirham | Swiss Franc            |
-        | AEDDKK   | AED             | DKK           | United Arab Emirates Dirham | Danish Krone           |
-        | AEDEUR   | AED             | EUR           | United Arab Emirates Dirham | Euro                   |
-        | AEDGBP   | AED             | GBP           | United Arab Emirates Dirham | British Pound Sterling |
-        | AEDILS   | AED             | ILS           | United Arab Emirates Dirham | Israeli New Shekel     |
-        | AEDINR   | AED             | INR           | United Arab Emirates Dirham | Indian Rupee           |
-        | AEDJOD   | AED             | JOD           | United Arab Emirates Dirham | Jordanian Dinar        |
-        """
-        forex_list = discovery_model.get_forex_list(
-            api_key=self._api_key, user_subscription=self._fmp_plan
-        )
-
-        return forex_list
-
-    def get_commodity_list(
-        self, show_columns: str | list[str] | None = None
-    ) -> pd.DataFrame:
-        """
-        Get the complete list of commodity symbols that can be used in the Finance Toolkit.
-
-        The commodity list holds every commodity symbol Financial Modeling Prep covers. Any of these symbols can be
-        loaded into the Finance Toolkit, such as GCUSD for gold in US dollars. Commodities pay no dividends or
-        interest, so their price change is the whole return of holding them, and they are compared with inflation and
-        with stocks and bonds as a diversifier.
-
-        A row is one commodity symbol, and its Trade Month is the contract month the provider records for it, so the row
-        is a quoted contract and not the commodity's whole price history. A Currency of USX, as for cotton and feeder
-        cattle in the example, is US cents, so a price in it is a hundredth of the dollar amount.
-
-        Data source:
-        - FinancialModelingPrep, Commodities List (commodities-list):
-          https://site.financialmodelingprep.com/developer/docs/stable/commodities-list
-
-        Args:
-            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
-                on every column level, or the rows when no column has those names (such as the line
-                items of a financial statement). Names that do not exist are logged, and when none
-                exist the result is returned in full. Defaults to None, which keeps every column.
-
-        Returns:
-            pd.DataFrame: A dataframe with all the commodities available.
-
-        As an example:
-
-        ```python
-        from financetoolkit import Discovery
-
-        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
-
-        commodity_list = discovery.get_commodity_list()
-
-        commodity_list.head(10)
-        ```
-
-        Which returns:
-
-        | Symbol   | Name                   |   Exchange | Trade Month   | Currency   |
-        |:---------|:-----------------------|-----------:|:--------------|:-----------|
-        | ALIUSD   | Aluminum Futures       |            | Jan           | USD        |
-        | BZUSD    | Brent Crude Oil        |            | Dec           | USD        |
-        | CCUSD    | Cocoa                  |            | Dec           | USD        |
-        | CLUSD    | Crude Oil              |            | Dec           | USD        |
-        | CTUSX    | Cotton                 |            | Dec           | USX        |
-        | DCUSD    | Class III Milk Futures |            | Nov           | USD        |
-        | DXUSD    | US Dollar              |            | Sep           | USD        |
-        | ESUSD    | E-Mini S&P 500         |            | Dec           | USD        |
-        | GCUSD    | Gold Futures           |            | Dec           | USD        |
-        | GFUSX    | Feeder Cattle Futures  |            | Jan           | USX        |
-        """
-        commodity_list = discovery_model.get_commodity_list(
-            api_key=self._api_key, user_subscription=self._fmp_plan
-        )
-
-        return commodity_list
-
-    def get_etf_list(self, show_columns: str | list[str] | None = None) -> pd.DataFrame:
-        """
-        Get the complete list of ETF symbols that can be used in the Finance Toolkit.
-
-        The ETF list holds every exchange traded fund symbol Financial Modeling Prep covers. Any of these symbols can
-        be loaded into the Finance Toolkit, and the ETF module gives the holdings, sector and country weights and
-        other details of each fund.
-
-        The list gives each ETF its symbol and name only, so the list shows that a fund exists and what it is called,
-        not its holdings, size or category, which the ETF tools give. The suffix on a symbol, such as .TW or .DE, names
-        the listing, and the same fund can appear under several symbols.
-
-        Data source:
-        - FinancialModelingPrep, ETF Symbol Search (etf-list):
-          https://site.financialmodelingprep.com/developer/docs/stable/etfs-list
-
-        Args:
-            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
-                on every column level, or the rows when no column has those names (such as the line
-                items of a financial statement). Names that do not exist are logged, and when none
-                exist the result is returned in full. Defaults to None, which keeps every column.
-
-        Returns:
-            pd.DataFrame: A dataframe with all the etf symbols.
-
-        As an example:
-
-        ```python
-        from financetoolkit import Discovery
-
-        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
-
-        etf_list = discovery.get_etf_list()
-
-        etf_list.head(10)
-        ```
-
-        Which returns:
-
-        | Symbol    | Name                                               |
-        |:----------|:---------------------------------------------------|
-        | 0050.TW   | Yuanta/P-shares Taiwan Top 50 ETF                  |
-        | 00981A.TW | UPAMC Taiwan Stock Growth Active ETF Units         |
-        | 00XL.DE   | WisdomTree Copper - EUR Daily Hedged               |
-        | 00XP.DE   | WisdomTree Natural Gas - EUR Daily Hedged          |
-        | 00XR.DE   | WisdomTree Silver - EUR Daily Hedged               |
-        | 00XS.DE   | WisdomTree Wheat - EUR Daily Hedged                |
-        | 00XT.DE   | WisdomTree Brent Crude Oil - EUR Daily Hedged      |
-        | 020Y.L    | iShares € Govt Bond 20yr Target Duration UCITS ETF |
-        | 069500.KS | Samsung KODEX 200 ETF                              |
-        | 069660.KS | Kiwoom KIWOOM 200 ETF                              |
-        """
-
-        etf_list = discovery_model.get_etf_list(
-            api_key=self._api_key, user_subscription=self._fmp_plan
-        )
-
-        return etf_list
-
-    def get_index_list(
-        self, show_columns: str | list[str] | None = None
-    ) -> pd.DataFrame:
-        """
-        Get the complete list of index symbols that can be used in the Finance Toolkit.
-
-        The index list holds every stock market index symbol Financial Modeling Prep covers. Any of these symbols can
-        be loaded into the Finance Toolkit, mostly with a caret in front, such as ^GSPC for the S&P 500. An index
-        is a measure rather than something to buy, so it is used as a benchmark; most indices track the prices alone,
-        without the dividends, which a total return index or a fund that tracks the index includes.
-
-        An index row shows the Currency it is quoted in, which can differ from the currency of the companies in it, so a
-        USD index is not a list of US companies. The list shows that an index exists and not its members, and members
-        are available only for the S&P 500, NASDAQ 100 and Dow Jones.
-
-        Data source:
-        - FinancialModelingPrep, Stock Market Indexes List (index-list):
-          https://site.financialmodelingprep.com/developer/docs/stable/indexes-list
-
-        Args:
-            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
-                on every column level, or the rows when no column has those names (such as the line
-                items of a financial statement). Names that do not exist are logged, and when none
-                exist the result is returned in full. Defaults to None, which keeps every column.
-
-        Returns:
-            pd.DataFrame: A dataframe with all the index symbols.
-
-        As an example:
-
-        ```python
-        from financetoolkit import Discovery
-
-        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
-
-        index_list = discovery.get_index_list()
-
-        index_list.head(10)
-        ```
-
-        Which returns:
-
-        | Symbol          | Name                                          | Exchange   | Currency   |
-        |:----------------|:----------------------------------------------|:-----------|:-----------|
-        | 000001.SS       | SSE Composite Index                           | SHH        | CNY        |
-        | 399967.SZ       | CSI National Defense                          | SHZ        | CNY        |
-        | 512.HK          | CES China HK Mainland Index                   | HKSE       | HKD        |
-        | DE000SLA30S3.SG | Solactive Equal Weight Canada Oil & Gas Index | STU        | EUR        |
-        | DX-Y.NYB        | US Dollar Index                               | ICEF       | USD        |
-        | FTSEMIB.MI      | FTSE MIB Index                                | MIL        | EUR        |
-        | IDX30.JK        | IDX30                                         | JKT        | IDR        |
-        | IMOEX.ME        | MOEX Russia Index                             | MCX        | RUB        |
-        | ITLMS.MI        | FTSE Italia All-Share Index                   | MIL        | EUR        |
-        | KOSPI200.KS     | KOSPI 200 Index                               | KSC        | KRW        |
-        """
-        index_list = discovery_model.get_index_list(
-            api_key=self._api_key, user_subscription=self._fmp_plan
-        )
-
-        return index_list
 
     def get_index_constituents(
         self,

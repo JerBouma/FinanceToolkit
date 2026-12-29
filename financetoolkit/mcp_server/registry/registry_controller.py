@@ -3144,10 +3144,8 @@ class ToolRegistry:
                     normalize_country_name(entity, country_names())
                     for entity in reference.entities
                 ]
+            target = (module, reference.indicator, category)
             arguments = {
-                "module_name": module,
-                "method_name": reference.indicator,
-                "category": category,
                 # The Toolkit a data series without tickers is reached through needs one
                 # to be built, as for a call of its own tool (config.yaml tickers_optional).
                 "tickers": entities if by_ticker else ["SPY"] if full_history else None,
@@ -3241,12 +3239,21 @@ class ToolRegistry:
                 )
             arguments.update(given)
             prepared.append(
-                (reference, arguments, entities, by_ticker, full_history, parameters)
+                (
+                    reference,
+                    target,
+                    arguments,
+                    entities,
+                    by_ticker,
+                    full_history,
+                    parameters,
+                )
             )
 
         frames = []
         for (
             reference,
+            target,
             arguments,
             entities,
             by_ticker,
@@ -3266,11 +3273,11 @@ class ToolRegistry:
             # The whole range as one period ("all") is what the analysis measures, from the
             # series over time: an indicator asked for it would answer a single value.
             if period and period != "all" and "period" in parameters:
-                result = self._provider.call_method(**arguments, period=period)
+                result = self._provider.call_method(*target, **arguments, period=period)
             # An indicator that is not published at the period (a monthly series asked for
             # weekly) is read at its own frequency instead, which the analysis resamples.
             if result is None or getattr(result, "empty", False):
-                result = self._provider.call_method(**arguments)
+                result = self._provider.call_method(*target, **arguments)
             if (
                 result is None
                 or getattr(result, "empty", False)
@@ -3379,16 +3386,26 @@ class ToolRegistry:
             for m in group_methods
         }
         indicator_parameter_names = {p.name for p in extra_params}
-        # The parameters each indicator takes as a number only, by the kind of number.
-        number_kinds = {
+        # The types each indicator itself takes: the tool advertises those of all its indicators
+        # together, so text with a comma is a list for one (industry) and one name for another.
+        own_annotations = {
             m: {
-                p.name: kind
+                p.name: p.annotation
                 for p in inspect.signature(
                     getattr(owning_class(m), m)
                 ).parameters.values()
-                if (kind := _number_kind(p.annotation))
+                if p.annotation is not inspect.Parameter.empty
             }
             for m in group_methods
+        }
+        # The parameters each indicator takes as a number only, by the kind of number.
+        number_kinds = {
+            m: {
+                name: kind
+                for name, annotation in annotations.items()
+                if (kind := _number_kind(annotation))
+            }
+            for m, annotations in own_annotations.items()
         }
         # Indicators that take **kwargs (get_factor_analysis) pass the parameters of the
         # metrics they analyse, the get_ methods of their module, on to them; a parameter of
@@ -4030,7 +4047,9 @@ class ToolRegistry:
                     # A disputed parameter is advertised as unset, so an unset value means "no preference" and must reach the indicator's own default rather than another indicator's.  # noqa: E501
                     if pname in disputed_params and val in (None, ""):
                         continue
-                    method_kwargs[pname] = coerce_value(val, pann)
+                    method_kwargs[pname] = coerce_value(
+                        val, own_annotations[method_name].get(pname, pann)
+                    )
                     # The tool takes text where another indicator does (alpha), so text that
                     # is no number would only fail inside the calculation.
                     if isinstance(method_kwargs[pname], str) and (
@@ -4348,10 +4367,12 @@ class ToolRegistry:
                             **method_kwargs,
                         )
                     else:
+                        call_target = (
+                            dispatch_module,
+                            method_name,
+                            dispatch_category,
+                        )
                         call_arguments = {
-                            "module_name": dispatch_module,
-                            "method_name": method_name,
-                            "category": dispatch_category,
                             "tickers": tickers,
                             "countries": countries,
                             "start_date": start_date,
@@ -4363,6 +4384,7 @@ class ToolRegistry:
                             "point_in_time": point_in_time,
                         }
                         result = provider.call_method(
+                            *call_target,
                             **call_arguments,
                             benchmark_ticker=benchmark_ticker,
                             toolkit_risk_free_rate=toolkit_risk_free_rate,
@@ -4404,6 +4426,7 @@ class ToolRegistry:
                                 "Set benchmark_ticker to choose another."
                             )
                             result = provider.call_method(
+                                *call_target,
                                 **call_arguments,
                                 benchmark_ticker=benchmark_ticker,
                                 toolkit_risk_free_rate=toolkit_risk_free_rate,
@@ -4422,6 +4445,7 @@ class ToolRegistry:
                         ):
                             benchmark_ticker = None
                             result = provider.call_method(
+                                *call_target,
                                 **call_arguments,
                                 benchmark_ticker=None,
                                 toolkit_risk_free_rate=toolkit_risk_free_rate,
@@ -4505,6 +4529,7 @@ class ToolRegistry:
                 ):
                     filled_days = filled_day_notes(
                         provider.call_method(
+                            *call_target,
                             **call_arguments,
                             benchmark_ticker=benchmark_ticker,
                             toolkit_risk_free_rate=toolkit_risk_free_rate,

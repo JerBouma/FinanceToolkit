@@ -236,18 +236,16 @@ def test_true_and_false_never_share_a_toolkit_or_an_answer(filed_statements, tmp
         api_key="offline",
         fred_api_key="",
     )
+    target = ("ratios", "get_price_to_earnings_ratio", "ticker")
     arguments = {
-        "module_name": "ratios",
-        "method_name": "get_price_to_earnings_ratio",
-        "category": "ticker",
         "tickers": ["AAPL"],
         "show_daily": True,
         **PAST,
     }
 
-    regular = provider.call_method(**arguments)
-    filed = provider.call_method(**arguments, point_in_time=True)
-    filed_again = provider.call_method(**arguments, point_in_time=True)
+    regular = provider.call_method(*target, **arguments)
+    filed = provider.call_method(*target, **arguments, point_in_time=True)
+    filed_again = provider.call_method(*target, **arguments, point_in_time=True)
 
     assert not regular.equals(filed)
     pd.testing.assert_frame_equal(filed, filed_again)

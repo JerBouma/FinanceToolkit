@@ -412,16 +412,15 @@ def test_a_cached_answer_keeps_the_order_of_the_tickers(monkeypatch, tmp_path):
         api_key="test-key",
     )
     request = {
-        "module_name": "econometrics",
-        "method_name": "get_ols",
-        "category": "ticker",
         "start_date": "2023-01-01",
         "end_date": "2025-10-31",
         "benchmark_ticker": None,
     }
 
     for tickers in (["AAPL", "MSFT"], ["MSFT", "AAPL"], ["AAPL", "MSFT"]):
-        answer = provider.call_method(tickers=tickers, **request)
+        answer = provider.call_method(
+            "econometrics", "get_ols", "ticker", tickers=tickers, **request
+        )
         assert answer["Dependent"].iloc[0] == tickers[0]
         assert list(answer.index) == ["Intercept", tickers[1]]
 

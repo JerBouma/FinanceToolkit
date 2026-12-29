@@ -48,6 +48,10 @@ _MODULES = {
         "get_par_to_zero_jacobian",
         "get_parallel_shift_ladder",
     ],
+    "financetoolkit.fixedincome.bonds.dedication_model": [
+        "get_dedicated_cash_flows",
+        "get_dedicated_portfolio",
+    ],
     "financetoolkit.fixedincome.bonds.derivative_model": [
         "get_bachelier_price",
         "get_black_price",
@@ -275,6 +279,8 @@ __all__ = [
     "get_credit_default_swap",
     "get_current_yield",
     "get_daily_index_rates",
+    "get_dedicated_cash_flows",
+    "get_dedicated_portfolio",
     "get_default_integrals",
     "get_discount_factors",
     "get_discount_margin",
@@ -415,6 +421,10 @@ if TYPE_CHECKING:
         get_par_rate_delta,
         get_par_to_zero_jacobian,
         get_parallel_shift_ladder,
+    )
+    from financetoolkit.fixedincome.bonds.dedication_model import (
+        get_dedicated_cash_flows,
+        get_dedicated_portfolio,
     )
     from financetoolkit.fixedincome.bonds.derivative_model import (
         get_bachelier_price,

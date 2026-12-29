@@ -757,6 +757,56 @@ def test_a_semicolon_file_with_decimal_commas_on_some_rows_is_read(tmp_path):
     assert read_excel(str(location))["Price"].tolist() == ["650", "1150,50", "650,40"]
 
 
+def test_a_csv_with_a_byte_order_mark_is_read(tmp_path):
+    # Excel writes a UTF-8 BOM at the start of a CSV; it must not stick to
+    # the first column name and hide that column.
+    from financetoolkit.portfolio.helpers import read_excel
+
+    location = tmp_path / "transactions.csv"
+    location.write_bytes(b"\xef\xbb\xbfDate,Price\n2024-01-02,650.40\n")
+
+    dataset = read_excel(str(location))
+    assert list(dataset.columns) == ["Date", "Price"]
+    assert dataset["Price"].tolist() == [650.40]
+
+
+def test_currency_codes_padded_with_spaces_are_read():
+    data = pd.DataFrame(
+        {
+            "Date": ["2023-01-01", "2023-01-02"],
+            "Name": ["Vodafone", "Apple Inc"],
+            "Ticker": ["VOD.L", "AAPL"],
+            "Price": [70.0, 150.0],
+            "Volume": [100, 50],
+            "Currency": [" GBp ", " usd"],
+            "Costs": [1.0, 2.0],
+        }
+    )
+
+    dataset = format_portfolio_dataset(
+        dataset=data,
+        date_columns=["Date"],
+        date_format_options=["%Y-%m-%d"],
+        name_columns=["Name"],
+        tickers_columns=["Ticker"],
+        price_columns=["Price"],
+        volume_columns=["Volume"],
+        currency_columns=["Currency"],
+        costs_columns=["Costs"],
+        column_mapping={
+            "date": "Date",
+            "name": "Name",
+            "identifier": "Ticker",
+            "price": "Price",
+            "volume": "Volume",
+            "currency": "Currency",
+            "costs": "Costs",
+        },
+    )[0]
+
+    assert dataset["Currency"].tolist() == ["GBp", "USD"]
+
+
 def test_a_file_with_an_uppercase_extension_is_read(tmp_path):
     from financetoolkit.portfolio.helpers import read_excel
 

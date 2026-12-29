@@ -64,10 +64,13 @@ def read_excel(location: str):
     if location.lower().endswith(".csv"):
         # The header tells the separator: the rows of a semicolon-separated file have commas
         # in their decimal numbers, which a comma-separated reading would split on.
-        header = pd.read_csv(location, delimiter=",", nrows=0)
+        # utf-8-sig also reads a plain UTF-8 file, and drops the byte order mark
+        # Excel writes at the start of a CSV, which would otherwise stick to the
+        # first column name ("\ufeffDate") and hide that column.
+        header = pd.read_csv(location, delimiter=",", nrows=0, encoding="utf-8-sig")
         delimiter = ";" if len(header.columns) == 1 else ","
 
-        return pd.read_csv(location, delimiter=delimiter)
+        return pd.read_csv(location, delimiter=delimiter, encoding="utf-8-sig")
 
     raise InvalidArgumentError("File type not supported. Please use .xlsx or .csv")
 

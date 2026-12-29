@@ -39,6 +39,28 @@ def test_get_beta(recorder):
     )
 
 
+def test_beta_is_undefined_for_a_constant_nonzero_benchmark():
+    # The mean of seven equal returns can differ from each return by one rounding step.
+    benchmark = pd.Series([0.0001] * 7)
+    asset = pd.Series(np.arange(7) / 100)
+
+    assert np.isnan(performance_model.get_beta(asset, benchmark))
+    assert np.isnan(performance_model.get_beta(benchmark, benchmark))
+
+
+def test_beta_checks_benchmark_variation_on_each_assets_shared_dates():
+    index = pd.MultiIndex.from_product([[1, 2], range(4)])
+    benchmark = pd.Series([0.02] + [0.003] * 3 + [0.01, 0.02] * 2, index=index)
+    returns = pd.DataFrame({"Full": benchmark, "Late": 2 * benchmark})
+    returns.iloc[0, 1] = np.nan
+
+    beta = performance_model.get_beta(returns, benchmark)
+
+    assert np.isnan(beta.loc[1, "Late"])
+    assert beta.loc[2, "Late"] == pytest.approx(2)
+    np.testing.assert_allclose(beta["Full"], 1)
+
+
 def test_get_beta_rolling(recorder):
     recorder.capture(
         performance_model.get_beta(

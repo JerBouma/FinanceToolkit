@@ -2017,9 +2017,12 @@ def _get_strip_or_warn(
     )
     if strip.empty:
         logger.warning(
-            "%s has no bid quotes for its %s options to build the strip from.",
+            "%s has no bid quotes for its %s options to build the strip from, so its fair "
+            "strikes are empty. Outside US market hours Yahoo Finance reports a bid and ask "
+            "of 0; try again during market hours.",
             ticker,
             expiration_date,
+            extra=logger_model.QUALIFIES_ANSWER,
         )
     return strip, forward
 

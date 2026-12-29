@@ -2,6 +2,7 @@
 
 """Fixed Income Controller Tests"""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -181,6 +182,71 @@ def test_get_amortization_schedule_reads_the_rate_of_a_date(weekly_mortgage_rate
     assert weekly_mortgage_rates.get_amortization_schedule(date="2020-12-31").empty
 
 
+def test_get_pass_through_cash_flows_of_new_mortgages(weekly_mortgage_rates):
+    cash_flows = weekly_mortgage_rates.get_pass_through_cash_flows(psa_speed=150)
+
+    assert len(cash_flows) == 360
+    assert cash_flows["Mortgage Rate"].iloc[0] == 0.0718
+    assert cash_flows["Pass-Through Rate"].iloc[0] == pytest.approx(0.0643)
+    assert cash_flows["Interest"].iloc[0] == pytest.approx(1_000_000 * 0.0643 / 12)
+    assert cash_flows["Prepayment Rate"].iloc[29] == pytest.approx(0.09)
+    assert cash_flows["Principal"].sum() == pytest.approx(1_000_000)
+
+    # Another date, term and prepayment rate.
+    own = weekly_mortgage_rates.get_pass_through_cash_flows(
+        principal=500, years=15, conditional_prepayment_rate=0.1, date="2023-11-01"
+    )
+    assert len(own) == 180
+    assert own["Mortgage Rate"].iloc[0] == 0.0779
+    assert (own["Prepayment Rate"] == 0.1).all()
+
+
+def test_get_pass_through_measures_by_prepayment_speed(weekly_mortgage_rates):
+    at_par = weekly_mortgage_rates.get_pass_through_measures()
+
+    assert list(at_par.index) == [0, 50, 100, 150, 200, 300, 400]
+    assert np.allclose(at_par["Price"], 100)
+    # Homeowners who repay sooner shorten the investment.
+    assert at_par["Weighted Average Life"].is_monotonic_decreasing
+    assert at_par["Modified Duration"].is_monotonic_decreasing
+
+    # At a yield below the pass-through rate prepayments take a part of the premium away, and
+    # above it a part of the discount.
+    premium = weekly_mortgage_rates.get_pass_through_measures(yield_to_maturity=0.055)
+    discount = weekly_mortgage_rates.get_pass_through_measures(yield_to_maturity=0.075)
+    assert premium["Price"].is_monotonic_decreasing
+    assert discount["Price"].is_monotonic_increasing
+    assert premium.loc[100, "Price"] == pytest.approx(107.3266, abs=1e-4)
+
+    # The price gives the yield back, for one speed as well.
+    single = weekly_mortgage_rates.get_pass_through_measures(
+        psa_speeds=100, price=premium.loc[100, "Price"]
+    )
+    assert single["Yield to Maturity"].tolist() == pytest.approx([0.055])
+
+
+@pytest.mark.parametrize(
+    ("method", "arguments", "message"),
+    [
+        ("get_pass_through_cash_flows", {"principal": 0}, "must be above 0"),
+        ("get_pass_through_cash_flows", {"fees": 0.08}, "fees must be between"),
+        ("get_pass_through_cash_flows", {"years": 0.55}, "whole number of months"),
+        ("get_pass_through_cash_flows", {"psa_speed": -1}, "at least 0"),
+        ("get_pass_through_measures", {"price": 0}, "must be above 0"),
+        (
+            "get_pass_through_measures",
+            {"price": 99, "yield_to_maturity": 0.06},
+            "not both",
+        ),
+    ],
+)
+def test_pass_through_refuses_impossible_terms(
+    weekly_mortgage_rates, method, arguments, message
+):
+    with pytest.raises(InvalidArgumentError, match=message):
+        getattr(weekly_mortgage_rates, method)(**arguments)
+
+
 def test_european_central_bank_rates_take_the_rate_at_the_end_of_each_period(
     monkeypatch,
 ):
@@ -271,7 +337,14 @@ def test_unreachable_central_banks_are_reported(monkeypatch, caplog):
 
 
 @pytest.mark.parametrize(
-    "method", ["get_loan_payment", "get_affordable_loan", "get_amortization_schedule"]
+    "method",
+    [
+        "get_loan_payment",
+        "get_affordable_loan",
+        "get_amortization_schedule",
+        "get_pass_through_cash_flows",
+        "get_pass_through_measures",
+    ],
 )
 def test_an_unreachable_mortgage_rate_source_is_not_reported_twice(
     monkeypatch, caplog, method

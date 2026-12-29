@@ -17,6 +17,7 @@ from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.econometrics.least_squares_model import fit_least_squares
 from financetoolkit.helpers import concat_periods, periods_to_rows
 from financetoolkit.performance.helpers import (
+    RETURN_ROUNDING,
     get_benchmark_frame,
     get_newey_west_lags,
     has_variation,
@@ -152,7 +153,7 @@ def get_beta(
         (columns) for a 'within period' index, otherwise a Series of betas per asset for a
         DataFrame or a float for a Series. With a window, a DataFrame of the beta at the end
         of every window with time as index. Assets with fewer than two dates shared with
-        the benchmark get NaN.
+        the benchmark or a constant benchmark on those dates get NaN.
     """
     validate_window("window", window, 2)
     if not isinstance(returns, pd.DataFrame | pd.Series):
@@ -196,13 +197,19 @@ def get_beta(
     groups = frame.index.get_level_values(0) if within_period else np.zeros(len(frame))
 
     asset_deviation = asset - asset.groupby(groups).transform("mean")
-    benchmark_deviation = benchmark - benchmark.groupby(groups).transform("mean")
+    benchmark_groups = benchmark.groupby(groups)
+    benchmark_deviation = benchmark - benchmark_groups.transform("mean")
 
     # The degrees of freedom of the covariance and the variance cancel out, and a beta
     # needs at least two shared dates (min_count).
     beta = (asset_deviation * benchmark_deviation).groupby(groups).sum(min_count=2) / (
         benchmark_deviation**2
     ).groupby(groups).sum(min_count=2)
+
+    # The mean of identical returns can round away from their common value, leaving a
+    # spurious positive variance. Check the observed range on each asset's shared dates, where
+    # returns calculated from prices are themselves off by about 1e-16.
+    beta = beta.where(benchmark_groups.max() - benchmark_groups.min() > RETURN_ROUNDING)
 
     if within_period:
         return drop_non_finite(beta)

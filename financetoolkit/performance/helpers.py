@@ -94,10 +94,16 @@ def remove_undefined_ratios(
     return ratio if abs(ratio) < RATIO_LIMIT else np.nan
 
 
+# Returns closer together than this are equal: a price ratio minus 1 is off by about 1e-16.
+RETURN_ROUNDING = 1e-14
+
+
 def has_variation(values: np.ndarray) -> bool | np.ndarray:
     """
-    Whether observations differ by more than rounding (1e-14 of the largest one, per observation). The mean of
-    constant returns can round away from their value, which gives them a variance of rounding noise instead of 0.
+    Whether returns differ by more than rounding: 1e-14 of the largest one, per observation, and 1e-14 for the
+    returns themselves, as a price ratio minus 1 or a return minus a risk-free rate is off by about 1e-16 however
+    small it is. The mean of constant returns can round away from their value, which gives them a variance of
+    rounding noise instead of 0.
 
     Args:
         values (np.ndarray): The observations without missing values, one series or one per column.
@@ -108,7 +114,9 @@ def has_variation(values: np.ndarray) -> bool | np.ndarray:
     if len(values) == 0:
         return np.zeros(values.shape[1:], dtype=bool)[()]
 
-    return np.ptp(values, axis=0) > len(values) * 1e-14 * np.abs(values).max(axis=0)
+    return np.ptp(values, axis=0) > RETURN_ROUNDING * (
+        1 + len(values) * np.abs(values).max(axis=0)
+    )
 
 
 def determine_within_dataset(

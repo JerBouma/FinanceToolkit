@@ -39,6 +39,28 @@ def test_get_beta(recorder):
     )
 
 
+def test_beta_is_undefined_for_a_constant_nonzero_benchmark():
+    # The mean of seven equal returns can differ from each return by one rounding step.
+    benchmark = pd.Series([0.0001] * 7)
+    asset = pd.Series(np.arange(7) / 100)
+
+    assert np.isnan(performance_model.get_beta(asset, benchmark))
+    assert np.isnan(performance_model.get_beta(benchmark, benchmark))
+
+
+def test_beta_checks_benchmark_variation_on_each_assets_shared_dates():
+    index = pd.MultiIndex.from_product([[1, 2], range(4)])
+    benchmark = pd.Series([0.02] + [0.003] * 3 + [0.01, 0.02] * 2, index=index)
+    returns = pd.DataFrame({"Full": benchmark, "Late": 2 * benchmark})
+    returns.iloc[0, 1] = np.nan
+
+    beta = performance_model.get_beta(returns, benchmark)
+
+    assert np.isnan(beta.loc[1, "Late"])
+    assert beta.loc[2, "Late"] == pytest.approx(2)
+    np.testing.assert_allclose(beta["Full"], 1)
+
+
 def test_get_beta_rolling(recorder):
     recorder.capture(
         performance_model.get_beta(
@@ -1416,18 +1438,30 @@ def test_sharpe_ratio_standard_error_methods():
 @pytest.mark.parametrize("value", [0.0, 0.0001, 0.0003, 0.1])
 def test_measures_of_constant_returns_are_undefined(value):
     # The mean of equal returns can round away from them, which leaves a variance of noise.
-    constant = pd.Series([value] * 60, index=pd.period_range("2024", periods=60))
-    asset = pd.Series(np.arange(60) % 7 / 100, index=constant.index)
+    index = pd.period_range("2024", periods=60)
+    literal = pd.Series([value] * 60, index=index)
+    # Returns calculated from a price that grows at a constant rate differ by rounding.
+    prices = 100 * (1 + value) ** np.arange(61)
+    calculated = pd.Series(prices[1:] / prices[:-1] - 1, index=index)
+    asset = pd.Series(np.arange(60) % 7 / 100, index=index)
 
-    for method in ("iid", "non_normal", "gmm"):
-        assert np.isnan(
-            performance_model.get_sharpe_ratio_standard_error(constant, method)
-        )
-    for method in ("ols", "blume", "fama"):
-        beta = performance_model.get_beta_estimate(
-            asset.to_frame("Asset"), constant, method=method
-        )
-        assert np.isnan(np.asarray(beta, dtype=float)).all()
+    for constant in (literal, calculated, calculated - 0.0001):
+        assert np.isnan(performance_model.get_beta(asset, constant))
+        for method in ("iid", "non_normal", "gmm"):
+            assert np.isnan(
+                performance_model.get_sharpe_ratio_standard_error(constant, method)
+            )
+        for method in ("memmel", "ledoit_wolf"):
+            assert (
+                performance_model.get_sharpe_ratio_difference(asset, constant, method)
+                .isna()
+                .all()
+            )
+        for method in ("ols", "blume", "fama"):
+            beta = performance_model.get_beta_estimate(
+                asset.to_frame("Asset"), constant, method=method
+            )
+            assert np.isnan(np.asarray(beta, dtype=float)).all()
 
 
 def test_sharpe_ratio_standard_error_widens_with_autocorrelation():

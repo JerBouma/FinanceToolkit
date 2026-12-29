@@ -1049,8 +1049,25 @@ class AnalysisConstruction:
         benchmark = self._get_benchmark_returns(period, returns.index)
         if benchmark is not None:
             series[BENCHMARK_TICKER] = benchmark
+        paths = pd.DataFrame(series)
+        # The benchmark can start later or trade on fewer days than the assets, so each is
+        # measured with the risk free rate and the periods per year of its own dates.
+        dates = {name: path.dropna().index for name, path in paths.items()}
         metrics = optimization_model.get_portfolio_risk_metrics(
-            pd.DataFrame(series), periods_per_year, risk_free_rate, alpha
+            paths,
+            pd.Series(
+                {
+                    name: self._get_periods_per_year(period, index)
+                    for name, index in dates.items()
+                }
+            ),
+            pd.Series(
+                {
+                    name: self._get_risk_free_rate(period, index)
+                    for name, index in dates.items()
+                }
+            ),
+            alpha,
         )
         return self._round(metrics, rounding)
 

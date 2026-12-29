@@ -3423,6 +3423,9 @@ class Portfolio:
         - The dividends of the benchmark are reinvested on their ex-dividend date. The dividends of a position are money
           received, so the same amount is taken out of the benchmark on that date. A position in the benchmark itself has
           a Public Market Equivalent of 1 and a Direct Alpha of 0.
+        - The Benchmark Return of `get_portfolio_overview` buys and sells the benchmark with the same money too, but it is
+          a total return since the first purchase that keeps every dividend as cash. The rates here are per year and the
+          dividends earn the return of the benchmark, so the two are close without being equal.
         - The Benchmark Value is negative when more was taken out than the same money in the benchmark had become. The
           Benchmark Money-Weighted Return may not be defined then.
         - A short position receives money first, so its rates are the cost of that money and a low one is good. Its

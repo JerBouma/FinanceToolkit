@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.integrate import quad
+from scipy.stats import norm
 
 from financetoolkit.options.market import market_metrics_model
 from financetoolkit.options.pricing import black_scholes_model
@@ -465,6 +467,161 @@ def test_the_variance_swap_fair_strike_needs_both_sides():
             strikes, calls, puts, 100.0, 0.0, 0.1
         )
     )
+
+
+def heston_strip(strikes, correlation, forward, rate, time):
+    """
+    Calls and puts in the Heston model (initial variance 0.09, speed 2, long-run variance 0.06,
+    volatility of variance 0.6), by the integral of Lewis (2001).
+    """
+    initial, speed, long_run, volatility = 0.09, 2.0, 0.06, 0.6
+    nodes, weights = np.polynomial.legendre.leggauss(2000)
+    frequencies, weights = (nodes + 1) * 200, weights * 200
+    u = frequencies - 0.5j
+    a = speed - correlation * volatility * 1j * u
+    d = np.sqrt(a**2 + volatility**2 * (1j * u + u**2))
+    g, decay = (a - d) / (a + d), np.exp(-d * time)
+    transform = np.exp(
+        speed
+        * long_run
+        / volatility**2
+        * ((a - d) * time - 2 * np.log((1 - g * decay) / (1 - g)))
+        + (a - d) / volatility**2 * (1 - decay) / (1 - g * decay) * initial
+    )
+    phases = np.exp(1j * np.log(forward / strikes)[:, None] * frequencies)
+    integral = np.real(phases * transform) @ (weights / (frequencies**2 + 0.25))
+    discount = np.exp(-rate * time)
+    calls = discount * (forward - np.sqrt(forward * strikes) / np.pi * integral)
+    return calls, calls - discount * (forward - strikes)
+
+
+def heston_expected_variance(speed, long_run, time):
+    """The expected average variance from an initial variance of 0.09."""
+    return long_run + (0.09 - long_run) * (1 - np.exp(-speed * time)) / (speed * time)
+
+
+@pytest.mark.parametrize("correlation", [-0.7, 0.0])
+def test_the_gamma_swap_matches_the_heston_model(correlation):
+    strikes = np.arange(5.0, 600.0, 0.5)
+    calls, puts = heston_strip(strikes, correlation, 100.0, 0.02, 1.0)
+    inputs = (strikes, calls, puts, 100.0, 0.02, 1.0)
+
+    fair = market_metrics_model.get_weighted_variance_swap_fair_strike(*inputs)
+    assert fair == pytest.approx(heston_expected_variance(2, 0.06, 1), rel=2e-4)
+    # Weighing with the price is a change of measure that changes the speed of the variance.
+    speed = 2 - correlation * 0.6
+    gamma = market_metrics_model.get_weighted_variance_swap_fair_strike(
+        *inputs, weighting="gamma"
+    )
+    assert gamma == pytest.approx(
+        heston_expected_variance(speed, 2 * 0.06 / speed, 1), rel=2e-4
+    )
+
+
+def test_the_volatility_swap_matches_the_heston_model():
+    # The expected square root of the integrated variance, from its Laplace transform (Cox,
+    # Ingersoll and Ross): 0.255767 for one year, below the 0.270130 of the variance swap.
+    def transform(z):
+        root = np.sqrt(4 + 2 * 0.36 * z)
+        decay = np.exp(-root)
+        scale = (root + 2) * (1 - decay) + 2 * root * decay
+        return np.exp(
+            2 * 2 * 0.06 / 0.36 * (np.log(2 * root / scale) + (2 - root) / 2)
+            - 2 * z * (1 - decay) / scale * 0.09
+        )
+
+    integral = quad(lambda s: (1 - transform(s**2)) / s**2, 0, 300, limit=2000)[0]
+    expected = (integral + 1 / 300) / np.sqrt(np.pi)
+    assert expected == pytest.approx(0.255767, abs=1e-6)
+
+    strikes = np.arange(5.0, 600.0, 0.5)
+    for correlation, tolerance in ((0.0, 1e-5), (-0.35, 1e-3)):
+        calls, puts = heston_strip(strikes, correlation, 100.0, 0.02, 1.0)
+        fair = market_metrics_model.get_volatility_swap_fair_strike(
+            strikes, calls, puts, 100.0, 0.02, 1.0
+        )
+        assert fair == pytest.approx(expected, abs=tolerance)
+
+
+def test_the_corridor_variance_swap_matches_the_time_in_the_corridor():
+    # With one volatility the corridor variance is that variance times the expected share of
+    # the time that the forward price spends between the barriers.
+    time, volatility, forward = 0.5, 0.25, 101.3
+    strikes = np.arange(10.0, 400.0, 0.25)
+    calls, puts = black_scholes_strip(
+        strikes, lambda _: volatility, forward * np.exp(-0.03 * time), 0.03, time
+    )
+
+    def share(lower, upper):
+        def below(barrier, moment):
+            deviation = volatility * np.sqrt(moment)
+            return norm.cdf(np.log(barrier / forward) / deviation + deviation / 2)
+
+        return (
+            quad(lambda t: below(upper, t) - below(lower, t), 0, time, limit=200)[0]
+            / time
+        )
+
+    for lower, upper in ((80.0, 110.0), (105.0, 130.0), (60.0, 90.0)):
+        fair = market_metrics_model.get_weighted_variance_swap_fair_strike(
+            strikes,
+            calls,
+            puts,
+            forward,
+            0.03,
+            time,
+            lower_barrier=lower,
+            upper_barrier=upper,
+        )
+        assert fair == pytest.approx(volatility**2 * share(lower, upper), abs=2e-5)
+
+
+def test_the_volatility_swap_payoff_and_the_corridors_add_up():
+    prices = np.array([1e-3, 50.0, 99.0, 100.0, 101.0, 200.0, 1e6])
+    payoff = market_metrics_model.get_volatility_swap_payoff(prices, 100.0)
+    assert np.isfinite(payoff).all()
+    assert payoff[3] == 0
+    # Close to the forward price it is a straddle of sqrt(pi / 2) / F.
+    np.testing.assert_allclose(
+        market_metrics_model.get_volatility_swap_payoff([99.999, 100.001], 100.0),
+        np.sqrt(np.pi / 2) * 1e-5,
+        rtol=1e-4,
+    )
+
+    def corridor(lower, upper):
+        return market_metrics_model.get_weighted_variance_payoff(
+            prices, 98.0, 100.0, 0.5, lower_barrier=lower, upper_barrier=upper
+        )
+
+    np.testing.assert_allclose(
+        corridor(0.0, 80.0) + corridor(80.0, 105.0) + corridor(105.0, np.inf),
+        corridor(0.0, np.inf),
+        rtol=1e-10,
+        atol=1e-10,
+    )
+
+
+def test_the_weighted_variance_swap_refuses_invalid_terms():
+    payoff = market_metrics_model.get_weighted_variance_payoff
+    for arguments, message in (
+        ({"weighting": "price"}, "weighting must be one of"),
+        ({"lower_barrier": 110.0, "upper_barrier": 90.0}, "below the upper_barrier"),
+        ({"lower_barrier": -1.0}, "0 or above"),
+        ({"upper_barrier": np.nan}, "below the upper_barrier"),
+        ({"lower_barrier": np.nan}, "0 or above"),
+        ({"weighting": "gamma", "upper_barrier": 90.0}, "no corridor"),
+    ):
+        with pytest.raises(InvalidArgumentError, match=message):
+            payoff(np.array([100.0]), 100.0, 100.0, 1.0, **arguments)
+
+    # No strike at or below the forward price, or no quote at the boundary.
+    strikes, prices = np.array([90.0, 100.0, 110.0]), np.array([1.0, np.nan, 1.0])
+    for forward in (80.0, 100.0):
+        for method in (
+            market_metrics_model.get_weighted_variance_swap_fair_strike,
+            market_metrics_model.get_volatility_swap_fair_strike,
+        ):
+            assert np.isnan(method(strikes, prices, prices, forward, 0.0, 0.1))
 
 
 def test_realized_variance_has_no_mean_and_keeps_each_history():

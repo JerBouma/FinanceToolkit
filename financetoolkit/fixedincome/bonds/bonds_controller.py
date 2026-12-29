@@ -156,6 +156,11 @@ def _curve_measures(bond: pd.Series, terms: dict, spot_rates: pd.Series) -> dict
     }
 
 
+def _years_until(dates: pd.Index, price_date: date_type) -> pd.Index:
+    """The years of 365 days from the date of the price until each date."""
+    return (pd.DatetimeIndex(dates) - pd.Timestamp(price_date)).days / 365
+
+
 def _treasury_payments(security: pd.Series, price_date: date_type) -> pd.Series:
     """
     What 100 of par of a Treasury bill, note or bond still pays, by date: the principal at
@@ -2497,17 +2502,16 @@ class BondsFixedIncome(MarketsFixedIncome):
         if treasuries.empty:
             raise ValueError("No Treasury matures by the date of the last liability.")
 
-        def years_until(dates: pd.Index) -> np.ndarray:
-            return (pd.DatetimeIndex(dates) - pd.Timestamp(price_date)).days / 365
-
         payments = pd.DataFrame(
             {
                 cusip: _treasury_payments(security, price_date)
                 for cusip, security in treasuries.iterrows()
             }
         ).fillna(0.0)
-        payments.index = years_until(payments.index)
-        due = pd.Series(amounts.to_numpy(), index=years_until(amounts.index))
+        payments.index = _years_until(payments.index, price_date)
+        due = pd.Series(
+            amounts.to_numpy(), index=_years_until(amounts.index, price_date)
+        )
 
         treasuries["Accrued Interest"] = [
             (

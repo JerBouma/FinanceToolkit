@@ -106,21 +106,19 @@ def get_delta_hedging_profit_and_loss(
     else:
         dividends = np.atleast_2d(np.asarray(dividends, dtype=float))
 
-    option_value = float(
-        black_scholes_model.get_black_scholes(
-            stock_price=prices[0, 0],
-            strike_price=strike_price,
-            risk_free_rate=risk_free_rate,
-            volatility=volatility,
-            time_to_expiration=time_to_expiration,
-            dividend_yield=dividend_yield,
-            put_option=put_option,
-        )
+    option_values = black_scholes_model.get_black_scholes(
+        stock_price=prices[:, 0],
+        strike_price=strike_price,
+        risk_free_rate=risk_free_rate,
+        volatility=volatility,
+        time_to_expiration=time_to_expiration,
+        dividend_yield=dividend_yield,
+        put_option=put_option,
     )
 
     growth = np.exp(risk_free_rate * step)
     shares = np.zeros(prices.shape[0])
-    cash = np.full(prices.shape[0], option_value)
+    cash = option_values
     costs = np.zeros(prices.shape[0])
 
     def trade(target: np.ndarray, price: np.ndarray, discount: float) -> None:
@@ -161,7 +159,7 @@ def get_delta_hedging_profit_and_loss(
 
     return pd.DataFrame(
         {
-            "Option Value": option_value,
+            "Option Value": option_values,
             "Payoff": payoff,
             "Transaction Costs": costs,
             "Profit and Loss": discount * (cash + shares * final - payoff),

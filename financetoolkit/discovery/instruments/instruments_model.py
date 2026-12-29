@@ -245,8 +245,8 @@ COMMODITIES = [
 
 def get_column_name(column: str) -> str:
     """
-    The name a column of the Finance Database has in a result, such as "Industry Group" for
-    industry_group.
+    The name a column of the Finance Database has in a result, such as "Industry Group": words
+    with capitals instead of underscores.
 
     Args:
         column (str): The column, as the Finance Database names it.

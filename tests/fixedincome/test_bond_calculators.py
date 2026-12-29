@@ -745,3 +745,91 @@ def test_convexity_is_that_of_the_bond_statistics(fixedincome):
     assert bill.loc["912797WN3", "Convexity"] == pytest.approx(
         2 * years**2 / (1 + bill_yield * years) ** 2, rel=1e-6
     )
+
+
+# 30,000 at the end of four years, of which one has no Treasury maturing in it.
+FOUR_YEARS = {f"{year}-12-31": 30_000 for year in range(2028, 2032)}
+
+
+def test_dedicated_portfolio_is_paid_by_the_treasuries_before_each_date(fixedincome):
+    portfolio = fixedincome.get_dedicated_portfolio(FOUR_YEARS)
+
+    assert portfolio["Par Amount"].to_dict() == {
+        "91282CRU7": 20_900,
+        "91282CLR0": 55_100,
+        "91282CRT0": 28_700,
+    }
+    accrued_interest = [
+        bond_data_model.get_treasury_accrued_interest(
+            coupon, PRICE_DATE, date.fromisoformat(maturity)
+        )
+        for coupon, maturity in zip(
+            portfolio["Coupon"], portfolio["Maturity"], strict=True
+        )
+    ]
+    assert portfolio["Accrued Interest"].tolist() == pytest.approx(accrued_interest)
+    assert portfolio["Cost"].tolist() == pytest.approx(
+        portfolio["Par Amount"] / 100 * (portfolio["Price"] + accrued_interest)
+    )
+    assert portfolio["Weight"].sum() == pytest.approx(1)
+    assert set(portfolio["Price Date"]) == {"2026-11-05"}
+
+    cash_flows = fixedincome.get_dedicated_cash_flows(FOUR_YEARS)
+    assert cash_flows.index.astype(str).tolist() == list(FOUR_YEARS)
+    assert (cash_flows["Cash"] >= 0).all()
+    # The last note pays its principal and two coupons in 2031.
+    assert cash_flows["Bond Payments"].iloc[-1] == pytest.approx(28_700 * 1.0475)
+    # No note matures in 2030, so the money for it waits as cash.
+    assert cash_flows["Cash"].idxmax() == pd.Period("2029-12-31", freq="D")
+    assert cash_flows["Discount Factor"].iloc[2] == pytest.approx(
+        cash_flows["Discount Factor"].iloc[1]
+    )
+    # Before the amounts are rounded up to 100 the portfolio costs what the factors say.
+    cost = (cash_flows["Discount Factor"] * cash_flows["Liability"]).sum()
+    assert cost < portfolio["Cost"].sum() < cost + 3 * 101
+
+
+def test_dedicated_portfolio_without_arguments_is_a_ladder_of_ten_years(fixedincome):
+    portfolio = fixedincome.get_dedicated_portfolio()
+    cash_flows = fixedincome.get_dedicated_cash_flows()
+
+    # Only securities whose payments are known: no TIPS and no floating rate note.
+    assert set(portfolio["Security Type"]) <= {"Bill", "Note", "Bond"}
+    assert portfolio["Maturity"].is_monotonic_increasing
+    assert cash_flows.index.astype(str).tolist() == [
+        f"{year}-11-05" for year in range(2027, 2037)
+    ]
+    assert (cash_flows["Liability"] == 10_000).all()
+    assert (cash_flows["Cash"] >= 0).all()
+    assert portfolio["Cost"].sum() < 100_000
+
+    # Cash that earns interest makes it cheaper, and fewer bonds to choose from do not.
+    interest = fixedincome.get_dedicated_portfolio(reinvestment_rate=0.03)
+    notes = fixedincome.get_dedicated_portfolio(security_type="note")
+    assert interest["Cost"].sum() < portfolio["Cost"].sum()
+    assert notes["Cost"].sum() >= portfolio["Cost"].sum()
+
+
+def test_dedicated_portfolio_sets_cash_aside_for_what_is_due_first(fixedincome):
+    liabilities = pd.Series([500, 1_000], index=["2026-11-08", "2027-06-01"])
+    portfolio = fixedincome.get_dedicated_portfolio(liabilities)
+
+    assert portfolio.index.tolist() == ["912797WN3", "Cash"]
+    assert portfolio.loc["Cash", "Cost"] == 500
+    assert portfolio.loc["912797WN3", "Cost"] == pytest.approx(993.367)
+    assert fixedincome.get_dedicated_cash_flows(liabilities)["Cash"].tolist() == [0, 0]
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"liabilities": {"next year": 100}}, "date they are due"),
+        ({"liabilities": {"2026-11-05": 100}}, "after the price date"),
+        ({"liabilities": {"2030-01-01": -100}}, "above 0"),
+        ({"security_type": "TIPS"}, "security_type"),
+        ({"reinvestment_rate": -1.5}, "above -1"),
+    ],
+)
+def test_dedicated_portfolio_refuses_impossible_inputs(fixedincome, arguments, message):
+    with pytest.raises(InvalidArgumentError, match=message):
+        fixedincome.get_dedicated_portfolio(**arguments)

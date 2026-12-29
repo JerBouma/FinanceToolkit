@@ -2,6 +2,7 @@
 
 __docformat__ = "google"
 
+from datetime import date as date_type
 from typing import Literal
 
 import numpy as np
@@ -9,7 +10,11 @@ import pandas as pd
 
 from financetoolkit import helpers
 from financetoolkit.fixedincome import helpers as fixedincome_helpers
-from financetoolkit.fixedincome.bonds import bond_model, curve_risk_model
+from financetoolkit.fixedincome.bonds import (
+    bond_model,
+    curve_risk_model,
+    dedication_model,
+)
 from financetoolkit.fixedincome.curves.curves_controller import BILL_CONVENTIONS
 from financetoolkit.fixedincome.helpers import (
     days_in_year_after,
@@ -151,6 +156,29 @@ def _curve_measures(bond: pd.Series, terms: dict, spot_rates: pd.Series) -> dict
     }
 
 
+def _treasury_payments(security: pd.Series, price_date: date_type) -> pd.Series:
+    """
+    What 100 of par of a Treasury bill, note or bond still pays, by date: the principal at
+    maturity and, for a note or bond, half the coupon on every coupon date.
+
+    Args:
+        security (pd.Series): The Security Type, Coupon and Maturity (a timestamp).
+        price_date (date): The date of the price.
+
+    Returns:
+        pd.Series: The payments after the price date.
+    """
+    maturity = security["Maturity"].date()
+    if security["Security Type"] == "Bill":
+        return pd.Series({maturity: float(PAR_VALUE)})
+
+    _, coupon_dates = bond_data_model.get_coupon_dates(price_date, maturity)
+    payments = pd.Series(PAR_VALUE * security["Coupon"] / FREQUENCY, index=coupon_dates)
+    payments.iloc[-1] += PAR_VALUE
+
+    return payments
+
+
 def _described_bonds(
     coupon_rate: float | list[float] | None,
     years_to_maturity: float | list[float] | None,
@@ -271,6 +299,12 @@ FREQUENCY = bond_data_model.FREQUENCY
 # The maturities of the benchmark Treasuries, those the Treasury auctions notes (up to ten
 # years) and bonds of.
 TREASURY_BENCHMARKS = (2, 3, 5, 7, 10, 20, 30)
+
+# The Treasuries whose payments are known today, which a dedicated portfolio can be built from.
+FIXED_PAYMENT_TYPES = ("Bill", "Note", "Bond")
+
+# The smallest amount of a Treasury that can be bought and traded, in par.
+TREASURY_DENOMINATION = 100
 
 # What the bond calculators show of every bond before its measures.
 BOND_COLUMNS = ["Issuer", "Security Type", "Coupon", "Maturity", "Price", "Price Date"]
@@ -2416,4 +2450,341 @@ class BondsFixedIncome(MarketsFixedIncome):
         return apply_rounding(
             pd.DataFrame.from_dict(analytics, orient="index").rename_axis("Bond"),
             rounding if rounding is not None else self._rounding,
+        )
+
+    def _get_dedicated_portfolio(
+        self,
+        liabilities: dict[str, float] | pd.Series | None,
+        reinvestment_rate: float,
+        security_type: list[str] | str | None,
+        bonds: list[str] | str | None,
+        date: str | None,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        The dedicated portfolio and its cash flows, unrounded, see the methods that show them.
+
+        Raises:
+            InvalidArgumentError: If a security type has no fixed payments, a liability has no
+                date, is not above zero or not after the price date, or the reinvestment rate
+                is not above -1.
+            ValueError: If no Treasury matures by the last liability.
+        """
+        kinds = helpers.split_values(security_type) or list(FIXED_PAYMENT_TYPES)
+        for kind in kinds:
+            check_option("security_type", kind.title(), FIXED_PAYMENT_TYPES)
+        treasuries, price_date = self._treasury_prices(date, kinds, bonds)
+
+        if liabilities is None:
+            liabilities = {
+                pd.Timestamp(price_date) + pd.DateOffset(years=year): 10_000
+                for year in range(1, 11)
+            }
+        amounts = pd.Series(liabilities, dtype=float)
+        amounts.index = pd.to_datetime(amounts.index, errors="coerce").normalize()
+        if amounts.index.hasnans:
+            raise InvalidArgumentError(
+                "The liabilities must be amounts by the date they are due (YYYY-MM-DD)."
+            )
+        amounts = amounts.groupby(level=0).sum()
+        if not amounts.index.min() > pd.Timestamp(price_date):
+            raise InvalidArgumentError(
+                f"Every liability must be due after the price date, {price_date}."
+            )
+
+        treasuries = treasuries[
+            (treasuries["Maturity"] <= amounts.index.max()) & (treasuries["Price"] > 0)
+        ].set_index("CUSIP")
+        if treasuries.empty:
+            raise ValueError("No Treasury matures by the date of the last liability.")
+
+        def years_until(dates: pd.Index) -> np.ndarray:
+            return (pd.DatetimeIndex(dates) - pd.Timestamp(price_date)).days / 365
+
+        payments = pd.DataFrame(
+            {
+                cusip: _treasury_payments(security, price_date)
+                for cusip, security in treasuries.iterrows()
+            }
+        ).fillna(0.0)
+        payments.index = years_until(payments.index)
+        due = pd.Series(amounts.to_numpy(), index=years_until(amounts.index))
+
+        treasuries["Accrued Interest"] = [
+            (
+                0.0
+                if security["Security Type"] == "Bill"
+                else bond_data_model.get_treasury_accrued_interest(
+                    security["Coupon"], price_date, security["Maturity"].date()
+                )
+            )
+            for _, security in treasuries.iterrows()
+        ]
+        full_prices = treasuries["Price"] + treasuries["Accrued Interest"]
+
+        holdings, discount_factors = dedication_model.get_dedicated_portfolio(
+            full_prices, payments, due, reinvestment_rate
+        )
+        # Rounded up to what can be bought, so the liabilities stay covered. The tolerance keeps
+        # the noise of the solver from adding a unit.
+        units = TREASURY_DENOMINATION / PAR_VALUE
+        holdings = np.ceil(holdings / units - 1e-6).clip(lower=0) * units
+        cash = holdings[dedication_model.CASH]
+
+        portfolio = treasuries.assign(
+            **{
+                "Par Amount": holdings.drop(dedication_model.CASH) * PAR_VALUE,
+                "Cost": holdings.drop(dedication_model.CASH) * full_prices,
+                "Maturity": treasuries["Maturity"].dt.strftime("%Y-%m-%d"),
+            }
+        ).sort_values("Maturity", kind="stable")
+        portfolio = portfolio[portfolio["Par Amount"] > 0]
+        if cash > 0:
+            portfolio.loc[dedication_model.CASH, ["Security Type", "Cost"]] = [
+                dedication_model.CASH,
+                cash,
+            ]
+        portfolio["Weight"] = portfolio["Cost"] / portfolio["Cost"].sum()
+        portfolio["Price Date"] = str(price_date)
+
+        cash_flows = dedication_model.get_dedicated_cash_flows(
+            holdings, payments, due, reinvestment_rate
+        )
+        cash_flows["Discount Factor"] = discount_factors
+        cash_flows.index = pd.PeriodIndex(amounts.index, freq="D", name="Date")
+
+        return portfolio.rename_axis("CUSIP"), cash_flows
+
+    @handle_errors
+    def get_dedicated_portfolio(
+        self,
+        liabilities: dict[str, float] | pd.Series | None = None,
+        reinvestment_rate: float = 0.0,
+        security_type: list[str] | str | None = None,
+        bonds: list[str] | str | None = None,
+        date: str | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Find the cheapest portfolio of US Treasuries that pays a series of future amounts on time: how much of which
+        bill, note and bond to buy today for pensions, tuition fees or a yearly income, without selling a bond or
+        adding money later.
+
+        An amount that is due in the future can be paid with a bond that matures just before it. Every bond also pays
+        coupons on the way, which cover a part of the earlier amounts, so many combinations work. A dedicated portfolio
+        is the one of them that costs the least today. Pension funds and insurers match what they have to pay this way,
+        a city or company sets the money for its own debt aside with it (defeasance), and for the same amount every year
+        the result is a bond ladder.
+
+        As no bond is sold before it matures, a change in interest rates does not affect whether the amounts are paid.
+        Only the interest on cash that waits for the next amount is unknown, which is why none is counted on by default.
+
+        The formula for the dedicated portfolio is as follows:
+
+        - Cost = sum(Bonds_j * (Price_j + Accrued Interest_j)) + Cash_0
+        - Cash_t = Cash_{t-1} * (1 + r)^(Years_t - Years_{t-1}) + sum(Bonds_j * Payments_{j,t}) - Liability_t
+
+        Where the Cost is as low as possible while no $$Bonds_j$$, the amount bought of bond j in units of 100 of par,
+        and no $$Cash_t$$, what is left after the liability on date t, is below zero. $$Payments_{j,t}$$ is what 100 of
+        par of bond j has paid since the previous liability and r is the reinvestment rate.
+
+        Compare the total cost with the sum of the liabilities: the difference is the interest the portfolio earns. The
+        weights show where the money goes. For the same amount every year the later bonds weigh more, because their
+        coupons already pay a part of the earlier amounts.
+
+        Also known as: cash flow matching, bond dedication, bond ladder, liability-driven investing, LDI, defeasance.
+
+        For more information, see the following book:
+
+        - Cornuejols, G. and Tütüncü, R. (2006). "Optimization Methods in Finance." Cambridge University Press.
+
+        Referenced against:
+        - AMPL, Bond dedication (example 3.1 of the second edition):
+          https://ampl.com/colab/notebooks/optimization-methods-in-finance-chapter-3.html
+
+        Data source:
+        - U.S. Department of the Treasury, Bureau of the Fiscal Service, FedInvest security prices
+          (selectSecurityPriceDate):
+          https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+
+        Args:
+            liabilities (dict[str, float] | pd.Series | None, optional): The amounts to pay by the date they are due
+                (YYYY-MM-DD), such as {"2028-12-31": 30000, "2029-12-31": 30000}. Defaults to None, 10,000 a year for
+                the next ten years, counted from the date of the prices.
+            reinvestment_rate (float, optional): The annual rate that cash earns until it is needed, as a decimal.
+                Defaults to 0, so the portfolio does not depend on future interest rates.
+            security_type (list[str] | str | None, optional): The kind of Treasury to choose from, or several (a list
+                or a comma-separated string). Options are: "Bill", "Note", "Bond", None (all three). Defaults to None.
+            bonds (list[str] | str | None, optional): The CUSIPs (or US ISINs) to choose from, a list or a
+                comma-separated string. Defaults to None, every Treasury bill, note and bond.
+            date (str | None, optional): The day of the prices (YYYY-MM-DD). Defaults to None, the latest day with
+                prices.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which
+                uses the rounding of the class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: One row per Treasury to buy, indexed by CUSIP, with the Security Type, Coupon, Maturity,
+            Price, Accrued Interest, Par Amount, Cost, Weight (the share of the total cost) and Price Date, sorted by
+            maturity. A row Cash follows when amounts are due before the first Treasury pays.
+
+        Notes:
+        - The par amounts are rounded up to 100, the smallest amount of a Treasury, so the liabilities stay covered.
+        - TIPS and floating rate notes are left out, because what they pay is not known today.
+        - A payment that falls on a weekend or holiday arrives on the next business day. Leave a few days between the
+          maturity of the bonds and a liability that cannot wait by giving an earlier date for it.
+        - Taxes and the costs of trading are not part of the cost.
+        - For bonds of your own use `dedication_model.get_dedicated_portfolio`.
+        - Related measures: the dedicated cash flows, the Treasury securities.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome()
+
+        fixedincome.get_dedicated_portfolio(
+            liabilities={"2028-12-31": 30000, "2029-12-31": 30000, "2030-12-31": 30000, "2031-12-31": 30000},
+            bonds=["912797WN3", "91282CRU7", "91282CLR0", "91282CRT0"],
+            date="2026-11-05",
+        )
+        ```
+
+        Which returns:
+
+        | CUSIP     | Security Type   |   Coupon | Maturity   |   Price |   Accrued Interest |   Par Amount |    Cost |   Weight | Price Date   |
+        |:----------|:----------------|---------:|:-----------|--------:|-------------------:|-------------:|--------:|---------:|:-------------|
+        | 91282CRU7 | Note            |   0.0462 | 2028-10-31 | 100.312 |             0.0639 |        20900 | 20978.7 |   0.2009 | 2026-11-05   |
+        | 91282CLR0 | Note            |   0.0412 | 2029-10-31 |  98.875 |             0.057  |        55100 | 54511.5 |   0.5221 | 2026-11-05   |
+        | 91282CRT0 | Note            |   0.0475 | 2031-10-31 | 100.688 |             0.0656 |        28700 | 28916.1 |   0.277  | 2026-11-05   |
+        """
+        portfolio, _ = self._get_dedicated_portfolio(
+            liabilities, reinvestment_rate, security_type, bonds, date
+        )
+
+        return apply_rounding(
+            portfolio[
+                [
+                    "Security Type",
+                    "Coupon",
+                    "Maturity",
+                    "Price",
+                    "Accrued Interest",
+                    "Par Amount",
+                    "Cost",
+                    "Weight",
+                    "Price Date",
+                ]
+            ],
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
+    def get_dedicated_cash_flows(
+        self,
+        liabilities: dict[str, float] | pd.Series | None = None,
+        reinvestment_rate: float = 0.0,
+        security_type: list[str] | str | None = None,
+        bonds: list[str] | str | None = None,
+        date: str | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Follow the money of a dedicated portfolio of US Treasuries from one future amount to the next: what the bonds
+        pay before each of them, what is left after it, and what one more dollar on that date would cost today.
+
+        A dedicated portfolio (see the dedicated portfolio of the same module) is the cheapest set of Treasuries whose
+        coupons and principal pay a series of amounts on time. This table shows that it does. The cash is never below
+        zero and is close to zero after most of the amounts, since money that waits earns less than money in a bond.
+
+        The formula for the dedicated cash flows is as follows:
+
+        - Reinvestment Income_t = Cash_{t-1} * ((1 + r)^(Years_t - Years_{t-1}) - 1) + sum(CF_s * ((1 + r)^(Years_t - s) - 1))
+        - Cash_t = Cash_{t-1} + sum(CF_s) + Reinvestment Income_t - Liability_t
+
+        Where $$CF_s$$ is what the bonds pay s years after the date of the prices, for every s after the previous
+        liability and up to liability t, and r is the reinvestment rate.
+
+        The discount factor is what one more dollar on that date adds to the cost of the cheapest portfolio, so it shows
+        which amounts are expensive to pay. It normally falls from one date to the next. It stays the same when the
+        money for a date waits as cash, usually because no bond matures in between.
+
+        Also known as: cash flow matching, bond ladder cash flows, liability schedule, defeasance schedule.
+
+        For more information, see the following book:
+
+        - Cornuejols, G. and Tütüncü, R. (2006). "Optimization Methods in Finance." Cambridge University Press.
+
+        Referenced against:
+        - AMPL, Bond dedication (example 3.1 of the second edition):
+          https://ampl.com/colab/notebooks/optimization-methods-in-finance-chapter-3.html
+
+        Data source:
+        - U.S. Department of the Treasury, Bureau of the Fiscal Service, FedInvest security prices
+          (selectSecurityPriceDate):
+          https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+
+        Args:
+            liabilities (dict[str, float] | pd.Series | None, optional): The amounts to pay by the date they are due
+                (YYYY-MM-DD), such as {"2028-12-31": 30000, "2029-12-31": 30000}. Defaults to None, 10,000 a year for
+                the next ten years, counted from the date of the prices.
+            reinvestment_rate (float, optional): The annual rate that cash earns until it is needed, as a decimal.
+                Defaults to 0, so the portfolio does not depend on future interest rates.
+            security_type (list[str] | str | None, optional): The kind of Treasury to choose from, or several (a list
+                or a comma-separated string). Options are: "Bill", "Note", "Bond", None (all three). Defaults to None.
+            bonds (list[str] | str | None, optional): The CUSIPs (or US ISINs) to choose from, a list or a
+                comma-separated string. Defaults to None, every Treasury bill, note and bond.
+            date (str | None, optional): The day of the prices (YYYY-MM-DD). Defaults to None, the latest day with
+                prices.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which
+                uses the rounding of the class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: By the date of each liability the Bond Payments since the one before, the Reinvestment Income,
+            the Liability, the Cash left after it and the Discount Factor.
+
+        Notes:
+        - The par amounts are rounded up to 100, which leaves a small amount of cash after each liability.
+        - The discount factors belong to the portfolio before this rounding. Multiplied with the liabilities they add up
+          to its cost.
+        - Related measures: the dedicated portfolio, the Treasury securities.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome()
+
+        fixedincome.get_dedicated_cash_flows(
+            liabilities={"2028-12-31": 30000, "2029-12-31": 30000, "2030-12-31": 30000, "2031-12-31": 30000},
+            bonds=["912797WN3", "91282CRU7", "91282CLR0", "91282CRT0"],
+            date="2026-11-05",
+        )
+        ```
+
+        Which returns:
+
+        | Date       |   Bond Payments |   Reinvestment Income |   Liability |      Cash |   Discount Factor |
+        |:-----------|----------------:|----------------------:|------------:|----------:|------------------:|
+        | 2028-12-31 |        30105.5  |                     0 |       30000 |   105.5   |            0.9188 |
+        | 2029-12-31 |        58736.1  |                     0 |       30000 | 28841.6   |            0.8773 |
+        | 2030-12-31 |         1363.25 |                     0 |       30000 |   204.875 |            0.8773 |
+        | 2031-12-31 |        30063.2  |                     0 |       30000 |   268.125 |            0.799  |
+        """
+        _, cash_flows = self._get_dedicated_portfolio(
+            liabilities, reinvestment_rate, security_type, bonds, date
+        )
+
+        return apply_rounding(
+            cash_flows, rounding if rounding is not None else self._rounding
         )

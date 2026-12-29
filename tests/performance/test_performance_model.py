@@ -1549,6 +1549,34 @@ def test_coskewness_and_cokurtosis_by_hand():
     assert cokurtosis["Market"] == pytest.approx((m**4).mean() / m.std(ddof=0) ** 4)
 
 
+def test_co_moments_pair_moves_over_the_same_days():
+    # A coin trades every day and the market on weekdays: on a Monday, the market's move is
+    # the one since Friday and the coin's own the one since Sunday.
+    dates = pd.period_range("2023-01-02", periods=364, freq="D")
+    generator = np.random.default_rng(1)
+    coin = pd.Series(np.cumprod(1 + generator.normal(0, 0.03, 364)), dates)
+    market = coin**0.5 * np.cumprod(1 + generator.normal(0, 0.005, 364))
+    weekdays = dates[dates.dayofweek < 5]
+    returns = pd.DataFrame({"Coin": coin.pct_change()})
+    market_returns = market[weekdays].pct_change().reindex(dates)
+
+    # The moves of both between the closes of the weekdays.
+    m = market[weekdays].pct_change().dropna().to_numpy()
+    a = coin[weekdays].pct_change().dropna().to_numpy()
+    m, a = m - m.mean(), a - a.mean()
+    residual = a - (a @ m) / (m @ m) * m
+
+    for method, b in (("standardized", a), ("residual", residual)):
+        coskewness = performance_model.get_coskewness(returns, market_returns, method)
+        cokurtosis = performance_model.get_cokurtosis(returns, market_returns, method)
+        assert coskewness["Coin"] == pytest.approx(
+            (b * m**2).mean() / (b.std() * m.std() ** 2)
+        )
+        assert cokurtosis["Coin"] == pytest.approx(
+            (b * m**3).mean() / (b.std() * m.std() ** 3)
+        )
+
+
 def test_coskewness_per_period_uses_each_period_on_its_own():
     rng = np.random.default_rng(5)
     index = pd.MultiIndex.from_arrays(

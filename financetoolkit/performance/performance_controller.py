@@ -13012,8 +13012,9 @@ class Performance:
         nearly constant within a period, drops out with the means.
         - The daily period needs intraday data (initialise the Toolkit with an intraday period).
         - By default one value is reported per `period`, computed from the daily returns within that period on
-        the dates both the asset and the benchmark have a return. The expectations are population moments
-        (1 / n), so σ_i and σ_m use 1 / n as well and the measure does not depend on the scale of the returns.
+        the dates both the asset and the benchmark have a return, each since the previous date both traded, as for
+        `get_beta`. The expectations are population moments (1 / n), so σ_i and σ_m use 1 / n as well and the
+        measure does not depend on the scale of the returns.
 
         As an example:
 
@@ -13145,8 +13146,8 @@ class Performance:
         nearly constant within a period, drops out with the means.
         - The daily period needs intraday data (initialise the Toolkit with an intraday period).
         - By default one value is reported per `period`, computed from the daily returns within that period on
-        the dates both the asset and the benchmark have a return. The expectations are population moments
-        (1 / n), so σ_i and σ_m use 1 / n as well.
+        the dates both the asset and the benchmark have a return, each since the previous date both traded, as for
+        `get_beta`. The expectations are population moments (1 / n), so σ_i and σ_m use 1 / n as well.
 
         As an example:
 

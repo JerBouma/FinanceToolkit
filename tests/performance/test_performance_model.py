@@ -1435,6 +1435,35 @@ def test_sharpe_ratio_standard_error_methods():
         performance_model.get_sharpe_ratio_standard_error(normal, "other")
 
 
+@pytest.mark.parametrize("value", [0.0, 0.0001, 0.0003, 0.1])
+def test_measures_of_constant_returns_are_undefined(value):
+    # The mean of equal returns can round away from them, which leaves a variance of noise.
+    index = pd.period_range("2024", periods=60)
+    literal = pd.Series([value] * 60, index=index)
+    # Returns calculated from a price that grows at a constant rate differ by rounding.
+    prices = 100 * (1 + value) ** np.arange(61)
+    calculated = pd.Series(prices[1:] / prices[:-1] - 1, index=index)
+    asset = pd.Series(np.arange(60) % 7 / 100, index=index)
+
+    for constant in (literal, calculated, calculated - 0.0001):
+        assert np.isnan(performance_model.get_beta(asset, constant))
+        for method in ("iid", "non_normal", "gmm"):
+            assert np.isnan(
+                performance_model.get_sharpe_ratio_standard_error(constant, method)
+            )
+        for method in ("memmel", "ledoit_wolf"):
+            assert (
+                performance_model.get_sharpe_ratio_difference(asset, constant, method)
+                .isna()
+                .all()
+            )
+        for method in ("ols", "blume", "fama"):
+            beta = performance_model.get_beta_estimate(
+                asset.to_frame("Asset"), constant, method=method
+            )
+            assert np.isnan(np.asarray(beta, dtype=float)).all()
+
+
 def test_sharpe_ratio_standard_error_widens_with_autocorrelation():
     rng = np.random.default_rng(3)
     shocks = rng.normal(0, 1, 5000)

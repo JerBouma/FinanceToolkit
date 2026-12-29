@@ -17,8 +17,10 @@ from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.econometrics.least_squares_model import fit_least_squares
 from financetoolkit.helpers import concat_periods, periods_to_rows
 from financetoolkit.performance.helpers import (
+    RETURN_ROUNDING,
     get_benchmark_frame,
     get_newey_west_lags,
+    has_variation,
     match_benchmark_columns,
     remove_undefined_ratios,
 )
@@ -205,8 +207,9 @@ def get_beta(
     ).groupby(groups).sum(min_count=2)
 
     # The mean of identical returns can round away from their common value, leaving a
-    # spurious positive variance. Check the observed range on each asset's shared dates.
-    beta = beta.where(benchmark_groups.max() > benchmark_groups.min())
+    # spurious positive variance. Check the observed range on each asset's shared dates, where
+    # returns calculated from prices are themselves off by about 1e-16.
+    beta = beta.where(benchmark_groups.max() - benchmark_groups.min() > RETURN_ROUNDING)
 
     if within_period:
         return drop_non_finite(beta)
@@ -428,11 +431,11 @@ def _slope(asset: np.ndarray, market: np.ndarray) -> tuple[float, float]:
     if len(asset) < 3:  # noqa: PLR2004
         return np.nan, np.nan
 
+    if not has_variation(market):
+        return np.nan, np.nan
+
     market_deviation = market - market.mean()
     sum_of_squares = (market_deviation**2).sum()
-
-    if sum_of_squares == 0:
-        return np.nan, np.nan
 
     slope = (market_deviation * (asset - asset.mean())).sum() / sum_of_squares
     residuals = asset - asset.mean() - slope * market_deviation
@@ -488,14 +491,10 @@ def _beta_of_sample(
             # Fama's (1972) total risk beta: the ratio of the standard deviations over the
             # observations both have.
             shared = ~(np.isnan(asset) | np.isnan(market))
-            market_deviation = (
-                market[shared].std(ddof=1)
-                if shared.sum() >= MINIMUM_REGRESSION_WINDOW
-                else 0.0
-            )
             betas[column] = (
-                asset[shared].std(ddof=1) / market_deviation
-                if market_deviation > 0
+                asset[shared].std(ddof=1) / market[shared].std(ddof=1)
+                if shared.sum() >= MINIMUM_REGRESSION_WINDOW
+                and has_variation(market[shared])
                 else np.nan
             )
         elif method in ("upside", "downside"):
@@ -6733,7 +6732,8 @@ def get_sharpe_ratio_standard_error(
     values = excess_returns.dropna().to_numpy(dtype=float)
     n = len(values)
 
-    if n < 4:  # noqa: PLR2004
+    # Without variation there is no Sharpe ratio, and so no standard error of it.
+    if n < 4 or not has_variation(values):  # noqa: PLR2004
         return np.nan
 
     deviation = values - values.mean()
@@ -6825,11 +6825,8 @@ def get_sharpe_ratio_difference(
     )
 
     # The Ledoit-Wolf covariance scales by n / (n - 4), the number of moments estimated. A
-    # series without variation (up to rounding, 1e-14 per observation) has no Sharpe ratio:
-    # its standard deviation would be rounding noise.
-    if n < 5 or np.any(  # noqa: PLR2004
-        np.ptp(values, axis=0) <= n * 1e-14 * np.abs(values).max(axis=0)
-    ):
+    # series without variation has no Sharpe ratio.
+    if n < 5 or not np.all(has_variation(values)):  # noqa: PLR2004
         return result
 
     if method == "memmel":

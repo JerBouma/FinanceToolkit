@@ -94,6 +94,23 @@ def remove_undefined_ratios(
     return ratio if abs(ratio) < RATIO_LIMIT else np.nan
 
 
+def has_variation(values: np.ndarray) -> bool | np.ndarray:
+    """
+    Whether observations differ by more than rounding (1e-14 of the largest one, per observation). The mean of
+    constant returns can round away from their value, which gives them a variance of rounding noise instead of 0.
+
+    Args:
+        values (np.ndarray): The observations without missing values, one series or one per column.
+
+    Returns:
+        bool | np.ndarray: Whether the series varies, per column for more than one. False without observations.
+    """
+    if len(values) == 0:
+        return np.zeros(values.shape[1:], dtype=bool)[()]
+
+    return np.ptp(values, axis=0) > len(values) * 1e-14 * np.abs(values).max(axis=0)
+
+
 def determine_within_dataset(
     dataset: pd.DataFrame, period: str, correlation: bool = False
 ) -> pd.DataFrame:

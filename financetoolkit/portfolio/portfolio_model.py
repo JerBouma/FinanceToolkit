@@ -417,9 +417,7 @@ def format_portfolio_dataset(
             currency_column_first = "TEMP Currency"
             dataset[currency_column_first] = None
         else:
-            # A code padded with spaces (" EUR ") is the code normalize_currency
-            # already strips; only its length after stripping says whether it is
-            # a 3-letter code.
+            # Files can hold codes padded with spaces (" EUR ").
             dataset[currency_column_first] = dataset[currency_column_first].map(
                 lambda code: code.strip() if isinstance(code, str) else code
             )

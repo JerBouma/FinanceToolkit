@@ -2239,7 +2239,7 @@ def test_the_weighted_variance_swaps_divide_the_fair_variance(option_market):
     assert (swaps["Corridor Variance"] < fair).all()
 
 
-def test_the_swaps_without_a_bid_are_missing(monkeypatch, option_market):
+def test_the_swaps_without_a_bid_are_missing(monkeypatch, caplog, option_market):
     from financetoolkit.options import options_model  # noqa: PLC0415
 
     module, _ = option_market
@@ -2257,6 +2257,12 @@ def test_the_swaps_without_a_bid_are_missing(monkeypatch, option_market):
     assert (
         weighted.drop(columns=["Days to Expiration", "Forward Price"]).isna().all(None)
     )
+
+    # Every swap says why, also beside the rows of an MCP answer.
+    module.get_variance_swap(number_of_expirations=1)
+    reasons = [record for record in caplog.records if "no bid quotes" in record.message]
+    assert len(reasons) == 3 * len(volatility)
+    assert all(record.qualifies_answer for record in reasons)
 
 
 def test_the_weighted_variance_swap_refuses_invalid_barriers(options_module):

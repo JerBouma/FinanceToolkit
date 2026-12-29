@@ -119,6 +119,12 @@ _MODULES = {
         "get_amortization_schedule",
         "get_loan_payment",
     ],
+    "financetoolkit.fixedincome.loans.mortgage_model": [
+        "get_pass_through_cash_flows",
+        "get_pass_through_measures",
+        "get_psa_prepayment_rate",
+        "get_single_monthly_mortality",
+    ],
     "financetoolkit.fixedincome.markets.bond_data_model": [
         "exclusion_reason",
         "get_bill_analytics",
@@ -323,13 +329,17 @@ __all__ = [
     "get_par_to_zero_jacobian",
     "get_par_yield",
     "get_parallel_shift_ladder",
+    "get_pass_through_cash_flows",
+    "get_pass_through_measures",
     "get_portfolio_loss_distribution",
     "get_principal_components",
+    "get_psa_prepayment_rate",
     "get_rebonato_swaption_volatility",
     "get_reference_cpi",
     "get_risky_bond_price",
     "get_security_analytics",
     "get_short_rate_tree",
+    "get_single_monthly_mortality",
     "get_smith_wilson_alpha",
     "get_smith_wilson_curve",
     "get_spreads_at_maturities",
@@ -476,6 +486,12 @@ if TYPE_CHECKING:
         get_affordable_loan,
         get_amortization_schedule,
         get_loan_payment,
+    )
+    from financetoolkit.fixedincome.loans.mortgage_model import (
+        get_pass_through_cash_flows,
+        get_pass_through_measures,
+        get_psa_prepayment_rate,
+        get_single_monthly_mortality,
     )
     from financetoolkit.fixedincome.markets.bond_data_model import (
         exclusion_reason,

@@ -1522,13 +1522,20 @@ class AnalysisConstruction:
         if output == "returns":
             return self._round(net_returns, rounding)
 
-        # Each column is annualized with its own days: 365 a year for a path with
-        # returns on weekends (cryptocurrencies) and 252 for one on trading days only.
+        # A strategy can start late and the benchmark can miss days. Use each
+        # column's own return dates for both the average risk free rate and the
+        # number of days per year (365 calendar days or 252 trading days).
+        risk_free_rates = pd.Series(
+            {
+                name: self._get_risk_free_rate("daily", path.dropna().index)
+                for name, path in net_returns.items()
+            }
+        )
         summary = backtest_model.get_backtest_statistics(
             net_returns,
             turnover,
             get_observations_per_year(net_returns),
-            self._get_risk_free_rate("daily", net_returns.index),
+            risk_free_rates,
             transaction_cost,
         )
         # What each optimizer's weights expected from their own window, so the gap

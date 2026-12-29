@@ -2489,6 +2489,32 @@ def test_returns_on_every_calendar_day_are_annualized_with_365_days():
     assert summary["Annualized Volatility"] == pytest.approx(path.std() * np.sqrt(365))
 
 
+@pytest.mark.parametrize("last_rate", [0.03, None])
+def test_backtest_sharpe_ratios_only_use_rates_on_days_with_returns(last_rate):
+    index = pd.bdate_range("2023-01-02", periods=120).to_period("D")
+    construction, returns = _synthetic_construction(index, assets=2)
+    # The benchmark starts ten days before the end. Earlier rates count only for
+    # the equal weight portfolio, even when the last ten quotes are missing.
+    daily = construction._historical_data["daily"]
+    daily["Return", "Benchmark"] = returns.mean(axis=1).iloc[-10:]
+    rates = pd.Series(0.07, index=index, dtype="Float64")
+    rates.iloc[-10:] = last_rate
+    construction._risk_free_rate_data["daily"] = rates
+
+    options = {"methods": "equal_weight", "lookback": 20}
+    paths = construction.get_optimization_backtest(output="returns", **options)
+    summary = construction.get_optimization_backtest(**options)
+
+    for name, rate in {
+        "Equal Weight": rates.loc[paths.index].mean(),
+        "Benchmark": last_rate or 0,
+    }.items():
+        path = paths[name].dropna()
+        assert summary.loc[name, "Sharpe Ratio"] == pytest.approx(
+            (path.mean() * 252 - rate) / (path.std() * np.sqrt(252))
+        )
+
+
 def test_the_backtest_runs_to_the_end_of_the_data(caplog):
     index = pd.bdate_range("2022-01-03", periods=200).to_period("D")
     construction, returns = _synthetic_construction(index)

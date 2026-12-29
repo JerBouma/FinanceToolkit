@@ -244,7 +244,7 @@ def get_backtest_statistics(
     returns: pd.DataFrame,
     turnover: pd.DataFrame,
     periods_per_year: float | pd.Series,
-    risk_free_rate: float = 0.0,
+    risk_free_rate: float | pd.Series = 0.0,
     transaction_cost: float = 0.0,
 ) -> pd.DataFrame:
     """
@@ -265,8 +265,8 @@ def get_backtest_statistics(
         periods_per_year (float | pd.Series): The number of periods in a year, e.g. 252
             for daily data, or per strategy (365 for a strategy with returns on every
             calendar day).
-        risk_free_rate (float, optional): The average annualized risk free rate over the
-            periods. Defaults to 0.
+        risk_free_rate (float | pd.Series, optional): The average annualized risk free
+            rate over the periods with returns, shared or indexed by strategy. Defaults to 0.
         transaction_cost (float, optional): The cost per unit of weight traded. Defaults
             to 0.
 
@@ -274,6 +274,8 @@ def get_backtest_statistics(
         pd.DataFrame: Per strategy the Annualized Return, Annualized Volatility, Sharpe
         Ratio, Maximum Drawdown, Average Turnover and Annualized Costs.
     """
+    if isinstance(risk_free_rate, pd.Series):
+        risk_free_rate = risk_free_rate.reindex(returns.columns)
     years = returns.count() / periods_per_year
     annualized_return = (1 + returns).prod(min_count=1) ** (1 / years) - 1
     volatility = returns.std() * np.sqrt(periods_per_year)

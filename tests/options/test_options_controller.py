@@ -2190,6 +2190,94 @@ def test_the_variance_swap_is_close_to_the_vix_variance_and_values_a_traded_swap
         module.get_variance_swap(trade_date="2022-12-01")
 
 
+def test_get_volatility_swap(recorder, option_market):
+    module, labels = option_market
+    recorder.capture(stable(module.get_volatility_swap(), labels))
+
+
+def test_the_volatility_swap_strike_is_close_to_that_of_the_variance_swap(
+    option_market,
+):
+    module, _ = option_market
+    swaps = module.get_volatility_swap(rounding=10)
+    variance = module.get_variance_swap(rounding=10)
+
+    # The strikes of these chains carry nearly the same volatility, so there is little convexity.
+    np.testing.assert_allclose(swaps["Convexity Adjustment"], 0, atol=1e-3)
+    np.testing.assert_allclose(
+        swaps["Variance Swap Strike"], variance["Fair Volatility"], atol=1e-9
+    )
+    # The options are priced around a volatility of 25%.
+    np.testing.assert_allclose(swaps["Volatility Swap Strike"], 0.25, atol=0.01)
+
+
+def test_get_weighted_variance_swap(recorder, option_market):
+    module, labels = option_market
+    recorder.capture(stable(module.get_weighted_variance_swap(), labels))
+    recorder.capture(
+        stable(
+            module.get_weighted_variance_swap(
+                number_of_expirations=2, lower_barrier=0.95, upper_barrier=1.05
+            ),
+            labels,
+        )
+    )
+
+
+def test_the_weighted_variance_swaps_divide_the_fair_variance(option_market):
+    module, _ = option_market
+    swaps = module.get_weighted_variance_swap(lower_barrier=0.9, rounding=12)
+    fair = module.get_variance_swap(rounding=12)["Fair Variance"]
+
+    np.testing.assert_allclose(swaps["Fair Variance"], fair, atol=1e-11)
+    np.testing.assert_allclose(
+        swaps["Down Variance"] + swaps["Up Variance"], fair, atol=1e-11
+    )
+    # Low strikes carry a higher volatility.
+    assert (swaps["Downside Share"] > 0.5).all()
+    assert (swaps["Gamma Variance"] < fair).all()
+    assert (swaps["Corridor Variance"] < fair).all()
+
+
+def test_the_swaps_without_a_bid_are_missing(monkeypatch, caplog, option_market):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _ = option_market
+    chains = options_model.get_option_chains
+    monkeypatch.setattr(
+        options_model,
+        "get_option_chains",
+        lambda *arguments: chains(*arguments).assign(Bid=0.0),
+    )
+    volatility = module.get_volatility_swap(number_of_expirations=1)
+    assert volatility["Volatility Swap Strike"].isna().all()
+    weighted = module.get_weighted_variance_swap(
+        number_of_expirations=1, upper_barrier=1.1
+    )
+    assert (
+        weighted.drop(columns=["Days to Expiration", "Forward Price"]).isna().all(None)
+    )
+
+    # Every swap says why, also beside the rows of an MCP answer.
+    module.get_variance_swap(number_of_expirations=1)
+    reasons = [record for record in caplog.records if "no bid quotes" in record.message]
+    assert len(reasons) == 3 * len(volatility)
+    assert all(record.qualifies_answer for record in reasons)
+
+
+def test_the_weighted_variance_swap_refuses_invalid_barriers(options_module):
+    for arguments, message in (
+        ({"lower_barrier": 0}, "lower_barrier is a fraction"),
+        ({"lower_barrier": -0.9}, "lower_barrier is a fraction"),
+        ({"upper_barrier": float("nan")}, "upper_barrier is a fraction"),
+        ({"upper_barrier": float("inf")}, "upper_barrier is a fraction"),
+        ({"lower_barrier": 1.1, "upper_barrier": 0.9}, "must be below"),
+        ({"lower_barrier": 1.0, "upper_barrier": 1.0}, "must be below"),
+    ):
+        with pytest.raises(InvalidArgumentError, match=message):
+            options_module.get_weighted_variance_swap(**arguments)
+
+
 def test_get_delta_hedging_backtest(recorder, options_module):
     recorder.capture(options_module.get_delta_hedging_backtest())
     recorder.capture(

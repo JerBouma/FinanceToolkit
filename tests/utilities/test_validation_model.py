@@ -130,8 +130,10 @@ def test_other_api_keys_are_left_alone(monkeypatch, api_key):
 def test_discovery_treats_the_placeholder_as_no_key():
     from financetoolkit import Discovery
 
+    # The Finance Database needs no key, so only the methods that do ask for one.
+    discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
     with pytest.raises(ValueError, match="API key from FinancialModelingPrep"):
-        Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+        discovery.get_stock_screener()
 
 
 def test_fixedincome_treats_the_placeholder_as_no_key():

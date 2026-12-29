@@ -1243,17 +1243,23 @@ def by_own_trading_days(
                 },
             )
 
+        def on_dates(result) -> bool:
+            if not isinstance(result, pd.Series | pd.DataFrame):
+                return False
+            labels = result.index
+            if labels.nlevels != index.nlevels:
+                return False
+            # Arrow strings cannot convert a pandas Period for the membership
+            # test. Compare the labels as objects without changing the result.
+            if labels.inferred_type == "string" and index.inferred_type != "string":
+                labels = labels.astype(object)
+            return bool(labels.isin(index).all())
+
         first = next(iter(results.values()))
         # A result on the dates of the returns goes back on all of them, NaN where the
         # column was not calculated; a value per column or per period is combined as it is.
-        on_dates = (
-            isinstance(first, pd.Series | pd.DataFrame)
-            and first.index.nlevels == index.nlevels
-            and first.index.isin(index).all()
-        )
-
         if isinstance(returns, pd.Series):
-            return first.reindex(index) if on_dates else first
+            return first.reindex(index) if on_dates(first) else first
 
         first_column = frame.columns[0]
         if isinstance(first, pd.DataFrame) and any(
@@ -1261,7 +1267,7 @@ def by_own_trading_days(
             for level in range(first.columns.nlevels)
         ):
             combined = pd.concat(results.values(), axis=1)
-            return combined.reindex(index) if on_dates else combined
+            return combined.reindex(index) if on_dates(first) else combined
 
         if isinstance(first, pd.Series | pd.DataFrame):
             return pd.concat(results.values())

@@ -793,7 +793,10 @@ def test_bounded_ffill_fills_one_gap_only_inside_the_data():
     assert np.isnan(filled.loc[1, "2021"])
 
 
-def test_by_own_trading_days_counts_each_columns_own_rows():
+@pytest.mark.parametrize(
+    "index", [pd.RangeIndex(4), pd.period_range("2024-01-01", periods=4, freq="D")]
+)
+def test_by_own_trading_days_counts_each_columns_own_rows(index):
     """A row-counting measure counts the rows each column has a value on."""
     from financetoolkit.utilities.statistics_model import by_own_trading_days
 
@@ -802,11 +805,26 @@ def test_by_own_trading_days_counts_each_columns_own_rows():
         return returns.apply(len)
 
     returns = pd.DataFrame(
-        {"A": [0.01, np.nan, 0.02, 0.03], "B": [0.01, 0.02, 0.03, 0.04]}
+        {"A": [0.01, np.nan, 0.02, 0.03], "B": [0.01, 0.02, 0.03, 0.04]},
+        index=index,
     )
 
     # A did not trade on the second row, which only B did.
     assert rows(returns).to_dict() == {"A": 3, "B": 4}
+
+
+def test_by_own_trading_days_keeps_summary_labels_on_period_data():
+    """A summary keeps its statistic names, even when strings are backed by Arrow."""
+    dates = pd.period_range("2024-01-01", periods=3, freq="D")
+    returns = pd.Series([0.02, np.nan, -0.01], index=dates, name="A")
+
+    @statistics_model.by_own_trading_days
+    def summary(data):
+        return data.agg(["min", "max"])
+
+    pd.testing.assert_series_equal(summary(returns), returns.agg(["min", "max"]))
+    frame = returns.to_frame()
+    pd.testing.assert_frame_equal(summary(frame), frame.agg(["min", "max"]))
 
 
 def test_by_own_trading_days_compounds_returns_between_shared_dates():

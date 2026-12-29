@@ -1,0 +1,5 @@
+Ticker,Expiration,Forward Price,Fair Variance,Gamma Variance,Down Variance,Up Variance,Downside Share,Corridor Variance
+AAPL,Expiry 1,130.0369,0.0629,0.0628,0.033,0.0299,0.5249,0.0571
+AAPL,Expiry 2,130.1867,0.0627,0.0624,0.0338,0.0289,0.5387,0.0476
+MSFT,Expiry 1,240.0172,0.0631,0.0629,0.0331,0.0299,0.5251,0.0571
+MSFT,Expiry 2,240.2938,0.0628,0.0625,0.0338,0.029,0.5388,0.0476

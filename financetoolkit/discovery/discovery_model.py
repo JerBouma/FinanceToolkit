@@ -196,106 +196,6 @@ SEARCH_PARAMETERS = {
 }
 
 
-def get_instruments(
-    api_key: str,
-    query: str,
-    search_method: str = "name",
-    user_subscription: str = "Free",
-) -> pd.DataFrame:
-    """
-    Get a list of instruments based on a query.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        query (str): The query to search for.
-        search_method (str, optional): What the query is. Options are: "name" (the name), "symbol" (the
-            ticker symbol), "cik" (the SEC CIK number), "cusip" (the CUSIP), "isin" (the ISIN). Defaults to "name".
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of instruments.
-    """
-    error_model.check_option("search_method", search_method, tuple(SEARCH_PARAMETERS))
-
-    # The identifier searches take the identifier as their own parameter: given `query`,
-    # FinancialModelingPrep ignores it and answers with Apple for every ISIN or CUSIP.
-    url = (
-        f"https://financialmodelingprep.com/stable/search-{search_method}"
-        f"?{SEARCH_PARAMETERS[search_method]}={quote(str(query), safe='')}&apikey={api_key}"
-    )
-
-    instruments_query = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
-    )
-
-    error_model.check_for_error_messages(
-        {"SEARCH_INSTRUMENTS": instruments_query}, user_subscription=user_subscription
-    )
-
-    if not instruments_query.empty:
-        instruments_query = instruments_query.rename(
-            columns={
-                "symbol": "Symbol",
-                "name": "Name",
-                "companyName": "Name",
-                "currency": "Currency",
-                "exchangeFullName": "Exchange",
-                "exchange": "Exchange Code",
-                "cusip": "CUSIP",
-                "cik": "CIK",
-                "isin": "ISIN",
-                "marketCap": "Market Cap",
-            }
-        )
-
-        instruments_query = instruments_query.set_index("Symbol")
-
-        if search_method in ("isin", "cusip"):
-            instruments_query = _rank_listings_by_volume(
-                instruments_query, api_key, user_subscription
-            )
-
-    return instruments_query
-
-
-def _rank_listings_by_volume(
-    listings: pd.DataFrame, api_key: str, user_subscription: str
-) -> pd.DataFrame:
-    """
-    Puts the primary listing of an ISIN or CUSIP first. The search ranks the listings by
-    their market capitalisation in their own currency, so a listing in Mexican pesos came
-    before the one in US dollars; trading volume counts shares on every exchange alike,
-    and the primary listing trades by far the most.
-
-    Args:
-        listings (pd.DataFrame): The listings, indexed by symbol.
-        api_key (str): The API key from Financial Modeling Prep.
-        user_subscription (str): The user subscription level.
-
-    Returns:
-        pd.DataFrame: The listings with their exchange and volume, most traded first.
-    """
-    quotes = get_cached_financial_data(
-        url=(
-            "https://financialmodelingprep.com/stable/batch-quote"
-            f"?symbols={','.join(listings.index)}&apikey={api_key}"
-        ),
-        user_subscription=user_subscription,
-    )
-
-    if quotes.empty or not {"symbol", "volume"}.issubset(quotes.columns):
-        return listings
-
-    quotes = quotes.drop_duplicates("symbol").set_index("symbol")
-
-    if "exchange" in quotes.columns and "Exchange Code" not in listings.columns:
-        listings["Exchange Code"] = quotes["exchange"].reindex(listings.index)
-
-    listings["Volume"] = quotes["volume"].reindex(listings.index)
-
-    return listings.sort_values("Volume", ascending=False, na_position="last")
-
-
 # The abbreviations in the names of preferred shares and hybrid securities, such as "Aegon
 # N.V. PRP CP SEC 6.375", case-sensitive so that a company such as Preferred Bank is not.
 HYBRID_SECURITY_PATTERN = re.compile(
@@ -985,36 +885,6 @@ def _get_line_currencies(
     )
 
 
-def get_stock_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of stocks.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of stocks.
-    """
-    url = f"https://financialmodelingprep.com/stable/stock-list?apikey={api_key}"
-
-    stock_list = get_cached_financial_data(url=url, user_subscription=user_subscription)
-
-    if stock_list.empty:
-        return stock_list
-
-    stock_list = stock_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "companyName": "Name",
-        }
-    )
-
-    stock_list = stock_list.set_index("Symbol").sort_index()
-
-    return stock_list
-
-
 def get_stock_shares_float(
     api_key: str, user_subscription: str = "Free"
 ) -> pd.DataFrame:
@@ -1447,45 +1317,6 @@ def get_index_movers(
     return movers.sort_values(column, ascending=ascending, kind="stable")[MOVER_COLUMNS]
 
 
-def get_crypto_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of cryptocurrencies.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of cryptocurrencies.
-    """
-    url = (
-        f"https://financialmodelingprep.com/stable/cryptocurrency-list?apikey={api_key}"
-    )
-
-    crypto_list = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
-    )
-
-    if crypto_list.empty:
-        return crypto_list
-
-    crypto_list = crypto_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            # The endpoint's "exchange" field holds an exchange code such as CCC, not a currency, so labelling the column Currency mislabelled the data.  # noqa: E501
-            "exchange": "Exchange",
-            "icoDate": "ICO Date",
-            "circulatingSupply": "Circulating Supply",
-            "totalSupply": "Total Supply",
-        }
-    )
-
-    crypto_list = crypto_list.set_index("Symbol").sort_index()
-
-    return crypto_list
-
-
 def get_delisted_stocks(
     api_key: str, page: int = 0, limit: int = 100, user_subscription: str = "Free"
 ) -> pd.DataFrame:
@@ -1529,107 +1360,6 @@ def get_delisted_stocks(
     delisted_companies = delisted_companies.set_index("Symbol").sort_index()
 
     return delisted_companies
-
-
-def get_forex_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of forex pairs.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of forex pairs.
-    """
-    # The "symbol/available-forex-currency-pairs" path was retired and answers with an empty list, which then raised a KeyError on the missing columns further down.  # noqa: E501
-    url = f"https://financialmodelingprep.com/stable/forex-list?apikey={api_key}"
-
-    forex_list = get_cached_financial_data(url=url, user_subscription=user_subscription)
-
-    if forex_list.empty:
-        return forex_list
-
-    forex_list = forex_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "fromCurrency": "From Currency",
-            "toCurrency": "To Currency",
-            "fromName": "From Name",
-            "toName": "To Name",
-        }
-    )
-
-    forex_list = forex_list.set_index("Symbol").sort_index()
-
-    return forex_list
-
-
-def get_commodity_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of commodities.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of commodities.
-    """
-    # The "symbol/available-commodities" path was retired and answers with an empty list, which then raised a KeyError on the missing columns further down.  # noqa: E501
-    url = f"https://financialmodelingprep.com/stable/commodities-list?apikey={api_key}"
-
-    commodity_list = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
-    )
-
-    if commodity_list.empty:
-        return commodity_list
-
-    commodity_list = commodity_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "currency": "Currency",
-            "exchange": "Exchange",
-            "tradeMonth": "Trade Month",
-        }
-    )
-
-    commodity_list = commodity_list.set_index("Symbol").sort_index()
-
-    return commodity_list
-
-
-def get_etf_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of ETFs.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of ETFs.
-    """
-    # The "etf/list" path was retired and answers with an empty list, which then raised a KeyError on the missing columns further down.  # noqa: E501
-    url = f"https://financialmodelingprep.com/stable/etf-list?apikey={api_key}"
-
-    etf_list = get_cached_financial_data(url=url, user_subscription=user_subscription)
-
-    if etf_list.empty:
-        return etf_list
-
-    etf_list = etf_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-        }
-    )
-
-    etf_list = etf_list.set_index("Symbol").sort_index()
-
-    return etf_list
 
 
 # The indices whose constituents Financial Modeling Prep publishes, with their endpoint.
@@ -1847,39 +1577,6 @@ def get_index_constituent_changes(
         changes = changes.loc[changes.index <= end_date]
 
     return changes
-
-
-def get_index_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of indexes.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of indexes.
-    """
-    # The "symbol/available-indexes" path was retired and answers with an empty list, which then raised a KeyError on the missing columns further down.  # noqa: E501
-    url = f"https://financialmodelingprep.com/stable/index-list?apikey={api_key}"
-
-    index_list = get_cached_financial_data(url=url, user_subscription=user_subscription)
-
-    if index_list.empty:
-        return index_list
-
-    index_list = index_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "currency": "Currency",
-            "exchange": "Exchange",
-        }
-    )
-
-    index_list = index_list.set_index("Symbol").sort_index()
-
-    return index_list
 
 
 def _format_news(news_data: pd.DataFrame) -> pd.DataFrame:

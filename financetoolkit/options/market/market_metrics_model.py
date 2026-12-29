@@ -2,13 +2,16 @@
 
 __docformat__ = "google"
 
+from collections.abc import Callable
+
 import numpy as np
 import pandas as pd
+from scipy.special import ive
 
 from financetoolkit.options.greeks import greeks_model
 from financetoolkit.options.pricing import black_scholes_model
 from financetoolkit.utilities import logger_model
-from financetoolkit.utilities.error_model import InvalidArgumentError
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 logger = logger_model.get_logger()
 
@@ -1328,6 +1331,112 @@ def get_skew_index(
     return skewness, 100 - 10 * skewness
 
 
+def get_replication_weights(
+    strike_prices: np.ndarray, payoff: Callable[[np.ndarray], np.ndarray]
+) -> np.ndarray:
+    """
+    Calculate the number of options at each strike that replicates a payoff at expiration on
+    one side of a boundary strike, with the payoff taken as linear between the strikes, as
+    Demeterfi, Derman, Kamal and Zou (1999), appendix A, do for the log contract.
+
+    The formula is as follows:
+
+        - w(K_0) = (f(K_1) - f(K_0)) / abs(K_1 - K_0)
+        - w(K_i) = (f(K_{i+1}) - f(K_i)) / abs(K_{i+1} - K_i) - sum(j=0..i-1, w(K_j))
+
+    so each weight is the change in the slope of the payoff f at its strike. The weight of the
+    outermost strike $$K_n$$ uses $$K_{n+1}$$, one interval of the last width further out (half the
+    strike for puts whose interval would reach zero), so that the replicated payoff keeps
+    growing beyond the last quoted strike.
+
+    Args:
+        strike_prices (np.ndarray): The strikes of one side, starting at the boundary strike
+            and moving away from it: ascending for calls, descending for puts.
+        payoff (Callable[[np.ndarray], np.ndarray]): The payoff f by stock price at expiration.
+
+    Returns:
+        np.ndarray: The weight of each strike, in the order given. Zero weights when the
+        side has fewer than two strikes.
+    """
+    strikes = np.asarray(strike_prices, dtype=float)
+    if strikes.size < 2:  # noqa: PLR2004
+        return np.zeros(strikes.size)
+
+    last_interval = strikes[-1] - strikes[-2]
+    beyond = strikes[-1] + last_interval
+    if beyond <= 0:
+        beyond = strikes[-1] / 2
+    extended = np.append(strikes, beyond)
+
+    slopes = np.diff(payoff(extended)) / np.abs(np.diff(extended))
+    return np.concatenate([slopes[:1], np.diff(slopes)])
+
+
+def get_replicated_payoff(
+    strike_prices: np.ndarray,
+    call_prices: np.ndarray,
+    put_prices: np.ndarray,
+    boundary_strike: float,
+    risk_free_rate: float,
+    time_to_expiration: float,
+    payoff: Callable[[np.ndarray], np.ndarray],
+) -> float:
+    """
+    Calculate the risk-neutral expectation of any payoff at expiration from the prices of
+    puts below and calls above a boundary strike, without a pricing model.
+
+    The formula is as follows:
+
+        - E(f(S_T)) = f(S_star) + exp(r * T) * (sum(p=1..n_p, w(K_p) * P(K_p)) + sum(c=1..n_c, w(K_c) * C(K_c)))
+
+    with f the payoff, $$S_star$$ the boundary strike, the $$n_p$$ puts $$P(K_p)$$ at the strikes up to
+    $$S_star$$, the $$n_c$$ calls $$C(K_c)$$ from $$S_star$$, the weights w from
+    `get_replication_weights`, T the time to expiration and r the continuously compounded risk
+    free rate.
+
+    Args:
+        strike_prices (np.ndarray): The strikes.
+        call_prices (np.ndarray): The call price at each strike, NaN where there is none.
+        put_prices (np.ndarray): The put price at each strike, NaN where there is none.
+        boundary_strike (float): The strike S* between the puts and the calls, one of the
+            strikes.
+        risk_free_rate (float): The continuously compounded risk free rate.
+        time_to_expiration (float): The time to expiration T in years.
+        payoff (Callable[[np.ndarray], np.ndarray]): The payoff f by stock price at expiration.
+
+    Returns:
+        float: The expectation. NaN when the boundary strike lacks a put or call price or
+        either side has fewer than two priced strikes.
+    """
+    strikes = np.asarray(strike_prices, dtype=float)
+    order = np.argsort(strikes)
+    strikes = strikes[order]
+    calls = np.asarray(call_prices, dtype=float)[order]
+    puts = np.asarray(put_prices, dtype=float)[order]
+
+    at_boundary = strikes == boundary_strike
+    if not (
+        np.isfinite(calls[at_boundary]).any() and np.isfinite(puts[at_boundary]).any()
+    ):
+        return np.nan
+
+    # Strikes without a price for their side are left out, so their neighbours cover the gap.
+    call_side = (strikes >= boundary_strike) & np.isfinite(calls)
+    put_side = (strikes <= boundary_strike) & np.isfinite(puts)
+    call_strikes, put_strikes = strikes[call_side], strikes[put_side][::-1]
+    if call_strikes.size < 2 or put_strikes.size < 2:  # noqa: PLR2004
+        return np.nan
+
+    portfolio = float(
+        get_replication_weights(call_strikes, payoff) @ calls[call_side]
+        + get_replication_weights(put_strikes, payoff) @ puts[put_side][::-1]
+    )
+    return (
+        float(payoff(np.array([boundary_strike]))[0])
+        + float(np.exp(risk_free_rate * time_to_expiration)) * portfolio
+    )
+
+
 def get_variance_swap_weights(
     strike_prices: np.ndarray,
     boundary_strike: float,
@@ -1365,22 +1474,14 @@ def get_variance_swap_weights(
         np.ndarray: The weight of each strike, in the order given. Zero weights when the
         side has fewer than two strikes.
     """
-    strikes = np.asarray(strike_prices, dtype=float)
-    if strikes.size < 2:  # noqa: PLR2004
-        return np.zeros(strikes.size)
-
-    last_interval = strikes[-1] - strikes[-2]
-    beyond = strikes[-1] + last_interval
-    if beyond <= 0:
-        beyond = strikes[-1] / 2
-    extended = np.append(strikes, beyond)
-
-    payoff = (2 / time_to_expiration) * (
-        (extended - boundary_strike) / boundary_strike
-        - np.log(extended / boundary_strike)
+    return get_replication_weights(
+        strike_prices,
+        lambda prices: (2 / time_to_expiration)
+        * (
+            (prices - boundary_strike) / boundary_strike
+            - np.log(prices / boundary_strike)
+        ),
     )
-    slopes = np.diff(payoff) / np.abs(np.diff(extended))
-    return np.concatenate([slopes[:1], np.diff(slopes)])
 
 
 def get_variance_swap_fair_strike(
@@ -1433,45 +1534,269 @@ def get_variance_swap_fair_strike(
         20%). NaN when the boundary strike lacks a put or call price or either side has
         fewer than two priced strikes.
     """
-    strikes = np.asarray(strike_prices, dtype=float)
-    order = np.argsort(strikes)
-    strikes = strikes[order]
-    calls = np.asarray(call_prices, dtype=float)[order]
-    puts = np.asarray(put_prices, dtype=float)[order]
+    return get_weighted_variance_swap_fair_strike(
+        strike_prices,
+        call_prices,
+        put_prices,
+        forward_price,
+        risk_free_rate,
+        time_to_expiration,
+        boundary_strike=boundary_strike,
+    )
 
+
+def get_weighted_variance_payoff(
+    prices: np.ndarray,
+    boundary_strike: float,
+    forward_price: float,
+    time_to_expiration: float,
+    weighting: str = "variance",
+    lower_barrier: float = 0.0,
+    upper_barrier: float = np.inf,
+) -> np.ndarray:
+    """
+    Calculate the payoff at expiration that replicates a weighted variance swap, which counts
+    the variance of each day with a weight that depends on the price on that day.
+
+    The formula is as follows:
+
+        - f_Variance(S_T) = 2 / T * (S_T * (1 / s - 1 / m) - ln(m / s))
+        - f_Gamma(S_T) = 2 / (T * F) * (S_T * ln(S_T / S_star) - S_T + S_star)
+        - m = min(max(S_T, L), U)
+        - s = min(max(S_star, L), U)
+
+    where T is the time to expiration in years, F the forward price, $$S_star$$ the boundary strike,
+    at which the payoff and its slope are zero, and L and U the barriers of a corridor: only the
+    variance realized while the forward price is between them counts. Without barriers m is
+    $$S_T$$ and s is $$S_star$$, which gives the payoff of the variance swap itself.
+
+    By the formula of Ito, the expected value of $$f(S_T) - f(F)$$, with f either payoff, is the expected average of
+    $$w(F_t) * sigma_t^2$$ for the payoff with the second derivative $$2 / T * w(K) / K^2$$. The weight w is
+    1 for a variance swap, 1 or 0 for a corridor and $$F_t / F$$ for a gamma swap.
+
+    For more information, see the following papers:
+
+    - Carr, P. and Madan, D. (1998). "Towards a Theory of Volatility Trading." In Volatility:
+      New Estimation Techniques for Pricing Derivatives, Risk Books, 417-427.
+    - Lee, R. (2008). "Gamma Swap." University of Chicago.
+      https://math.uchicago.edu/~rl/EQF_gammaswap.pdf
+
+    Args:
+        prices (np.ndarray): The stock prices at expiration.
+        boundary_strike (float): The strike S* between the puts and the calls.
+        forward_price (float): The forward price F of the underlying for the expiry.
+        time_to_expiration (float): The time to expiration T in years.
+        weighting (str, optional): The weight of the variance. Options are: "variance" (1, within
+            the corridor when there is one), "gamma" (the price relative to the forward price).
+            Defaults to "variance".
+        lower_barrier (float, optional): The lower barrier L of the corridor, a price. Defaults
+            to 0, no lower barrier.
+        upper_barrier (float, optional): The upper barrier U of the corridor, a price. Defaults
+            to infinity, no upper barrier.
+
+    Returns:
+        np.ndarray: The payoff at each price, annualized.
+
+    Raises:
+        InvalidArgumentError: If the weighting is not one of its values, a gamma swap is given a
+            corridor or the barriers do not run from low to high.
+    """
+    check_option("weighting", weighting, ("variance", "gamma"))
+    if not 0 <= lower_barrier < upper_barrier:
+        raise InvalidArgumentError(
+            "The lower_barrier must be 0 or above and below the upper_barrier, not "
+            f"{lower_barrier!r} and {upper_barrier!r}."
+        )
+    prices = np.asarray(prices, dtype=float)
+
+    if weighting == "gamma":
+        if lower_barrier > 0 or upper_barrier < np.inf:
+            raise InvalidArgumentError("A gamma swap has no corridor.")
+        return (2 / (time_to_expiration * forward_price)) * (
+            prices * np.log(prices / boundary_strike) - prices + boundary_strike
+        )
+
+    counted = np.clip(prices, lower_barrier, upper_barrier)
+    start = float(np.clip(boundary_strike, lower_barrier, upper_barrier))
+    return (2 / time_to_expiration) * (
+        prices * (1 / start - 1 / counted) - np.log(counted / start)
+    )
+
+
+def get_weighted_variance_swap_fair_strike(
+    strike_prices: np.ndarray,
+    call_prices: np.ndarray,
+    put_prices: np.ndarray,
+    forward_price: float,
+    risk_free_rate: float,
+    time_to_expiration: float,
+    weighting: str = "variance",
+    lower_barrier: float = 0.0,
+    upper_barrier: float = np.inf,
+    boundary_strike: float | None = None,
+) -> float:
+    """
+    Calculate the fair strike of a variance, gamma or corridor variance swap from the option
+    prices of one expiry.
+
+    The formula is as follows:
+
+        - Fair Variance = E(f(S_T)) - f(F)
+
+    with F the forward price, f the payoff from `get_weighted_variance_payoff` and E the
+    expectation from `get_replicated_payoff`, which replicates the payoff exactly at the strikes
+    and takes it as linear between them.
+
+    The prices may follow any continuous process. A corridor or gamma swap that weighs with the
+    stock price rather than the forward price needs options of every expiry in between when the
+    interest rate and the dividend yield differ (Lee, 2008), so for those it is an approximation.
+
+    Args:
+        strike_prices (np.ndarray): The strikes.
+        call_prices (np.ndarray): The call price at each strike, NaN where there is none.
+        put_prices (np.ndarray): The put price at each strike, NaN where there is none.
+        forward_price (float): The forward price F of the underlying for the expiry.
+        risk_free_rate (float): The continuously compounded risk free rate.
+        time_to_expiration (float): The time to expiration T in years.
+        weighting (str, optional): The weight of the variance. Options are: "variance" (1, within
+            the corridor when there is one), "gamma" (the price relative to the forward price).
+            Defaults to "variance".
+        lower_barrier (float, optional): The lower barrier of the corridor, a price. Defaults to
+            0, no lower barrier.
+        upper_barrier (float, optional): The upper barrier of the corridor, a price. Defaults to
+            infinity, no upper barrier.
+        boundary_strike (float | None, optional): The strike S* between the puts and the calls,
+            one of the strikes. Defaults to None, the highest strike at or below the forward
+            price.
+
+    Returns:
+        float: The fair strike as an annualized variance, as a decimal. NaN when the boundary
+        strike lacks a put or call price or either side has fewer than two priced strikes.
+
+    Raises:
+        InvalidArgumentError: If the weighting or the corridor is invalid.
+    """
     if boundary_strike is None:
+        strikes = np.asarray(strike_prices, dtype=float)
         below = strikes[strikes <= forward_price]
         if below.size == 0:
             return np.nan
         boundary_strike = float(below.max())
-    at_boundary = strikes == boundary_strike
-    if not (
-        np.isfinite(calls[at_boundary]).any() and np.isfinite(puts[at_boundary]).any()
-    ):
-        return np.nan
 
-    # Strikes without a price for their side are left out, so their neighbours cover the gap.
-    call_side = (strikes >= boundary_strike) & np.isfinite(calls)
-    put_side = (strikes <= boundary_strike) & np.isfinite(puts)
-    call_strikes, put_strikes = strikes[call_side], strikes[put_side][::-1]
-    if call_strikes.size < 2 or put_strikes.size < 2:  # noqa: PLR2004
-        return np.nan
+    def payoff(prices: np.ndarray) -> np.ndarray:
+        return get_weighted_variance_payoff(
+            prices,
+            boundary_strike,
+            forward_price,
+            time_to_expiration,
+            weighting,
+            lower_barrier,
+            upper_barrier,
+        )
 
-    call_weights = get_variance_swap_weights(
-        call_strikes, boundary_strike, time_to_expiration
+    expected = get_replicated_payoff(
+        strike_prices,
+        call_prices,
+        put_prices,
+        boundary_strike,
+        risk_free_rate,
+        time_to_expiration,
+        payoff,
     )
-    put_weights = get_variance_swap_weights(
-        put_strikes, boundary_strike, time_to_expiration
-    )
-    portfolio = float(
-        call_weights @ calls[call_side] + put_weights @ puts[put_side][::-1]
-    )
-    ratio = forward_price / boundary_strike
+    return float(expected - payoff(np.array([forward_price]))[0])
 
-    return float(
-        (2 / time_to_expiration) * (np.log(ratio) - (ratio - 1))
-        + np.exp(risk_free_rate * time_to_expiration) * portfolio
+
+def get_volatility_swap_payoff(prices: np.ndarray, forward_price: float) -> np.ndarray:
+    """
+    Calculate the payoff at expiration whose value is the expected realized volatility: the
+    synthetic volatility swap of Carr and Lee (2009). It looks like a straddle at the forward
+    price with a convex left arm and a concave right arm.
+
+    The formula is as follows:
+
+        - f(S_T) = sqrt(pi / 2) * exp(x / 2) * abs(x * I_0(x / 2) - x * I_1(x / 2))
+        - x = ln(S_T / F)
+
+    where F is the forward price and $$I_0$$ and $$I_1$$ are the modified Bessel functions of the first
+    kind of order 0 and 1.
+
+    The expected value of the payoff is that of the square root of the total variance up to
+    expiration when the volatility moves independently of the price. The payoff is built so that
+    a correlation between the two has no first-order effect on it.
+
+    For more information, see the following paper:
+
+    - Carr, P. and Lee, R. (2009). "Robust Replication of Volatility Derivatives." Working paper,
+      corollary 6.11.
+
+    Args:
+        prices (np.ndarray): The stock prices at expiration.
+        forward_price (float): The forward price F of the underlying for the expiry.
+
+    Returns:
+        np.ndarray: The payoff at each price, a volatility over the whole period (not annualized).
+    """
+    half = np.log(np.asarray(prices, dtype=float) / forward_price) / 2
+    # ive is the Bessel function times exp(-abs(half)), so that far strikes do not overflow.
+    scale = np.exp(half + np.abs(half))
+    return np.sqrt(np.pi / 2) * scale * np.abs(2 * half * (ive(0, half) - ive(1, half)))
+
+
+def get_volatility_swap_fair_strike(
+    strike_prices: np.ndarray,
+    call_prices: np.ndarray,
+    put_prices: np.ndarray,
+    forward_price: float,
+    risk_free_rate: float,
+    time_to_expiration: float,
+    boundary_strike: float | None = None,
+) -> float:
+    """
+    Calculate the fair strike of a volatility swap, the expected realized volatility, from the
+    option prices of one expiry with the method of Carr and Lee (2009).
+
+    The formula is as follows:
+
+        - Fair Volatility = E(f(S_T)) / sqrt(T)
+
+    with T the time to expiration, f the payoff from `get_volatility_swap_payoff` and E the
+    expectation from `get_replicated_payoff`.
+
+    A variance swap can be replicated whatever the volatility does, a volatility swap can not.
+    The strike is exact when the volatility moves independently of the price, and a correlation
+    between the two has only a second-order effect on it.
+
+    Args:
+        strike_prices (np.ndarray): The strikes.
+        call_prices (np.ndarray): The call price at each strike, NaN where there is none.
+        put_prices (np.ndarray): The put price at each strike, NaN where there is none.
+        forward_price (float): The forward price F of the underlying for the expiry.
+        risk_free_rate (float): The continuously compounded risk free rate.
+        time_to_expiration (float): The time to expiration T in years.
+        boundary_strike (float | None, optional): The strike between the puts and the calls, one
+            of the strikes. Defaults to None, the highest strike at or below the forward price.
+
+    Returns:
+        float: The fair strike as an annualized volatility, as a decimal. NaN when the boundary
+        strike lacks a put or call price or either side has fewer than two priced strikes.
+    """
+    if boundary_strike is None:
+        strikes = np.asarray(strike_prices, dtype=float)
+        below = strikes[strikes <= forward_price]
+        if below.size == 0:
+            return np.nan
+        boundary_strike = float(below.max())
+
+    expected = get_replicated_payoff(
+        strike_prices,
+        call_prices,
+        put_prices,
+        boundary_strike,
+        risk_free_rate,
+        time_to_expiration,
+        lambda prices: get_volatility_swap_payoff(prices, forward_price),
     )
+    return float(expected / np.sqrt(time_to_expiration))
 
 
 def get_realized_variance(
@@ -1598,15 +1923,9 @@ def get_variance_swap_terms(
         Variance and, given a strike, the Variance Strike, Realized Variance, Elapsed Fraction
         and Variance Swap Value.
     """
-    strip, forward = get_model_free_strip(
-        calls, puts, time_to_expiration, risk_free_rate
+    strip, forward = _get_strip_or_warn(
+        calls, puts, time_to_expiration, risk_free_rate, ticker, expiration_date
     )
-    if strip.empty:
-        logger.warning(
-            "%s has no bid quotes for its %s options to build the strip from.",
-            ticker,
-            expiration_date,
-        )
     below = strip.index[strip.index <= forward]
     boundary = float(below.max()) if len(below) else np.nan
     fair = (
@@ -1667,4 +1986,158 @@ def get_variance_swap_terms(
             ),
         }
     )
+    return pd.Series(result)
+
+
+def _get_strip_or_warn(
+    calls: pd.DataFrame,
+    puts: pd.DataFrame,
+    time_to_expiration: float,
+    risk_free_rate: float,
+    ticker: str,
+    expiration_date: str,
+) -> tuple[pd.DataFrame, float]:
+    """
+    The strip of `get_model_free_strip` and the forward price, with a warning when no options
+    with a bid are left.
+
+    Args:
+        calls (pd.DataFrame): The calls of one expiry, indexed by strike.
+        puts (pd.DataFrame): The puts of the same expiry.
+        time_to_expiration (float): The time to expiration in years.
+        risk_free_rate (float): The continuously compounded risk free rate.
+        ticker (str): The ticker of the underlying.
+        expiration_date (str): The expiration date.
+
+    Returns:
+        tuple[pd.DataFrame, float]: The strip, empty without quotes, and the forward price.
+    """
+    strip, forward = get_model_free_strip(
+        calls, puts, time_to_expiration, risk_free_rate
+    )
+    if strip.empty:
+        logger.warning(
+            "%s has no bid quotes for its %s options to build the strip from, so its fair "
+            "strikes are empty. Outside US market hours Yahoo Finance reports a bid and ask "
+            "of 0; try again during market hours.",
+            ticker,
+            expiration_date,
+            extra=logger_model.QUALIFIES_ANSWER,
+        )
+    return strip, forward
+
+
+def get_volatility_swap_terms(
+    calls: pd.DataFrame,
+    puts: pd.DataFrame,
+    time_to_expiration: float,
+    risk_free_rate: float,
+    ticker: str,
+    expiration_date: str,
+) -> pd.Series:
+    """
+    Calculate the fair strike of a volatility swap on one expiry next to that of a variance
+    swap.
+
+    Args:
+        calls (pd.DataFrame): The calls of one expiry, indexed by strike.
+        puts (pd.DataFrame): The puts of the same expiry.
+        time_to_expiration (float): The time to expiration in years.
+        risk_free_rate (float): The continuously compounded risk free rate.
+        ticker (str): The ticker of the underlying.
+        expiration_date (str): The expiration date of the swap.
+
+    Returns:
+        pd.Series: The Forward Price, Volatility Swap Strike, Variance Swap Strike (as a
+        volatility) and Convexity Adjustment. The strikes are NaN without a strip of options
+        with a bid.
+    """
+    strip, forward = _get_strip_or_warn(
+        calls, puts, time_to_expiration, risk_free_rate, ticker, expiration_date
+    )
+    inputs = (
+        strip.index.to_numpy(dtype=float),
+        strip["Call Price"].to_numpy(),
+        strip["Put Price"].to_numpy(),
+        forward,
+        risk_free_rate,
+        time_to_expiration,
+    )
+    volatility = get_volatility_swap_fair_strike(*inputs)
+    variance = get_weighted_variance_swap_fair_strike(*inputs)
+    variance_strike = np.sqrt(variance) if variance > 0 else np.nan
+
+    return pd.Series(
+        {
+            "Forward Price": forward,
+            "Volatility Swap Strike": volatility,
+            "Variance Swap Strike": variance_strike,
+            "Convexity Adjustment": variance_strike - volatility,
+        }
+    )
+
+
+def get_weighted_variance_swap_terms(
+    calls: pd.DataFrame,
+    puts: pd.DataFrame,
+    time_to_expiration: float,
+    risk_free_rate: float,
+    ticker: str,
+    expiration_date: str,
+    lower_barrier: float | None = None,
+    upper_barrier: float | None = None,
+) -> pd.Series:
+    """
+    Calculate the fair strikes of a variance swap, a gamma swap and the corridor variance swaps
+    below and above the forward price on one expiry.
+
+    Args:
+        calls (pd.DataFrame): The calls of one expiry, indexed by strike.
+        puts (pd.DataFrame): The puts of the same expiry.
+        time_to_expiration (float): The time to expiration in years.
+        risk_free_rate (float): The continuously compounded risk free rate.
+        ticker (str): The ticker of the underlying.
+        expiration_date (str): The expiration date of the swap.
+        lower_barrier (float | None, optional): The lower barrier of a corridor as a fraction of
+            the forward price. Defaults to None, no lower barrier.
+        upper_barrier (float | None, optional): The upper barrier of a corridor as a fraction of
+            the forward price. Defaults to None, no upper barrier.
+
+    Returns:
+        pd.Series: The Forward Price, Fair Variance, Gamma Variance, Down Variance, Up Variance
+        and Downside Share, and with a barrier the Corridor Variance. The variances are NaN
+        without a strip of options with a bid.
+    """
+    strip, forward = _get_strip_or_warn(
+        calls, puts, time_to_expiration, risk_free_rate, ticker, expiration_date
+    )
+
+    def fair_strike(**weights) -> float:
+        if strip.empty:
+            return np.nan
+        return get_weighted_variance_swap_fair_strike(
+            strip.index.to_numpy(dtype=float),
+            strip["Call Price"].to_numpy(),
+            strip["Put Price"].to_numpy(),
+            forward,
+            risk_free_rate,
+            time_to_expiration,
+            **weights,
+        )
+
+    fair = fair_strike()
+    down = fair_strike(upper_barrier=forward)
+    result = {
+        "Forward Price": forward,
+        "Fair Variance": fair,
+        "Gamma Variance": fair_strike(weighting="gamma"),
+        "Down Variance": down,
+        "Up Variance": fair_strike(lower_barrier=forward),
+        "Downside Share": down / fair if fair > 0 else np.nan,
+    }
+    if lower_barrier is not None or upper_barrier is not None:
+        result["Corridor Variance"] = fair_strike(
+            lower_barrier=0.0 if lower_barrier is None else lower_barrier * forward,
+            upper_barrier=np.inf if upper_barrier is None else upper_barrier * forward,
+        )
     return pd.Series(result)

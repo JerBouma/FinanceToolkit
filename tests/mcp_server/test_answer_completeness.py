@@ -203,9 +203,9 @@ def fixture_calendar_source(monkeypatch):
 def ask_calendar(provider: ToolkitProvider):
     with capture_call_messages():
         return provider.call_method(
-            module_name="economics",
-            method_name="get_economic_calendar",
-            category="standalone",
+            "economics",
+            "get_economic_calendar",
+            "standalone",
             start_date="2025-11-01",
             end_date="2026-03-31",
             countries=["United States"],
@@ -292,9 +292,6 @@ def test_a_cached_answer_has_the_notes_of_the_toolkit_in_another_process(
     price_source, tmp_path
 ):
     request = {
-        "module_name": "toolkit",
-        "method_name": "get_historical_data",
-        "category": "toolkit",
         "tickers": ["AAPL", "NOPE"],
         "start_date": "2025-01-02",
         "end_date": "2025-03-31",
@@ -309,7 +306,7 @@ def test_a_cached_answer_has_the_notes_of_the_toolkit_in_another_process(
             cache_ttl=600, database_location=database, api_key="key"
         )
         with capture_call_messages():
-            provider.call_method(**request)
+            provider.call_method("toolkit", "get_historical_data", "toolkit", **request)
             notes.append(call_state_notes())
         asked = len(price_source)
 

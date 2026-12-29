@@ -56,6 +56,7 @@ RESERVE_BANK_OF_AUSTRALIA = "ReserveBankOfAustralia"
 EEX = "EEX"
 ESMA = "ESMA"
 DTCC = "DTCC"
+FINANCE_DATABASE = "FinanceDatabase"
 NGFS = "NGFS"
 MACROHISTORY = "Macrohistory"
 DE_NEDERLANDSCHE_BANK = "DeNederlandscheBank"
@@ -300,6 +301,8 @@ POLICIES: dict[str, CachePolicy] = {
     # A past year or archived period of the Treasury yield curve is final; only the current
     # year changes.
     # The swap trades DTCC disseminated on a day, published once the day is over.
+    # Kept as a local database of its own, whose time of the last check the days count from.
+    f"{FINANCE_DATABASE}.instruments": CachePolicy(ttl_seconds=DAY),
     f"{DTCC}.swap_trades": CachePolicy(ttl_seconds=365 * DAY),
     f"{US_TREASURY}.par_yield_curve": CachePolicy(ttl_seconds=DAY),
     f"{US_TREASURY}.par_yield_curve_year": CachePolicy(ttl_seconds=30 * DAY),

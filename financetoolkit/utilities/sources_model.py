@@ -35,6 +35,7 @@ SOURCE_NAMES = {
     policy_model.STATISTICS_BUREAU_OF_JAPAN: "Statistics Bureau of Japan",
     policy_model.US_TREASURY: "U.S. Department of the Treasury",
     policy_model.DTCC: "DTCC Data Repository",
+    policy_model.FINANCE_DATABASE: "Finance Database",
     policy_model.BUREAU_OF_LABOR_STATISTICS: "U.S. Bureau of Labor Statistics",
     policy_model.FREDDIE_MAC: "Freddie Mac",
     policy_model.DEPARTMENT_OF_LABOR: "U.S. Department of Labor",

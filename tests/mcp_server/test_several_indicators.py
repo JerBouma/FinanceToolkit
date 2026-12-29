@@ -230,3 +230,25 @@ def test_a_message_every_indicator_gives_is_given_once():
         )
         == message
     )
+
+
+@pytest.mark.parametrize(
+    ("indicator", "expected"),
+    [
+        # The screener takes one text, the list of stocks one or more.
+        ("get_stock_screener", "NASDAQ,NYSE"),
+        ("get_stock_list", ["NASDAQ", "NYSE"]),
+    ],
+)
+def test_a_value_is_read_as_the_indicator_itself_takes_it(calls, indicator, expected):
+    call("discovery", {"indicator": indicator, "exchange": "NASDAQ,NYSE"})
+
+    assert calls[0][1]["exchange"] == expected
+
+
+def test_an_indicator_can_have_a_parameter_named_category():
+    result = call(
+        "discovery", {"indicator": "get_commodity_list", "category": "Livestock"}
+    )
+
+    assert {row["Category"] for row in result} == {"Livestock"}

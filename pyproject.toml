@@ -1,6 +1,6 @@
 [project]
 name = "financetoolkit"
-version = "2.4.7"
+version = "2.5.0"
 description = "Transparent and efficient financial analysis: 1400+ metrics with every formula written out, from ratios and valuation to risk, options and macroeconomics, plus an MCP server for AI assistants."
 license = {text = "MIT"}
 authors = [
@@ -209,7 +209,7 @@ missing-union-attribute = "ignore"
 no-matching-overload = "ignore"
 
 [tool.codespell]
-ignore-words-list = 'ore,normale,te,hsi,amplitud,nam,tha,plaform,ine,daa,pring,pezier,trough,zar,ons,bund,aer,ois,ihs,hims,ist,sie,acn,sive,feld,hart,andler,claus,groth,mian,eror'
+ignore-words-list = 'vie,ore,normale,te,hsi,amplitud,nam,tha,plaform,ine,daa,pring,pezier,trough,zar,ons,bund,aer,ois,ihs,hims,ist,sie,acn,sive,feld,hart,andler,claus,groth,mian,eror'
 skip = '*.json,./.git,pyproject.toml,poetry.lock'
 
 [tool.pytest.ini_options]

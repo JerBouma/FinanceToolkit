@@ -417,6 +417,10 @@ def format_portfolio_dataset(
             currency_column_first = "TEMP Currency"
             dataset[currency_column_first] = None
         else:
+            # Files can hold codes padded with spaces (" EUR ").
+            dataset[currency_column_first] = dataset[currency_column_first].map(
+                lambda code: code.strip() if isinstance(code, str) else code
+            )
             if (dataset[currency_column_first].str.len() != CURRENCY_CODE_LENGTH).any():
                 raise InvalidArgumentError(
                     "Currency column must contain 3-letter currency codes only (e.g. EUR, USD or JPY)."
@@ -432,6 +436,7 @@ def format_portfolio_dataset(
             currency_column_first = "currency"
 
     elif isinstance(currency_columns, str):
+        currency_columns = currency_columns.strip()
         if len(currency_columns) != CURRENCY_CODE_LENGTH:
             raise InvalidArgumentError(
                 "Currency must be a 3-letter currency code (e.g. EUR, USD or JPY)."

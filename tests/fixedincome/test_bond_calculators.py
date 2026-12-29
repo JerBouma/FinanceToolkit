@@ -833,3 +833,71 @@ def test_dedicated_portfolio_sets_cash_aside_for_what_is_due_first(fixedincome):
 def test_dedicated_portfolio_refuses_impossible_inputs(fixedincome, arguments, message):
     with pytest.raises(InvalidArgumentError, match=message):
         fixedincome.get_dedicated_portfolio(**arguments)
+
+
+def test_immunized_portfolio_has_the_duration_of_the_liability(fixedincome):
+    liabilities = {"2036-12-31": 100_000}
+    portfolio = fixedincome.get_immunized_portfolio(liabilities)
+
+    assert portfolio["Par Amount"].to_dict() == {
+        "91282CRF0": 37_900,
+        "912810RU4": 33_100,
+    }
+    assert portfolio["Cost"].tolist() == pytest.approx(
+        portfolio["Par Amount"]
+        / 100
+        * (portfolio["Price"] + portfolio["Accrued Interest"])
+    )
+    assert portfolio["Weight"].sum() == pytest.approx(1)
+    years = (date(2036, 12, 31) - PRICE_DATE).days / 365
+    # Rounded up to 100, so the duration is off by less than a day.
+    assert portfolio["Weight"] @ portfolio["Duration"] == pytest.approx(years, abs=0.01)
+    assert portfolio["Weight"] @ portfolio["Convexity"] > years**2
+
+    surplus = fixedincome.get_immunized_surplus(liabilities)
+    assert surplus.index.tolist() == [
+        *("-200bp", "-100bp", "-50bp", "-25bp", "0bp"),
+        *("+25bp", "+50bp", "+100bp", "+200bp"),
+    ]
+    zero_curve = fixedincome._latest_zero_curve("United States")
+    assert surplus.loc["0bp", "Liability Value"] == pytest.approx(
+        100_000 * helpers.discount_factors(zero_curve, years)
+    )
+    assert (surplus["Surplus"] > 0).all()
+    assert surplus["Liability Duration"].tolist() == pytest.approx([years] * 9)
+    # Both ways the surplus grows with the shift.
+    assert surplus["Surplus"].iloc[:5].is_monotonic_decreasing
+    assert surplus["Surplus"].iloc[4:].is_monotonic_increasing
+
+
+def test_immunized_portfolio_without_arguments_is_for_ten_years(fixedincome):
+    portfolio = fixedincome.get_immunized_portfolio()
+    surplus = fixedincome.get_immunized_surplus(shifts="0.01, -0.01, 0, 0.01")
+
+    # Only securities whose payments are known: no TIPS and no floating rate note.
+    assert set(portfolio["Security Type"]) <= {"Bill", "Note", "Bond"}
+    assert portfolio["Maturity"].is_monotonic_increasing
+    assert surplus.index.tolist() == ["-100bp", "0bp", "+100bp"]
+    assert surplus["Bond Duration"].tolist() == pytest.approx(
+        surplus["Liability Duration"].tolist(), abs=0.01
+    )
+    # At most three amounts are rounded up to 100.
+    assert surplus["Surplus"].between(0, 300).all()
+
+    # No bond has to mature before an amount, so it can cost less than the dedicated portfolio.
+    dedicated = fixedincome.get_dedicated_portfolio()
+    assert portfolio["Cost"].sum() < dedicated["Cost"].sum()
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"liabilities": {"2026-11-05": 100}}, "after the price date"),
+        ({"liabilities": {"2030-01-01": -100}}, "above 0"),
+        ({"liabilities": {"2050-01-01": 100}}, "duration of the liabilities, 23.17"),
+        ({"security_type": "FRN"}, "security_type"),
+    ],
+)
+def test_immunized_portfolio_refuses_impossible_inputs(fixedincome, arguments, message):
+    with pytest.raises(InvalidArgumentError, match=message):
+        fixedincome.get_immunized_portfolio(**arguments)

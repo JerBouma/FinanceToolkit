@@ -181,6 +181,10 @@ def test_the_transport_flag_builds_the_server_as_mcp_transport_does(monkeypatch)
         lambda config: configs.append(config) or types.SimpleNamespace(serve=None),
     )
     monkeypatch.setattr(anyio, "run", lambda serve: None)
+    kept_ready = []
+    monkeypatch.setattr(
+        mcp_controller.finance_database_model, "keep_databases_ready", kept_ready.append
+    )
     for name in (
         "MCP_TRANSPORT",
         "MCP_HOST",
@@ -196,6 +200,7 @@ def test_the_transport_flag_builds_the_server_as_mcp_transport_does(monkeypatch)
     mcp_controller.main()
 
     assert built == ["streamable-http"]
+    assert len(kept_ready) == 1
     assert mcp_controller._resolve_cache_mode("auto", built[0]) == "shared"
 
     server = mcp_controller.get_server("streamable-http")

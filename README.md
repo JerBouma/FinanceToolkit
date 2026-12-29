@@ -96,7 +96,7 @@ The sections below follow one analysis of the semiconductor sector from start to
 
 ## Discovering the Sector
 
-An analysis starts with a set of companies. The [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) module finds them without needing any tickers yet, through stock screeners, sector performance, news and lists of companies, ETFs, indices, currencies, cryptocurrencies and commodities.
+An analysis starts with a set of companies. The [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) module finds them without needing any tickers yet, through stock screeners, sector performance, news and the [Finance Database 🌎](https://github.com/JerBouma/FinanceDatabase): a search and lists of companies, ETFs, indices, currencies and cryptocurrencies, the listings of a company on every exchange and its peers. These need no API key.
 
 The screener below looks for semiconductor companies on NASDAQ that are worth more than $100 billion:
 
@@ -136,7 +136,7 @@ And below all of them are ranked by market cap.
   <img alt="Discovering the Sector" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/discovery-light.png">
 </picture>
 
-More in the [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) documentation, including the methods used here: [`get_stock_screener`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#get_stock_screener).
+More in the [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) documentation, including the methods used here: [`get_stock_screener`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#get_stock_screener). To start from a name, there is [`search_instruments`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#search_instruments), and [`get_similar_stocks`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#get_similar_stocks) finds the peers of a company.
 
 ## Following the Market
 

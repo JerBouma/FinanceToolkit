@@ -396,6 +396,7 @@ class ToolkitProvider:
         module_name: str,
         method_name: str,
         category: str,
+        /,
         tickers: list[str] | None = None,
         countries: list[str] | None = None,
         start_date: str = "",
@@ -415,7 +416,9 @@ class ToolkitProvider:
         The ``tickers``, ``countries``, ``start_date``, ``end_date``,
         ``quarterly``, and ``benchmark_ticker`` parameters are all optional so
         that callers that do not require them (e.g. ``discovery`` category calls)
-        can omit them without constructing dummy values.
+        can omit them without constructing dummy values. The first three are
+        positional only, so that a method can have a parameter of the same name
+        (such as the ``category`` of the lists of instruments).
 
         Args:
             module_name (str): Logical module name (e.g. ``"ratios"``,

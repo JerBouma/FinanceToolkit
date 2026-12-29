@@ -218,17 +218,17 @@ def test_an_empty_result_is_not_cached(tmp_path, monkeypatch):
     )
 
     arguments = {
-        "module_name": "economics",
-        "method_name": "get_x",
-        "category": "standalone",
         "countries": ["United States"],
         "start_date": "2026-01-01",
         "end_date": "2026-10-01",
     }
 
-    assert provider.call_method(**arguments).empty
+    assert provider.call_method("economics", "get_x", "standalone", **arguments).empty
     # The empty answer was not stored, so the second call reaches the source again.
-    assert provider.call_method(**arguments).iloc[0, 0] == 0.04
+    assert (
+        provider.call_method("economics", "get_x", "standalone", **arguments).iloc[0, 0]
+        == 0.04
+    )
 
 
 @pytest.mark.parametrize(
@@ -258,19 +258,31 @@ def test_an_answer_without_a_currency_or_exchange_rate_is_not_cached(
     monkeypatch.setattr(provider, "call_standalone_module_functionality", calculate)
 
     arguments = {
-        "module_name": "economics",
-        "method_name": "get_x",
-        "category": "standalone",
         "countries": ["United States"],
         "start_date": "2026-01-01",
         "end_date": "2026-10-01",
     }
 
     with diagnostics_model.capture_call_messages():
-        assert provider.call_method(**arguments).iloc[0, 0] == 0.0
+        assert (
+            provider.call_method("economics", "get_x", "standalone", **arguments).iloc[
+                0, 0
+            ]
+            == 0.0
+        )
         # Once it is found the answer differs, so the first one was not stored.
-        assert provider.call_method(**arguments).iloc[0, 0] == -0.2  # noqa: PLR2004
-        assert provider.call_method(**arguments).iloc[0, 0] == -0.2  # noqa: PLR2004
+        assert (
+            provider.call_method("economics", "get_x", "standalone", **arguments).iloc[
+                0, 0
+            ]
+            == -0.2
+        )  # noqa: PLR2004
+        assert (
+            provider.call_method("economics", "get_x", "standalone", **arguments).iloc[
+                0, 0
+            ]
+            == -0.2
+        )  # noqa: PLR2004
     assert not results
 
 

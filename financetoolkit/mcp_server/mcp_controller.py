@@ -27,7 +27,8 @@ from mcp.types import Icon
 from starlette.middleware.cors import CORSMiddleware
 
 from financetoolkit import fmp_model
-from financetoolkit.cache import policy_model
+from financetoolkit.cache import cache_controller, policy_model
+from financetoolkit.discovery.sources import finance_database_model
 from financetoolkit.mcp_server.analytics import analytics_model
 from financetoolkit.mcp_server.auth.auth_model import (
     ANONYMOUS_ACCESS_ENVIRONMENT_VARIABLE,
@@ -582,6 +583,10 @@ def main() -> None:
 
     # Built for the transport chosen here, which decides the cache mode and the limits.
     server = get_server(transport)
+
+    # The search and lists of instruments read local copies of the Finance Database, which take
+    # half a minute to make: they are ready before someone asks, and refreshed before they expire.
+    finance_database_model.keep_databases_ready(cache_controller.get_active_cache())
 
     if is_hosted(transport):
         # Apply command line, then environment variable overrides for host/port

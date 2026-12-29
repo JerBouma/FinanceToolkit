@@ -7958,8 +7958,8 @@ def get_discrete_allocation(
 
 def get_portfolio_risk_metrics(
     returns: pd.Series | pd.DataFrame,
-    periods_per_year: int,
-    risk_free_rate: float = 0.0,
+    periods_per_year: int | pd.Series,
+    risk_free_rate: float | pd.Series = 0.0,
     alpha: float = 0.05,
 ) -> pd.DataFrame:
     """
@@ -7989,9 +7989,10 @@ def get_portfolio_risk_metrics(
     Args:
         returns (pd.Series | pd.DataFrame): The returns per period, one column per
             portfolio.
-        periods_per_year (int): The number of periods in a year, e.g. 252 for daily data.
-        risk_free_rate (float, optional): The average annualized risk free rate over the
-            periods. Defaults to 0.
+        periods_per_year (int | pd.Series): The number of periods in a year, e.g. 252 for
+            daily data, shared or indexed by portfolio.
+        risk_free_rate (float | pd.Series, optional): The average annualized risk free rate
+            over the periods with returns, shared or indexed by portfolio. Defaults to 0.
         alpha (float, optional): The tail probability of the Value at Risk and the
             Conditional Value at Risk, e.g. 0.05 for the worst 5% of periods.
             Defaults to 0.05.

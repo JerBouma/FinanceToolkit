@@ -7009,6 +7009,7 @@ def get_minimum_track_record_length(
     return minimum_track_record_length if difference > 0 else np.nan
 
 
+@by_own_trading_days(compound=True)
 def get_co_moment(
     returns: pd.Series | pd.DataFrame,
     benchmark_returns: pd.Series,
@@ -7026,7 +7027,8 @@ def get_co_moment(
 
     Where b is the demeaned benchmark return and a the demeaned asset return (standardized
     co-moment) or the residual of the asset's regression on the benchmark (residual
-    co-moment), over the dates both have a return, with population moments ($$1 / n$$).
+    co-moment), over the dates both have a return, with population moments ($$1 / n$$). As for
+    `get_beta`, each return is that since the previous date both traded.
 
     Args:
         returns (pd.Series | pd.DataFrame): The asset returns. With a "within period"

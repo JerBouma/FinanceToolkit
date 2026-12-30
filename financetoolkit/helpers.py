@@ -2349,3 +2349,72 @@ def get_annuity_factor(
             periods,
             -np.expm1(-periods * np.log1p(periodic_rate)) / periodic_rate,
         )
+
+
+def add_target_changes(targets: pd.DataFrame) -> pd.DataFrame:
+    """
+    Adds the previous target of each analyst company and the change from it.
+
+    Args:
+        targets (pd.DataFrame): The published targets, with the Date, Analyst Company and Price Target columns.
+
+    Returns:
+        pd.DataFrame: The targets by date with the Previous Target, Previous Date and Target Change columns, empty
+        for a company that published none in the year before.
+    """
+    # A price target looks a year ahead, so an older one no longer stands.
+    targets = targets.sort_values("Date", kind="stable")
+    companies = targets.groupby("Analyst Company", sort=False)
+    previous_date = companies["Date"].shift(1)
+    recent = (targets["Date"] - previous_date) <= pd.Timedelta(days=365)
+    targets["Previous Target"] = companies["Price Target"].shift(1).where(recent)
+    targets["Previous Date"] = previous_date.where(recent).dt.strftime("%Y-%m-%d")
+    targets["Target Change"] = (
+        targets["Price Target"]
+        / targets["Previous Target"].where(targets["Previous Target"] > 0)
+        - 1
+    )
+
+    return targets
+
+
+# The scale is the conventional one (I/B/E/S, Zacks): 1 is a strong buy, 5 a strong sell.
+RECOMMENDATION_SCALE = {
+    "Strong Buy": 1,
+    "Buy": 2,
+    "Hold": 3,
+    "Sell": 4,
+    "Strong Sell": 5,
+}
+
+
+def add_recommendation_measures(counts: pd.DataFrame) -> pd.DataFrame:
+    """
+    Adds the number of analysts, the share of them recommending a buy and the mean
+    recommendation to the counts of strong buy, buy, hold, sell and strong sell
+    recommendations.
+
+    The formula is as follows:
+
+    - Analysts = Strong Buy + Buy + Hold + Sell + Strong Sell
+    - Buy Share = (Strong Buy + Buy) / Analysts
+    - Mean Recommendation = (1 * Strong Buy + 2 * Buy + 3 * Hold + 4 * Sell + 5 * Strong Sell) / Analysts
+
+    Args:
+        counts (pd.DataFrame): The number of analysts per recommendation, a column each.
+
+    Returns:
+        pd.DataFrame: The counts with the Analysts, Buy Share and Mean Recommendation, NaN
+            for a row without analysts.
+    """
+    counts = counts[list(RECOMMENDATION_SCALE)].apply(pd.to_numeric, errors="coerce")
+    analysts = counts.sum(axis=1, min_count=1)
+    rated = analysts.where(analysts > 0)
+
+    counts["Analysts"] = analysts
+    counts["Buy Share"] = (counts["Strong Buy"] + counts["Buy"]) / rated
+    counts["Mean Recommendation"] = (
+        counts[list(RECOMMENDATION_SCALE)] * pd.Series(RECOMMENDATION_SCALE)
+    ).sum(axis=1, min_count=1) / rated
+
+    return counts

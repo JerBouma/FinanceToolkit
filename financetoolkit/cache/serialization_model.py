@@ -14,6 +14,10 @@ import pandas as pd
 
 COMPRESSION_LEVEL = 6
 
+# The number of columns from which a table of one kind of number is stored as one block. A
+# smaller one keeps its columns apart.
+BLOCK_COLUMNS = 1000
+
 # Payloads are JSON, never pickle: reading a pickle runs whatever code it names, so a cache
 # file someone else can write (a shared directory, a database that came with a downloaded
 # project, FINANCE_TOOLKIT_CACHE_DB pointed elsewhere) would run that code on the first read.
@@ -265,6 +269,21 @@ def _encode(value: Any) -> Any:
             "items": [[_encode(key), _encode(item)] for key, item in value.items()],
         }
     if isinstance(value, pd.DataFrame):
+        # A table of thousands of numeric columns, such as simulated scenarios, is one block
+        # of numbers: encoding and rebuilding every column on its own takes minutes.
+        if (
+            value.shape[1] >= BLOCK_COLUMNS
+            and len(set(value.dtypes)) == 1
+            and isinstance(value.dtypes.iloc[0], np.dtype)
+            and value.dtypes.iloc[0].kind in "biuf"
+        ):
+            return {
+                "$": "block",
+                "index": _encode_index(value.index),
+                "columns": _encode_index(value.columns),
+                "data": _encode_array(value.to_numpy().ravel()),
+            }
+
         return {
             "$": "frame",
             "index": _encode_index(value.index),
@@ -349,6 +368,13 @@ def _decode(value: Any) -> Any:
         )
         frame.columns = _decode_index(value["columns"])
         return frame
+    if tag == "block":
+        index, columns = _decode_index(value["index"]), _decode_index(value["columns"])
+        return pd.DataFrame(
+            _decode_array(value["data"]).reshape(len(index), len(columns)),
+            index=index,
+            columns=columns,
+        )
     if tag == "series":
         return _decode_series(
             value["data"], _decode_index(value["index"]), _decode(value["name"])

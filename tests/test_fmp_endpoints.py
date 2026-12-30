@@ -467,6 +467,12 @@ def test_etf_methods_do_not_remove_tickers_that_are_not_funds(
         lambda tickers, **kwargs: (pd.DataFrame(), list(tickers)),
     )
 
+    monkeypatch.setattr(
+        toolkit_controller.yfinance_model,
+        "get_fund_portfolio",
+        lambda ticker: (pd.Series(dtype=float), pd.DataFrame()),
+    )
+
     toolkit = toolkit_controller.Toolkit(
         ["AAPL", "MSFT"],
         api_key="test-key",

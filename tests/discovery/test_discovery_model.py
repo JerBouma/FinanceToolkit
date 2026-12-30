@@ -196,6 +196,70 @@ def test_movers_changes_are_decimals(monkeypatch, function, ascending):
         assert movers["Change %"].is_monotonic_increasing == ascending
 
 
+@pytest.mark.parametrize("api_key", [None, "KEY"])
+@pytest.mark.parametrize(
+    ("function", "query", "order"),
+    [
+        (discovery_model.get_biggest_gainers, "day_gainers", ["B", "A"]),
+        (discovery_model.get_biggest_losers, "day_losers", ["A", "B"]),
+        (discovery_model.get_most_active_stocks, "most_actives", ["A", "B"]),
+    ],
+)
+def test_yahoo_finance_gives_the_movers_without_financial_modeling_prep(
+    monkeypatch, caplog, api_key, function, query, order
+):
+    from financetoolkit import yfinance_model
+
+    asked = []
+
+    def screen(name, count):
+        asked.append((name, count))
+        quote = {"regularMarketPrice": 10.0, "regularMarketChange": 1.0}
+        return {
+            "quotes": [
+                {
+                    **quote,
+                    "symbol": "A",
+                    "shortName": "A Inc.",
+                    "regularMarketChangePercent": 5.0,
+                    "fullExchangeName": "NYSE",
+                },
+                {
+                    **quote,
+                    "symbol": "B",
+                    "longName": "B Incorporated",
+                    "shortName": "B",
+                    "regularMarketChangePercent": 12.5,
+                    "fullExchangeName": "NasdaqGS",
+                },
+            ]
+        }
+
+    # The limit of the plan leaves the request empty.
+    monkeypatch.setattr(
+        discovery_model, "get_cached_financial_data", lambda **_: pd.DataFrame()
+    )
+    monkeypatch.setattr(yfinance_model.yf, "screen", screen)
+
+    movers = function(api_key=api_key)
+
+    assert asked == [(query, yfinance_model.MAXIMUM_MARKET_MOVERS)]
+    assert list(movers.index) == order and movers.index.name == "Symbol"
+    assert list(movers.columns) == discovery_model.MOVER_COLUMNS
+    assert movers.loc["B", "Change %"] == pytest.approx(0.125)
+    assert movers["Name"].to_dict() == {"A": "A Inc.", "B": "B Incorporated"}
+    assert "at least $2 billion" in caplog.text
+
+    # A refusal, or an answer without a result, gives an empty list.
+    for error in (yfinance_model.yf.exceptions.YFRateLimitError(), IndexError()):
+
+        def refuse(name, count, error=error):  # noqa: ARG001
+            raise error
+
+        monkeypatch.setattr(yfinance_model.yf, "screen", refuse)
+        assert function(api_key=api_key).empty
+
+
 def test_free_float_of_all_stocks_is_a_decimal(monkeypatch):
     def fake(url, user_subscription="Free"):  # noqa: ARG001
         return pd.DataFrame(

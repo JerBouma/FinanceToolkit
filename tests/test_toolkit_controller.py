@@ -3569,3 +3569,215 @@ def test_the_reason_without_data_is_said_when_no_source_has_it(monkeypatch, capl
 
     assert "limit from Financial Modeling Prep has been reached" in caplog.text
     assert "following tickers: XYZ." in caplog.text
+
+
+def test_the_modules_use_the_profiles_without_a_key(monkeypatch):
+    historical = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        historical=historical,
+        start_date="2019-12-31",
+        end_date="2023-01-01",
+        sleep_timer=False,
+    )
+    profile = pd.DataFrame(
+        {
+            "AAPL": [3e12, "USD", "Technology", "Consumer Electronics"],
+            "MSFT": [1e12, "USD", "Technology", "Software - Infrastructure"],
+        },
+        index=["Market Capitalization", "Currency", "Sector", "Industry"],
+    )
+    monkeypatch.setattr(
+        yfinance_model, "get_company_rows", lambda tickers, _: (profile[tickers], [])
+    )
+
+    construction = toolkit.portfolio
+    assert construction._get_classification(["AAPL"], "Sector").tolist() == [
+        "Technology"
+    ]
+    market_caps, currency = construction._market_cap_function()
+    assert market_caps.tolist() == [3e12, 1e12]
+    assert currency == "USD"
+    assert toolkit._get_statement_profile().loc["Industry", "MSFT"] == (
+        "Software - Infrastructure"
+    )
+
+
+def test_profiles_and_quotes_keep_to_an_enforced_yahoo_finance(
+    monkeypatch, known_fmp_plan
+):
+    toolkit = Toolkit(
+        tickers=["AAPL"],
+        api_key="KEY",
+        enforce_source="YahooFinance",
+        start_date="2022-01-01",
+        sleep_timer=False,
+    )
+    monkeypatch.setattr(
+        toolkit,
+        "_collect_per_ticker",
+        lambda **_: pytest.fail("FinancialModelingPrep is asked"),
+    )
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_company_rows",
+        lambda tickers, _: (
+            pd.DataFrame({t: [1.0] for t in tickers}, index=["Beta"]),
+            [],
+        ),
+    )
+
+    assert toolkit.get_profile().loc["Beta", "AAPL"] == 1.0
+    assert toolkit.get_quote().loc["Beta", "AAPL"] == 1.0
+
+
+def _yahoo_finance_fund(ticker):
+    if ticker == "AAPL":
+        return pd.Series(dtype=float), pd.DataFrame()
+    return (
+        pd.Series({"Technology": 0.6, "Energy": 0.4}, name="Sector"),
+        pd.DataFrame(
+            {"Name": ["Apple Inc"], "Weight": [0.08]},
+            index=pd.Index(["AAPL"], name="Asset"),
+        ),
+    )
+
+
+def test_fund_data_without_a_key_comes_from_yahoo_finance(monkeypatch, caplog):
+    asked = []
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_fund_portfolio",
+        lambda ticker: asked.append(ticker) or _yahoo_finance_fund(ticker),
+    )
+    toolkit = Toolkit(["SPY", "AAPL"], api_key="", benchmark_ticker=None)
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        sectors = toolkit.etf.get_sector_weightings()
+        holdings = toolkit.etf.get_holdings()
+
+    assert sectors.to_dict() == {"SPY": {"Technology": 0.6, "Energy": 0.4}}
+    assert holdings.loc[("SPY", "AAPL"), "Weight"] == pytest.approx(0.08)
+    assert "Only the ten largest holdings of SPY" in caplog.text
+    assert "There are no sector weightings for AAPL" in caplog.text
+    assert "No fund holdings data is available for AAPL" in caplog.text
+
+    # Kept, so neither is asked for again, and still said to be the largest only.
+    asked.clear()
+    caplog.clear()
+    toolkit.etf.get_sector_weightings()
+    toolkit.etf.get_holdings()
+    assert not asked
+    assert "Only the ten largest holdings of SPY" in caplog.text
+
+    # All holdings and the countries need a key.
+    assert toolkit._collect_fund_data("holdings") is None
+    assert toolkit._collect_fund_data("country_weightings") is None
+
+
+def test_fund_data_a_plan_leaves_out_is_completed(monkeypatch, known_fmp_plan, caplog):
+    # The plan has VOO only, so SPY comes from Yahoo Finance and why the plan has no
+    # data for it is not said.
+    def refuse(name):
+        def collect(tickers, **_):
+            error_model.check_for_error_messages(
+                {"SPY": pd.DataFrame(columns=["LIMIT REACH"])}, "Premium"
+            )
+            return name, []
+
+        return collect
+
+    monkeypatch.setattr(
+        "financetoolkit.toolkit_controller._get_etf_sector_weightings",
+        refuse(pd.DataFrame({"VOO": {"Technology": 0.3, "Utilities": 0.7}})),
+    )
+    monkeypatch.setattr(
+        "financetoolkit.toolkit_controller._get_etf_holdings", refuse(pd.DataFrame())
+    )
+    monkeypatch.setattr(yfinance_model, "get_fund_portfolio", _yahoo_finance_fund)
+    toolkit = Toolkit(["VOO", "SPY"], api_key="KEY", benchmark_ticker=None)
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        sectors = toolkit._collect_fund_data("sector_weightings")
+        assert not caplog.text
+        toolkit._collect_fund_data("largest_holdings")
+
+    assert sectors["VOO"].dropna().to_dict() == {"Technology": 0.3, "Utilities": 0.7}
+    assert sectors["SPY"].dropna().to_dict() == {"Technology": 0.6, "Energy": 0.4}
+    # Ten holdings are fewer than there are, so the limit that is the cause is said.
+    assert "limit" in caplog.text.lower()
+
+
+def test_a_ticker_yahoo_finance_did_not_answer_for_is_asked_again(monkeypatch, caplog):
+    answers = {"SPY": _yahoo_finance_fund("SPY"), "VOO": None}
+    monkeypatch.setattr(yfinance_model, "get_fund_portfolio", answers.get)
+    toolkit = Toolkit(["SPY", "VOO"], api_key="", benchmark_ticker=None)
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        first = toolkit._collect_fund_data("sector_weightings")
+    assert "could not be reached for the fund sector weightings of VOO" in caplog.text
+    assert list(first.columns) == ["SPY"]
+
+    answers["VOO"] = _yahoo_finance_fund("VOO")
+    second = toolkit._collect_fund_data("sector_weightings")
+    assert list(second.columns) == ["SPY", "VOO"]
+
+
+def test_analyst_views_outside_the_dates_keep_the_ticker(monkeypatch, caplog):
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_analyst_recommendations",
+        lambda *_: pd.DataFrame(columns=["Buy"]),
+    )
+    toolkit = Toolkit(
+        ["NVDA"],
+        api_key="",
+        benchmark_ticker=None,
+        end_date="2025-12-31",
+        remove_invalid_tickers=True,
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        assert toolkit.get_analyst_recommendations().empty
+
+    assert toolkit._tickers == ["NVDA"]
+    assert "the latest four months only" in caplog.text
+
+
+def test_analyst_views_without_a_key_come_from_yahoo_finance(monkeypatch, caplog):
+    consensus = pd.Series({"Buy": 3.0, "Consensus": "Buy"}, dtype=object)
+    views = {"AAPL": consensus, "SPY": pd.Series(dtype=object), "DOWN": None}
+    monkeypatch.setattr(yfinance_model, "get_analyst_consensus", views.get)
+    toolkit = Toolkit(list(views), api_key="", benchmark_ticker=None)
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        result = toolkit.get_analyst_consensus()
+
+    assert list(result.columns) == ["AAPL"]
+    assert "No analyst consensus data is available for SPY" in caplog.text
+    assert "could not be reached for the analyst consensus of DOWN" in caplog.text
+
+
+def test_analyst_views_a_plan_leaves_out_are_completed(
+    monkeypatch, known_fmp_plan, caplog
+):
+    grades = pd.DataFrame(
+        {"New Grade": ["Buy"]},
+        index=pd.MultiIndex.from_tuples(
+            [(pd.Timestamp("2026-01-05"), "Baird")], names=["Date", "Grading Company"]
+        ),
+    )
+    monkeypatch.setattr(
+        "financetoolkit.toolkit_controller._get_stock_grades",
+        lambda tickers, **_: (pd.concat({"MSFT": grades}), ["AAPL"]),
+    )
+    monkeypatch.setattr(
+        yfinance_model, "get_stock_grades", lambda ticker, start, end: grades
+    )
+    toolkit = Toolkit(["AAPL", "MSFT"], api_key="KEY", benchmark_ticker=None)
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        result = toolkit.get_stock_grades()
+
+    assert result.index.get_level_values(0).tolist() == ["AAPL", "MSFT"]
+    assert not caplog.text

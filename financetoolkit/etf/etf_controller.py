@@ -464,8 +464,8 @@ class ETF:
             unanswered = self._unanswered_funds.get(name, set())
             if no_weightings := [fund for fund in without if fund not in unanswered]:
                 logger.warning(
-                    "Financial Modeling Prep has no %s weightings for %s; it publishes "
-                    "them for ETFs and funds only.",
+                    "There are no %s weightings for %s; only ETFs and funds that hold "
+                    "stocks have them.",
                     name,
                     ", ".join(no_weightings),
                 )
@@ -527,6 +527,8 @@ class ETF:
         Data source:
         - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
           https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - Yahoo Finance, through yfinance, for the funds without a key or plan: the ten largest holdings, by name
+          and weight.
 
         Args:
             overwrite (bool, optional): Whether to retrieve the holdings again. Defaults to False.
@@ -553,8 +555,7 @@ class ETF:
         Returns:
             pd.DataFrame | None: The holdings per fund, indexed by asset (only by asset for a
             single fund), with the Name, ISIN, CUSIP, Shares, Weight, Cumulative Weight, Market
-            Value and Updated At where the source has them, and Security. None without an API
-            key.
+            Value and Updated At where the source has them, and Security.
 
         Notes:
             - "Updated At" is the date Financial Modeling Prep updated the holdings, not the date of the positions. A
@@ -599,7 +600,7 @@ class ETF:
                 "number for the largest holdings, a negative one for the smallest, or None."
             )
 
-        holdings = self._fund_data_function("holdings", overwrite=overwrite)
+        holdings = self._fund_data_function("largest_holdings", overwrite=overwrite)
         if holdings is None:
             return None
 
@@ -798,6 +799,9 @@ class ETF:
         Data source:
         - FinancialModelingPrep, ETF & Mutual Fund Information (etf/info):
           https://site.financialmodelingprep.com/developer/docs/stable/information
+        - Yahoo Finance, through yfinance, for the funds without a key or plan, which gives the Category of the fund
+          rather than its ISIN, CUSIP, asset class, domicile, website and number of holdings. The NAV and the assets
+          are left empty for a fund that is not listed in US dollars, as their currency is not given.
 
         Args:
             overwrite (bool, optional): Whether to retrieve the information again. Defaults to
@@ -808,8 +812,7 @@ class ETF:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame | None: The information (rows) per fund (columns). None without an API
-            key.
+            pd.DataFrame | None: The information (rows) per fund (columns).
 
         As an example:
 
@@ -973,6 +976,8 @@ class ETF:
         Data source:
         - FinancialModelingPrep, ETF Sector Weighting (etf/sector-weightings):
           https://site.financialmodelingprep.com/developer/docs/stable/sector-weighting
+        - Yahoo Finance, through yfinance, for the funds without a key or plan. Its weights are those within the
+          stocks of the fund, so they are multiplied by the share of the fund in stocks.
 
         Args:
             overwrite (bool, optional): Whether to retrieve the weightings again. Defaults to
@@ -983,8 +988,7 @@ class ETF:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame | None: The weight per sector (rows) and fund (columns). None without an
-            API key.
+            pd.DataFrame | None: The weight per sector (rows) and fund (columns).
 
         As an example:
 
@@ -1224,7 +1228,7 @@ class ETF:
                 factors = self._conversion_factors(
                     pd.Series({"Close": listing_currency, "NAV": fund_currency}),
                     self._currency,
-                    pd.DatetimeIndex([rate_date, today]),
+                    pd.DatetimeIndex([rate_date, today]).unique(),
                 )
                 close_at_nav = close_at_nav / factors.iloc[0]["Close"]
                 if _major_currency(listing_currency)[0] is None:
@@ -1263,7 +1267,7 @@ class ETF:
                     premium = float("nan")
             if self._currency:
                 nav = nav * factors.iloc[0]["NAV"]
-                assets = assets * factors.iloc[1]["NAV"]
+                assets = assets * factors.iloc[-1]["NAV"]
             rows[fund] = {
                 "Name": info.get("Name"),
                 "ETF Company": info.get("ETF Company"),

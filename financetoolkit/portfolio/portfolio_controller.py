@@ -2073,18 +2073,14 @@ class Portfolio:
         data_tickers = [
             self._data_tickers.get(ticker, ticker) for ticker in dict.fromkeys(tickers)
         ]
-        stock_splits = (
-            Toolkit(
-                api_key=self._api_key,
-                tickers=data_tickers,
-                benchmark_ticker=None,
-                start_date=self._start_date,
-                use_cached_data=self._use_cached_data,
-                progress_bar=False,
-            ).get_stock_splits()
-            if self._api_key
-            else None
-        )
+        stock_splits = Toolkit(
+            api_key=self._api_key,
+            tickers=data_tickers,
+            benchmark_ticker=None,
+            start_date=self._start_date,
+            use_cached_data=self._use_cached_data,
+            progress_bar=False,
+        ).get_stock_splits()
 
         splits: dict[str, pd.Series] = {}
         if isinstance(stock_splits, pd.DataFrame) and not stock_splits.empty:
@@ -2123,12 +2119,11 @@ class Portfolio:
         if unexplained.any():
             logger.warning(
                 "The price of %d transactions of %s is more than %.0f%% away from the close of its day, and no "
-                "stock split explains it%s. A transaction from before a split is valued on today's share basis: "
+                "stock split explains it. A transaction from before a split is valued on today's share basis: "
                 "give its volume times the split ratio and its price divided by it.",
                 int(unexplained.sum()),
                 ", ".join(map(str, dict.fromkeys(tickers[unexplained.to_numpy()]))),
                 (portfolio_model.SPLIT_PRICE_FACTOR - 1) * 100,
-                "" if self._api_key else " (the stock splits need an API key)",
             )
 
     @transform_result

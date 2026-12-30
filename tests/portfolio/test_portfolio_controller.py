@@ -1452,7 +1452,8 @@ def test_a_purchase_from_before_a_split_is_restated(
             )
 
     monkeypatch.setattr(portfolio_controller, "Toolkit", _SplitToolkit)
-    held._api_key = "KEY"
+    # Yahoo Finance gives the splits as well, so no key is needed.
+    held._api_key = None
     held._restate_split_transactions()
 
     assert held._portfolio_dataset.loc[first, held._volume_column] == pytest.approx(

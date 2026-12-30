@@ -1374,6 +1374,113 @@ def get_option_chain(
     return options, underlying_price
 
 
+# The lists of movers Yahoo Finance keeps, and what they leave out.
+MARKET_MOVERS = {
+    "gainers": ("day_gainers", " and a price of at least $5 that rose more than 3%"),
+    "losers": ("day_losers", " and a price of at least $5 that fell more than 2.5%"),
+    "most_active": ("most_actives", " and more than 5 million shares traded"),
+}
+MAXIMUM_MARKET_MOVERS = 100
+
+
+def get_market_movers(ranking: str) -> pd.DataFrame:
+    """
+    Retrieve the stocks that rose or fell the most or were traded the most on the current or last trading day.
+
+    Yahoo Finance lists US stocks with a market capitalization of at least $2 billion, which a warning says.
+
+    Args:
+        ranking (str): The list, one of "gainers", "losers" or "most_active".
+
+    Returns:
+        pd.DataFrame: The price, name, change (also as a decimal of the previous close) and exchange per symbol,
+        the largest move or volume first. It is empty when Yahoo Finance cannot be reached.
+    """
+    query, selection = MARKET_MOVERS[ranking]
+
+    try:
+        with quiet_yfinance():
+            quotes = yf.screen(query, count=MAXIMUM_MARKET_MOVERS)["quotes"]
+    except (
+        OSError,
+        # An answer without a result, which yfinance reads as if it had one.
+        LookupError,
+        TypeError,
+        ValueError,
+        yf.exceptions.YFException,
+        *CACHE_DATABASE_ERRORS,
+    ) as error:
+        report_failed_request(error)
+        logger.error("Could not reach Yahoo Finance for the market movers (%s).", error)
+        return pd.DataFrame()
+
+    if not quotes:
+        return pd.DataFrame()
+
+    record_source(policy_model.YAHOO_FINANCE)
+    logger.warning(
+        "The list comes from Yahoo Finance, which includes US stocks with a market capitalization "
+        "of at least $2 billion%s.",
+        selection,
+        extra=logger_model.QUALIFIES_ANSWER,
+    )
+
+    # Quotes can leave out a field, such as the long name.
+    quotes = pd.DataFrame(quotes).reindex(
+        columns=[
+            "symbol",
+            "regularMarketPrice",
+            "longName",
+            "shortName",
+            "regularMarketChange",
+            "regularMarketChangePercent",
+            "fullExchangeName",
+        ]
+    )
+
+    return pd.DataFrame(
+        {
+            "Price": quotes["regularMarketPrice"],
+            "Name": quotes["longName"].fillna(quotes["shortName"]),
+            "Change": quotes["regularMarketChange"],
+            "Change %": quotes["regularMarketChangePercent"] / 100,
+            "Exchange": quotes["fullExchangeName"],
+        }
+    ).set_index(quotes["symbol"].rename("Symbol"))
+
+
+def get_price_history(ticker: str) -> pd.DataFrame | None:
+    """
+    Retrieves every daily price of a ticker with its dividends and stock splits from Yahoo Finance.
+
+    Args:
+        ticker (str): The ticker.
+
+    Returns:
+        pd.DataFrame | None: The prices by day, adjusted for splits but not for dividends, empty for a
+        ticker Yahoo Finance does not know and None when it could not be reached.
+    """
+    try:
+        with quiet_yfinance():
+            prices = yf.Ticker(to_yahoo_finance_symbol(ticker)).history(
+                period="max", interval="1d", auto_adjust=False, actions=True
+            )
+    except Exception as error:  # noqa: BLE001 - Yahoo Finance fails in many ways
+        report_failed_request(error)
+        logger.info(
+            "Yahoo Finance prices of %s could not be retrieved: %s", ticker, error
+        )
+        return None
+
+    if prices is None or prices.empty:
+        # An empty dictionary is a ticker Yahoo Finance does not know.
+        return pd.DataFrame() if get_info_of_ticker(ticker) == {} else None
+
+    prices.index = pd.DatetimeIndex(prices.index).tz_localize(None).normalize()
+
+    return prices.sort_index()
+
+
 def get_events(ticker: str, events: str) -> pd.Series | None:
     """
     Retrieves every dividend or stock split Yahoo Finance reports for a ticker.
@@ -1388,21 +1495,10 @@ def get_events(ticker: str, events: str) -> pd.Series | None:
         Yahoo Finance could not be reached.
     """
     # The events come with the prices. yfinance's own dividends and splits are empty both when there are none and when the request failed, while a listed ticker always has prices.  # noqa: E501
-    try:
-        with quiet_yfinance():
-            prices = yf.Ticker(to_yahoo_finance_symbol(ticker)).history(
-                period="max", interval="1d", auto_adjust=False, actions=True
-            )
-    except Exception as error:  # noqa: BLE001 - Yahoo Finance fails in many ways
-        report_failed_request(error)
-        logger.info(
-            "Yahoo Finance %s of %s could not be retrieved: %s", events, ticker, error
-        )
-        return None
+    prices = get_price_history(ticker)
 
     if prices is None or prices.empty:
-        # An empty dictionary is a ticker Yahoo Finance does not know.
-        return pd.Series(dtype=float) if get_info_of_ticker(ticker) == {} else None
+        return None if prices is None else pd.Series(dtype=float)
 
     column = {"dividends": "Dividends", "splits": "Stock Splits"}[events]
     values = prices.get(column, pd.Series(dtype=float))
@@ -1412,9 +1508,9 @@ def get_events(ticker: str, events: str) -> pd.Series | None:
         return pd.Series(dtype=float)
 
     record_source(policy_model.YAHOO_FINANCE)
-    values.index = pd.DatetimeIndex(values.index).tz_localize(None).to_period("D")
+    values.index = pd.DatetimeIndex(values.index).to_period("D")
 
-    return values.sort_index()
+    return values
 
 
 def get_dividends(ticker: str) -> pd.Series:
@@ -1620,13 +1716,20 @@ def get_commodity_forward_curve(
         # which is expected while scanning, so its logger is quiet for the request.
         tried += 1
         try:
-            with quiet_yfinance():
-                contract_data = yf.Ticker(ticker).history(
-                    start=fetch_start,
-                    end=(pd.Timestamp(fetch_end) + pd.Timedelta(days=1)).strftime(
-                        "%Y-%m-%d"
-                    ),
-                )
+            for attempt in range(2):
+                try:
+                    with quiet_yfinance():
+                        contract_data = yf.Ticker(ticker).history(
+                            start=fetch_start,
+                            end=(
+                                pd.Timestamp(fetch_end) + pd.Timedelta(days=1)
+                            ).strftime("%Y-%m-%d"),
+                        )
+                    break
+                except CACHE_DATABASE_ERRORS as error:
+                    # A database locked by the thread of another commodity is retried once.
+                    if attempt == 1 or not is_cache_database_locked(error):
+                        raise
         except (
             OSError,
             yf.exceptions.YFRateLimitError,
@@ -1745,6 +1848,534 @@ PROFILE_FIELDS = (
     ("isEtf", ("isEtf",)),
     ("isFund", ("isFund",)),
 )
+
+
+HTTP_NOT_FOUND = 404
+
+# What an analyst did with the grade, as Financial Modeling Prep names it.
+GRADE_ACTIONS = {
+    "main": "Maintain",
+    "reit": "Reiterate",
+    "up": "Upgrade",
+    "down": "Downgrade",
+    "init": "Initiate",
+}
+
+# The analysts' recommendations, under their names in the Finance Toolkit.
+RECOMMENDATION_COLUMNS = {
+    "strongBuy": "Strong Buy",
+    "buy": "Buy",
+    "hold": "Hold",
+    "sell": "Sell",
+    "strongSell": "Strong Sell",
+}
+
+PRICE_TARGET_FIELDS = {
+    "Target Consensus": "targetMeanPrice",
+    "Target Median": "targetMedianPrice",
+    "Target High": "targetHighPrice",
+    "Target Low": "targetLowPrice",
+}
+
+
+def get_analyst_table(ticker: str, table: str) -> pd.DataFrame | None:
+    """
+    Retrieves a table with the views of analysts on a company from Yahoo Finance.
+
+    Args:
+        ticker (str): The ticker.
+        table (str): "upgrades_downgrades" (every grade and price target by the time it was published, for
+            companies listed in the United States) or "recommendations" (the number of analysts per
+            recommendation in the latest four months).
+
+    Returns:
+        pd.DataFrame | None: The table, empty when there is none and None when Yahoo Finance could not be
+        reached.
+    """
+    try:
+        with quiet_yfinance():
+            views = getattr(yf.Ticker(to_yahoo_finance_symbol(ticker)), table)
+    except yf.exceptions.YFDataException:
+        # Yahoo Finance answered that there are none.
+        return pd.DataFrame()
+    except (
+        OSError,
+        IndexError,
+        AttributeError,
+        KeyError,
+        TypeError,
+        ValueError,
+        yf.exceptions.YFException,
+        *CACHE_DATABASE_ERRORS,
+    ) as error:
+        report_failed_request(error)
+        return None
+
+    if views is None or views.empty:
+        # yfinance gives an empty table for a request that failed as well.
+        return None if get_info_of_ticker(ticker) is None else pd.DataFrame()
+
+    record_source(policy_model.YAHOO_FINANCE)
+
+    return views
+
+
+def select_dates(
+    data: pd.DataFrame, start_date: str | None, end_date: str | None
+) -> pd.DataFrame:
+    """The rows whose Date, the first index level, lies between two dates, both included."""
+    dates = data.index.get_level_values(0)
+
+    if start_date:
+        data = data[dates >= pd.Timestamp(start_date)]
+        dates = data.index.get_level_values(0)
+    if end_date:
+        data = data[dates <= pd.Timestamp(end_date)]
+
+    return data
+
+
+def get_stock_grades(
+    ticker: str, start_date: str | None = None, end_date: str | None = None
+) -> pd.DataFrame | None:
+    """
+    Retrieves the grades analysts gave a company from Yahoo Finance in the form of
+    `fmp_model.get_stock_grades`.
+
+    Args:
+        ticker (str): The ticker.
+        start_date (str | None): The first date. Defaults to None, all of them.
+        end_date (str | None): The last date. Defaults to None, all of them.
+
+    Returns:
+        pd.DataFrame | None: The Previous Grade, New Grade and Action by date and grading company, empty
+        when there are none and None when Yahoo Finance could not be reached.
+    """
+    grades = get_analyst_table(ticker, "upgrades_downgrades")
+
+    if grades is None or grades.empty:
+        return grades
+
+    grades = pd.DataFrame(
+        {
+            "Previous Grade": grades["FromGrade"].replace("", np.nan).to_numpy(),
+            "New Grade": grades["ToGrade"].replace("", np.nan).to_numpy(),
+            "Action": grades["Action"].replace(GRADE_ACTIONS).to_numpy(),
+        },
+        index=pd.MultiIndex.from_arrays(
+            [pd.DatetimeIndex(grades.index).normalize(), grades["Firm"]],
+            names=["Date", "Grading Company"],
+        ),
+    ).sort_index()
+
+    return select_dates(grades, start_date, end_date)
+
+
+def adjust_targets_for_splits(targets: pd.DataFrame, splits: pd.Series) -> pd.Series:
+    """
+    Adjusts published price targets for stock splits. Yahoo Finance gives most targets as they were
+    published, some already adjusted, and a target of just after a split can still be of before it.
+
+    Each target is divided by the splits since. Another run of the latest splits is used when that gives a
+    target more than 60% from the price, the other one is at least twice as near, and it agrees with the
+    nearest target of the same company within a year that is not in doubt. The price alone does not tell: a
+    target can be far from it for its own sake.
+
+    Args:
+        targets (pd.DataFrame): The Date, Analyst Company, Price Target and Price When Posted, which is
+            split-adjusted.
+        splits (pd.Series): The new shares per old share by the date of the split.
+
+    Returns:
+        pd.Series: The adjusted targets.
+    """
+    published, dates = targets["Price Target"], targets["Date"]
+    adjusted = published / [splits[splits.index > date].prod() for date in dates]
+    distance = np.log(adjusted / targets["Price When Posted"]).abs()
+    certain = distance <= np.log(1.6)
+
+    if splits.empty:
+        return adjusted
+
+    result = adjusted.copy()
+
+    for row in targets.index[distance > np.log(1.6)]:
+        # Up to three months after a split a target can still be of before it.
+        recent = splits[splits.index > dates[row] - pd.Timedelta(days=90)]
+        others = published[row] / np.array([1, *recent[::-1].cumprod()])
+        distances = np.abs(np.log(others / targets.loc[row, "Price When Posted"]))
+        nearest = others[distances.argmin()]
+
+        if distances.min() >= distance[row] / 2:
+            continue
+
+        same_company = targets["Analyst Company"] == targets.loc[row, "Analyst Company"]
+        apart = (dates[certain & same_company] - dates[row]).abs()
+
+        if apart.empty or apart.min() > pd.Timedelta(days=365):
+            continue
+
+        neighbour = adjusted[apart.idxmin()]
+        if abs(np.log(nearest / neighbour)) < abs(np.log(adjusted[row] / neighbour)):
+            result[row] = nearest
+
+    return result
+
+
+def get_published_targets(ticker: str) -> pd.DataFrame | None:
+    """
+    Retrieves every price target analysts published for a company from Yahoo Finance, adjusted for the
+    stock splits since.
+
+    Args:
+        ticker (str): The ticker.
+
+    Returns:
+        pd.DataFrame | None: The Date, Analyst Company, Price Target and Price When Posted (the closing
+        price of the trading day before) of each target, the oldest first, empty when there are none and
+        None when Yahoo Finance could not be reached.
+    """
+    views = get_analyst_table(ticker, "upgrades_downgrades")
+
+    if views is None or views.empty:
+        return views
+
+    # By the time of publication, so two targets of one company on a day keep their order.
+    views = views.sort_index(kind="stable")
+    targets = pd.DataFrame(
+        {
+            "Date": pd.DatetimeIndex(views.index).normalize().as_unit("ns"),
+            "Analyst Company": views["Firm"].to_numpy(),
+            "Price Target": pd.to_numeric(
+                views["currentPriceTarget"], errors="coerce"
+            ).to_numpy(),
+        }
+    )
+    targets = targets[targets["Price Target"] > 0].drop_duplicates()
+
+    if targets.empty:
+        return pd.DataFrame()
+
+    prices = get_price_history(ticker)
+
+    if prices is None or prices.empty:
+        return None
+
+    closes = prices["Close"].dropna().rename("Price When Posted").rename_axis("Date")
+    closes = closes.reset_index()
+    closes["Date"] = closes["Date"].dt.as_unit("ns")
+    targets = pd.merge_asof(targets, closes, on="Date", allow_exact_matches=False)
+    splits = prices["Stock Splits"][prices["Stock Splits"] > 0]
+    targets["Price Target"] = adjust_targets_for_splits(targets, splits)
+
+    return targets
+
+
+def get_price_target_history(
+    ticker: str, start_date: str | None = None, end_date: str | None = None
+) -> pd.DataFrame | None:
+    """
+    Retrieves the published price targets of a company from Yahoo Finance in the form of
+    `fmp_model.get_price_target_history`.
+
+    Args:
+        ticker (str): The ticker.
+        start_date (str | None): The first date. Defaults to None, all of them.
+        end_date (str | None): The last date. Defaults to None, all of them.
+
+    Returns:
+        pd.DataFrame | None: The targets by date and analyst company, empty when there are none and None
+        when Yahoo Finance could not be reached.
+    """
+    targets = get_published_targets(ticker)
+
+    if targets is None or targets.empty:
+        return targets
+
+    targets["Implied Upside"] = (
+        targets["Price Target"] / targets["Price When Posted"] - 1
+    )
+    targets = (
+        helpers.add_target_changes(targets)
+        .set_index(["Date", "Analyst Company"])
+        .sort_index(kind="stable")
+    )
+
+    return select_dates(
+        targets[
+            [
+                "Price Target",
+                "Price When Posted",
+                "Implied Upside",
+                "Previous Target",
+                "Previous Date",
+                "Target Change",
+            ]
+        ],
+        start_date,
+        end_date,
+    )
+
+
+def get_price_targets(ticker: str) -> pd.Series | None:
+    """
+    Retrieves the current price targets of a company from Yahoo Finance in the form of
+    `fmp_model.get_price_targets`.
+
+    Args:
+        ticker (str): The ticker.
+
+    Returns:
+        pd.Series | None: The consensus, median, highest and lowest target and, for a company whose
+        published targets Yahoo Finance has, the number and the average of those of the last month,
+        quarter, year and all time. Empty when there are no targets and None when Yahoo Finance could not
+        be reached.
+    """
+    information = get_info_of_ticker(ticker)
+
+    if information is None:
+        return None
+
+    if information.get("targetMeanPrice") is None:
+        return pd.Series(dtype=object)
+
+    record_source(policy_model.YAHOO_FINANCE)
+    result: dict[str, object] = {
+        row: information.get(field) for row, field in PRICE_TARGET_FIELDS.items()
+    }
+    targets = get_published_targets(ticker)
+
+    if targets is None:
+        logger.warning(
+            "Yahoo Finance could not be reached for the published price targets of %s, so only the "
+            "current ones are given.",
+            ticker,
+            extra=logger_model.QUALIFIES_ANSWER,
+        )
+    elif not targets.empty:
+        today = pd.Timestamp.today().normalize()
+
+        for window, start in (
+            ("Last Month", today - pd.DateOffset(months=1)),
+            ("Last Quarter", today - pd.DateOffset(months=3)),
+            ("Last Year", today - pd.DateOffset(years=1)),
+            ("All Time", targets["Date"].min()),
+        ):
+            published = targets.loc[targets["Date"] >= start, "Price Target"]
+            result[f"{window} Count"] = len(published)
+            result[f"{window} Average"] = published.mean()
+
+        result["Latest Target Date"] = targets["Date"].max().strftime("%Y-%m-%d")
+
+    return pd.Series(result, dtype=object)
+
+
+def get_analyst_recommendations(
+    ticker: str, start_date: str | None = None, end_date: str | None = None
+) -> pd.DataFrame | None:
+    """
+    Retrieves the number of analysts per recommendation from Yahoo Finance in the form of
+    `fmp_model.get_analyst_recommendations`, for the latest four months, which is all it has.
+
+    Args:
+        ticker (str): The ticker.
+        start_date (str | None): The first date. Defaults to None, all of them.
+        end_date (str | None): The last date. Defaults to None, all of them.
+
+    Returns:
+        pd.DataFrame | None: The counts and measures by the first day of the month, empty when there are
+        none and None when Yahoo Finance could not be reached.
+    """
+    counts = get_analyst_table(ticker, "recommendations")
+
+    if counts is None or counts.empty:
+        return counts
+
+    # The months are given as 0m (this month), -1m and so on.
+    this_month = pd.Timestamp.today().normalize().replace(day=1)
+    dates = [
+        this_month + pd.DateOffset(months=int(str(period).removesuffix("m")))
+        for period in counts["period"]
+    ]
+    counts = helpers.add_recommendation_measures(
+        counts.rename(columns=RECOMMENDATION_COLUMNS).set_axis(
+            pd.DatetimeIndex(dates, name="Date")
+        )
+    )
+
+    return select_dates(
+        counts[counts["Analysts"] > 0].sort_index(), start_date, end_date
+    )
+
+
+def get_analyst_consensus(ticker: str) -> pd.Series | None:
+    """
+    Retrieves the current number of analysts per recommendation from Yahoo Finance in the form of
+    `fmp_model.get_analyst_consensus`.
+
+    Args:
+        ticker (str): The ticker.
+
+    Returns:
+        pd.Series | None: The counts, the measures and the consensus, empty when there are none and None
+        when Yahoo Finance could not be reached.
+    """
+    recommendations = get_analyst_recommendations(ticker)
+
+    if recommendations is None or recommendations.empty:
+        return None if recommendations is None else pd.Series(dtype=object)
+
+    consensus = recommendations.iloc[-1].astype(object)
+    # The mean recommendation in words: 1 is a strong buy and 5 a strong sell.
+    consensus["Consensus"] = list(RECOMMENDATION_COLUMNS.values())[
+        round(consensus["Mean Recommendation"]) - 1
+    ]
+
+    return consensus.rename(None)
+
+
+# The information of a fund, under the names Financial Modeling Prep's has in the Finance Toolkit.
+FUND_INFORMATION_FIELDS = (
+    ("Name", ("longName", "shortName")),
+    ("Description", ("longBusinessSummary",)),
+    ("Category", ("category",)),
+    ("ETF Company", ("fundFamily",)),
+    ("Inception Date", ("fundInceptionDate",)),
+    ("First Trade", ("firstTradeDateMilliseconds",)),
+    ("Expense Ratio", ("netExpenseRatio",)),
+    ("Assets Under Management", ("totalAssets",)),
+    ("Average Volume", ("averageVolume",)),
+    ("NAV", ("navPrice",)),
+    ("NAV Currency", ("currency",)),
+    ("isEtf", ("isEtf",)),
+    ("isFund", ("isFund",)),
+)
+
+# The sectors of a fund, under the names of the sectors in a company profile.
+FUND_SECTOR_NAMES = {
+    "realestate": "Real Estate",
+    "consumer_cyclical": "Consumer Cyclical",
+    "basic_materials": "Basic Materials",
+    "consumer_defensive": "Consumer Defensive",
+    "technology": "Technology",
+    "communication_services": "Communication Services",
+    "financial_services": "Financial Services",
+    "utilities": "Utilities",
+    "industrials": "Industrials",
+    "energy": "Energy",
+    "healthcare": "Healthcare",
+}
+
+
+def get_fund_information(ticker: str) -> pd.Series | None:
+    """
+    Retrieves the information of an ETF or fund from Yahoo Finance: its name, category, provider,
+    inception date, expense ratio, assets and net asset value.
+
+    Args:
+        ticker (str): The ticker of the fund.
+
+    Returns:
+        pd.Series | None: The information, with the expense ratio as a decimal, empty for a ticker that is
+        not a fund and None when Yahoo Finance could not be reached.
+    """
+    table, without_data = get_company_rows([ticker], FUND_INFORMATION_FIELDS)
+
+    if table.empty:
+        return pd.Series(dtype=object) if without_data else None
+
+    information = table[ticker]
+
+    if not information["isEtf"] and not information["isFund"]:
+        return pd.Series(dtype=object)
+
+    # In seconds and in milliseconds since 1970. A fund cannot trade before its inception, so an inception date after its first trade is wrong at the source, as of VOO and VTI.  # noqa: E501
+    if information["Inception Date"] * 1000 > information["First Trade"]:
+        information["Inception Date"] = np.nan
+
+    information = information.drop(["isEtf", "isFund", "First Trade"])
+    # Given in percent.
+    information["Expense Ratio"] = round(float(information["Expense Ratio"]) / 100, 8)
+    if pd.notna(information["Inception Date"]):
+        information["Inception Date"] = pd.Timestamp(
+            information["Inception Date"], unit="s"
+        ).strftime("%Y-%m-%d")
+
+    # The currency is that of the listing. The net asset value and the assets are in the currency of the fund, which is not given: a fund in US dollars is often listed in euros or pence as well.  # noqa: E501
+    if information["NAV Currency"] != "USD":
+        information[["Assets Under Management", "NAV", "NAV Currency"]] = np.nan
+
+    return information
+
+
+def get_fund_portfolio(ticker: str) -> tuple[pd.Series, pd.DataFrame] | None:
+    """
+    Retrieves what an ETF or fund holds from Yahoo Finance: its weight per sector and its ten largest
+    holdings. It does not publish the other holdings, nor the weights per country.
+
+    Args:
+        ticker (str): The ticker of the fund.
+
+    Returns:
+        tuple[pd.Series, pd.DataFrame] | None: The weight per sector, as a share of the whole fund, and the
+        Name and Weight of the largest holdings by symbol, as decimals. Both are empty for a ticker that is
+        not a fund, the first for a fund without stocks. None when Yahoo Finance could not be reached.
+    """
+    nothing = pd.Series(dtype=float), pd.DataFrame()
+
+    try:
+        with quiet_yfinance():
+            fund = yf.Ticker(to_yahoo_finance_symbol(ticker)).funds_data
+            sectors, holdings = fund.sector_weightings or {}, fund.top_holdings
+            asset_classes = fund.asset_classes or {}
+    except yf.exceptions.YFDataException:
+        # Not a fund.
+        return nothing
+    except (
+        OSError,
+        IndexError,
+        AttributeError,
+        KeyError,
+        TypeError,
+        ValueError,
+        yf.exceptions.YFException,
+        *CACHE_DATABASE_ERRORS,
+    ) as error:
+        # A symbol Yahoo Finance does not know.
+        response = getattr(error, "response", None)
+        if getattr(response, "status_code", None) == HTTP_NOT_FOUND:
+            return nothing
+        report_failed_request(error)
+        return None
+
+    record_source(policy_model.YAHOO_FINANCE)
+    # The sectors are weights within the stocks of the fund, so of a fund with bonds they are part of it.
+    in_stocks = asset_classes.get("stockPosition")
+    weights = pd.Series(sectors, dtype=float).rename(index=FUND_SECTOR_NAMES)
+    weights = (weights * (1 if in_stocks is None else in_stocks)).round(6)
+    weights = weights if weights.sum() > 0 else pd.Series(dtype=float)
+    weights.index.name = "Sector"
+    holdings = (
+        pd.DataFrame()
+        if holdings is None or holdings.empty
+        else holdings.rename(columns={"Holding Percent": "Weight"}).rename_axis("Asset")
+    )
+
+    return weights, holdings
+
+
+def get_fund_sectors(ticker: str) -> pd.Series | None:
+    """The weight per sector of a fund, see `get_fund_portfolio`."""
+    portfolio = get_fund_portfolio(ticker)
+
+    return None if portfolio is None else portfolio[0]
+
+
+def get_fund_holdings(ticker: str) -> pd.DataFrame | None:
+    """The ten largest holdings of a fund, see `get_fund_portfolio`."""
+    portfolio = get_fund_portfolio(ticker)
+
+    return None if portfolio is None else portfolio[1]
 
 
 def get_info_of_ticker(ticker: str) -> dict | None:

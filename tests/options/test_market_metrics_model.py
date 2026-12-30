@@ -84,6 +84,38 @@ def test_gamma_exposure_signs_and_flip():
     assert np.isnan(heavy_puts) or heavy_puts > 0
 
 
+def test_the_exposure_is_zero_at_the_gamma_flip():
+    # The puts sit below the price and the calls above it, without a volatility or open
+    # interest for some, over two expiries.
+    calls, puts = chain(False, interest=0.0), chain(True, interest=0.0)
+    calls.loc[105.0:115.0, "Open Interest"] = 500.0
+    puts.loc[85.0:95.0, "Open Interest"] = 500.0
+    calls.loc[107.0, "Open Interest"] = np.nan
+    puts.loc[88.0, "Implied Volatility"] = np.nan
+    puts.loc[89.0, "Implied Volatility"] = 0.0
+    expiries = [(calls, puts, TIME), (calls, puts, 3 * TIME)]
+
+    flip = market_metrics_model.get_gamma_flip(expiries, STOCK_PRICE, RATE, 0.01)
+
+    def total(price):
+        return sum(
+            market_metrics_model.get_gamma_exposure(
+                calls, puts, price, time, RATE, 0.01
+            )["Net Gamma Exposure"].sum()
+            for calls, puts, time in expiries
+        )
+
+    assert 95 < flip < 105
+    assert abs(total(flip)) < 1e-3 * abs(total(flip + 5))
+    assert total(flip - 1) < 0 < total(flip + 1)
+
+    # Without open interest there is nothing to change sign.
+    empty = chain(False, interest=0.0)
+    assert np.isnan(
+        market_metrics_model.get_gamma_flip([(empty, empty, TIME)], STOCK_PRICE, RATE)
+    )
+
+
 def test_flat_volatility_gives_no_skew_and_the_right_level():
     skew = market_metrics_model.get_volatility_skew(
         chain(False), chain(True), STOCK_PRICE, TIME, RATE

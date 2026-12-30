@@ -171,6 +171,50 @@ def no_country_risk_premiums(request, monkeypatch):
     )
 
 
+@pytest.fixture(scope="session", autouse=True)
+def no_profiles_without_a_key(live_mode):
+    """Lets the models of a Toolkit without a key, or set to Yahoo Finance, have no company
+    profiles unless a test gives them, as they come from Yahoo Finance. It is in place before
+    the shared models are created, as they keep the function."""
+    if live_mode or os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") == "1":
+        yield
+        return
+
+    from financetoolkit import Toolkit
+
+    get_statement_profile = Toolkit._get_statement_profile
+
+    def stored_or_with_key(self):
+        if not self._profile.empty or (
+            self._api_key and self._enforce_source != "YahooFinance"
+        ):
+            return get_statement_profile(self)
+        return pd.DataFrame()
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(Toolkit, "_get_statement_profile", stored_or_with_key)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def no_portfolio_splits(request, monkeypatch):
+    """Lets the transactions of an offline Portfolio have no stock splits, which come from
+    Yahoo Finance without a key. The test of a split replaces the Toolkit of the Portfolio.
+    """
+    if request.config.getoption("--live", default=False) or (
+        os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") == "1"
+    ):
+        return
+
+    from financetoolkit.portfolio import portfolio_controller
+
+    class NoSplits(portfolio_controller.Toolkit):
+        def get_stock_splits(self, *args, **kwargs):
+            return None
+
+    monkeypatch.setattr(portfolio_controller, "Toolkit", NoSplits)
+
+
 @pytest.fixture(autouse=True)
 def no_network_calls():
     """Fails an offline test that tried to reach the network, even when the package

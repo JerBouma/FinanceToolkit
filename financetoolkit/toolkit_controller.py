@@ -725,6 +725,15 @@ class Toolkit:
 
         # These also come from Yahoo Finance or a public file, so they exist without a key.
         self._profile: pd.DataFrame = pd.DataFrame()
+        self._stock_grades: pd.DataFrame = pd.DataFrame()
+        self._price_targets: pd.DataFrame = pd.DataFrame()
+        self._price_target_history: pd.DataFrame = pd.DataFrame()
+        self._analyst_recommendations: pd.DataFrame = pd.DataFrame()
+        self._analyst_consensus: pd.DataFrame = pd.DataFrame()
+        self._etf_holdings: pd.DataFrame = pd.DataFrame()
+        self._etf_information: pd.DataFrame = pd.DataFrame()
+        self._etf_sector_weightings: pd.DataFrame = pd.DataFrame()
+        self._etf_largest_holdings: pd.DataFrame = pd.DataFrame()
         self._quote: pd.DataFrame = pd.DataFrame()
         self._dividend_calendar: pd.DataFrame = pd.DataFrame()
         self._stock_splits: pd.DataFrame = pd.DataFrame()
@@ -758,16 +767,8 @@ class Toolkit:
             self._congressional_trades_chamber: str | None = None
             self._beneficial_ownership: pd.DataFrame = pd.DataFrame()
             self._mutual_fund_holders: pd.DataFrame = pd.DataFrame()
-            self._stock_grades: pd.DataFrame = pd.DataFrame()
-            self._price_targets: pd.DataFrame = pd.DataFrame()
-            self._price_target_history: pd.DataFrame = pd.DataFrame()
-            self._analyst_recommendations: pd.DataFrame = pd.DataFrame()
-            self._analyst_consensus: pd.DataFrame = pd.DataFrame()
-            self._etf_holdings: pd.DataFrame = pd.DataFrame()
             self._etf_holders: pd.DataFrame = pd.DataFrame()
-            self._etf_information: pd.DataFrame = pd.DataFrame()
             self._etf_country_weightings: pd.DataFrame = pd.DataFrame()
-            self._etf_sector_weightings: pd.DataFrame = pd.DataFrame()
             self._earnings_call_transcripts: pd.DataFrame = pd.DataFrame()
             # Which selection the stored transcripts hold, so switching between the latest
             # transcript and the full range does not serve the other one.
@@ -1737,10 +1738,8 @@ class Toolkit:
             price_function=lambda tickers, start, end: funds_model.get_prices(
                 tickers, start, end, self._other_toolkit, self._currency
             ),
-            profile_function=(
-                self._get_profile_with_fund_marks if self._api_key else lambda: None
-            ),
-            market_cap_function=self._get_market_caps if self._api_key else None,
+            profile_function=self._get_profile_with_fund_marks,
+            market_cap_function=self._get_market_caps,
             fund_function=lambda kind, tickers: funds_model.get_fund_weights(
                 kind,
                 tickers,
@@ -2092,7 +2091,7 @@ class Toolkit:
         """
         if self._profile.empty:
             with hold_errors() as held_errors:
-                if self._api_key:
+                if self._api_key and self._enforce_source != "YahooFinance":
                     self._profile, self._invalid_tickers = self._collect_per_ticker(
                         dataset="profile",
                         tickers=self._tickers,
@@ -2194,7 +2193,7 @@ class Toolkit:
         """
         if self._quote.empty:
             with hold_errors() as held_errors:
-                if self._api_key:
+                if self._api_key and self._enforce_source != "YahooFinance":
                     self._quote, self._invalid_tickers = self._collect_per_ticker(
                         dataset="quote",
                         tickers=self._tickers,
@@ -4302,16 +4301,13 @@ class Toolkit:
 
     def _get_statement_profile(self) -> pd.DataFrame:
         """
-        Returns the company profiles of the tickers (FinancialModelingPrep), with the profile
-        items as index and the tickers as columns, for the models that need a company's
-        industry or IPO date. Empty without an API key or with YahooFinance as the source.
+        Returns the company profiles of the tickers, with the profile items as index and the
+        tickers as columns, for the models that need a company's industry or IPO date (which
+        Yahoo Finance does not give).
 
         Returns:
             pd.DataFrame: The profiles, or an empty DataFrame when they are not available.
         """
-        if not self._api_key or self._enforce_source == "YahooFinance":
-            return pd.DataFrame()
-
         # With remove_invalid_tickers, the profile drops invalid tickers from the Toolkit;
         # reading it for a model must not change the Toolkit's tickers.
         toolkit_tickers = self._tickers
@@ -6138,6 +6134,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Stock Grades (grades):
           https://site.financialmodelingprep.com/developer/docs/stable/grades
+        - Yahoo Finance, through yfinance, without a key or plan: the grades of companies listed in the United States.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6195,12 +6192,12 @@ class Toolkit:
         | 2025-12-19 | UBS                   | Neutral          | Neutral        | Maintain |
         | 2025-12-19 | Wells Fargo           | Overweight       | Overweight     | Maintain |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._stock_grades.empty or overwrite:
-            self._stock_grades, self._invalid_tickers = self._collect_per_ticker(
+        self._stock_grades, self._invalid_tickers = self._collect_or_complete(
+            dataset="stock_grades",
+            stored=self._stock_grades,
+            overwrite=overwrite,
+            ticker_axis=ticker_model.TICKER_ON_INDEX,
+            collector=lambda: self._collect_per_ticker(
                 dataset="stock_grades",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_INDEX,
@@ -6212,7 +6209,12 @@ class Toolkit:
                     end_date=self._end_date,
                     user_subscription=self._fmp_plan,
                 ),
-            )
+                report_missing=False,
+            )[0],
+            retrieve=lambda ticker: yfinance_model.get_stock_grades(
+                ticker, self._start_date, self._end_date
+            ),
+        )
 
         self._remove_invalid()
 
@@ -6274,6 +6276,8 @@ class Toolkit:
         - FinancialModelingPrep, Price Target News (price-target-news):
           https://site.financialmodelingprep.com/developer/docs/stable/price-target-news
         - FinancialModelingPrep, Stock Quote (quote): https://site.financialmodelingprep.com/developer/docs/stable/quote
+        - Yahoo Finance, through yfinance, without a key or plan: the current targets, and for companies listed in the
+          United States the number and average per window.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6332,12 +6336,12 @@ class Toolkit:
         | All Time Count           | 277.0      | 371.0      | 310.0      |
         | All Time Average         | 240.05     | 159.08     | 472.93     |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._price_targets.empty or overwrite:
-            self._price_targets, self._invalid_tickers = self._collect_per_ticker(
+        self._price_targets, self._invalid_tickers = self._collect_or_complete(
+            dataset="price_targets",
+            stored=self._price_targets,
+            overwrite=overwrite,
+            ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+            collector=lambda: self._collect_per_ticker(
                 dataset="price_targets",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_COLUMNS,
@@ -6346,7 +6350,10 @@ class Toolkit:
                     api_key=self._api_key,
                     user_subscription=self._fmp_plan,
                 ),
-            )
+                report_missing=False,
+            )[0],
+            retrieve=yfinance_model.get_price_targets,
+        )
 
         self._remove_invalid()
 
@@ -6412,6 +6419,8 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Price Target News (price-target-news):
           https://site.financialmodelingprep.com/developer/docs/stable/price-target-news
+        - Yahoo Finance, through yfinance, without a key or plan: the targets of companies listed in the United States,
+          adjusted for the stock splits since, with the closing price of the trading day before.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6477,29 +6486,29 @@ class Toolkit:
         | 2025-11-20 | Robert W. Baird      |            275 |           0.4744 |               225 |          0.2222 |
         | 2025-11-20 | Susquehanna          |            250 |           0.3403 |                   |                 |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._price_target_history.empty or overwrite:
-            self._price_target_history, self._invalid_tickers = (
-                self._collect_per_ticker(
-                    dataset="price_target_history",
-                    tickers=self._tickers,
-                    ticker_axis=ticker_model.TICKER_ON_INDEX,
-                    parameters={
-                        "start_date": self._start_date,
-                        "end_date": self._end_date,
-                    },
-                    collector=lambda tickers: _get_price_target_history(
-                        tickers=tickers,
-                        api_key=self._api_key,
-                        start_date=self._start_date,
-                        end_date=self._end_date,
-                        user_subscription=self._fmp_plan,
-                    ),
-                )
-            )
+        self._price_target_history, self._invalid_tickers = self._collect_or_complete(
+            dataset="price_target_history",
+            stored=self._price_target_history,
+            overwrite=overwrite,
+            ticker_axis=ticker_model.TICKER_ON_INDEX,
+            collector=lambda: self._collect_per_ticker(
+                dataset="price_target_history",
+                tickers=self._tickers,
+                ticker_axis=ticker_model.TICKER_ON_INDEX,
+                parameters={"start_date": self._start_date, "end_date": self._end_date},
+                collector=lambda tickers: _get_price_target_history(
+                    tickers=tickers,
+                    api_key=self._api_key,
+                    start_date=self._start_date,
+                    end_date=self._end_date,
+                    user_subscription=self._fmp_plan,
+                ),
+                report_missing=False,
+            )[0],
+            retrieve=lambda ticker: yfinance_model.get_price_target_history(
+                ticker, self._start_date, self._end_date
+            ),
+        )
 
         price_target_history = apply_rounding(
             self._price_target_history,
@@ -6547,6 +6556,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Historical Stock Grades (grades-historical):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-grades
+        - Yahoo Finance, through yfinance, without a key or plan: the latest four months.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6599,13 +6609,13 @@ class Toolkit:
         | NVDA | 2025-11-01 |           11 |    50 |      4 |      1 |             0 |         66 |      0.9242 |                1.9242 |
         | NVDA | 2025-12-01 |           11 |    49 |      3 |      1 |             0 |         64 |      0.9375 |                1.9062 |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._analyst_recommendations.empty or overwrite:
-            self._analyst_recommendations, self._invalid_tickers = (
-                self._collect_per_ticker(
+        self._analyst_recommendations, self._invalid_tickers = (
+            self._collect_or_complete(
+                dataset="analyst_recommendations",
+                stored=self._analyst_recommendations,
+                overwrite=overwrite,
+                ticker_axis=ticker_model.TICKER_ON_INDEX,
+                collector=lambda: self._collect_per_ticker(
                     dataset="analyst_recommendations",
                     tickers=self._tickers,
                     ticker_axis=ticker_model.TICKER_ON_INDEX,
@@ -6620,8 +6630,13 @@ class Toolkit:
                         end_date=self._end_date,
                         user_subscription=self._fmp_plan,
                     ),
-                )
+                    report_missing=False,
+                )[0],
+                retrieve=lambda ticker: yfinance_model.get_analyst_recommendations(
+                    ticker, self._start_date, self._end_date
+                ),
             )
+        )
 
         analyst_recommendations = apply_rounding(
             self._analyst_recommendations,
@@ -6677,6 +6692,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Stock Grades Summary (grades-consensus):
           https://site.financialmodelingprep.com/developer/docs/stable/grades-summary
+        - Yahoo Finance, through yfinance, without a key or plan.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6725,12 +6741,12 @@ class Toolkit:
         | Mean Recommendation | 2.4375 | 2.3415 | 2.1807 |
         | Consensus           | Buy    | Buy    | Buy    |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._analyst_consensus.empty or overwrite:
-            self._analyst_consensus, _ = self._collect_per_ticker(
+        self._analyst_consensus, _ = self._collect_or_complete(
+            dataset="analyst_consensus",
+            stored=self._analyst_consensus,
+            overwrite=overwrite,
+            ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+            collector=lambda: self._collect_per_ticker(
                 dataset="analyst_consensus",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_COLUMNS,
@@ -6739,34 +6755,246 @@ class Toolkit:
                     api_key=self._api_key,
                     user_subscription=self._fmp_plan,
                 ),
-            )
+                report_missing=False,
+            )[0],
+            retrieve=yfinance_model.get_analyst_consensus,
+        )
 
         return apply_rounding(
             self._analyst_consensus,
             rounding if rounding is not None else self._rounding,
         )
 
+    def _collect_or_complete(  # noqa: PLR0913
+        self,
+        dataset: str,
+        stored: pd.DataFrame,
+        overwrite: bool,
+        ticker_axis: str,
+        collector: Callable[[], pd.DataFrame],
+        retrieve: Callable[[str], pd.DataFrame | pd.Series | None],
+        report_missing: bool = True,
+        report_refusals: bool = False,
+    ) -> tuple[pd.DataFrame, list[str]]:
+        """
+        Collect a dataset from Financial Modeling Prep, and from Yahoo Finance for the tickers it has none
+        of (no key, or a plan without them), once per instance. The tickers Yahoo Finance did not answer
+        for are asked for again on the next call.
+
+        Args:
+            dataset (str): The name of the dataset, such as "price_targets".
+            stored (pd.DataFrame): What was collected before, empty if nothing was.
+            overwrite (bool): Whether to collect it again.
+            ticker_axis (str): Whether the ticker is on the columns or the index, see `ticker_model`.
+            collector (Callable[[], pd.DataFrame]): Retrieves the tickers from Financial Modeling Prep.
+            retrieve (Callable[[str], pd.DataFrame | pd.Series | None]): Retrieves a ticker from Yahoo
+                Finance, None when it could not be reached.
+            report_missing (bool): Whether to name the tickers neither source has data for. Defaults to
+                True.
+            report_refusals (bool): Whether to say why Financial Modeling Prep has no data for the tickers
+                Yahoo Finance has less of as well. Defaults to False.
+
+        Returns:
+            tuple[pd.DataFrame, list[str]]: The data and the tickers without any.
+        """
+        label = dataset.replace("_", " ")
+        on_index = ticker_axis == ticker_model.TICKER_ON_INDEX
+        unanswered = self._unanswered_events.pop(dataset, None)
+        held_errors: list = []
+
+        if not stored.empty and not overwrite:
+            if not unanswered:
+                return stored, []
+            data, missing = stored, unanswered
+        else:
+            data = pd.DataFrame()
+            if self._api_key and self._enforce_source != "YahooFinance":
+                with hold_errors() as held_errors:
+                    data = collector()
+            found = data.index.get_level_values(0) if on_index else data.columns
+            missing = [ticker for ticker in self._tickers if ticker not in found]
+
+        if missing and self._enforce_source == "FinancialModelingPrep":
+            report_held_errors(held_errors, missing)
+            if not self._api_key:
+                self._missing_api_key_message()
+                return data, []
+            if report_missing:
+                logger.warning(
+                    "No %s data is available for %s.", label, ", ".join(missing)
+                )
+            return data, missing
+
+        # A ticker that failed altogether is left out of the results, so each names its ticker.
+        views = dict(
+            run_in_parallel(
+                lambda ticker: (ticker, retrieve(ticker)),
+                [(ticker,) for ticker in missing],
+            )
+        )
+        unreachable = [ticker for ticker in missing if views.get(ticker) is None]
+        parts = {
+            ticker: view
+            for ticker, view in views.items()
+            if view is not None and not view.empty
+        }
+        # A table that has columns but no rows has data on other dates only.
+        other_dates = [
+            ticker
+            for ticker, view in views.items()
+            if isinstance(view, pd.DataFrame) and view.empty and len(view.columns)
+        ]
+        without_data = [
+            ticker
+            for ticker in missing
+            if ticker not in [*parts, *unreachable, *other_dates]
+        ]
+        report_held_errors(
+            held_errors,
+            (
+                missing
+                if report_refusals
+                else unreachable + (without_data if report_missing else [])
+            ),
+        )
+
+        if without_data and report_missing:
+            logger.warning(
+                "No %s data is available for %s.", label, ", ".join(without_data)
+            )
+        if other_dates:
+            logger.warning(
+                "No %s data is available for %s between %s and %s from Yahoo Finance%s.",
+                label,
+                ", ".join(other_dates),
+                self._start_date,
+                self._end_date,
+                (
+                    ", which has the latest four months only"
+                    if dataset == "analyst_recommendations"
+                    else ""
+                ),
+            )
+        if unreachable:
+            self._unanswered_events[dataset] = unreachable
+            logger.warning(
+                "Yahoo Finance could not be reached for the %s of %s.",
+                label,
+                ", ".join(unreachable),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+        if not parts:
+            return data, without_data
+
+        axis = 0 if on_index else 1
+        combined = pd.concat(parts, axis=axis)
+        if not data.empty:
+            combined = pd.concat([data, combined], axis=axis)
+        found = combined.index.get_level_values(0) if on_index else combined.columns
+        # In the order of the tickers.
+        in_order = [ticker for ticker in self._tickers if ticker in found]
+
+        return (
+            (
+                pd.concat({ticker: combined.loc[ticker] for ticker in in_order})
+                if on_index
+                else combined[in_order]
+            ),
+            without_data,
+        )
+
     def _collect_fund_data(
         self, dataset: str, overwrite: bool = False
     ) -> pd.DataFrame | None:
         """
-        Collect a fund dataset of the tickers from Financial Modeling Prep, once per instance.
-        `toolkit.etf` presents them (the holdings, the information, the country weightings and
-        the sector weightings) and builds its analyses on them.
+        Collect a fund dataset of the tickers, once per instance. `toolkit.etf` presents them (the
+        holdings, the information, the country weightings and the sector weightings) and builds its
+        analyses on them.
+
+        Financial Modeling Prep has all of them. Yahoo Finance has the information, the sector
+        weightings and the ten largest holdings as well, for the funds without a key or plan.
 
         Args:
-            dataset (str): The dataset: holdings, holders (the funds that hold each ticker),
-                information, country_weightings or sector_weightings.
+            dataset (str): The dataset: holdings, largest_holdings (the holdings, or the ten largest of
+                the funds without them), holders (the funds that hold each ticker), information,
+                country_weightings or sector_weightings.
             overwrite (bool, optional): Whether to collect the dataset again. Defaults to False.
 
         Returns:
             pd.DataFrame | None: The holdings per fund and asset, or the other datasets with a
-            column per fund. None without an API key.
+            column per fund. None without an API key for the datasets that need one.
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
+        attribute = f"_etf_{dataset}"
+        retrieve = {
+            "information": yfinance_model.get_fund_information,
+            "sector_weightings": yfinance_model.get_fund_sectors,
+            "largest_holdings": yfinance_model.get_fund_holdings,
+        }.get(dataset)
 
+        if retrieve is None:
+            if not self._api_key:
+                self._missing_api_key_message()
+                return None
+            if getattr(self, attribute).empty or overwrite:
+                setattr(self, attribute, self._collect_fund_data_with_key(dataset))
+            return getattr(self, attribute)
+
+        is_holdings = dataset == "largest_holdings"
+        data, _ = self._collect_or_complete(
+            dataset="fund_holdings" if is_holdings else f"fund_{dataset}",
+            stored=getattr(self, attribute),
+            overwrite=overwrite,
+            ticker_axis=(
+                ticker_model.TICKER_ON_INDEX
+                if is_holdings
+                else ticker_model.TICKER_ON_COLUMNS
+            ),
+            collector=lambda: (
+                self._collect_all_holdings(overwrite)
+                if is_holdings
+                else self._collect_fund_data_with_key(dataset, report_missing=False)
+            ),
+            retrieve=retrieve,
+            # Not every ticker is a fund, and the caller names the funds without weightings.
+            report_missing=is_holdings,
+            report_refusals=is_holdings,
+        )
+        setattr(self, attribute, data)
+
+        if is_holdings and not data.empty:
+            complete = (
+                []
+                if self._etf_holdings.empty
+                else self._etf_holdings.index.get_level_values(0)
+            )
+            largest = [
+                fund
+                for fund in data.index.get_level_values(0).unique()
+                if fund not in complete
+            ]
+            if largest:
+                logger.warning(
+                    "Only the ten largest holdings of %s are available, from Yahoo Finance. Financial "
+                    "Modeling Prep has all of them, with an API key and a plan that includes them.",
+                    ", ".join(largest),
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+
+        return data
+
+    def _collect_all_holdings(self, overwrite: bool = False) -> pd.DataFrame:
+        """The holdings of the funds from Financial Modeling Prep, kept for the analyses of all of them."""
+        if self._etf_holdings.empty or overwrite:
+            self._etf_holdings = self._collect_fund_data_with_key(
+                "holdings", report_missing=False
+            )
+
+        return self._etf_holdings
+
+    def _collect_fund_data_with_key(
+        self, dataset: str, report_missing: bool = True
+    ) -> pd.DataFrame:
+        """A fund dataset from Financial Modeling Prep, see `_collect_fund_data`."""
         # The holdings have a row per asset of every fund, the other datasets a column per fund.
         collector, ticker_axis = {
             "holdings": (_get_etf_holdings, ticker_model.TICKER_ON_INDEX),
@@ -6781,23 +7009,20 @@ class Toolkit:
                 ticker_model.TICKER_ON_COLUMNS,
             ),
         }[dataset]
-        attribute = f"_etf_{dataset}"
+        # Not every ticker is a fund, so a ticker without fund data is not invalid.
+        data, _ = self._collect_per_ticker(
+            dataset=f"etf_{dataset}",
+            tickers=self._tickers,
+            ticker_axis=ticker_axis,
+            collector=lambda tickers: collector(
+                tickers=tickers,
+                api_key=self._api_key,
+                user_subscription=self._fmp_plan,
+            ),
+            report_missing=report_missing,
+        )
 
-        if getattr(self, attribute).empty or overwrite:
-            # Not every ticker is a fund, so a ticker without fund data is not invalid.
-            data, _ = self._collect_per_ticker(
-                dataset=f"etf_{dataset}",
-                tickers=self._tickers,
-                ticker_axis=ticker_axis,
-                collector=lambda tickers: collector(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    user_subscription=self._fmp_plan,
-                ),
-            )
-            setattr(self, attribute, data)
-
-        return getattr(self, attribute)
+        return data
 
     def get_earnings_call_transcripts(
         self,

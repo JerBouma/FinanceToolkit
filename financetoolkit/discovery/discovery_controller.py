@@ -288,7 +288,8 @@ class Discovery(InstrumentsDiscovery):
             raise InvalidArgumentError(
                 "This needs an API key from FinancialModelingPrep, please pass it as "
                 "Discovery(api_key=...). Obtain one here: https://www.jeroenbouma.com/fmp. "
-                "The search, lists, profiles and listings of instruments work without one."
+                "The search, lists, profiles and listings of instruments and the market-wide "
+                "movers work without one."
             )
 
         return self._fmp_api_key
@@ -686,6 +687,8 @@ class Discovery(InstrumentsDiscovery):
             pd.DataFrame: A dataframe with the biggest gainers for the day.
 
         Notes:
+            - Without an API key, or with the limit of its plan reached, the market-wide list comes from
+              Yahoo Finance, which includes US stocks with a market capitalization of at least $2 billion.
             - The change percentage ("Change %") is a decimal (0.0125 is +1.25%).
             - With an index, the members are ranked from their own quotes (Stock Batch Quote),
               sorted on the change percentage, the largest rise first.
@@ -719,7 +722,9 @@ class Discovery(InstrumentsDiscovery):
         | IMC      |  8.99   | IMC Rare Earths Ltd            |   1.99   |   0.284286 | AMEX       |
         """
         biggest_gainers = discovery_model.get_biggest_gainers(
-            api_key=self._api_key, user_subscription=self._fmp_plan, index=index
+            api_key=self._api_key if index else self._fmp_api_key,
+            user_subscription=self._fmp_plan,
+            index=index,
         )
 
         return biggest_gainers
@@ -763,6 +768,8 @@ class Discovery(InstrumentsDiscovery):
             pd.DataFrame: A dataframe with the biggest losers for the day.
 
         Notes:
+            - Without an API key, or with the limit of its plan reached, the market-wide list comes from
+              Yahoo Finance, which includes US stocks with a market capitalization of at least $2 billion.
             - The change percentage ("Change %") is a decimal (0.0125 is +1.25%).
             - With an index, the members are ranked from their own quotes (Stock Batch Quote),
               sorted on the change percentage, the largest fall first.
@@ -797,7 +804,9 @@ class Discovery(InstrumentsDiscovery):
         """
 
         biggest_losers = discovery_model.get_biggest_losers(
-            api_key=self._api_key, user_subscription=self._fmp_plan, index=index
+            api_key=self._api_key if index else self._fmp_api_key,
+            user_subscription=self._fmp_plan,
+            index=index,
         )
 
         return biggest_losers
@@ -840,6 +849,8 @@ class Discovery(InstrumentsDiscovery):
             pd.DataFrame: A dataframe with the most active stocks for the day.
 
         Notes:
+            - Without an API key, or with the limit of its plan reached, the market-wide list comes from
+              Yahoo Finance, which includes US stocks with a market capitalization of at least $2 billion.
             - The change percentage ("Change %") is a decimal (0.0125 is +1.25%).
             - With an index, the members are ranked from their own quotes (Stock Batch Quote),
               sorted on the number of shares traded today, the most first.
@@ -874,7 +885,9 @@ class Discovery(InstrumentsDiscovery):
         """
 
         most_active_stocks = discovery_model.get_most_active_stocks(
-            api_key=self._api_key, user_subscription=self._fmp_plan, index=index
+            api_key=self._api_key if index else self._fmp_api_key,
+            user_subscription=self._fmp_plan,
+            index=index,
         )
 
         return most_active_stocks

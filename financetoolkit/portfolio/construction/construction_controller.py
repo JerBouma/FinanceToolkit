@@ -510,8 +510,7 @@ class PortfolioConstructionBase:
 
     def _get_profile(self, alternative: str = "") -> pd.DataFrame:
         """
-        The company profiles, retrieved once. Without them (no API key, or none returned)
-        a ValueError names what needs them and, as the alternative, the argument that
+        The company profiles, retrieved once. Without them a ValueError names what needs them and, as the alternative, the argument that
         supplies the same information; nothing is cached, so a later call tries again.
         """
         if self._profile is None:
@@ -521,7 +520,8 @@ class PortfolioConstructionBase:
             if profile is None or profile.empty:
                 raise ValueError(
                     "Company profiles (market capitalizations, sectors and countries) are "
-                    "not available: they need a Financial Modeling Prep API key."
+                    "not available: neither Financial Modeling Prep nor Yahoo Finance "
+                    "gave them."
                     + (f" Alternatively, {alternative}." if alternative else "")
                 )
             self._profile = profile
@@ -549,6 +549,21 @@ class PortfolioConstructionBase:
 
             values = values.map(lambda value: COUNTRY_CODES.get(value, value))
         return values
+
+    def _get_known_funds(self, assets: list[str]) -> list[str]:
+        """The assets the company profiles mark as an ETF or a fund, see `_get_known_stocks`."""
+        profile = self._get_profile()
+        return [
+            asset
+            for asset in assets
+            if asset in profile.columns
+            and any(
+                mark in profile.index
+                and str(profile.loc[mark, asset]).strip().lower()
+                in ("true", "1", "1.0")
+                for mark in ("isEtf", "isFund")
+            )
+        ]
 
     def _get_known_stocks(self, assets: list[str]) -> list[str]:
         """

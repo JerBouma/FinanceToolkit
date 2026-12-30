@@ -11,12 +11,14 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from fractions import Fraction
+from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
 import peewee
 import yfinance as yf
 import yfinance.exceptions
+from yfinance.data import YfData
 
 from financetoolkit import helpers
 from financetoolkit.cache import frame_model, policy_model
@@ -93,6 +95,11 @@ FISCAL_PERIOD_ITEM = "period"
 
 # The reporting currency and fiscal year end of a company change almost never, so they are resolved once per ticker per process rather than on every statement request.  # noqa: E501
 COMPANY_INFORMATION_CACHE: dict[str, dict[str, str]] = {}
+
+# Where yfinance reads the financial statements, with the currency of every figure, which it drops.
+STATEMENT_ITEMS_URL = (
+    "https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/"
+)
 
 
 # yfinance keeps its caches of time zones, cookies and ISINs in SQLite databases shared by every thread. A thread that writes to one while another checkpoints it gets "database is locked" (an OperationalError of peewee, or of sqlite3 underneath), which says nothing about the ticker, so a download is tried once more before it counts as failed.  # noqa: E501
@@ -504,13 +511,13 @@ def get_statistics_statement(
 
     Three statistics Yahoo Finance publishes are needed by the Toolkit:
 
-        - The currency the financial statements are reported in, exposed as
-          ``financialCurrency`` on the quote summary. It is what the currency conversion
-          compares against the currency the instrument trades in; without it a Yahoo
-          sourced ticker's statements would stay in a different currency from its own
-          price history. It is a property of the company rather than of a period, so the
-          same value is repeated across every period, matching the shape
-          FinancialModelingPrep returns.
+        - The currency the financial statements are reported in, per period (see
+          `get_reported_currencies`). It is what the currency conversion compares against
+          the currency the instrument trades in; without it a Yahoo sourced ticker's
+          statements would stay in a different currency from its own price history. The
+          ``financialCurrency`` of the quote summary stands in when the statements carry
+          none: it is one value for the company, and a wrong one for some (Petrobras and
+          Vale report in USD, the quote summary says BRL).
         - The last day of each fiscal period (``periodEndDate``, the Period End Date), the
           column date Yahoo Finance reports before `get_financial_statement` relabels it to a
           calendar period. Apple's fiscal year labelled 2023 ends on 30 September 2023,
@@ -550,7 +557,47 @@ def get_statistics_statement(
     information = get_company_information(ticker)
     reported_currency = information["financialCurrency"]
 
-    if reported_currency:
+    per_frequency = get_reported_currencies(ticker)
+    if per_frequency is None and reported_currency:
+        logger.warning(
+            "The currency of the figures of %s could not be retrieved from Yahoo Finance, so "
+            "they are taken to be in %s, the currency it gives for the company, which is not "
+            "always the one of its statements.",
+            ticker,
+            reported_currency,
+            extra=logger_model.QUALIFIES_ANSWER,
+        )
+    # The two can differ around a change of currency: a year in the old one, its quarters restated.
+    annual, quarterly = (
+        (per_frequency or {}).get(frequency, {})
+        for frequency in ("annual", "quarterly")
+    )
+    currencies = (
+        quarterly or annual
+        if isinstance(periods, pd.PeriodIndex) and periods.freqstr.startswith("Q")
+        else annual or quarterly
+    )
+
+    if currencies:
+        known = pd.Series(currencies).sort_index()
+        known.index = pd.to_datetime(known.index)
+        statistics["financialCurrency"] = pd.Series(
+            known.iloc[-1], index=periods, dtype=object
+        )
+
+        if (
+            financial_statement is not None
+            and PERIOD_END_DATE_ITEM in financial_statement.index
+        ):
+            # A period without a currency of its own keeps that of the period before it.
+            end_dates = pd.to_datetime(
+                financial_statement.loc[PERIOD_END_DATE_ITEM].reindex(periods)
+            )
+            positions = known.index.searchsorted(end_dates, side="right") - 1
+            statistics["financialCurrency"] = pd.Series(
+                known.to_numpy()[positions.clip(min=0)], index=periods, dtype=object
+            )
+    elif reported_currency:
         statistics["financialCurrency"] = pd.Series(
             [reported_currency] * len(periods), index=periods, dtype=object
         )
@@ -587,6 +634,82 @@ def get_statistics_statement(
         return pd.DataFrame()
 
     return pd.DataFrame(statistics).T.reindex(columns=periods)
+
+
+def get_reported_currencies(ticker: str) -> dict[str, dict[str, str]] | None:
+    """
+    Retrieves the currency of the financial statements of a company from Yahoo Finance per
+    fiscal period, as given with the figures themselves. A company that changed the currency it
+    reports in has both: YPF's 2022 is in ARS and its 2023 in USD.
+
+    Cached as long as the financial statements, so a new period comes with its currency.
+
+    Args:
+        ticker (str): the ticker to retrieve the currencies for.
+
+    Returns:
+        dict[str, dict[str, str]] | None: The ISO currency code per fiscal period end
+        (YYYY-MM-DD) of the "annual" and the "quarterly" statements, empty when Yahoo Finance
+        reports none, and None when it does not answer.
+    """
+    cache = get_active_cache()
+
+    if cache is not None:
+        cached_currencies = cache.get(
+            source=policy_model.YAHOO_FINANCE,
+            dataset="reported_currencies",
+            entity=ticker,
+        )
+
+        if cached_currencies is not None:
+            return cached_currencies
+
+    try:
+        symbol = to_yahoo_finance_symbol(ticker)
+        answer = YfData().get_raw_json(
+            STATEMENT_ITEMS_URL + quote(symbol),
+            params={
+                "symbol": symbol,
+                "type": "annualTotalAssets,quarterlyTotalAssets",
+                "period1": int(datetime(2016, 12, 31, tzinfo=UTC).timestamp()),
+                "period2": int(datetime.now(UTC).timestamp()),
+            },
+        )
+        currencies = {
+            item.removesuffix("TotalAssets"): {
+                figure["asOfDate"]: figure["currencyCode"]
+                for figure in series[item]
+                if figure and figure.get("currencyCode")
+            }
+            for series in answer["timeseries"]["result"] or []
+            for item in series["meta"]["type"]
+            if series.get(item)
+        }
+    except (
+        OSError,
+        IndexError,
+        AttributeError,
+        KeyError,
+        TypeError,
+        ValueError,
+        yf.exceptions.YFException,
+    ):
+        error_model.report_request_failure()
+        return None
+    except CACHE_DATABASE_ERRORS as error:
+        report_cache_database_error(error)
+        error_model.report_request_failure()
+        return None
+
+    if cache is not None and currencies:
+        cache.set(
+            source=policy_model.YAHOO_FINANCE,
+            dataset="reported_currencies",
+            entity=ticker,
+            data=currencies,
+        )
+
+    return currencies
 
 
 def get_company_information(ticker: str) -> dict[str, str]:

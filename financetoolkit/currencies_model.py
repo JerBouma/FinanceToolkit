@@ -866,6 +866,7 @@ def convert_currencies(
     items_not_to_adjust: list[str] | None = None,
     financial_statement_name: str | None = None,
     item_exchange_rate_data: dict[str, pd.DataFrame] | None = None,
+    unconverted: set[str] | None = None,
 ):
     """
     Based on the retrieved currency definitions (e.g. EURUSD=X) for each ticker, obtained
@@ -900,11 +901,14 @@ def convert_currencies(
         item_exchange_rate_data (dict[str, pd.DataFrame] | None): The exchange rate data for specific items,
             as {item: exchange rate data}, used instead of exchange_rate_data for those items, e.g. the closing
             rate of the previous period for Cash Beginning of Period. Defaults to None.
+        unconverted (set[str] | None): Where the tickers without an exchange rate, whose statement stays in
+            the currency it is reported in, are added. Defaults to None.
 
     Returns:
         pd.DataFrame: A DataFrame containing the converted financial statement data.
     """
     no_data = []
+    no_rate = {}
 
     # Cast upfront: pandas 3.0 bans silently upcasting int columns on `.loc`.
     financial_statement_data = financial_statement_data.astype("float64")
@@ -962,9 +966,11 @@ def convert_currencies(
 
             if rates[~same_currency].isna().all():
                 # Column exists (placeholder from a partly-failed batch fetch) but no provider published a rate.
-                raise ValueError(
-                    f"No exchange rate data available for {', '.join(pairs.dropna().unique())}"
+                no_rate[ticker] = ", ".join(
+                    f"{pair[:3]} to {pair[3:6]}"
+                    for pair in pairs[~same_currency].unique()
                 )
+                continue
 
             if items_not_to_adjust is not None:
                 items_to_adjust = [
@@ -1038,6 +1044,20 @@ def convert_currencies(
             "%s",
             ", ".join(no_data),
         )
+
+    if no_rate:
+        logger.warning(
+            "No exchange rate is available for the financial statements of %s, so they stay in "
+            "the currency they are reported in: their ratios with a share price or market cap "
+            "mix two currencies.",
+            ", ".join(f"{ticker} ({pairs})" for ticker, pairs in no_rate.items()),
+            extra=logger_model.QUALIFIES_ANSWER,
+        )
+
+    if unconverted is not None:
+        # A later retrieval can have the rate an earlier one missed.
+        unconverted.difference_update(tickers)
+        unconverted.update(no_rate)
 
     currencies_text = []
     for currency, ticker_match in currencies.items():

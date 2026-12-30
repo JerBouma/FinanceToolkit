@@ -136,6 +136,42 @@ def known_fmp_plan(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_reported_currencies(request, monkeypatch):
+    """Lets the statements of a stand-in for Yahoo Finance have the currency of the company
+    information, as the currency per period is a request of its own. Its own tests import
+    the function."""
+    if request.config.getoption("--live", default=False) or (
+        os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") == "1"
+    ):
+        return
+
+    from financetoolkit import yfinance_model
+
+    monkeypatch.setattr(
+        yfinance_model, "get_reported_currencies", lambda ticker: {}  # noqa: ARG005
+    )
+
+
+@pytest.fixture(autouse=True)
+def no_country_risk_premiums(request, monkeypatch):
+    """Lets the Cost of Equity use the returns of the benchmark in the datasets, as the
+    table with the premium of every country is downloaded. The tests of the table itself
+    import the function."""
+    if request.config.getoption("--live", default=False) or (
+        os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") == "1"
+    ):
+        return
+
+    from financetoolkit.economics.sources import damodaran_model
+
+    monkeypatch.setattr(
+        damodaran_model,
+        "get_market_risk_premium",
+        lambda api_key=None, overwrite=False: pd.DataFrame(),  # noqa: ARG005
+    )
+
+
+@pytest.fixture(autouse=True)
 def no_network_calls():
     """Fails an offline test that tried to reach the network, even when the package
     caught the error and the test's assertions still held."""

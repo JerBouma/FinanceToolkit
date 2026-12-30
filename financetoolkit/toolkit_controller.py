@@ -51,7 +51,6 @@ from financetoolkit.fmp_model import (
     get_executives as _get_executives,
     get_insider_trade_statistics as _get_insider_trade_statistics,
     get_institutional_ownership as _get_institutional_ownership,
-    get_market_risk_premium as _get_market_risk_premium,
     get_mergers_acquisitions as _get_mergers_acquisitions,
     get_mutual_fund_holders as _get_mutual_fund_holders,
     get_price_target_history as _get_price_target_history,
@@ -241,6 +240,18 @@ RISK_PREMIUM_COUNTRIES: dict[str, str] = {
     "TC": "Turks and Caicos Islands",
 }
 
+# The code of the countries whose name in a Yahoo Finance profile is not that of the premium table.
+RISK_PREMIUM_CODES: dict[str, str] = {
+    "Andorra": "AD",
+    "Democratic Republic of the Congo": "CD",
+    "Eswatini": "SZ",
+    "Jersey": "JE",
+    "North Macedonia": "MK",
+    "Puerto Rico": "PR",
+    "Republic of the Congo": "CG",
+    "Sint Maarten": "SX",
+}
+
 # Used as the Toolkit's default API key when set as an environment variable.
 API_KEY: str = os.environ.get("FINANCIAL_MODELING_PREP_API_KEY", "")
 FRED_API_KEY: str = os.environ.get("FRED_API_KEY", "")
@@ -347,7 +358,7 @@ class Toolkit:
             format_location (str): Path to custom normalization files. Defaults to "".
             convert_currency (bool | None): Convert financial statements currency to match historical data currency.
             Important for cross-ticker comparison and calculations involving both data types.
-            Defaults to None (True if FMP plan is Premium, False if Free or without an API key). Can be overridden.
+            Defaults to None, which converts them. False keeps them in the currency they are reported in.
             With a currency the statements are always converted, to that currency.
             intraday_period (str | None): Intraday data interval ('1min', '5min', '15min', '30min', '1hour').
             Enables short-term analysis using Risk, Performance, and Technicals modules. Requires FMP Premium.
@@ -404,8 +415,7 @@ class Toolkit:
             - Financial statements: converted from the currency they are reported in, as `convert_currency`
               does to the listing currency, at the closing rate of each fiscal period for the balance
               sheet and the average rate of the fiscal period for the income and cash flow statement.
-              A currency always converts the statements, also when `convert_currency` is False or the FMP
-              plan is Free.
+              A currency always converts the statements, also when `convert_currency` is False.
             - Company profiles, quotes and price targets (prices, market caps, dividends, ranges and
               averages), which are those of today, at the latest exchange rate, and the analyst
               estimates (from the currency the company reports in) at the rate of the end date, that of
@@ -691,8 +701,8 @@ class Toolkit:
         self._enforce_source: str | None = enforce_source
 
         if api_key:
-            # Determines the plan, which drives the sleep timer, what is requested per call
-            # and the currency conversion default. sleep_timer only decides on sleeping.
+            # Determines the plan, which drives the sleep timer and what is requested per
+            # call. sleep_timer only decides on sleeping.
             # The check is no data of an answer, so it names no source.
             with without_sources():
                 self._fmp_plan, invalid_api_key = _determine_subscription_plan(
@@ -713,11 +723,12 @@ class Toolkit:
 
         self._progress_bar = progress_bar
 
-        # These also come from Yahoo Finance, so they exist without a key.
+        # These also come from Yahoo Finance or a public file, so they exist without a key.
         self._profile: pd.DataFrame = pd.DataFrame()
         self._quote: pd.DataFrame = pd.DataFrame()
         self._dividend_calendar: pd.DataFrame = pd.DataFrame()
         self._stock_splits: pd.DataFrame = pd.DataFrame()
+        self._market_risk_premium: pd.DataFrame = pd.DataFrame()
         # The tickers Yahoo Finance gave no answer for, per dataset, which are asked for again.
         self._unanswered_events: dict[str, list[str]] = {}
 
@@ -734,7 +745,6 @@ class Toolkit:
             self._revenue_product_segmentation: pd.DataFrame = pd.DataFrame()
             self._revenue_geographic_segmentation_growth: pd.DataFrame = pd.DataFrame()
             self._revenue_product_segmentation_growth: pd.DataFrame = pd.DataFrame()
-            self._market_risk_premium: pd.DataFrame = pd.DataFrame()
             self._commitment_of_traders: pd.DataFrame = pd.DataFrame()
             self._executives: pd.DataFrame = pd.DataFrame()
             self._executive_compensation: pd.DataFrame = pd.DataFrame()
@@ -853,6 +863,8 @@ class Toolkit:
         self._yahoo_balance_sheet_statement: pd.DataFrame | None = None
         self._currencies: list = []
         self._statement_currencies: pd.Series = pd.Series()
+        # The tickers without an exchange rate, whose statements stay as reported.
+        self._unconverted_tickers: set[str] = set()
         self._fiscal_year_adjustments: dict[str, list[dict]] = {}
 
         # Supplied statements carry no filing dates, so point_in_time leaves their tickers out.
@@ -865,15 +877,7 @@ class Toolkit:
         )
 
         # A currency is that of everything in money, the statements included.
-        self._convert_currency = (
-            True
-            if self._currency
-            else (
-                convert_currency
-                if convert_currency is not None
-                else self._fmp_plan != "Free"
-            )
-        )
+        self._convert_currency = bool(self._currency) or convert_currency is not False
 
         # Supplied statements get the Total of a basket as they are, without a currency check.
         self._balance_sheet_statement = self._add_basket_total(
@@ -1888,8 +1892,8 @@ class Toolkit:
     def _get_statement_currencies(self, tickers: list[str]) -> pd.Series:
         """
         Returns the currency the financial statements of each ticker are in: the currency of
-        the historical data when the statements are converted to it, otherwise the latest
-        currency each ticker reported in.
+        the historical data when the statements are converted to it, otherwise (as without an
+        exchange rate) the latest currency each ticker reported in.
 
         Args:
             tickers (list[str]): The tickers.
@@ -1898,7 +1902,10 @@ class Toolkit:
             pd.Series: The currency per ticker, empty when it is unknown.
         """
         if self._convert_currency and not self._statement_currencies.empty:
-            return self._get_listing_currencies().reindex(tickers)
+            currencies = self._get_listing_currencies().reindex(tickers)
+            unconverted = [t for t in tickers if t in self._unconverted_tickers]
+            currencies[unconverted] = self._statement_currencies[unconverted].str[:3]
+            return currencies
         if not self._statistics_statement.empty:
             reported = self._statistics_statement.xs(
                 "Reported Currency", axis=0, level=1
@@ -1944,8 +1951,9 @@ class Toolkit:
             )
             logger.warning(
                 "The figures of a basket are summed in one currency, but the tickers are in "
-                "different currencies: %s. No Total is added; set convert_currency=True to "
-                "convert the statements to the currency of the historical data.",
+                "different currencies: %s. No Total is added. convert_currency=True (the "
+                "default) converts the statements to the currency of the historical data where "
+                "there is an exchange rate, and currency='USD' everything to one currency.",
                 listed,
             )
             return statement
@@ -4226,7 +4234,9 @@ class Toolkit:
           Wiley, 3rd edition.
 
         Data source:
-        - FinancialModelingPrep, Market Risk Premium (market-risk-premium):
+        - Aswath Damodaran (NYU Stern), Country Default Spreads and Risk Premiums:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html
+        - FinancialModelingPrep, Market Risk Premium (market-risk-premium), when his website cannot be reached:
           https://site.financialmodelingprep.com/developer/docs/stable/market-risk-premium
 
         Args:
@@ -4273,39 +4283,20 @@ class Toolkit:
         | India         |                 0.0285 |                      0.0708 |
         | South Africa  |                 0.039  |                      0.0813 |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider obtaining a key with the "
-                "following link: https://www.jeroenbouma.com/fmp"
-            )
-            return None
-
         if self._market_risk_premium.empty or overwrite:
-            # Published per country rather than per ticker, so it is one cache entry.
-            cached_premium = (
-                None
-                if overwrite
-                else self._cache.get(
-                    source=policy_model.FINANCIAL_MODELING_PREP,
-                    dataset="market_risk_premium",
-                    entity=policy_model.MARKET_RISK_PREMIUM_ENTITY,
-                )
+            # Imported when first used, as only the Cost of Equity needs the premiums.
+            from financetoolkit.economics.sources import (  # noqa: PLC0415
+                damodaran_model,
             )
 
-            if cached_premium is not None:
-                self._market_risk_premium = cached_premium
-            else:
-                self._market_risk_premium = _get_market_risk_premium(
-                    api_key=self._api_key
-                )
-
-                if not self._market_risk_premium.empty:
-                    self._cache.set(
-                        source=policy_model.FINANCIAL_MODELING_PREP,
-                        dataset="market_risk_premium",
-                        entity=policy_model.MARKET_RISK_PREMIUM_ENTITY,
-                        data=self._market_risk_premium,
-                    )
+            self._market_risk_premium = damodaran_model.get_market_risk_premium(
+                api_key=(
+                    None
+                    if self._enforce_source == "YahooFinance"
+                    else self._api_key or None
+                ),
+                overwrite=overwrite,
+            )
 
         return self._market_risk_premium
 
@@ -4336,7 +4327,7 @@ class Toolkit:
         Returns the annual equity risk premium of each company's country: Damodaran's Total
         Equity Risk Premium (the market risk premium) of the country in the company profile.
         The Cost of Equity of the Models uses it as the market risk premium. Tickers without
-        a profile country, a country the table does not cover or no API key are NaN.
+        a profile country (such as an ETF) or with a country the table does not cover are NaN.
 
         The table holds the latest premiums only, so every historical period gets today's
         premium of its country.
@@ -4350,9 +4341,6 @@ class Toolkit:
         tickers = self._get_statement_tickers("Models")
         premiums = pd.Series(index=tickers, dtype=float)
 
-        if not self._api_key or self._enforce_source == "YahooFinance":
-            return premiums
-
         # With remove_invalid_tickers, the profile drops invalid tickers from the Toolkit.
         # Reading the countries must not change the Toolkit's tickers; the invalid tickers it
         # records stay, so a later get_profile (which reuses the profile) still drops them.
@@ -4360,24 +4348,28 @@ class Toolkit:
 
         try:
             market_risk_premium = self.get_market_risk_premium()
+
+            if market_risk_premium.empty:
+                return premiums
+
             profile = self.get_profile()
 
-            if (
-                market_risk_premium is None
-                or market_risk_premium.empty
-                or "Total Equity Risk Premium" not in market_risk_premium.columns
-                or profile is None
-                or profile.empty
-                or "Country" not in profile.index
-            ):
+            if profile is None or profile.empty or "Country" not in profile.index:
                 return premiums
 
             country_premiums = market_risk_premium["Total Equity Risk Premium"]
             country_premiums = country_premiums[~country_premiums.index.duplicated()]
 
             codes = profile.loc["Country"].reindex(tickers).dropna().astype(str)
-            countries = codes.str.upper().map(
-                lambda code: RISK_PREMIUM_COUNTRIES.get(code, COUNTRY_CODES.get(code))
+            # FinancialModelingPrep gives the code of a country and Yahoo Finance its name.
+            code_of_name = {
+                name: code for code, name in COUNTRY_CODES.items()
+            } | RISK_PREMIUM_CODES
+            countries = codes.map(lambda country: code_of_name.get(country, country))
+            countries = countries.map(
+                lambda code: RISK_PREMIUM_COUNTRIES.get(
+                    code.upper(), COUNTRY_CODES.get(code.upper(), code)
+                )
             )
             premiums = countries.map(country_premiums).astype(float).reindex(tickers)
             unmatched = sorted(set(codes[premiums.reindex(codes.index).isna()]))
@@ -8245,6 +8237,7 @@ class Toolkit:
                             "Treasury Shares Number",
                         ],
                         financial_statement_name="balance sheet statement",
+                        unconverted=self._unconverted_tickers,
                     )
 
             self._balance_sheet_statement = self._add_basket_total(
@@ -8581,6 +8574,7 @@ class Toolkit:
                             "Weighted Average Shares Diluted",
                         ],
                         financial_statement_name="income statement",
+                        unconverted=self._unconverted_tickers,
                     )
 
             self._income_statement = self._add_basket_total(
@@ -8927,6 +8921,7 @@ class Toolkit:
                             self._cash_flow_statement, rate="average"
                         ),
                         financial_statement_name="cash flow statement",
+                        unconverted=self._unconverted_tickers,
                         item_exchange_rate_data={
                             "Cash End of Period": self._get_statement_exchange_rates(
                                 self._cash_flow_statement, rate="closing"
@@ -10452,6 +10447,7 @@ class Toolkit:
                     "Treasury Shares Number",
                 ],
                 financial_statement_name="balance sheet statement",
+                unconverted=self._unconverted_tickers,
             )
 
         self._yahoo_balance_sheet_statement = self._remove_unfiled_periods(statement)

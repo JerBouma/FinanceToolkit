@@ -1494,7 +1494,7 @@ def test_basket_statements_hold_the_sum_of_the_tickers(test_toolkit, basket_tool
 
 
 def test_yahoo_share_counts_are_neither_translated_nor_summed(
-    monkeypatch, known_fmp_plan
+    monkeypatch, known_fmp_plan, caplog
 ):
     from financetoolkit import toolkit_controller
 
@@ -1560,6 +1560,24 @@ def test_yahoo_share_counts_are_neither_translated_nor_summed(
     # Share counts of different companies do not add up to a share count of the basket.
     for item in items[1:]:
         assert statement.loc[("Total", item)].isna().all()
+
+    # Without an exchange rate B stays in EUR, so it cannot be added to the USD of A.
+    def missing_rate(*args, **kwargs):
+        toolkit._statement_currencies = pd.Series({"A": "USDUSD=X", "B": "EURUSD=X"})
+        toolkit._daily_exchange_rate_data = pd.DataFrame(
+            {("Adj Close", "EURUSD=X"): pd.Series(float("nan"), index=days)}
+        )
+
+    monkeypatch.setattr(toolkit, "get_exchange_rates", missing_rate)
+    statement = toolkit.get_balance_sheet_statement(overwrite=True, rounding=None)
+    assert statement.loc[("B", "Total Assets")].tolist() == [1000.0, 1100.0]
+    assert "Total" not in statement.index.get_level_values(0)
+    assert "financial statements of B (EUR to USD), so they stay" in caplog.text
+    assert "A (USD), B (EUR). No Total is added" in caplog.text
+
+    monkeypatch.setattr(toolkit, "get_exchange_rates", exchange_rates)
+    statement = toolkit.get_balance_sheet_statement(overwrite=True, rounding=None)
+    assert "Total" in statement.index.get_level_values(0)
 
 
 def test_supplied_historical_data_is_cut_to_the_dates_for_the_modules():
@@ -1979,6 +1997,12 @@ def test_toolkit_currency_names_a_ticker_without_a_currency(monkeypatch, caplog)
     toolkit.get_historical_data()
     assert "No currency found for EU" in caplog.text
     assert len(rates.requested) == 2  # noqa: PLR2004
+
+
+def test_statements_are_converted_unless_it_is_switched_off():
+    # Without a key as well: a price in dollars over earnings in yen is no ratio.
+    assert Toolkit("TM")._convert_currency is True
+    assert Toolkit("TM", convert_currency=False)._convert_currency is False
 
 
 def test_toolkit_currency_is_checked():

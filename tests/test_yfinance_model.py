@@ -10,6 +10,7 @@ import pytest
 
 from financetoolkit import yfinance_model
 from financetoolkit.utilities import error_model
+from financetoolkit.yfinance_model import get_reported_currencies
 
 
 def metadata_ticker(meta: dict | Exception):
@@ -567,6 +568,75 @@ def test_a_52_53_week_company_is_labelled_and_dated_as_from_fmp(monkeypatch):
 
     # Yahoo Finance reports no filing dates, so no period has a point-in-time date.
     assert availability.loc["HD"].isna().all()
+
+
+def test_reported_currencies_are_those_of_the_figures(monkeypatch, caplog):
+    def figure(date, currency):
+        return {"asOfDate": date, "currencyCode": currency}
+
+    class Client:
+        def get_raw_json(self, url, params):
+            assert url.endswith("/YPF") and params["symbol"] == "YPF"
+            return {
+                "timeseries": {
+                    "result": [
+                        {
+                            "meta": {"type": ["annualTotalAssets"]},
+                            "annualTotalAssets": [
+                                None,
+                                figure("2022-12-31", "ARS"),
+                                figure("2023-12-31", "USD"),
+                            ],
+                        },
+                        {"meta": {"type": ["quarterlyTotalAssets"]}},
+                    ]
+                }
+            }
+
+    monkeypatch.setattr(yfinance_model, "YfData", Client)
+    currencies = get_reported_currencies("YPF")
+    assert currencies == {"annual": {"2022-12-31": "ARS", "2023-12-31": "USD"}}
+
+    class Unreachable:
+        def get_raw_json(self, url, params):
+            raise OSError("timeout")
+
+    monkeypatch.setattr(yfinance_model, "YfData", Unreachable)
+    assert get_reported_currencies("YPF") is None
+
+    # The quote summary names one currency for the company, and not always the right one.
+    monkeypatch.setattr(yfinance_model, "get_reported_currencies", lambda _: currencies)
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_company_information",
+        lambda _: {"financialCurrency": "ARS", "lastFiscalYearEnd": ""},
+    )
+    periods = pd.PeriodIndex(["2021", "2022", "2023", "2024"], freq="Y")
+    statement = pd.DataFrame(
+        [[f"{period}-12-31" for period in periods]],
+        index=["periodEndDate"],
+        columns=periods,
+    )
+    statistics = yfinance_model.get_statistics_statement("YPF", periods, statement)
+    assert statistics.loc["financialCurrency"].tolist() == ["ARS", "ARS", "USD", "USD"]
+
+    # Without the end of the periods, the latest currency.
+    statistics = yfinance_model.get_statistics_statement("YPF", periods)
+    assert statistics.loc["financialCurrency"].eq("USD").all()
+
+    # The quarters have the currency of their own figures.
+    currencies["quarterly"] = {"2022-12-31": "USD"}
+    quarters = pd.PeriodIndex(["2022Q4"], freq="Q")
+    statistics = yfinance_model.get_statistics_statement("YPF", quarters)
+    assert statistics.loc["financialCurrency"].tolist() == ["USD"]
+    statistics = yfinance_model.get_statistics_statement("YPF", periods, statement)
+    assert statistics.loc["financialCurrency"].tolist() == ["ARS", "ARS", "USD", "USD"]
+
+    # Without an answer the currency of the company, with a warning that it can be wrong.
+    monkeypatch.setattr(yfinance_model, "get_reported_currencies", lambda _: None)
+    statistics = yfinance_model.get_statistics_statement("YPF", periods)
+    assert statistics.loc["financialCurrency"].eq("ARS").all()
+    assert "The currency of the figures of YPF could not be retrieved" in caplog.text
 
 
 def test_a_yearly_yahoo_statement_is_a_full_fiscal_year(monkeypatch):

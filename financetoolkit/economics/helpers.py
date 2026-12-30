@@ -5,12 +5,14 @@ __docformat__ = "google"
 import functools
 import inspect
 import io
+import itertools
+import threading
 import time
 import zipfile
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import TypeVar
+from typing import NamedTuple, TypeVar
 
 import pandas as pd
 import requests
@@ -165,6 +167,34 @@ RETRY_STATUS_CODES = {502, 503, 504}
 RETRY_ATTEMPTS = 3
 RETRY_DELAY_SECONDS = 2
 
+# A source is taken to be down once this many calls in a row used all their retries. For
+# this long after the last one it is asked once per call, so that every answer does not
+# wait through the same retries and the first one it gives again ends the outage.
+OUTAGE_CALLS = 2
+OUTAGE_SECONDS = 300
+
+
+class SourceRecord(NamedTuple):
+    """
+    How a source answered lately. The order of the calls is kept as numbers handed out by
+    `_CALL_ORDER`, since calls run at the same time and a clock can be too coarse to order them.
+
+    failed_calls: the calls in a row that used all their retries.
+    counted: when the last of those calls ended, in the order of the calls.
+    answered: when the source last answered, in the order of the calls.
+    failed_at: the time of the last failure, in seconds.
+    """
+
+    failed_calls: int = 0
+    counted: int = 0
+    answered: int = 0
+    failed_at: float = 0.0
+
+
+_SOURCE_RECORDS: dict[str, SourceRecord] = {}
+_CALL_ORDER = itertools.count(1)
+_OUTAGE_LOCK = threading.Lock()
+
 # Long enough that an entry is never too old to serve when the source cannot be reached.
 STALE_TTL_SECONDS = 100 * 365 * 86400
 
@@ -219,11 +249,35 @@ def is_unreachable(source: str) -> bool:
     return unreachable is not None and source in unreachable
 
 
+def _record_answer(source: str) -> None:
+    """Record that a source answered, which ends an outage."""
+    with _OUTAGE_LOCK:
+        _SOURCE_RECORDS[source] = SourceRecord(answered=next(_CALL_ORDER))
+
+
+def _record_failure(source: str, started: int) -> None:
+    """
+    Record that a call used all its retries. Calls in a row count: one that started before the
+    last counted call ended ran next to it, and one that started before the source last
+    answered says nothing about it since.
+    """
+    with _OUTAGE_LOCK:
+        record = _SOURCE_RECORDS.get(source, SourceRecord())
+        if record.answered > started:
+            return
+        if started > record.counted:
+            record = record._replace(
+                failed_calls=record.failed_calls + 1, counted=next(_CALL_ORDER)
+            )
+        _SOURCE_RECORDS[source] = record._replace(failed_at=time.monotonic())
+
+
 def _fetch_with_retry(
     fetch: Callable[..., pd.DataFrame], *args: str, source: str = "The source"
 ) -> pd.DataFrame:
     """
-    Calls a fetch function, retrying when the source is briefly unavailable.
+    Calls a fetch function, retrying when the source is briefly unavailable. During an
+    outage (see `OUTAGE_CALLS`) the source is asked once, without waiting.
 
     Args:
         fetch (Callable[..., pd.DataFrame]): Retrieves the data from the source.
@@ -241,18 +295,29 @@ def _fetch_with_retry(
         ValueError: When the source answers with something other than the JSON asked for.
     """
     unreachable = _UNREACHABLE_SOURCES.get()
+    with _OUTAGE_LOCK:
+        started = next(_CALL_ORDER)
+        record = _SOURCE_RECORDS.get(source, SourceRecord())
+    in_outage = (
+        record.failed_calls >= OUTAGE_CALLS
+        and time.monotonic() - record.failed_at < OUTAGE_SECONDS
+    )
+    attempts = 1 if in_outage else RETRY_ATTEMPTS
     if unreachable is not None and source in unreachable:
         raise SourceUnreachableError(
             f"{source} could not be reached for an earlier request of this call, so it is "
             "not asked again"
         )
 
-    for attempt in range(1, RETRY_ATTEMPTS + 1):
+    for attempt in range(1, attempts + 1):
         try:
-            return fetch(*args)
+            data = fetch(*args)
+            _record_answer(source)
+            return data
         except requests.exceptions.JSONDecodeError as error:
             # requests counts an unreadable body as a request error, but the source was
             # reached: it answered in another format (an HTML error page, an empty body).
+            _record_answer(source)
             raise ValueError(
                 f"{source} answered with something other than JSON ({error})."
             ) from error
@@ -268,7 +333,15 @@ def _fetch_with_retry(
                 or status_code in RETRY_STATUS_CODES
             )
 
-            if not retryable or attempt == RETRY_ATTEMPTS:
+            if not retryable or attempt == attempts:
+                if retryable:
+                    _record_failure(source, started)
+                elif (
+                    status_code is not None
+                    and status_code < 500  # noqa: PLR2004
+                    and status_code != requests.codes.too_many_requests
+                ):
+                    _record_answer(source)
                 # A missing series (404) is that series only; anything else is the source.
                 if unreachable is not None and (
                     status_code is None
@@ -279,6 +352,10 @@ def _fetch_with_retry(
                 raise
 
             time.sleep(RETRY_DELAY_SECONDS * attempt)
+        except ValueError:
+            # The source answered, in a shape the fetch function does not know.
+            _record_answer(source)
+            raise
 
     # Unreachable: the last attempt either returns or raises.
     return pd.DataFrame()

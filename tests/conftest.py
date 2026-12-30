@@ -914,6 +914,14 @@ def economics_module(live_mode):
 
 
 @pytest.fixture(autouse=True)
+def no_known_outages(monkeypatch):
+    """No test starts with a source another one found to be down."""
+    from financetoolkit.economics import helpers
+
+    monkeypatch.setattr(helpers, "_SOURCE_RECORDS", {})
+
+
+@pytest.fixture(autouse=True)
 def fresh_global_macro_database():
     """Every test reads its own Global Macro Database rather than the process-wide copy."""
     from financetoolkit.economics.sources import gmdb_model

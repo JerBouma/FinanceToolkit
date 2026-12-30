@@ -40,6 +40,28 @@ def test_a_frame_with_multiindex_columns_and_a_period_index_round_trips():
     assert_frame_equal(round_trip(frame), frame)
 
 
+def test_a_wide_table_of_numbers_round_trips_as_one_block():
+    values = np.arange(3000, dtype="float32").reshape(2, 1500)
+    values[0, 1] = np.nan
+    wide = pd.DataFrame(
+        values,
+        index=pd.RangeIndex(2, name="Horizon"),
+        columns=pd.MultiIndex.from_product([["Rate", "Return"], range(750)]),
+    )
+    mixed = wide.astype({("Rate", 0): "float64"})
+
+    assert b'"block"' in zlib.decompress(serialization_model.encode_object(wide))
+    assert b'"block"' not in zlib.decompress(serialization_model.encode_object(mixed))
+
+    for frame in (wide, mixed, wide > 5, wide.iloc[:0]):
+        restored = serialization_model.decode_object(
+            serialization_model.encode_object(frame)
+        )
+        pd.testing.assert_frame_equal(restored, frame)
+        # The table can be changed, as one that was just retrieved.
+        restored.iloc[:, 0] = restored.iloc[:, 0]
+
+
 def test_every_column_dtype_round_trips():
     frame = pd.DataFrame(
         {

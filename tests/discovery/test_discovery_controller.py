@@ -615,7 +615,9 @@ def test_the_instruments_need_no_api_key_and_the_other_methods_ask_for_one():
 
     assert discovery.get_commodity_list("energy").loc["CL=F", "Currency"] == "USD"
     with pytest.raises(InvalidArgumentError, match="needs an API key"):
-        discovery.get_biggest_gainers()
+        discovery.get_stock_screener()
+    with pytest.raises(InvalidArgumentError, match="needs an API key"):
+        discovery.get_biggest_gainers(index="S&P 500")
 
 
 def test_the_options_of_the_docstring_are_the_categories():

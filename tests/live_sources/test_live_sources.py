@@ -1407,6 +1407,18 @@ def test_yahoo_finance_statistics(name):
     assert statement.loc["financialCurrency"].eq("USD").all()
 
 
+@pytest.mark.parametrize("ranking", ["gainers", "losers", "most_active"])
+def test_yahoo_finance_market_movers(ranking, caplog):
+    movers = fetch_or_explain(
+        f"Yahoo Finance {ranking}",
+        lambda: yfinance_model.get_market_movers(ranking),
+        caplog,
+    )
+
+    assert not movers.empty
+    assert movers[["Price", "Change %"]].notna().all(axis=None)
+
+
 @pytest.mark.parametrize("name", ["Yahoo Finance option chain"])
 def test_yahoo_finance_option_chain(name):
     expiry_dates = options_model.get_option_expiry_dates(YAHOO_TICKER)

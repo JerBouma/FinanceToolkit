@@ -538,7 +538,8 @@ def search_instruments(
     An ISIN, CUSIP, FIGI, LEI or CIK is recognised by its shape and finds the securities that have it.
     Anything else is compared with the symbols and names: an exact symbol comes first, then an
     exact name, a name that starts with the query, a symbol that does, and names that have its
-    words. Instruments that match equally well are in the order of `get_instruments`.
+    words. A share class can be written as in "BRK.B", "BRK/B" and "BRK-B", the last being the
+    symbol. Instruments that match equally well are in the order of `get_instruments`.
 
     Args:
         query (str): The symbol, name or identifier.
@@ -571,8 +572,11 @@ def search_instruments(
         conditions, parameters = _get_conditions(
             asset_class, {}, None, primary_only, include_delisted, cache
         )
-        matches = ["WHEN symbol = ? THEN 0", "WHEN symbol LIKE ? ESCAPE '!' THEN 1"]
-        values = [symbol, f"^{_escape(symbol)}"]
+        matches = [
+            "WHEN symbol = ? THEN 0",
+            "WHEN symbol IN (?, ?) THEN 1",
+        ]
+        values = [symbol, f"^{symbol}", re.sub(r"[./](?=[A-Z]$)", "-", symbol)]
         for column in identifiers:
             if column in columns:
                 matches.append(f"WHEN {column} = ? THEN 2")
@@ -806,11 +810,12 @@ def _get_company_keys(stocks: pd.DataFrame) -> list[set[tuple[str, str]]]:
     """
     What identifies the company of every stock: its name, SEC and LEI number, ISIN and website.
     The website tells that a depositary receipt with an ISIN and name of its own, such as
-    "Apple CDR (CAD Hedged)", is of the same company.
+    "Apple CDR (CAD Hedged)", is of the same company. Its whole address counts, as companies can
+    share a domain, such as the SpareBank 1 banks.
     """
     stocks = stocks[[SEARCH_NAME, "cik", "lei", "isin", "website"]].copy()
     stocks["website"] = stocks["website"].str.replace(
-        r"^(https?://)?(www\.)?|/.*$", "", regex=True
+        r"^(https?://)?(www\.)?|/+$", "", regex=True
     )
 
     return [

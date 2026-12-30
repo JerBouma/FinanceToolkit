@@ -112,8 +112,9 @@ def get_dedicated_portfolio(
 
     Returns:
         tuple[pd.Series, pd.Series]: The number of each bond, followed by the Cash to set aside
-        on top (above 0 only when no bond pays before the first liabilities), and the discount
-        factor of every liability.
+        on top (above 0 when no bond pays before the first liabilities, or when cash is
+        cheaper than the bonds, as with negative yields), and the discount factor of every
+        liability.
 
     Raises:
         InvalidArgumentError: If a price or liability is not above zero, a liability is not in

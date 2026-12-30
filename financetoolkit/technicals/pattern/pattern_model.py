@@ -2,6 +2,8 @@
 
 __docformat__ = "google"
 
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 
@@ -473,76 +475,87 @@ def get_candlestick_patterns(
         )
 
     # The last candle of a pattern and the one to four candles before it.
-    last = get_candle_features(prices_open, prices_high, prices_low, prices_close)
-    prev, prev2, prev3, prev4 = (last.shift(candles) for candles in range(1, 5))
+    # Their parts are arrays: the conditions below are thousands of comparisons per ticker, on
+    # which aligning a Series each time takes nearly all of the time.
+    features = get_candle_features(prices_open, prices_high, prices_low, prices_close)
+    last, prev, prev2, prev3, prev4 = (
+        SimpleNamespace(
+            **{
+                part: values.to_numpy(dtype=float)
+                for part, values in features.shift(candles).items()
+            }
+        )
+        for candles in range(5)
+    )
 
-    def white(candle: pd.DataFrame) -> pd.Series:
+    def white(candle: SimpleNamespace) -> np.ndarray:
         return candle.color == 1
 
-    def black(candle: pd.DataFrame) -> pd.Series:
+    def black(candle: SimpleNamespace) -> np.ndarray:
         return candle.color == -1
 
-    def long_body(candle: pd.DataFrame) -> pd.Series:
+    def long_body(candle: SimpleNamespace) -> np.ndarray:
         return candle.body > candle.average_body
 
-    def short_body(candle: pd.DataFrame) -> pd.Series:
+    def short_body(candle: SimpleNamespace) -> np.ndarray:
         return candle.body < candle.average_body
 
-    def doji(candle: pd.DataFrame) -> pd.Series:
+    def doji(candle: SimpleNamespace) -> np.ndarray:
         return candle.body <= candle.tiny
 
-    def shaven(candle: pd.DataFrame) -> pd.Series:
+    def shaven(candle: SimpleNamespace) -> np.ndarray:
         # Both shadows very short.
         return (candle.upper_shadow < candle.tiny) & (candle.lower_shadow < candle.tiny)
 
-    def marubozu(candle: pd.DataFrame) -> pd.Series:
+    def marubozu(candle: SimpleNamespace) -> np.ndarray:
         return long_body(candle) & shaven(candle)
 
-    def gap_up(candle: pd.DataFrame, before: pd.DataFrame) -> pd.Series:
+    def gap_up(candle: SimpleNamespace, before: SimpleNamespace) -> np.ndarray:
         # A real body gap: the whole body above the body of the candle before.
         return candle.bottom > before.top
 
-    def gap_down(candle: pd.DataFrame, before: pd.DataFrame) -> pd.Series:
+    def gap_down(candle: SimpleNamespace, before: SimpleNamespace) -> np.ndarray:
         return candle.top < before.bottom
 
-    def within(price: pd.Series, level: pd.Series, distance: pd.Series) -> pd.Series:
+    def within(
+        price: np.ndarray, level: np.ndarray, distance: np.ndarray
+    ) -> np.ndarray:
         return (price <= level + distance) & (price >= level - distance)
 
-    def steps_up(candle: pd.DataFrame, before: pd.DataFrame) -> pd.Series:
+    def steps_up(candle: SimpleNamespace, before: SimpleNamespace) -> np.ndarray:
         # A white candle opening above the open of the white candle before, within or near its body.
         return (candle.open > before.open) & (candle.open <= before.close + before.near)
 
-    def opens_near_body(candle: pd.DataFrame, before: pd.DataFrame) -> pd.Series:
+    def opens_near_body(candle: SimpleNamespace, before: SimpleNamespace) -> np.ndarray:
         # An open within the real body of the candle before or near it, on either side.
         return (candle.open >= before.bottom - before.near) & (
             candle.open <= before.top + before.near
         )
 
-    def in_range(candle: pd.DataFrame, before: pd.DataFrame) -> pd.Series:
+    def in_range(candle: SimpleNamespace, before: SimpleNamespace) -> np.ndarray:
         # Part of the real body within the high-low range of the candle before.
         return (candle.bottom < before.high) & (candle.top > before.low)
 
     def with_confirmation(
-        pattern: pd.Series, inside_high: pd.Series, inside_low: pd.Series
-    ) -> pd.Series:
+        pattern: np.ndarray, inside_high: np.ndarray, inside_low: np.ndarray
+    ) -> np.ndarray:
         # A hikkake is confirmed by the first close beyond its inside bar (above the high after a bullish one,
         # below the low after a bearish one) within HIKKAKE_CONFIRMATION candles, before another hikkake
         # appears; the confirming candle is 2 or -2.
-        position = pd.Series(np.arange(len(pattern)), index=pattern.index)
-        found = pattern != 0
-        since = position.where(found).ffill()
-        direction = pattern.where(found).ffill()
-        level = (
-            inside_high.where(found)
-            .ffill()
-            .where(direction > 0, inside_low.where(found).ffill())
-        )
-        breakout = direction * (last.close - level) > 0
-        candidate = (
-            ~found & (position - since <= HIKKAKE_CONFIRMATION) & breakout
-        ).astype(int)
-        first = candidate.groupby(since).cumsum().eq(1) & candidate.eq(1)
-        return pattern.where(found, np.where(first, 2.0 * direction, 0.0))
+        confirmed = pattern.copy()
+        found = np.flatnonzero(pattern)
+        for start, following in zip(
+            found, np.append(found, len(pattern))[1:], strict=True
+        ):
+            direction = pattern[start]
+            level = inside_high[start] if direction > 0 else inside_low[start]
+            end = min(start + HIKKAKE_CONFIRMATION + 1, following)
+            breakouts = np.flatnonzero(
+                direction * (last.close[start + 1 : end] - level) > 0
+            )
+            if breakouts.size:
+                confirmed[start + 1 + breakouts[0]] = 2.0 * direction
+        return confirmed
 
     # The direction in which the last candle's real body covers the one before: 1 when both of its ends lie
     # beyond, 0.8 when one end is equal (the weaker form) and 0 otherwise.
@@ -560,8 +573,8 @@ def get_candlestick_patterns(
     )
 
     opposite = last.color != prev.color
-    open_shadow = last.lower_shadow.where(white(last), last.upper_shadow)
-    close_shadow = last.upper_shadow.where(white(last), last.lower_shadow)
+    open_shadow = np.where(white(last), last.lower_shadow, last.upper_shadow)
+    close_shadow = np.where(white(last), last.upper_shadow, last.lower_shadow)
     middle = last.low + last.high_low / 2
     opens_in_previous_body = (last.open < prev.top) & (last.open > prev.bottom)
 
@@ -818,20 +831,15 @@ def get_candlestick_patterns(
     breaks_down = inside & (last.high < prev.high) & (last.low < prev.low)
     breaks_up = inside & (last.high > prev.high) & (last.low > prev.low)
     twice_inside = (prev2.high < prev3.high) & (prev2.low > prev3.low)
-    hikkake = pd.Series(
-        np.where(breaks_down, 1.0, np.where(breaks_up, -1.0, 0.0)), index=last.index
-    )
-    modified_hikkake = pd.Series(
+    hikkake = np.where(breaks_down, 1.0, np.where(breaks_up, -1.0, 0.0))
+    modified_hikkake = np.where(
+        twice_inside & breaks_down & (prev2.close <= prev2.low + prev2.near),
+        1.0,
         np.where(
-            twice_inside & breaks_down & (prev2.close <= prev2.low + prev2.near),
-            1.0,
-            np.where(
-                twice_inside & breaks_up & (prev2.close >= prev2.high - prev2.near),
-                -1.0,
-                0.0,
-            ),
+            twice_inside & breaks_up & (prev2.close >= prev2.high - prev2.near),
+            -1.0,
+            0.0,
         ),
-        index=last.index,
     )
 
     # Patterns that are 1 when present (the dojis), take the colour of the last candle, or point in a
@@ -905,7 +913,7 @@ def get_candlestick_patterns(
         ),
         "Kicking": last.color * kicking,
         # The longer of the two marubozus decides the direction, the first when both are equally long.
-        "Kicking by Length": last.color.where(last.body > prev.body, prev.color)
+        "Kicking by Length": np.where(last.body > prev.body, last.color, prev.color)
         * kicking,
         "Separating Lines": last.color
         * (
@@ -960,9 +968,7 @@ def get_candlestick_patterns(
             )
         ),
         # Bullish after a gap up, bearish after a gap down.
-        "Side-by-Side White Lines": pd.Series(
-            np.where(prev.bottom > prev2.top, 1.0, -1.0), index=last.index
-        )
+        "Side-by-Side White Lines": np.where(prev.bottom > prev2.top, 1.0, -1.0)
         * (
             white(prev)
             & white(last)
@@ -994,17 +1000,14 @@ def get_candlestick_patterns(
                 )
             )
             & opens_in_previous_body
-            & ((prev.body - last.body).abs() < prev.near)
+            & (np.abs(prev.body - last.body) < prev.near)
         ),
         # Three dojis against the reference size before the first, the middle one gapping away from the first
         # and the last not beyond the middle: bullish when the middle one gaps down, bearish when it gaps up.
-        "Tri-Star": pd.Series(
-            np.where(
-                gap_down(prev, prev2) & (last.bottom > prev.bottom),
-                1.0,
-                np.where(gap_up(prev, prev2) & (last.top < prev.top), -1.0, 0.0),
-            ),
-            index=last.index,
+        "Tri-Star": np.where(
+            gap_down(prev, prev2) & (last.bottom > prev.bottom),
+            1.0,
+            np.where(gap_up(prev, prev2) & (last.top < prev.top), -1.0, 0.0),
         )
         * (
             (prev2.body <= prev2.tiny)
@@ -1130,14 +1133,17 @@ def get_candlestick_patterns(
         | {name: pattern.astype(float) for name, pattern in signed.items()}
     )
 
-    position = pd.Series(np.arange(len(last)), index=last.index)
+    position = np.arange(len(features))
 
     # Each pattern is empty during its warm-up; adding 0.0 turns the -0.0 of a negated False into 0.
     return pd.DataFrame(
         {
-            name: (recognised[name] + 0.0).where(position >= PATTERN_LOOKBACK[name])
+            name: np.where(
+                position >= PATTERN_LOOKBACK[name], recognised[name] + 0.0, np.nan
+            )
             for name in (patterns or PATTERN_LOOKBACK)
-        }
+        },
+        index=features.index,
     )
 
 

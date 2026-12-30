@@ -1,5 +1,6 @@
 """Offline tests for the keyless high-frequency Economics sources."""
 
+import contextlib
 import importlib
 import json
 import logging
@@ -5090,3 +5091,80 @@ def test_the_yearly_real_policy_rate_is_empty_without_inflation(monkeypatch):
     rate = economics.get_real_interest_rate(period="yearly", rate_type="policy")
 
     assert rate.isna().all().all()
+
+
+def test_a_source_that_stays_down_is_asked_once_per_call_until_it_answers(monkeypatch):
+    waited, requested = [], []
+    monkeypatch.setattr(helpers.time, "sleep", waited.append)
+    down = [True]
+
+    def fetch():
+        requested.append(1)
+        if down[0]:
+            raise requests.exceptions.ConnectionError("down")
+        return pd.DataFrame({"A": [1.0]})
+
+    def attempts() -> int:
+        requested.clear()
+        helpers.collect_cached_data("Test", "series", "x", fetch, "test")
+        return len(requested)
+
+    # One failed call can be bad luck, two in a row are an outage.
+    assert [attempts() for _ in range(4)] == [helpers.RETRY_ATTEMPTS] * 2 + [1, 1]
+
+    # The first answer ends the outage, so the next failure is retried again.
+    down[0] = False
+    assert attempts() == 1
+    down[0] = True
+    assert attempts() == helpers.RETRY_ATTEMPTS
+
+
+@pytest.mark.parametrize("kind", ["not found", "unknown shape"])
+def test_an_answer_of_another_kind_shows_the_source_is_reachable(monkeypatch, kind):
+    monkeypatch.setattr(helpers.time, "sleep", lambda seconds: None)
+    down = requests.exceptions.ConnectionError("down")
+    not_found = requests.Response()
+    not_found.status_code = 404
+    answer = (
+        requests.exceptions.HTTPError(response=not_found)
+        if kind == "not found"
+        else ValueError("another shape")
+    )
+    raised = []
+
+    def fetch():
+        raise raised[-1]
+
+    for error in (down, answer, down):
+        raised.append(error)
+        with contextlib.suppress(ValueError):
+            helpers.collect_cached_data("Test", "series", "x", fetch, "test")
+
+    assert helpers._SOURCE_RECORDS["Test"].failed_calls == 1
+
+
+def test_calls_that_overlap_still_show_an_outage():
+    order = helpers._CALL_ORDER
+
+    # Eight calls at once are one failure.
+    started = [next(order) for _ in range(8)]
+    for call in started:
+        helpers._record_failure("Test", call)
+    assert helpers._SOURCE_RECORDS["Test"].failed_calls == 1
+
+    # Of a chain in which each call starts before the one before it ends, those that
+    # started after the last counted failure count.
+    waiting = next(order)
+    for _ in range(6):
+        following = next(order)
+        helpers._record_failure("Test", waiting)
+        waiting = following
+    assert helpers._SOURCE_RECORDS["Test"].failed_calls >= helpers.OUTAGE_CALLS
+
+
+def test_an_answer_wins_from_a_call_that_was_still_waiting():
+    started = next(helpers._CALL_ORDER)
+    helpers._record_answer("Test")
+    helpers._record_failure("Test", started)
+
+    assert helpers._SOURCE_RECORDS["Test"].failed_calls == 0

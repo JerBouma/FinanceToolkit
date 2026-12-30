@@ -2378,6 +2378,11 @@ def test_get_bet_sizes(recorder, technical_module):
         technical_module.get_bet_sizes(method="unknown")
     with pytest.raises(InvalidArgumentError, match="step_size must lie in"):
         technical_module.get_bet_sizes(step_size=2)
+    events = technical_module.get_event_filter(method="cusum")
+    labels = technical_module.get_triple_barrier_labels(events=events, side=events)
+    labels.index = labels.index.to_timestamp()
+    with pytest.raises(InvalidArgumentError, match="need the dates of the prices"):
+        technical_module.get_bet_sizes(labels=labels)
 
 
 # Robustness: invalid windows, columns and options raise, and a window longer than the data

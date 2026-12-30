@@ -24,9 +24,13 @@ ASMX,ASML Holding N.V.,,EUR,Information Technology,Semiconductors,Chips,GER,XETR
 BESI.AS,BE Semiconductor Industries N.V.,Packages chips.,EUR,Information Technology,Semiconductors,Chips,AMS,XAMS,Euronext Amsterdam,Netherlands,Large Cap,NL0012866412,,,,,False
 NVDA,NVIDIA Corporation,Designs chips.,USD,Information Technology,Semiconductors,Chips,NMS,XNAS,NASDAQ Global Select,United States,Mega Cap,US67066G1040,,0001045810,,https://www.nvidia.com,False
 TINY.PA,Tiny Chips SA,,EUR,Information Technology,Semiconductors,Chips,PAR,XPAR,Euronext Paris,France,,,,,,tiny.fr,False
-ASML.TO,ASML CDR (CAD Hedged),,CAD,Information Technology,Semiconductors,Chips,TOR,XTSE,Toronto Stock Exchange,Netherlands,Mega Cap,CA0449281090,,,,https://asml.com/en,False
+ASML.TO,ASML CDR (CAD Hedged),,CAD,Information Technology,Semiconductors,Chips,TOR,XTSE,Toronto Stock Exchange,Netherlands,Mega Cap,CA0449281090,,,,https://asml.com/,False
 RCPT.SA,NVIDIA DRN,,BRL,Information Technology,Semiconductors,Chips,SAO,BVMF,B3,United States,,,,,,,False
 OIL.CO,Ørsted Oil,,DKK,Energy,Energy,"Oil, Gas & Fuels",CPH,XCSE,Nasdaq Copenhagen,,Nano Cap,DK0060094928,,,,,False
+BIG-B,Big Holding Inc.,,USD,Financials,Banks,Banks,NYQ,XNYS,New York Stock Exchange,United States,Mega Cap,,,,,,False
+BIGB,Big Bancorp,,USD,Financials,Banks,Banks,NYQ,XNYS,New York Stock Exchange,United States,Nano Cap,,,,,,False
+MING.OL,SpareBank 1 SMN,,NOK,Financials,Banks,Regional Banks,OSL,XOSL,Oslo Bors,Norway,Mid Cap,,,,7V6Z,https://www.sparebank1.no/nb/smn,False
+SRBNK.OL,SpareBank 1 SR-Bank,,NOK,Financials,Banks,Regional Banks,OSL,XOSL,Oslo Bors,Norway,Mid Cap,,,,5493,https://www.sparebank1.no/nb/sr-bank/,False
 OR.PA,L'Oréal S.A.,Sells cosmetics.,EUR,Consumer Staples,Household,Cosmetics,PAR,XPAR,Euronext Paris,France,Mega Cap,FR0000120321,,,,,False
 """
 FILES = {
@@ -311,6 +315,9 @@ def test_missing_listings_are_not_asked_for_with_every_query(source, cache):
         ("bitcoin", "BTC-USD"),
         ("gold", "GC=F"),
         ("HG", "HG=F"),
+        ("BIG-B", "BIG-B"),
+        ("BIG.B", "BIG-B"),
+        ("big/b", "BIG-B"),
     ],
 )
 def test_the_best_match_of_a_search_comes_first(cache, query, first):
@@ -419,9 +426,10 @@ def test_the_shares_of_the_categories_add_up_to_one(cache):
 
     assert counts.index.name == "Market Cap Size"
     assert counts["Instruments"].to_dict() == {
-        "Mega Cap": 6,
+        "Mega Cap": 7,
         "Large Cap": 1,
-        "Nano Cap": 1,
+        "Nano Cap": 2,
+        "Mid Cap": 2,
     }
     assert counts["Share"].sum() == pytest.approx(1)
 
@@ -461,6 +469,12 @@ def test_similar_stocks_are_of_the_same_industry_and_closest_in_size(cache):
         ).index
     ) == ["BESI.AS"]
     assert instruments_model.get_similar_stocks("^AEX", cache=cache).empty
+
+
+def test_companies_on_one_domain_are_different_companies(cache):
+    similar = instruments_model.get_similar_stocks("MING.OL", cache=cache)
+
+    assert list(similar.index) == ["SRBNK.OL"]
 
 
 def test_the_same_country_needs_a_country(cache, caplog):

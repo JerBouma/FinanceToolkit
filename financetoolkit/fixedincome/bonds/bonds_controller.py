@@ -2706,7 +2706,8 @@ class BondsFixedIncome(MarketsFixedIncome):
         Returns:
             pd.DataFrame: One row per Treasury to buy, indexed by CUSIP, with the Security Type, Coupon, Maturity,
             Price, Accrued Interest, Par Amount, Cost, Weight (the share of the total cost) and Price Date, sorted by
-            maturity. A row Cash follows when amounts are due before the first Treasury pays.
+            maturity. A row Cash follows when amounts are due before the first Treasury pays, or when cash is
+            cheaper than the Treasuries, as with negative yields.
 
         Notes:
         - The par amounts are rounded up to 100, the smallest amount of a Treasury, so the liabilities stay covered.

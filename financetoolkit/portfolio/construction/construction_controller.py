@@ -314,12 +314,10 @@ class PortfolioConstructionBase:
     def _get_risk_free_rate(self, period: str, index: pd.Index) -> float:
         """The average annualized risk free rate over the periods, 0 when unknown."""
         risk_free = self._risk_free_rate_data.get(period)
-        risk_free_rate = (
-            float(risk_free.reindex(index).mean())
-            if risk_free is not None and not risk_free.empty
-            else 0.0
-        )
-        return 0.0 if np.isnan(risk_free_rate) else risk_free_rate
+        if risk_free is None or risk_free.empty:
+            return 0.0
+        risk_free_rate = risk_free.reindex(index).mean()
+        return 0.0 if pd.isna(risk_free_rate) else float(risk_free_rate)
 
     def _get_benchmark_returns(
         self, period: str, index: pd.Index | None = None

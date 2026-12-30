@@ -48,10 +48,6 @@ from financetoolkit.utilities.statistics_model import get_shared_observations
 logger = get_logger()
 
 
-# The price columns the Toolkit carries forward on the dates a ticker did not trade.
-PRICE_COLUMNS = ("Open", "High", "Low", "Close", "Adj Close")
-
-
 @filter_shown_columns
 @track_sources
 class EconometricsBase:
@@ -216,9 +212,9 @@ class EconometricsBase:
         those series have, so a series outside the model never removes dates. The returns on
         them are those since the previous date they share, see `get_shared_observations`.
 
-        The Toolkit's prices are NaN on the dates a ticker did not trade (an exchange
-        holiday next to a benchmark that traded), see `helpers.mask_non_trading_days`: the
-        carried-forward price is not an observation.
+        The Toolkit's columns are NaN on the dates a ticker did not trade (an exchange
+        holiday next to a benchmark that traded), see `helpers.mask_non_trading_days`: neither
+        the carried-forward price nor the volume of 0 is an observation.
         """
         check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
 
@@ -237,9 +233,7 @@ class EconometricsBase:
                 )
             data = (
                 mask_non_trading_days(frame, column)
-                if self._fills_non_trading_days
-                and column in PRICE_COLUMNS
-                and "Return" in frame.columns
+                if self._fills_non_trading_days and "Return" in frame.columns
                 else frame[column]
             ).loc[self._start_date : self._end_date]
             if tickers is not None:

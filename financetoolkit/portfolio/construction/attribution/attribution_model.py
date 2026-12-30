@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
+from financetoolkit.currencies_model import unify_share_classes
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # Peak-to-trough dates of the S&P 500 in well-known market stress episodes, used as the
@@ -722,6 +723,10 @@ def get_look_through_exposure(
         total = total.add(
             get_exposure_shares(exposures.get(str(asset))) * weight, fill_value=0
         )
+
+    # A stock held as BRK.B is the BRK-B that a fund holds.
+    labels = unify_share_classes([str(label) for label in total.index])
+    total = total.set_axis(labels).groupby(level=0, sort=False).sum()
 
     return total.sort_values(ascending=False).rename("Exposure")
 

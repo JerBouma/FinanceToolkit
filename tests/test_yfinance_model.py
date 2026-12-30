@@ -915,6 +915,21 @@ def test_option_expiry_dates_and_chains_come_from_yahoo_finance(monkeypatch):
     assert underlying_price == 101.5
 
 
+def test_options_of_a_share_class_are_asked_with_a_dash(monkeypatch):
+    asked = []
+
+    class NamedTicker(OptionsTicker):
+        def __init__(self, ticker):
+            asked.append(ticker)
+            super().__init__(ticker)
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", NamedTicker)
+    yfinance_model.get_option_expiry_dates("BRK.B")
+    yfinance_model.get_option_chain("BRK.B", "2026-12-18")
+
+    assert asked == ["BRK-B", "BRK-B"]
+
+
 @pytest.mark.parametrize(
     ("error", "failed_request"),
     [

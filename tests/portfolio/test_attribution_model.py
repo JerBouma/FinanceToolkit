@@ -72,6 +72,12 @@ def test_look_through_exposure():
     assert holdings["AAPL"] == pytest.approx(0.55)
     assert holdings["Other"] == pytest.approx(0.4)
 
+    share_class = attribution_model.get_look_through_exposure(
+        pd.Series({"BRK.B": 0.5, "SPY": 0.5}),
+        {"BRK.B": pd.Series({"BRK.B": 1.0}), "SPY": pd.Series({"BRK-B": 1.0})},
+    )
+    assert share_class.tolist() == pytest.approx([1.0])
+
 
 def test_money_weighted_return_of_a_short_holding_and_without_a_root():
     # Ten times the money in two weeks annualizes far beyond the old upper bound of 100.

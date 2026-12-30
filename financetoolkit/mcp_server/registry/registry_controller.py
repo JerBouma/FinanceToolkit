@@ -931,9 +931,9 @@ TRANSACTION_FIELDS = {
     "currency": "Currency",
 }
 REBALANCING_FREQUENCIES = ("none", "monthly", "quarterly", "yearly")
-# A ticker as the sources write it ("AAPL", "ASML.AS", "BTC-USD", "EURUSD=X", "^GSPC"), checked
-# before it becomes part of a web address.
-TICKER_PATTERN = re.compile(r"^\^?[A-Z0-9][A-Z0-9.\-=^]{0,19}$")
+# A ticker as the sources write it ("AAPL", "ASML.AS", "BTC-USD", "EURUSD=X", "^GSPC") or with
+# its share class after a slash ("BRK/B"), checked before it becomes part of a web address.
+TICKER_PATTERN = re.compile(r"^(?:\^?[A-Z0-9][A-Z0-9.\-=^]{0,19}|[A-Z]{1,5}/[AB])$")
 CURRENCY_PATTERN = re.compile(r"^[A-Za-z]{3}$")
 # An ISIN (IE00BK5BQT80), which is read as the ticker Yahoo Finance's search finds for it.
 ISIN_PATTERN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
@@ -1677,7 +1677,8 @@ def _answers_changes(method_name: str) -> bool:
 def _names_ticker(text: str, ticker: str) -> bool:
     """Whether a text names a ticker, as a word of its own (T is not named by VTI or T.TO)."""
     return (
-        re.search(rf"(?<![\w.^=-]){re.escape(ticker)}(?![\w=-]|\.\w)", text) is not None
+        re.search(rf"(?<![\w.^=/-]){re.escape(ticker)}(?![\w=-]|[./]\w)", text)
+        is not None
     )
 
 

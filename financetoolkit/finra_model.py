@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+from financetoolkit import currencies_model
 from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.helpers import determine_max_workers, run_in_parallel
@@ -68,6 +69,8 @@ def to_finra_symbol(ticker: str, separator: str = "/") -> str | None:
     Returns:
         str | None: The FINRA symbol, or None when FINRA does not cover the ticker.
     """
+    ticker = currencies_model.write_share_class(ticker)
+
     if any(character in ticker for character in ".^="):
         return None
 

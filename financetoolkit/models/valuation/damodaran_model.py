@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.cache import policy_model
+from financetoolkit.currencies_model import write_share_class
 from financetoolkit.economics.helpers import collect_cached_data
 from financetoolkit.utilities.error_model import check_option
 from financetoolkit.utilities.excel_model import read_excel
@@ -536,7 +537,7 @@ def get_company_listing_codes(ticker: str) -> list[str]:
     Returns:
         list[str]: The candidate listings, empty for a suffix the list does not cover.
     """
-    symbol, dot, suffix = ticker.upper().rpartition(".")
+    symbol, dot, suffix = write_share_class(ticker.upper()).rpartition(".")
     if not dot:
         symbol, suffix = suffix, ""
     codes = EXCHANGE_CODES.get(suffix)

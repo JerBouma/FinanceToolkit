@@ -3767,11 +3767,12 @@ def get_mergers_acquisitions(
         if "transactionDate" not in deals.columns:
             return ticker, deals, False
 
+        symbol = currencies_model.write_share_class(ticker)
         deals = deals[
-            (deals["symbol"] == ticker) | (deals["targetedSymbol"] == ticker)
+            (deals["symbol"] == symbol) | (deals["targetedSymbol"] == symbol)
         ].copy()
         deals["Role"] = (
-            deals["symbol"].eq(ticker).map({True: "Acquirer", False: "Target"})
+            deals["symbol"].eq(symbol).map({True: "Acquirer", False: "Target"})
         )
         deals["transactionDate"] = pd.to_datetime(deals["transactionDate"])
         deals = (
@@ -5700,4 +5701,6 @@ def get_stock_peers(
     if "symbol" not in records.columns:
         return []
 
-    return [str(symbol) for symbol in records["symbol"] if str(symbol) != ticker]
+    company = currencies_model.write_share_class(ticker)
+
+    return [str(symbol) for symbol in records["symbol"] if str(symbol) != company]

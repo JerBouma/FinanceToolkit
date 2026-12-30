@@ -3,6 +3,8 @@
 __docformat__ = "google"
 
 
+import re
+
 import pandas as pd
 
 from financetoolkit.utilities import logger_model
@@ -221,11 +223,48 @@ def is_currency_pair(ticker: str) -> bool:
 CRYPTO_QUOTE_CURRENCIES = {"USDT", "USDC", "BTC", "ETH"}
 
 
+# A US ticker with its share class after a dot or a slash, as brokers write it. No exchange
+# has the suffix .A or .B; other single letters are one (VOD.L in London, 7203.T in Tokyo).
+SHARE_CLASS = re.compile(r"\s*([A-Z]{1,5})[./]([AB])\s*", re.IGNORECASE)
+
+
+def write_share_class(symbol: str) -> str:
+    """
+    Writes the share class of a US company with a dash, as FinancialModelingPrep and Yahoo
+    Finance do: BRK.B and BRK/B become BRK-B. Any other symbol is returned unchanged.
+
+    Args:
+        symbol (str): The symbol, e.g. "BRK.B".
+
+    Returns:
+        str: The symbol with its share class after a dash.
+    """
+    share_class = SHARE_CLASS.fullmatch(symbol)
+
+    return "-".join(share_class.groups()).upper() if share_class else symbol
+
+
+def unify_share_classes(tickers: list[str]) -> list[str]:
+    """
+    Gives a share class that is written in several ways (BRK.B and BRK-B) one name, the
+    first one used, so that it is not taken for several companies.
+
+    Args:
+        tickers (list[str]): The tickers, which may occur more than once.
+
+    Returns:
+        list[str]: The tickers in the same order, with one name per share class.
+    """
+    names: dict[str, str] = {}
+
+    return [names.setdefault(write_share_class(ticker), ticker) for ticker in tickers]
+
+
 def to_financial_modeling_prep_symbol(symbol: str) -> str:
     """
     Writes a Yahoo Finance currency or crypto symbol as FinancialModelingPrep writes it,
     so either form can be passed: EURUSD=X becomes EURUSD and BTC-USD becomes BTCUSD.
-    Any other symbol, such as a share class (BRK-B), is returned unchanged.
+    A share class gets a dash (BRK.B becomes BRK-B). Any other symbol is returned unchanged.
 
     Args:
         symbol (str): The symbol, e.g. "EURUSD=X" or "BTC-USD".
@@ -248,7 +287,7 @@ def to_financial_modeling_prep_symbol(symbol: str) -> str:
     ):
         return f"{base}{quote}"
 
-    return symbol
+    return write_share_class(symbol)
 
 
 def get_quote_currency(symbol: str) -> str | None:
@@ -336,8 +375,8 @@ YAHOO_FINANCE_COINS = {
 def to_yahoo_finance_symbol(symbol: str) -> str:
     """
     Writes a FinancialModelingPrep currency pair, coin or commodity as Yahoo Finance writes
-    it: EURUSD becomes EURUSD=X, BTCUSD becomes BTC-USD and CLUSD becomes CL=F. Any other
-    symbol, such as a share, is returned unchanged.
+    it: EURUSD becomes EURUSD=X, BTCUSD becomes BTC-USD and CLUSD becomes CL=F. A share
+    class gets a dash (BRK.B becomes BRK-B). Any other symbol is returned unchanged.
 
     Args:
         symbol (str): The symbol, e.g. "EURUSD".
@@ -363,7 +402,7 @@ def to_yahoo_finance_symbol(symbol: str) -> str:
     quote_currency = get_quote_currency(upper)
 
     if quote_currency is None:
-        return symbol
+        return write_share_class(symbol)
 
     pair = to_financial_modeling_prep_symbol(upper)
     coin = pair.removesuffix(quote_currency)

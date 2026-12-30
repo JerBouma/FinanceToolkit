@@ -159,3 +159,10 @@ def test_a_placeholder_fred_key_falls_back_to_the_environment(monkeypatch, place
 )
 def test_tickers_are_read_the_same_however_they_are_written(tickers):
     assert validate(tickers=tickers) == ["AAPL", "MSFT"]
+
+
+def test_two_ways_to_write_a_share_class_are_one_ticker():
+    assert validate(tickers=["BRK.B", "BRK-B", "AAPL", "brk/b"]) == ["BRK.B", "AAPL"]
+    assert validate(tickers=["AAPL", "BRK.B"], benchmark_ticker="BRK-B") == ["AAPL"]
+    with pytest.raises(ValueError, match="both the only ticker and the benchmark"):
+        validate(tickers=["BRK.B"], benchmark_ticker="BRK-B")

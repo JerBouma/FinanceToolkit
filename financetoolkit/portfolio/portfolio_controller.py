@@ -1358,6 +1358,12 @@ class Portfolio:
                 else ticker
             )
         )
+        # Brokers write one share class in several ways, such as BRK.B and BRK-B.
+        tickers = pd.Series(
+            currencies_model.unify_share_classes(tickers.tolist()),
+            index=tickers.index,
+            name=tickers.name,
+        )
         self._portfolio_dataset[self._ticker_column] = tickers
         self._data_tickers = {
             ticker: converted_tickers[ticker] for ticker in tickers.unique()

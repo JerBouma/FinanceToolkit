@@ -80,7 +80,13 @@ def test_a_file_without_the_expected_columns_is_a_format_change():
 
 @pytest.mark.parametrize(
     "ticker, symbol",
-    [("AAPL", "AAPL"), ("BRK-B", "BRK/B"), ("ASML.AS", None), ("^GSPC", None)],
+    [
+        ("AAPL", "AAPL"),
+        ("BRK-B", "BRK/B"),
+        ("BRK.B", "BRK/B"),
+        ("ASML.AS", None),
+        ("^GSPC", None),
+    ],
 )
 def test_tickers_are_written_as_finra_reports_them(ticker, symbol):
     assert finra_model.to_finra_symbol(ticker) == symbol
@@ -269,7 +275,8 @@ def fake_short_interest(requests_made, records=SHORT_INTEREST_RECORDS, page=None
 
 
 @pytest.mark.parametrize(
-    "ticker, symbol", [("AAPL", "AAPL"), ("BRK-B", "BRKB"), ("ASML.AS", None)]
+    "ticker, symbol",
+    [("AAPL", "AAPL"), ("BRK-B", "BRKB"), ("BRK.B", "BRKB"), ("ASML.AS", None)],
 )
 def test_short_interest_symbols_have_no_share_class_separator(ticker, symbol):
     assert finra_model.to_finra_symbol(ticker, separator="") == symbol

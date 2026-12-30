@@ -3,6 +3,10 @@
 __docformat__ = "google"
 
 import io
+import zipfile
+from collections.abc import Callable
+from functools import partial
+from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 import requests
@@ -22,6 +26,12 @@ logger = get_logger()
 # Version 2 of the BIS SDMX API, asking for the latest version of every dataflow (~), so
 # that a new version of a dataset does not break the request.
 BASE_URL = "https://stats.bis.org/api/v2/data/dataflow/BIS/"
+
+# The complete dataset of a dataflow as a zipped CSV file, which the BIS serves apart from its API.
+BULK_URL = "https://data.bis.org/static/bulk/{dataflow}_csv_flat.zip"
+
+# The exchange rates and policy rates are close to 500 MB unzipped, so a file is read in parts.
+BULK_ROWS_PER_PART = 500_000
 
 # The HTTP status the BIS answers for a period without published data.
 NOT_FOUND = 404
@@ -49,6 +59,79 @@ def request_csv(url: str, timeout: int) -> str:
         raise
 
 
+def read_bulk_file(url: str, timeout: int) -> str:
+    """
+    Take the selection of an API request from the file with the complete dataset of its dataflow, which the BIS
+    updates about once a week, for when the API is down.
+
+    The columns of the file carry the name after the code (`REF_AREA:Reference area`), as do its values ("US:
+    United States"); only the codes are kept, which is how the API answers.
+
+    Args:
+        url (str): The URL of the API request, with the key and the period of the selection.
+        timeout (int): The number of seconds to wait for an answer.
+
+    Returns:
+        str: The CSV text with the dimensions, the period and the value of every observation, or, for a request
+            of the series alone (detail=nodata), the dimensions and the unit of every series.
+
+    Raises:
+        requests.RequestException: When the file cannot be retrieved.
+        ValueError: When the answer is not the file, or its columns changed.
+    """
+    request = urlsplit(url)
+    dataflow, _, key = request.path.rsplit("/", 3)[1:]
+    parameters = {name: values[0] for name, values in parse_qs(request.query).items()}
+    start, end = parameters.get("startPeriod", ""), parameters.get("endPeriod", "")
+    observations = parameters.get("detail") != "nodata"
+
+    response = get_request(BULK_URL.format(dataflow=dataflow), timeout=timeout)
+    if not zipfile.is_zipfile(io.BytesIO(response.content)):
+        raise ValueError(f"The BIS answered without the file of {dataflow}.")
+
+    header = pd.read_csv(io.BytesIO(response.content), compression="zip", nrows=0)
+    codes = [column.split(":")[0] for column in header.columns]
+    dimensions = codes[codes.index("ACTION") + 1 : codes.index("TIME_PERIOD")]
+    wanted = [
+        *dimensions,
+        "TIME_PERIOD",
+        *(["OBS_VALUE"] if observations else ["UNIT_MEASURE"]),
+    ]
+    # A unit that is a dimension of the dataflow is listed once.
+    wanted = list(dict.fromkeys(wanted))
+
+    parts = []
+    for part in pd.read_csv(
+        io.BytesIO(response.content),
+        compression="zip",
+        usecols=[codes.index(code) for code in wanted],
+        dtype=str,
+        keep_default_na=False,
+        chunksize=BULK_ROWS_PER_PART,
+    ):
+        rows = part.set_axis([column.split(":")[0] for column in part.columns], axis=1)
+        # The rows without a period describe a series rather than an observation of it.
+        rows = rows[(rows["TIME_PERIOD"] != "") == observations]
+
+        if observations:
+            period = rows["TIME_PERIOD"]
+            rows = rows[
+                (period >= start) & (period.str[: len(end)] <= end if end else True)
+            ]
+
+        for dimension, code in zip(dimensions, key.split("."), strict=True):
+            if code and not rows.empty:
+                rows = rows[rows[dimension].str.split(":").str[0].isin(["", code])]
+
+        parts.append(rows)
+
+    selection = pd.concat(parts)[wanted]
+    for column in selection.columns.difference(["TIME_PERIOD", "OBS_VALUE"]):
+        selection[column] = selection[column].str.split(":").str[0]
+
+    return "" if selection.empty else selection.to_csv(index=False)
+
+
 def get_central_bank_policy_rate(start_date: str, end_date: str) -> pd.DataFrame:
     """
     Retrieve the daily policy rates of the central banks the BIS covers: the Federal Reserve, the European Central
@@ -69,8 +152,12 @@ def get_central_bank_policy_rate(start_date: str, end_date: str) -> pd.DataFrame
     """
     description = "central bank policy rates"
 
-    def fetch(fetch_start: str, fetch_end: str) -> pd.DataFrame:
-        text = request_csv(
+    def fetch(
+        fetch_start: str,
+        fetch_end: str,
+        request: Callable[..., str] = request_csv,
+    ) -> pd.DataFrame:
+        text = request(
             f"{BASE_URL}WS_CBPOL/~/D.?format=csv&detail=dataonly"
             f"&startPeriod={fetch_start}&endPeriod={fetch_end}",
             timeout=300,
@@ -101,6 +188,7 @@ def get_central_bank_policy_rate(start_date: str, end_date: str) -> pd.DataFrame
         start_date=start_date,
         end_date=end_date,
         description=description,
+        fallback=partial(fetch, request=read_bulk_file),
     )
 
 
@@ -133,8 +221,12 @@ def get_consumer_prices(measure: str, start_date: str, end_date: str) -> pd.Data
     unit = CONSUMER_PRICE_UNITS[measure]
     description = "BIS consumer prices"
 
-    def fetch(fetch_start: str, fetch_end: str) -> pd.DataFrame:
-        text = request_csv(
+    def fetch(
+        fetch_start: str,
+        fetch_end: str,
+        request: Callable[..., str] = request_csv,
+    ) -> pd.DataFrame:
+        text = request(
             f"{BASE_URL}WS_LONG_CPI/~/M..{unit}?format=csv&detail=dataonly"
             f"&startPeriod={fetch_start[:7]}&endPeriod={fetch_end[:7]}",
             timeout=120,
@@ -165,6 +257,7 @@ def get_consumer_prices(measure: str, start_date: str, end_date: str) -> pd.Data
             start_date=start_date,
             end_date=end_date,
             description=description,
+            fallback=partial(fetch, request=read_bulk_file),
         )
     )
 
@@ -198,10 +291,14 @@ def get_exchange_rates(
     collection = "E" if end_of_period and frequency == "monthly" else "A"
     description = f"{frequency} exchange rates"
 
-    def fetch(fetch_start: str, fetch_end: str) -> pd.DataFrame:
+    def fetch(
+        fetch_start: str,
+        fetch_end: str,
+        request: Callable[..., str] = request_csv,
+    ) -> pd.DataFrame:
         period_start = fetch_start if code == "D" else fetch_start[:7]
         period_end = fetch_end if code == "D" else fetch_end[:7]
-        text = request_csv(
+        text = request(
             f"{BASE_URL}WS_XRU/~/{code}...{collection if code == 'M' else ''}?format=csv"
             f"&detail=dataonly&startPeriod={period_start}&endPeriod={period_end}",
             timeout=300,
@@ -231,6 +328,7 @@ def get_exchange_rates(
         start_date=start_date,
         end_date=end_date,
         description=description,
+        fallback=partial(fetch, request=read_bulk_file),
     )
 
 
@@ -263,8 +361,12 @@ def get_monthly_average_exchange_rate(
     currency = currency.upper()
     description = f"monthly average {currency} exchange rates"
 
-    def fetch(fetch_start: str, fetch_end: str) -> pd.DataFrame:
-        text = request_csv(
+    def fetch(
+        fetch_start: str,
+        fetch_end: str,
+        request: Callable[..., str] = request_csv,
+    ) -> pd.DataFrame:
+        text = request(
             f"{BASE_URL}WS_XRU/~/M..{currency}.A?format=csv&detail=dataonly"
             f"&startPeriod={fetch_start[:7]}&endPeriod={fetch_end[:7]}",
             timeout=120,
@@ -297,6 +399,7 @@ def get_monthly_average_exchange_rate(
         start_date=start_date,
         end_date=end_date,
         description=description,
+        fallback=partial(fetch, request=read_bulk_file),
     )
 
     return (
@@ -333,8 +436,12 @@ def get_residential_property_prices(
         f"{'real' if inflation_adjusted else 'nominal'} house prices of {country}"
     )
 
-    def fetch(fetch_start: str, fetch_end: str) -> pd.DataFrame:
-        text = request_csv(
+    def fetch(
+        fetch_start: str,
+        fetch_end: str,
+        request: Callable[..., str] = request_csv,
+    ) -> pd.DataFrame:
+        text = request(
             f"{BASE_URL}WS_SPP/~/Q.{country_code}.{value}.628?format=csv&detail=dataonly"
             f"&startPeriod={str(pd.Period(fetch_start, 'Q')).replace('Q', '-Q')}"
             f"&endPeriod={str(pd.Period(fetch_end, 'Q')).replace('Q', '-Q')}",
@@ -362,6 +469,7 @@ def get_residential_property_prices(
         start_date=start_date,
         end_date=end_date,
         description=description,
+        fallback=partial(fetch, request=read_bulk_file),
     )
 
     return (
@@ -455,8 +563,12 @@ def get_commercial_property_prices(start_date: str, end_date: str) -> pd.DataFra
             columns=["area", "type", "whole_country", "preferred", "UNIT_MEASURE"]
         )
 
-    def fetch(fetch_start: str, fetch_end: str) -> pd.DataFrame:
-        text = request_csv(
+    def fetch(
+        fetch_start: str,
+        fetch_end: str,
+        request: Callable[..., str] = request_csv,
+    ) -> pd.DataFrame:
+        text = request(
             f"{BASE_URL}WS_CPP/~/Q.......?format=csv&detail=dataonly"
             f"&startPeriod={str(pd.Period(fetch_start, 'Q')).replace('Q', '-Q')}"
             f"&endPeriod={str(pd.Period(fetch_end, 'Q')).replace('Q', '-Q')}",
@@ -482,7 +594,7 @@ def get_commercial_property_prices(start_date: str, end_date: str) -> pd.DataFra
         # that the observations do not.
         series_keys = pd.read_csv(
             io.StringIO(
-                request_csv(
+                request(
                     f"{BASE_URL}WS_CPP/~/Q.......?format=csv&detail=nodata",
                     timeout=120,
                 )
@@ -526,6 +638,7 @@ def get_commercial_property_prices(start_date: str, end_date: str) -> pd.DataFra
         start_date=start_date,
         end_date=end_date,
         description=description,
+        fallback=partial(fetch, request=read_bulk_file),
     )
 
 
@@ -552,8 +665,12 @@ def get_credit_statistics(
     """
     description = f"BIS credit statistics ({dataflow})"
 
-    def fetch(fetch_start: str, fetch_end: str) -> pd.DataFrame:
-        text = request_csv(
+    def fetch(
+        fetch_start: str,
+        fetch_end: str,
+        request: Callable[..., str] = request_csv,
+    ) -> pd.DataFrame:
+        text = request(
             f"{BASE_URL}{dataflow}/~/{key}?format=csv&detail=dataonly"
             f"&startPeriod={str(pd.Period(fetch_start, 'Q')).replace('Q', '-Q')}"
             f"&endPeriod={str(pd.Period(fetch_end, 'Q')).replace('Q', '-Q')}",
@@ -592,4 +709,5 @@ def get_credit_statistics(
         start_date=start_date,
         end_date=end_date,
         description=description,
+        fallback=partial(fetch, request=read_bulk_file),
     )

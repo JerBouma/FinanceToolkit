@@ -2,8 +2,10 @@
 
 import contextlib
 import importlib
+import io
 import json
 import logging
+import zipfile
 
 import pandas as pd
 import pytest
@@ -28,6 +30,7 @@ from financetoolkit.economics.sources import (
     treasury_model,
     un_sdg_model,
 )
+from financetoolkit.mcp_server.registry.diagnostics_model import MISSING_DATA_PATTERN
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
@@ -1117,7 +1120,149 @@ def test_an_unpublished_bis_period_is_no_data(monkeypatch):
 
     monkeypatch.setattr(bis_model, "get_request", unavailable)
     with pytest.raises(requests.HTTPError):
-        bis_model.request_csv("https://stats.bis.org/x", timeout=1)
+        bis_model.request_csv(f"{bis_model.BASE_URL}WS_DSR/~/Q..P", timeout=1)
+
+
+def test_a_claims_report_that_is_behind_is_named(monkeypatch, caplog):
+    from financetoolkit import Economics
+    from financetoolkit.economics.sources import dol_model
+
+    monkeypatch.setattr(
+        dol_model,
+        "get_initial_jobless_claims",
+        lambda: pd.DataFrame(
+            {"United States": [232000.0]},
+            index=pd.PeriodIndex(["2025-10-18"], freq="D", name="Date"),
+        ),
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        Economics(
+            start_date="2025-10-01", end_date="2025-10-25"
+        ).get_initial_jobless_claims()
+        assert "goes up to the week of" not in caplog.text
+        Economics(
+            start_date="2025-10-01", end_date="2025-12-31"
+        ).get_initial_jobless_claims()
+
+    message = caplog.records[-1].getMessage()
+    assert "goes up to the week of 2025-10-18" in message
+    assert MISSING_DATA_PATTERN.search(message)
+
+
+def bis_file(text: str):
+    """The answer with the zipped CSV file of a complete BIS dataset."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("data.csv", text)
+    response = FakeResponse()
+    response.content = buffer.getvalue()
+    return response
+
+
+def test_the_bis_data_come_from_its_file_when_the_api_is_down(monkeypatch, caplog):
+    text = (
+        "STRUCTURE,STRUCTURE_ID,ACTION,FREQ:Frequency,BORROWERS_CTY:Borrowers' country,"
+        "DSR_BORROWERS:Borrowers,TIME_PERIOD:Time period or range,OBS_VALUE:Observation Value\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,NL: Netherlands,P: Private,2025-Q4,99\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,NL: Netherlands,P: Private,2026-Q1,26.2\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,NL: Netherlands,H: Households,2026-Q1,15\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,US: United States,P: Private,2026-Q2,14.2\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,US: United States,P: Private,2026-Q3,99\n"
+        "dataflow,BIS:WS_DSR(1.0),I,,US: United States,P: Private,,\n"
+    )
+    requested = []
+
+    def get_request(url, timeout):
+        requested.append(url)
+        if "stats.bis.org" in url:
+            raise requests.ConnectionError("down")
+        return bis_file(text)
+
+    monkeypatch.setattr(bis_model, "get_request", get_request)
+    monkeypatch.setattr(helpers, "RETRY_DELAY_SECONDS", 0)
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        data = bis_model.get_credit_statistics(
+            "WS_DSR", "Q..P", "2026-01-01", "2026-06-30"
+        )
+
+    assert requested[-1] == "https://data.bis.org/static/bulk/WS_DSR_csv_flat.zip"
+    assert data.index.astype(str).tolist() == ["2026Q1", "2026Q2"]
+    assert data.loc["2026Q1", "Netherlands"] == pytest.approx(0.262)
+    assert data.loc["2026Q2", "United States"] == pytest.approx(0.142)
+    assert data.notna().sum().sum() == 2
+    assert "Using the file it publishes instead" in caplog.text
+
+
+def test_the_series_of_the_bis_file_carry_their_unit(monkeypatch):
+    text = (
+        "STRUCTURE,STRUCTURE_ID,ACTION,FREQ:Frequency,REF_AREA:Reference area,"
+        "TIME_PERIOD:Time period or range,OBS_VALUE:Observation Value,UNIT_MEASURE:Unit of measure\n"
+        'dataflow,BIS:WS_CPP(1.0),I,,DE: Germany,,,"628: Index, 2010 = 100"\n'
+        "dataflow,BIS:WS_CPP(1.0),I,Q: Quarterly,DE: Germany,2026-Q1,101,\n"
+    )
+    monkeypatch.setattr(bis_model, "get_request", lambda url, timeout: bis_file(text))
+
+    series = pd.read_csv(
+        io.StringIO(
+            bis_model.read_bulk_file(
+                f"{bis_model.BASE_URL}WS_CPP/~/Q.?format=csv&detail=nodata", timeout=1
+            )
+        )
+    )
+
+    assert series[["REF_AREA", "UNIT_MEASURE"]].to_numpy().tolist() == [["DE", 628]]
+
+
+def test_the_bis_file_keeps_newer_cached_figures(cache, monkeypatch, caplog):
+    header = (
+        "STRUCTURE,STRUCTURE_ID,ACTION,FREQ:Frequency,REF_AREA:Reference area,"
+        "TIME_PERIOD:Time period or range,OBS_VALUE:Observation Value\n"
+    )
+    row = "dataflow,BIS:WS_CBPOL(1.0),I,D: Daily,US: United States,{},{}\n"
+    file = header + row.format("2026-09-01", 9) + row.format("2026-08-31", 4)
+    answers = {"api": "FREQ,REF_AREA,TIME_PERIOD,OBS_VALUE\n"}
+    answers["api"] += "D,US,2026-09-01,5\nD,US,2026-09-02,6\n"
+    api_calls = []
+
+    def get_request(url, timeout):
+        if "stats.bis.org" not in url:
+            return bis_file(file)
+        api_calls.append(url)
+        if answers["api"] is None:
+            raise requests.ConnectionError("down")
+        return FakeResponse(text=answers["api"])
+
+    monkeypatch.setattr(bis_model, "get_request", get_request)
+    monkeypatch.setattr(helpers, "RETRY_DELAY_SECONDS", 0)
+    monkeypatch.setattr(helpers, "_SOURCE_RECORDS", {})
+    bis_model.get_central_bank_policy_rate("2026-09-01", "2026-09-02")
+
+    answers["api"] = None
+    api_calls.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        rates = bis_model.get_central_bank_policy_rate("2026-08-01", "2026-09-02")
+
+    # The API is asked again before the file is used, and its figures outlast those of the file.
+    assert len(api_calls) == helpers.RETRY_ATTEMPTS
+    assert rates["United States"].dropna().tolist() == pytest.approx([0.04, 0.05, 0.06])
+    assert "Using the file it publishes instead" in caplog.text
+    again = bis_model.get_central_bank_policy_rate("2026-08-01", "2026-09-02")
+    assert again["United States"].dropna().tolist() == pytest.approx([0.04, 0.05, 0.06])
+
+
+def test_a_page_instead_of_the_bis_file_is_an_outage(monkeypatch, caplog):
+    def get_request(url, timeout):
+        if "stats.bis.org" in url:
+            raise requests.ConnectionError("down")
+        return FakeResponse(text="<html>Maintenance</html>")
+
+    monkeypatch.setattr(bis_model, "get_request", get_request)
+    monkeypatch.setattr(helpers, "RETRY_DELAY_SECONDS", 0)
+    data = bis_model.get_credit_statistics("WS_DSR", "Q..P", "2026-01-01", "2026-06-30")
+
+    assert data.empty
+    assert "No data is returned" in caplog.text
 
 
 class WorkbookResponse:

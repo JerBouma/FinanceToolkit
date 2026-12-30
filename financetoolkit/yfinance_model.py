@@ -1497,13 +1497,20 @@ def get_commodity_forward_curve(
         # which is expected while scanning, so its logger is quiet for the request.
         tried += 1
         try:
-            with quiet_yfinance():
-                contract_data = yf.Ticker(ticker).history(
-                    start=fetch_start,
-                    end=(pd.Timestamp(fetch_end) + pd.Timedelta(days=1)).strftime(
-                        "%Y-%m-%d"
-                    ),
-                )
+            for attempt in range(2):
+                try:
+                    with quiet_yfinance():
+                        contract_data = yf.Ticker(ticker).history(
+                            start=fetch_start,
+                            end=(
+                                pd.Timestamp(fetch_end) + pd.Timedelta(days=1)
+                            ).strftime("%Y-%m-%d"),
+                        )
+                    break
+                except CACHE_DATABASE_ERRORS as error:
+                    # A database locked by the thread of another commodity is retried once.
+                    if attempt == 1 or not is_cache_database_locked(error):
+                        raise
         except (
             OSError,
             yf.exceptions.YFRateLimitError,

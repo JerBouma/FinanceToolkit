@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unicodedata
+from collections.abc import Iterable, Iterator
 from contextlib import closing, suppress
 from functools import lru_cache
 from pathlib import Path
@@ -127,6 +128,40 @@ def _get_location(file: str, cache: cache_controller.Cache | None) -> Path:
     return directory / f"finance_database_{file}.db"
 
 
+def _read_instruments(
+    rows: Iterable[list[str]], columns: list[str]
+) -> Iterator[list[str | None]]:
+    """
+    The rows of a file with their search name, without the blank lines. A row that does not fit
+    the header means the file was cut short or changed shape, so the file is refused as a whole
+    and the earlier copy stays in use.
+
+    Args:
+        rows (Iterable[list[str]]): The rows below the header.
+        columns (list[str]): The header.
+
+    Yields:
+        list[str | None]: The values of an instrument, None where the file has none.
+
+    Raises:
+        ValueError: When a row has more or fewer values than the header.
+    """
+    # A file without names, such as that of the listings, has nothing to search on.
+    name = columns.index("name") if "name" in columns else None
+
+    for row in rows:
+        if not row:
+            continue
+        if len(row) != len(columns):
+            raise ValueError(
+                f"The Finance Database file has a row with {len(row)} values where its "
+                f"header has {len(columns)}."
+            )
+        yield [value or None for value in row] + [
+            None if name is None else normalize_text(row[name])
+        ]
+
+
 def _build_database(content: bytes, etag: str, location: Path) -> None:
     """
     Write a compressed CSV file to a local database, read and written row by row so that the
@@ -163,35 +198,15 @@ def _build_database(content: bytes, etag: str, location: Path) -> None:
                 raise ValueError(
                     "The Finance Database file does not start with symbols."
                 )
-            # A file without names, such as that of the listings, has nothing to search on.
-            name = columns.index("name") if "name" in columns else None
 
             connection.execute("PRAGMA journal_mode = OFF")
             connection.execute("PRAGMA synchronous = OFF")
             connection.execute(f"PRAGMA user_version = {_FORMAT}")
             names = ", ".join(f'"{column}"' for column in [*columns, SEARCH_NAME])
             connection.execute(f"CREATE TABLE instruments ({names})")
-
-            def instruments():
-                for row in rows:
-                    if not row:
-                        continue
-                    if len(row) != len(columns):
-                        # A row that does not fit its header means the file was cut
-                        # short or changed shape: refuse it as a whole, so the
-                        # earlier copy (or a later retry) stands instead of a
-                        # database built from half a file.
-                        raise ValueError(
-                            "The Finance Database file has a row with "
-                            f"{len(row)} values where its header has {len(columns)}."
-                        )
-                    yield [value or None for value in row] + [
-                        None if name is None else normalize_text(row[name])
-                    ]
-
             connection.executemany(
                 f"INSERT INTO instruments VALUES ({', '.join('?' * (len(columns) + 1))})",  # noqa: S608
-                instruments(),
+                _read_instruments(rows, columns),
             )
             connection.execute("CREATE INDEX symbols ON instruments (symbol)")
             connection.execute("CREATE TABLE version (etag)")

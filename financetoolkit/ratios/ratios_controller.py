@@ -1210,13 +1210,6 @@ class Ratios:
                 calculation = eval(  # noqa: S307
                     expression, {"__builtins__": {}, "figures": figures}
                 )
-                if isinstance(calculation, complex):
-                    # (-1) ** 0.5 has no real answer; casting it to a float would
-                    # silently keep only its real part, which is about zero.
-                    raise InvalidArgumentError(
-                        f"The formula of {name} can not be calculated: "
-                        f"{custom_ratios_dict[name]}. It has no real answer."
-                    )
             except (
                 SyntaxError,
                 TypeError,
@@ -1227,6 +1220,14 @@ class Ratios:
                     f"The formula of {name} can not be calculated: {custom_ratios_dict[name]}. "
                     "Check its operators and brackets."
                 ) from error
+
+            # The root of a negative number, (-1) ** 0.5, is complex: as a decimal only its real
+            # part, about zero, would be left, also once multiplied by a figure.
+            if np.iscomplexobj(calculation):
+                raise InvalidArgumentError(
+                    f"The formula of {name} can not be calculated: {custom_ratios_dict[name]}. "
+                    "It has no real answer."
+                )
 
             # A zero denominator is undefined (NaN), as in every other ratio.
             figures[name] = drop_non_finite(

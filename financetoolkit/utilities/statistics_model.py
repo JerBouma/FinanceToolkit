@@ -1720,7 +1720,7 @@ def shift_periods(
         and len(labels) > 0
         and labels.is_unique
         and not labels.hasnans
-        and labels.freqstr.upper().startswith(("Y", "A", "Q", "M", "W"))
+        and labels.freqstr.startswith(("Y", "A", "Q", "M", "W"))
     ):
         every_period = pd.period_range(labels.min(), labels.max(), freq=labels.freq)
 

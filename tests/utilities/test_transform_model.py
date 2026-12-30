@@ -210,6 +210,21 @@ def test_a_wrong_step_names_what_to_pass(transform, message):
         transform_model.apply_transform(monthly([1, 2, 3]), transform)
 
 
+@pytest.mark.parametrize("step", ["yoy", "annualize:12", "hp_trend"])
+def test_a_yearly_step_on_intraday_data_is_refused(step):
+    # Every intraday interval of the historical data is indexed by minutes. Their frequency code,
+    # "min", is not the "M" of months: 12 bars of an hour are not a year.
+    hourly = pd.DataFrame(
+        {"A": np.linspace(100, 120, 48)},
+        index=pd.PeriodIndex(
+            pd.date_range("2024-01-01", periods=48, freq="h"), freq="min"
+        ),
+    )
+
+    with pytest.raises(InvalidArgumentError, match=step.split(":")[0]):
+        transform_model.apply_transform(hourly, step)
+
+
 def test_a_yearly_step_on_daily_data_asks_for_a_window():
     daily = pd.DataFrame(
         {"A": [1.0, 2.0, 3.0]}, index=pd.period_range("2024-01-01", periods=3, freq="D")

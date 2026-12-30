@@ -565,7 +565,7 @@ def periods_in_a_year(dataset: pd.Series | pd.DataFrame, step: str) -> int:
     Raises:
         InvalidArgumentError: For daily or other periods.
     """
-    frequency = str(getattr(dataset.index, "freqstr", "") or "").upper()
+    frequency = str(getattr(dataset.index, "freqstr", "") or "")
 
     for prefix, count in (("Y", 1), ("A", 1), ("Q", 4), ("M", 12), ("W", 52)):
         if frequency.startswith(prefix):
@@ -742,7 +742,7 @@ def log_short_history(
 
     needed = periods_needed(dataset, parse_transform(transform))
     steps = transform if isinstance(transform, str) else ",".join(map(str, transform))
-    frequency = str(getattr(dataset.index, "freqstr", "") or "")[:1].upper()
+    frequency = str(getattr(dataset.index, "freqstr", "") or "")[:1]
     unit = (
         f"{FREQUENCY_NAMES[frequency]} periods"
         if frequency in FREQUENCY_NAMES

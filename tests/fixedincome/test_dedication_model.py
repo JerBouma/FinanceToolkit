@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from financetoolkit.fixedincome.bonds import dedication_model
+from financetoolkit.fixedincome.bonds import bond_model, dedication_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # Example 3.1 of Cornuejols and Tütüncü (second edition), as AMPL publishes it with its solution:
@@ -166,3 +166,33 @@ def test_impossible_inputs_are_refused(changes, message):
     }
     with pytest.raises(InvalidArgumentError, match=message):
         dedication_model.get_dedicated_portfolio(**arguments)
+
+
+def test_a_bond_that_matures_on_the_date_of_a_liability_pays_it():
+    # The cash flows of bond_model put the last payment of the first bond at
+    # 0.30000000000000004 years and the first coupon of the second one at 0.30000000000000004.
+    maturities, coupons = [0.3, 1.3, 2.3], [0.03, 0.04, 0.045]
+    cash_flows = pd.concat(
+        {
+            maturity: bond_model.get_bond_cash_flows(100, coupon, maturity)
+            for maturity, coupon in zip(maturities, coupons, strict=True)
+        },
+        axis=1,
+    ).fillna(0.0)
+    prices = pd.Series([101.5, 102.5, 103.0], index=maturities)
+    liabilities = pd.Series(1000.0, index=maturities)
+
+    holdings, _ = dedication_model.get_dedicated_portfolio(
+        prices, cash_flows, liabilities
+    )
+
+    # Each bond pays the liability on its maturity date, together with the coupons of the
+    # longer ones, so no cash has to be set aside.
+    longest = 1000 / 104.5
+    middle = (1000 - 4.5 * longest) / 104
+    shortest = (1000 - 4.5 * longest - 4 * middle) / 103
+    assert holdings.tolist() == pytest.approx([shortest, middle, longest, 0.0])
+
+    flows = dedication_model.get_dedicated_cash_flows(holdings, cash_flows, liabilities)
+    assert flows["Bond Payments"].tolist() == pytest.approx([1000.0] * 3)
+    assert flows["Cash"].tolist() == pytest.approx([0.0] * 3, abs=1e-6)

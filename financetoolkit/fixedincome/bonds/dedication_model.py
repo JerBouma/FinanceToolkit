@@ -29,7 +29,9 @@ def _collect_payments(
         np.ndarray: The payments by liability date (rows) and bond (columns).
     """
     payment_years = bond_cash_flows.index.to_numpy(dtype=float)
-    dates = np.searchsorted(liability_years, payment_years)
+    # A payment on the date of a liability is in time for it, floating point noise aside: the
+    # last coupon of a bond of 0.3 years can be paid at 0.30000000000000004 years.
+    dates = np.searchsorted(liability_years, payment_years - 1e-9)
     in_time = dates < liability_years.size
     growth = (1 + reinvestment_rate) ** (
         liability_years[dates[in_time]] - payment_years[in_time]

@@ -1269,7 +1269,8 @@ def by_own_trading_days(
             index.nlevels > 1
             and isinstance(first, pd.Series | pd.DataFrame)
             and first.index.nlevels == 1
-            and first.index.isin(periods).all()
+            # Tickers as rows are no periods; PyArrow strings refuse to be compared with them.
+            and set(first.index) <= set(periods)
         ):
             target = periods.rename(first.index.name)
 

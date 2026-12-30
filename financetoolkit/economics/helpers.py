@@ -493,6 +493,7 @@ def collect_ranged_data(
     start_date: str,
     end_date: str,
     description: str,
+    fallback: Callable[[str, str], pd.DataFrame] | None = None,
 ) -> pd.DataFrame:
     """
     Retrieves a date range of a series through the cache, requesting only what is not
@@ -514,6 +515,10 @@ def collect_ranged_data(
         start_date (str): The start date of the range (YYYY-MM-DD).
         end_date (str): The end date of the range (YYYY-MM-DD).
         description (str): What is retrieved, used in the log messages.
+        fallback (Callable[[str, str], pd.DataFrame] | None): Retrieves the same data from
+            another place of the source, such as a file it updates once a week, for when the
+            source cannot be reached. The cached figures are kept where both have one, as the
+            file can be older. Defaults to None, for a source without one.
 
     Returns:
         pd.DataFrame: The data within the range, or an empty DataFrame when the source
@@ -554,6 +559,39 @@ def collect_ranged_data(
     except requests.exceptions.RequestException as request_error:
         # A request error names its URL, so a key in it is removed before it is logged.
         error = redact_credentials(str(request_error))
+        data = pd.DataFrame()
+        if fallback is not None:
+            try:
+                data = fallback(fetch_start, fetch_end)
+            except (requests.exceptions.RequestException, ValueError) as fallback_error:
+                logger.debug(
+                    "The other place of the %s failed as well (%s).",
+                    description,
+                    redact_credentials(str(fallback_error)),
+                )
+
+        if not data.empty:
+            logger.warning(
+                "Could not reach %s for the %s (%s). Using the file it publishes instead, which "
+                "may not include the latest releases.",
+                source,
+                description,
+                error,
+                extra=QUALIFIES_ANSWER,
+            )
+            if cached_data is not None and not cached_data.empty:
+                data = cached_data.combine_first(data)
+            if cache is not None:
+                cache.store(
+                    source=source,
+                    dataset=dataset,
+                    entity=entity,
+                    data=frame_model.slice_frame(data, fetch_start, fetch_end),
+                    start=fetch_start,
+                    end=fetch_end,
+                )
+            return frame_model.slice_frame(data, start_date, end_date)
+
         if cached_data is not None and not cached_data.empty:
             logger.warning(
                 "Could not reach %s for the %s (%s). Serving the cached copy instead, which "

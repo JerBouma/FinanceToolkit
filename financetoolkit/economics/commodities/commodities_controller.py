@@ -10,8 +10,9 @@ from financetoolkit.economics.helpers import (
     get_exchange_business_days,
 )
 from financetoolkit.economics.sources import futures_model
+from financetoolkit.helpers import run_in_parallel
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import handle_errors
+from financetoolkit.utilities.error_model import check_option, handle_errors
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import finalize_dataset
 
@@ -57,10 +58,20 @@ class CommoditiesEconomics:
         curves: dict[str, tuple[pd.DataFrame, pd.DataFrame]] = {}
 
         for name in names:
-            forward_curve = yfinance_model.get_commodity_forward_curve(
-                name, start_date, self._end_date, contracts
-            )
+            check_option("commodity", name, tuple(yfinance_model.COMMODITY_TICKERS))
 
+        # Every contract is a request of its own, so the commodities are retrieved side by side.
+        forward_curves = run_in_parallel(
+            lambda name: (
+                name,
+                yfinance_model.get_commodity_forward_curve(
+                    name, start_date, self._end_date, contracts
+                ),
+            ),
+            [(name,) for name in names],
+        )
+
+        for name, forward_curve in forward_curves:
             if forward_curve.empty:
                 continue
 
@@ -109,11 +120,12 @@ class CommoditiesEconomics:
                 and label not in forward_curve.columns
                 and pd.Period(label, freq="M").month in active_months
             ]
-            forward_curve = forward_curve.reindex(
-                columns=sorted([*forward_curve.columns, *expired])
-            )
             curves[name] = futures_model.get_generic_curve(
-                forward_curve, last_trading_days, contracts
+                forward_curve.reindex(
+                    columns=sorted([*forward_curve.columns, *expired])
+                ),
+                last_trading_days,
+                contracts,
             )
 
         return curves

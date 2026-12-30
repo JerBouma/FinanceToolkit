@@ -386,6 +386,8 @@ MISSING_DATA_PATTERN = re.compile(
     r"|^The Global Macro Database repeats\b|^Prices in .+ rose more than tenfold\b"
     # Option prices from a last trade or a wide quote rather than the live market.
     r"|\bmay not reflect the live market\b"
+    # Economic data that end earlier than the publisher's own latest figures.
+    r"|^The claims report of the Department of Labor goes up to\b"
     # A rolling transform step whose windows a skipped period empties.
     r"|\bwindow of '\w+:\d+' that includes it is missing\.$"
     # A transform whose windows are longer than the history before the date range.

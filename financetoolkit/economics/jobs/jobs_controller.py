@@ -45,6 +45,9 @@ from financetoolkit.utilities.statistics_model import finalize_dataset
 
 logger = get_logger()
 
+# The continued claims of a week are published twelve days after it ends, a holiday aside.
+CLAIMS_REPORT_DELAY = pd.Timedelta(days=21)
+
 
 @filter_shown_columns
 @track_sources
@@ -3835,6 +3838,19 @@ class JobsEconomics:
             if self._fred_api_key
             else dol_source()
         )
+
+        # The report's database can stay weeks behind the news release, which FRED follows.
+        if not self._fred_api_key and not weekly.empty:
+            last_week = weekly.index[-1].end_time.normalize()
+            asked_until = min(pd.Timestamp(self._end_date), pd.Timestamp.today())
+            if asked_until - last_week > CLAIMS_REPORT_DELAY:
+                logger.warning(
+                    "The claims report of the Department of Labor goes up to the week of %s, so the %s "
+                    "end there. Set a FRED API key for the weeks since, see "
+                    "https://fred.stlouisfed.org/docs/api/api_key.html",
+                    last_week.strftime("%Y-%m-%d"),
+                    description,
+                )
 
         return finalize_dataset(
             dataset=aggregate_weekly_series(weekly, period, aggregation),

@@ -2038,7 +2038,8 @@ def get_mincer_zarnowitz_test(
         "Observations": count,
     }
 
-    if count < MINIMUM_OBSERVATIONS_FOR_MZ_TEST or np.ptp(values[:, 1]) == 0:
+    # Actual values or forecasts that do not change have no slope to test.
+    if count < MINIMUM_OBSERVATIONS_FOR_MZ_TEST or np.ptp(values, axis=0).min() == 0:
         return pd.Series(result)
 
     fit = fit_least_squares(

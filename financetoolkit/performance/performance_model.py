@@ -7575,7 +7575,8 @@ def get_stability_of_returns(
 
     cumulative_log_return = np.log1p(returns.dropna()).cumsum()
 
-    if len(cumulative_log_return) < 2:  # noqa: PLR2004
+    # A single return, or a price that does not change, has no correlation with time.
+    if cumulative_log_return.nunique() < 2:  # noqa: PLR2004
         return np.nan
 
     return float(

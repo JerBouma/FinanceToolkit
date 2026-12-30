@@ -287,8 +287,8 @@ def get_owa_l_moment_crm_weights(
     ):
         # Also depends on the number of returns, so not a mistake in the call by itself.
         raise ValueError(
-            "No L-moment weights meet the constraints: use a higher max_weight or order, "
-            "or method='crra'."
+            f"No L-moment weights meet the constraints for {observations} returns: use a "
+            "longer date range, a higher max_weight or order, or method='crra'."
         )
 
     return moment_weights @ (phi / phi.sum())

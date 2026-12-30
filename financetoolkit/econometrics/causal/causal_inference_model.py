@@ -167,6 +167,12 @@ def get_iv_2sls(
         exogenous_values = np.column_stack([np.ones(n), exogenous_values])
         exogenous_names = ["Intercept", *exogenous_names]
 
+    coefficients = exogenous_values.shape[1] + n_endogenous
+    if n <= coefficients:
+        raise ValueError(
+            f"{n} observations are too few to estimate {coefficients} coefficients."
+        )
+
     exog_frame = pd.DataFrame(exogenous_values, columns=exogenous_names)
     endog_frame = pd.DataFrame(endogenous_values, columns=endogenous_names)
     instrument_frame = pd.DataFrame(instrument_values, columns=instrument_names)

@@ -14011,6 +14011,14 @@ class Performance:
             self._tickers_with_returns
         ]
         high_ratio = characteristics_model.get_52_week_high_ratio(prices, window=window)
+        warn_about_short_histories(
+            high_ratio.notna().any(),
+            prices.notna().sum(),
+            "52-week high",
+            f"the high of the window needs {window} daily prices",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
+        )
 
         return finalize_dataset(
             dataset=factor_model.sample_by_period(high_ratio, period),
@@ -14131,10 +14139,19 @@ class Performance:
         """
         check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
 
+        returns = self._get_column("daily", "Return", within_period=False)
         information_discreteness = characteristics_model.get_information_discreteness(
-            self._get_column("daily", "Return", within_period=False),
+            returns,
             window=window,
             skip=skip,
+        )
+        warn_about_short_histories(
+            information_discreteness.notna().any(),
+            returns.notna().sum(),
+            "information discreteness",
+            f"the formation period needs {window} daily returns",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
         )
 
         return finalize_dataset(
@@ -14277,6 +14294,14 @@ class Performance:
             target_volatility=target_volatility,
             center_of_mass=center_of_mass,
             periods_per_year=get_observations_per_year(returns),
+        )
+        warn_about_short_histories(
+            time_series_momentum.notna().any(),
+            returns.notna().sum(),
+            "time series momentum",
+            f"the lookback needs {window} daily returns",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
         )
 
         return finalize_dataset(

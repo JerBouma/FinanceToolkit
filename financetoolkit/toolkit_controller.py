@@ -308,7 +308,8 @@ class Toolkit:
         For more information on the capabilities of the Finance Toolkit see here: https://www.jeroenbouma.com/projects/financetoolkit
 
         Args:
-            tickers (list | str | None): A string or a list of strings containing the company ticker(s). E.g. 'TSLA' or 'MSFT'.
+            tickers (list | str | None): A list of strings containing the company ticker(s), or a string with one or
+            more separated by commas. E.g. ['TSLA', 'MSFT'], 'TSLA' or 'TSLA, MSFT'.
             Find tickers on various websites or via the FinanceDatabase: https://github.com/JerBouma/financedatabase. Defaults to None.
             api_key (str): An API key from FinancialModelingPrep. Obtain one at https://www.jeroenbouma.com/fmp or leave it
             empty to use Yahoo Finance where possible. The Free plan covers 87 tickers (such as AAPL, MSFT, GOOGL, AMZN,

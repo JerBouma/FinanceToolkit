@@ -2326,3 +2326,26 @@ def trim_empty_ends(data: pd.DataFrame) -> pd.DataFrame:
         return data.iloc[:0]
 
     return data.iloc[filled[0] : filled[-1] + 1]
+
+
+def get_annuity_factor(
+    periodic_rate: float | np.ndarray, periods: float | np.ndarray
+) -> np.ndarray:
+    """
+    The present value of a payment of 1 at the end of each period, $$(1 - (1 + r)^(-n)) / r$$, and the number
+    of periods at a rate of 0. It keeps its precision for a rate close to 0, where $$(1 + r)^(-n)$$ is so
+    close to 1 that taking it from 1 leaves mostly rounding noise.
+
+    Args:
+        periodic_rate (float | np.ndarray): The rate per period, as a decimal.
+        periods (float | np.ndarray): The number of periods.
+
+    Returns:
+        np.ndarray: The annuity factor.
+    """
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(
+            periodic_rate == 0,
+            periods,
+            -np.expm1(-periods * np.log1p(periodic_rate)) / periodic_rate,
+        )

@@ -22,7 +22,10 @@ from financetoolkit.utilities.error_model import (
     handle_errors,
 )
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import apply_rounding
+from financetoolkit.utilities.statistics_model import (
+    apply_rounding,
+    get_returns_between_shared_dates,
+)
 
 # ruff: noqa: E501
 
@@ -1946,7 +1949,9 @@ class DiagnosticsEconometrics:
         if method == "ols":
 
             def test_regression(ticker: str) -> pd.Series:
-                pair = all_returns[[ticker, "Benchmark"]].dropna()
+                pair = get_returns_between_shared_dates(
+                    all_returns[[ticker, "Benchmark"]]
+                )
                 benchmark = pair.iloc[:, 1].to_numpy(dtype=float)
                 design = np.column_stack([np.ones(len(benchmark)), benchmark])
                 return diagnostics_model.get_nyblom_test(

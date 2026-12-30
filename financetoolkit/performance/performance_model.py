@@ -5108,7 +5108,7 @@ def get_excess_return(
     return excess_return
 
 
-@by_own_trading_days(rolling_only=True)
+@by_own_trading_days(compound=True)
 def get_correlation(
     returns: pd.Series | pd.DataFrame,
     benchmark_returns: pd.Series | pd.DataFrame,
@@ -6774,6 +6774,7 @@ def get_sharpe_ratio_standard_error(
 SHARPE_RATIO_DIFFERENCE_METHODS = ("memmel", "ledoit_wolf")
 
 
+@by_own_trading_days(compound=True)
 def get_sharpe_ratio_difference(
     excess_returns: pd.Series,
     benchmark_excess_returns: pd.Series,
@@ -6885,6 +6886,7 @@ def get_sharpe_ratio_difference(
     return result
 
 
+@by_own_trading_days(compound=True)
 def get_sharpe_ratio_difference_test(
     excess_returns: pd.DataFrame,
     benchmark_excess_returns: pd.Series,
@@ -7265,6 +7267,7 @@ def get_r_squared(
     return r_squared if isinstance(returns, pd.DataFrame) else float(r_squared.iloc[0])
 
 
+@by_own_trading_days(compound=True)
 def get_outperformance_probability(
     returns: pd.DataFrame,
     benchmark_returns: pd.Series | pd.DataFrame | None = None,

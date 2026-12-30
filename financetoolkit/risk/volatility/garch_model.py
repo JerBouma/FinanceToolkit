@@ -2746,6 +2746,23 @@ def _fractional_weights(d: float, size: int) -> np.ndarray:
     return np.cumprod(np.concatenate(([1.0], (k - 1 - d) / k)))
 
 
+def _fractional_weight_slopes(d: float, size: int) -> np.ndarray:
+    """
+    The derivatives of the fractional weights $$pi_0$$ to $$pi_{size-1}$$ (see _fractional_weights)
+    with respect to D, for a D up to 1. With $$pi_k = -D * q_k$$ and $$q_k$$ the product of
+    $$(j - 1 - D) / j$$ over j = 2..k:
+
+    - dpi_k = -q_k * (1 - D * sum(j=2..k, 1 / (j - 1 - D))), from dpi_0 = 0
+    """
+    # At D = 1 the product is zero and the sum infinite, while their product has a limit.
+    d = min(d, 1 - 1e-12)
+    j = np.arange(2, size)
+    products = np.cumprod(np.concatenate(([1.0], (j - 1 - d) / j)))
+    sums = np.cumsum(np.concatenate(([0.0], 1 / (j - 1 - d))))
+
+    return np.concatenate(([0.0], -products * (1 - d * sums)))[:size]
+
+
 def _figarch_weights(phi: float, d: float, beta: float) -> np.ndarray:
     """
     The ARCH(∞) weights $$lambda_1$$ to $$lambda_1000$$ of FIGARCH(1, d, 1) (Baillie, Bollerslev and
@@ -2787,11 +2804,7 @@ def _figarch_weight_derivatives(phi: float, d: float, beta: float) -> np.ndarray
     from scipy import signal  # noqa: PLC0415
 
     pi = _fractional_weights(d, FIGARCH_TRUNCATION + 1)
-    k = np.arange(1, FIGARCH_TRUNCATION + 1)
-    # dpi_k follows a first-order recursion with a coefficient per lag.  # noqa: E501
-    pi_slopes = np.zeros(FIGARCH_TRUNCATION + 1)
-    for lag in k:
-        pi_slopes[lag] = pi_slopes[lag - 1] * (lag - 1 - d) / lag - pi[lag - 1] / lag
+    pi_slopes = _fractional_weight_slopes(d, FIGARCH_TRUNCATION + 1)
     weights = -_figarch_weights(phi, d, beta)
     drivers = np.column_stack(
         [
@@ -3130,7 +3143,7 @@ def _in_mean_filter(
     )
 
 
-# The models and means whose log-likelihood has an analytic gradient (see _garch_family_score): the variance recursions that are linear in the variance (GARCH, IGARCH and GJR-GARCH) or in a power of the volatility (APARCH, TGARCH and NGARCH) and FIGARCH, a weighted sum of past squared residuals, with a mean whose residuals follow a linear filter. The others (EGARCH, family GARCH, the component model, the realized GARCH, GARCH-in-mean and the ARFIMA mean) are fitted with finite differences.  # noqa: E501
+# The models and means whose log-likelihood has an analytic gradient (see _garch_family_score): the variance recursions that are linear in the variance (GARCH, IGARCH and GJR-GARCH) or in a power of the volatility (APARCH, TGARCH and NGARCH) and FIGARCH, a weighted sum of past squared residuals, with a mean whose residuals follow a linear filter. The others (EGARCH, family GARCH, the component model, the realized GARCH and GARCH-in-mean) are fitted with finite differences.  # noqa: E501
 ANALYTIC_SCORE_METHODS = (
     "garch",
     "igarch",
@@ -3140,7 +3153,7 @@ ANALYTIC_SCORE_METHODS = (
     "ngarch",
     "figarch",
 )
-ANALYTIC_SCORE_MEANS = ("zero", "constant", "arma")
+ANALYTIC_SCORE_MEANS = ("zero", "constant", "arma", "arfima")
 
 # The relative step of the central differences of the log density of the distributions without an analytic derivative (see _log_density_derivatives): the truncation error (step squared) and the rounding error (machine precision over the step) are then both of the order of 1e-10.  # noqa: E501
 DENSITY_DIFFERENCE_STEP = 1e-5
@@ -3187,11 +3200,13 @@ def _mean_residual_derivatives(
     returns: np.ndarray, mean_weights, mean: str
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    The residuals of the zero, constant or ARMA(1, 1) mean (as `_garch_family_filter`
-    computes them) and their derivatives with respect to the mean weights. The ARMA
+    The residuals of the zero, constant, ARMA(1, 1) or ARFIMA(1, d, 1) mean (as
+    `_garch_family_filter` computes them) and their derivatives with respect to the mean weights. The ARMA
     residuals $$e_t = r_t - Mu - AR * r(t-1) - MA * e(t-1)$$ give the derivatives to Mu, AR and MA as
     minus 1, $$r(t-1)$$ and $$e(t-1)$$ respectively, less MA times the same derivative of $$e(t-1)$$, the
-    filter of the residuals itself.
+    filter of the residuals itself. The ARFIMA residuals are those of an ARMA around the
+    fractional difference $$w_t$$ of the returns less Mu, so they take its derivatives instead: minus
+    the sum of the fractional weights to Mu and the convolution with their slopes to D.
     """
     if mean == "zero":
         return returns, np.zeros((len(returns), 0))
@@ -3199,6 +3214,34 @@ def _mean_residual_derivatives(
         return returns - mean_weights[0], -np.ones((len(returns), 1))
 
     from scipy import signal  # noqa: PLC0415
+
+    if mean == "arfima":
+        mu, autoregressive, d, moving_average = mean_weights
+        weights = _fractional_weights(d, len(returns))
+        slopes = _fractional_weight_slopes(d, len(returns))
+        differenced, d_slope = signal.fftconvolve(
+            np.vstack([returns - mu] * 2), np.vstack([weights, slopes]), axes=1
+        )[:, : len(returns)]
+        mu_slope = -np.cumsum(weights)
+        residuals = signal.lfilter(
+            [1.0],
+            [1.0, moving_average],
+            differenced[1:] - autoregressive * differenced[:-1],
+        )
+        derivatives = signal.lfilter(
+            [1.0],
+            [1.0, moving_average],
+            np.column_stack(
+                [
+                    mu_slope[1:] - autoregressive * mu_slope[:-1],
+                    -differenced[:-1],
+                    d_slope[1:] - autoregressive * d_slope[:-1],
+                    -np.concatenate(([0.0], residuals[:-1])),
+                ]
+            ),
+            axis=0,
+        )
+        return residuals, derivatives
 
     mu, autoregressive, moving_average = mean_weights
     lagged = returns[:-1]

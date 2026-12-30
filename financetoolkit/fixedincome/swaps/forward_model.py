@@ -163,7 +163,7 @@ def get_futures_convexity_adjustment(
         return volatility**2 * start * end / 2
 
     def b_function(length: float) -> float:
-        return (1 - np.exp(-mean_reversion * length)) / mean_reversion
+        return -np.expm1(-mean_reversion * length) / mean_reversion
 
     period = b_function(end - start)
 
@@ -171,7 +171,7 @@ def get_futures_convexity_adjustment(
         period
         / (end - start)
         * (
-            period * (1 - np.exp(-2 * mean_reversion * start))
+            period * -np.expm1(-2 * mean_reversion * start)
             + 2 * mean_reversion * b_function(start) ** 2
         )
         * volatility**2

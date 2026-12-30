@@ -30,6 +30,9 @@ from financetoolkit.utilities.transform_model import (
 logger = logger_model.get_logger()
 
 
+# The columns that hold the change since the previous observation, which compounds over the dates left out.
+RETURN_COLUMNS = ("Return", "Excess Return", "Change")
+
 # Period to pandas frequency, shared so every period calculation agrees.
 PERIOD_TRANSLATION = {
     "weekly": "W",
@@ -1214,14 +1217,10 @@ def by_own_trading_days(
             if not on_index(value):
                 return value
             if compound and isinstance(value, pd.Series | pd.DataFrame):
-                # Each kept row with the left out rows before it, within its period.
+                # Each kept row with the left out rows before it. The return of the first date of
+                # a period runs from the last date of the period before, so its span does as well.
                 group = keep[::-1].cumsum()[::-1]
-                keys = (
-                    [group]
-                    if index.nlevels == 1
-                    else [index.get_level_values(0), group]
-                )
-                compounded = (1 + value.fillna(0)).groupby(keys).transform("prod") - 1
+                compounded = (1 + value.fillna(0)).groupby(group).transform("prod") - 1
                 value = value.mask(
                     pd.Series(has_value, index=index), compounded, axis=0
                 )
@@ -1256,10 +1255,26 @@ def by_own_trading_days(
             return bool(labels.isin(index).all())
 
         first = next(iter(results.values()))
+        periods = index.get_level_values(0).unique()
         # A result on the dates of the returns goes back on all of them, NaN where the
-        # column was not calculated; a value per column or per period is combined as it is.
+        # column was not calculated. A result per period keeps every period, in order, also
+        # one without a date of the column. A value per column is combined as it is.
+        target = None
+        if on_dates(first):
+            # Numbers that are no dates, such as a window length, can be in the index as well.
+            calculated = next(iter(rows.values()))[0].sum()
+            if index.nlevels > 1 or is_date_index(index) or len(first) == calculated:
+                target = index
+        elif (
+            index.nlevels > 1
+            and isinstance(first, pd.Series | pd.DataFrame)
+            and first.index.nlevels == 1
+            and first.index.isin(periods).all()
+        ):
+            target = periods.rename(first.index.name)
+
         if isinstance(returns, pd.Series):
-            return first.reindex(index) if on_dates(first) else first
+            return first if target is None else first.reindex(target)
 
         first_column = frame.columns[0]
         if isinstance(first, pd.DataFrame) and any(
@@ -1267,7 +1282,7 @@ def by_own_trading_days(
             for level in range(first.columns.nlevels)
         ):
             combined = pd.concat(results.values(), axis=1)
-            return combined.reindex(index) if on_dates(first) else combined
+            return combined if target is None else combined.reindex(target)
 
         if isinstance(first, pd.Series | pd.DataFrame):
             return pd.concat(results.values())
@@ -1277,7 +1292,9 @@ def by_own_trading_days(
     return wrapper
 
 
-def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
+def get_returns_between_shared_dates(
+    returns: pd.DataFrame, additive: bool = False
+) -> pd.DataFrame:
     """
     The returns of the columns between the dates on which every column has a return, to pair
     the moves of series that trade on different days (a cryptocurrency against a stock, two
@@ -1293,10 +1310,16 @@ def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
     Args:
         returns (pd.DataFrame): The returns, one column per series, NaN on the dates a series
             did not trade.
+        additive (bool, optional): Whether the changes add up over the dates, as differences and log
+            returns do, instead of compounding. Defaults to False.
 
     Returns:
         pd.DataFrame: The returns on the dates every column has one.
     """
+    # Combining columns with different dates can leave the dates out of order.
+    if not returns.index.is_monotonic_increasing:
+        returns = returns.sort_index()
+
     shared = returns.notna().all(axis=1)
 
     if not shared.any():
@@ -1307,7 +1330,11 @@ def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
     # return, unchanged by the rounding of the product, and so does the first shared date,
     # whose dates before stay out.
     group = pd.Series(shared.to_numpy()[::-1].cumsum()[::-1], index=returns.index)
-    compounded = (1 + returns.fillna(0)).groupby(group).transform("prod") - 1
+    compounded = (
+        returns.fillna(0).groupby(group).transform("sum")
+        if additive
+        else (1 + returns.fillna(0)).groupby(group).transform("prod") - 1
+    )
     carries = returns.notna().groupby(group).transform("sum") > 1
     carries.loc[shared.idxmax()] = False
     between = compounded.where(carries, returns)
@@ -1323,6 +1350,56 @@ def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
     paired = shared & ((shared.cumsum() > 1) | keep_first)
 
     return between[paired]
+
+
+def get_shared_observations(
+    data: pd.DataFrame, column: str, changes: str | None = "percentage"
+) -> pd.DataFrame:
+    """
+    The observations of several series on the dates all of them have one, for a measure that combines
+    them date by date (a regression, a copula, a covariance).
+
+    A return runs from a series' previous observation, so between series that trade on different days
+    the returns are taken between the shared dates (see `get_returns_between_shared_dates`). A level,
+    such as a price, is the same whichever dates come before it, so there the other dates are left out.
+
+    Args:
+        data (pd.DataFrame): The observations, one column per series, NaN on the dates a series has
+            none.
+        column (str): The kind of observation, as named in the historical data ("Return", "Adj Close").
+        changes (str | None, optional): How a return is calculated, which decides how those of several
+            dates combine: "percentage" (compounded), "log" or "difference" (summed), or None for changes
+            of an unknown kind, of which the other dates are left out. Defaults to "percentage".
+
+    Returns:
+        pd.DataFrame: The observations on the dates every series has one.
+    """
+    if column in RETURN_COLUMNS and changes is not None:
+        return get_returns_between_shared_dates(
+            data, additive=changes in ("log", "difference")
+        )
+
+    return data.dropna()
+
+
+def get_shared_pair(
+    data: pd.DataFrame, first: str, second: str, column: str
+) -> tuple[pd.Series, pd.Series]:
+    """
+    The returns or prices of two tickers on the dates both have one, see `get_shared_observations`.
+
+    Args:
+        data (pd.DataFrame): The observations, one column per ticker.
+        first (str): The first ticker.
+        second (str): The second ticker, which can be the first one again.
+        column (str): The kind of observation, as named in the historical data ("Return", "Adj Close").
+
+    Returns:
+        tuple[pd.Series, pd.Series]: The observations of the first and of the second ticker.
+    """
+    pair = get_shared_observations(data[list(dict.fromkeys([first, second]))], column)
+
+    return pair[first], pair[second]
 
 
 def apply_rounding(

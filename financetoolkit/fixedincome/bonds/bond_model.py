@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import get_annuity_factor
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The largest gap between the price at a solved yield or spread and the price it solves for,
@@ -1583,11 +1584,7 @@ def get_amortizing_cash_flows(
     elif amortization == "linear":
         principal = np.full(count, par_value / count)
     elif amortization == "annuity":
-        payment = (
-            par_value / count
-            if rate == 0
-            else par_value * rate / (1 - (1 + rate) ** -count)
-        )
+        payment = par_value / float(get_annuity_factor(rate, count))
         # The principal of an annuity grows by (1 + r) every period, the share of the
         # payment the falling interest leaves.
         principal = (payment - par_value * rate) * (1 + rate) ** np.arange(count)

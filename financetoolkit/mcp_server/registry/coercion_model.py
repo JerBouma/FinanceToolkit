@@ -34,11 +34,21 @@ def _coerce_number(val: Any, int_allowed: bool, float_allowed: bool) -> Any:
     Converts a value to a number: an int when only ints are accepted, a float when only
     floats are, and when both are an int for a whole number and a float otherwise (so
     0.1 stays 0.1 and 3 stays 3). The value is returned as given when it is not a number.
+
+    Raises:
+        ValueError: When only whole numbers are accepted and the value is a fraction, or it is
+            not a finite number.
     """
     try:
         number = float(val)
     except (ValueError, TypeError):
         return val
+    if not math.isfinite(number) or (
+        not float_allowed and int_allowed and not number.is_integer()
+    ):
+        raise ValueError(
+            f"{str(val).strip()!r} is not a {'number' if float_allowed else 'whole number'}."
+        )
     if int_allowed and (not float_allowed or number.is_integer()):
         return int(number)
     return number
@@ -173,14 +183,27 @@ def to_boolean(value: str | int | float | bool) -> bool:
     Args:
         value (Any): Value to coerce. If value is already a bool it is returned unchanged.
             For non-bool inputs the value is converted to a string and compared
-            case-insensitively against recognized truthy values: "true", "1", and "yes".
+            case-insensitively against the values pydantic reads as a boolean, so an argument
+            means the same inside a series reference as on its own: "true", "t", "yes", "y",
+            "on" and "1", or "false", "f", "no", "n", "off" and "0".
 
     Returns:
         bool: Boolean interpretation of the input.
+
+    Raises:
+        ValueError: When the value is neither.
     """
-    return (
-        value if isinstance(value, bool) else str(value).lower() in ("true", "1", "yes")
-    )
+    if isinstance(value, bool):
+        return value
+    # A switch that was not given is off.
+    if value is None or value == "":
+        return False
+    text = str(value).strip().lower()
+    if text in ("true", "t", "yes", "y", "on", "1", "1.0"):
+        return True
+    if text in ("false", "f", "no", "n", "off", "0", "0.0"):
+        return False
+    raise ValueError(f"{str(value).strip()!r} is not true or false.")
 
 
 def validate_date(date_str: str, default_date: str) -> str:

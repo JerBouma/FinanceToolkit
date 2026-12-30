@@ -141,6 +141,18 @@ def country_names() -> frozenset[str]:
     )
 
 
+def country_labels(result: pd.DataFrame) -> set[str]:
+    """The countries a table has a column or row for."""
+    return {
+        label
+        for axis in (result.columns, result.index)
+        if not isinstance(axis, pd.DatetimeIndex | pd.PeriodIndex)
+        for level in range(axis.nlevels)
+        for label in axis.get_level_values(level).unique()
+        if isinstance(label, str) and label in country_names()
+    }
+
+
 def _are_countries(values: pd.Index) -> bool:
     """Whether every label is a country or region, as in an economic indicator."""
     return len(values) > 0 and all(str(value) in country_names() for value in values)
@@ -820,6 +832,12 @@ def _name_columns(columns: list) -> str:
     return ", ".join(names)
 
 
+# The fields of a price history that are changes or their spread, which have no level to index.
+CHANGE_FIELDS = frozenset(
+    {"Return", "Excess Return", "Volatility", "Excess Volatility"}
+)
+
+
 def rebase_result(
     result: Any,
     window: tuple[pd.Period, pd.Period],
@@ -900,11 +918,19 @@ def rebase_result(
             f"rebase_to={text!r} ({start} to {end}) matches no row of the answer: {hint}"
         )
 
+    changes = [
+        any(
+            level in CHANGE_FIELDS
+            for level in (label if isinstance(label, tuple) else (label,))
+        )
+        for label in table.columns
+    ]
     numeric = [
         position
         for position in range(table.shape[1])
         if pd.api.types.is_numeric_dtype(table.iloc[:, position])
         and not pd.api.types.is_bool_dtype(table.iloc[:, position])
+        and not changes[position]
     ]
     values = table.iloc[:, numeric].astype(float)
     base = values[in_window].mean()
@@ -945,12 +971,25 @@ def rebase_result(
             f"rebase_to={text!r} that is not positive, so {'it' if one else 'they'} can't be "
             f"indexed to 100 and {'is' if one else 'are'} empty."
         )
-    if len(numeric) < table.shape[1]:
-        text_columns = [
-            table.columns[position]
-            for position in range(table.shape[1])
-            if position not in numeric
-        ]
+    unindexed = [
+        table.columns[position]
+        for position in range(table.shape[1])
+        if changes[position]
+        and (
+            show_columns is None or shows_column(table.columns[position], show_columns)
+        )
+    ]
+    if unindexed:
+        notes.append(
+            f"{_name_columns(unindexed)} {'is' if len(unindexed) == 1 else 'are'} kept as "
+            "calculated: a return or its volatility has no level to index."
+        )
+    text_columns = [
+        table.columns[position]
+        for position in range(table.shape[1])
+        if position not in numeric and not changes[position]
+    ]
+    if text_columns:
         notes.append(
             f"{_name_columns(text_columns)} {'is' if len(text_columns) == 1 else 'are'} "
             "not numeric and kept as published."

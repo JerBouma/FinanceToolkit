@@ -282,20 +282,20 @@ def test_a_call_over_the_time_limit_is_answered_and_the_user_limit_holds(
     tool = analytics_model.run_in_thread(slow)
 
     async def run_calls():
-        first = await asyncio.gather(tool(), tool())
+        first = await asyncio.gather(tool(), tool(), return_exceptions=True)
         # Both timed out, but their work still runs, so the user has no call left...
-        refused = await tool()
+        [refused] = await asyncio.gather(tool(), return_exceptions=True)
         # ...while another user does.
         hosted_limits["key"] = "second"
-        other = await tool()
+        [other] = await asyncio.gather(tool(), return_exceptions=True)
         return first, refused, other
 
     first, refused, other = asyncio.run(run_calls())
     release.set()
 
-    assert all("longer than the 0.5 seconds" in answer for answer in first)
-    assert "You have 2 calls running" in refused
-    assert "longer than the 0.5 seconds" in other
+    assert all("longer than the 0.5 seconds" in str(answer) for answer in first)
+    assert "You have 2 calls running" in str(refused)
+    assert "longer than the 0.5 seconds" in str(other)
 
     # Once the work ends, the user's calls are counted as finished.
     deadline = time.time() + 5

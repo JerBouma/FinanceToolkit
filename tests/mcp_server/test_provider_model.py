@@ -6,6 +6,9 @@
 # "Benchmark" was QQQ while SPY was asked for). The Toolkit and FixedIncome classes
 # are replaced by recorders, so these run offline and check what the server builds.
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import pandas as pd
 import pytest
 
@@ -548,3 +551,124 @@ def test_point_in_time_is_refused_outside_economics(provider):
             False,
             point_in_time=True,
         )
+
+
+def test_building_a_toolkit_does_not_keep_other_calls_waiting(provider, monkeypatch):
+    """Building asks for the plan of the key, which must not hold up other users."""
+    arguments = {
+        "start_date": "2020-01-01",
+        "end_date": "2024-01-01",
+        "quarterly": False,
+        "benchmark_ticker": "SPY",
+    }
+    ready = provider.get_toolkit_instance(["AAPL"], api_key="FIRST", **arguments)
+    building, finish = threading.Event(), threading.Event()
+
+    class SlowToolkit(RecordingToolkit):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            building.set()
+            finish.wait(10)
+
+    monkeypatch.setattr(provider_model, "Toolkit", SlowToolkit)
+    with ThreadPoolExecutor(3) as pool:
+        slow = [
+            pool.submit(
+                provider.get_toolkit_instance, ["MSFT"], api_key="SECOND", **arguments
+            )
+            for _ in range(2)
+        ]
+        try:
+            assert building.wait(10)
+            other = pool.submit(
+                provider.get_toolkit_instance, ["AAPL"], api_key="FIRST", **arguments
+            )
+            assert other.result(timeout=5) is ready
+        finally:
+            finish.set()
+        # Built twice at once, both calls get the same one.
+        assert slow[0].result(timeout=10) is slow[1].result(timeout=10)
+
+
+def test_a_table_with_a_row_per_country_keeps_the_countries_asked_for(
+    provider, monkeypatch
+):
+    class Economics:
+        def __init__(self, **kwargs):
+            pass
+
+        def get_market_risk_premium(self):
+            return pd.DataFrame({"Total": [0.04, 0.05]}, ["Germany", "Brazil"])
+
+    monkeypatch.setattr(provider_model, "Economics", Economics)
+    result = provider.call_method(
+        "economics",
+        "get_market_risk_premium",
+        "standalone",
+        countries=["Germany"],
+        start_date="2020-01-01",
+        end_date="2024-01-01",
+        quarterly=False,
+    )
+    assert list(result.index) == ["Germany"]
+
+
+@pytest.mark.parametrize(
+    ("table", "expected"),
+    [
+        (pd.DataFrame({"Germany": [0.02], "France": [0.03]}), "no figures for Japan"),
+        (pd.DataFrame({"10 Year": [0.04]}), "is not published per country"),
+        (pd.DataFrame({"10 Year": []}, dtype=float), None),
+        (pd.DataFrame({"Germany": [], "France": []}, dtype=float), None),
+    ],
+)
+def test_countries_that_do_not_apply_are_explained(
+    provider, monkeypatch, caplog, table, expected
+):
+    class Economics:
+        def __init__(self, **kwargs):
+            pass
+
+        def get_series(self):
+            return table
+
+    monkeypatch.setattr(provider_model, "Economics", Economics)
+    result = provider.call_method(
+        "economics",
+        "get_series",
+        "standalone",
+        countries=["Japan"],
+        start_date="2020-01-01",
+        end_date="2024-01-01",
+        quarterly=False,
+    )
+
+    assert result.shape == table.shape
+    if expected:
+        assert expected in caplog.text
+    else:
+        assert "per country" not in caplog.text
+        assert "no figures for" not in caplog.text
+
+
+def test_a_country_left_out_next_to_one_found_is_named(provider, monkeypatch, caplog):
+    class Economics:
+        def __init__(self, **kwargs):
+            pass
+
+        def get_series(self):
+            return pd.DataFrame({"Germany": [0.02], "France": [0.03]})
+
+    monkeypatch.setattr(provider_model, "Economics", Economics)
+    result = provider.call_method(
+        "economics",
+        "get_series",
+        "standalone",
+        countries=["Germany", "Brazil"],
+        start_date="2020-01-01",
+        end_date="2024-01-01",
+        quarterly=False,
+    )
+
+    assert list(result.columns) == ["Germany"]
+    assert "no figures for Brazil. It has them for France, Germany." in caplog.text

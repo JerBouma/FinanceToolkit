@@ -42,3 +42,27 @@ def test_scalars(value, annotation, expected):
 )
 def test_lists(value, annotation, expected):
     assert coerce_value(value, annotation) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("on", True), (" Yes ", True), ("1", True), ("off", False), ("F", False)],
+)
+def test_a_switch_is_read_in_every_usual_spelling(value, expected):
+    assert coerce_value(value, bool) is expected
+
+
+@pytest.mark.parametrize(
+    ("value", "annotation", "message"),
+    [
+        ("maybe", bool, "not true or false"),
+        ("14.7", int, "not a whole number"),
+        ("nan", int, "not a whole number"),
+        ("inf", float, "not a number"),
+    ],
+)
+def test_a_value_of_another_kind_is_refused_rather_than_guessed(
+    value, annotation, message
+):
+    with pytest.raises(ValueError, match=message):
+        coerce_value(value, annotation)

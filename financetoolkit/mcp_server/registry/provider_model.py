@@ -36,10 +36,11 @@ from financetoolkit.mcp_server.registry.diagnostics_model import (
     current_call_qualifiers,
     set_call_state_notes,
 )
+from financetoolkit.mcp_server.registry.formatting_model import country_labels
 from financetoolkit.portfolio.portfolio_controller import Portfolio
 from financetoolkit.toolkit_controller import ANALYST_ESTIMATES_POINT_IN_TIME_DAYS
 from financetoolkit.utilities import error_model, validation_model
-from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.sources_model import (
     collect_sources,
     record_source,
@@ -1149,30 +1150,34 @@ class ToolkitProvider:
             f"|{key_hash}"
         )
 
-        # Locked across check-create-store to stop two threads building duplicates.
         with self._lock:
             kept = self._toolkit_cache.recall(cache_key)
             if kept is not None:
                 return kept
 
-            if not effective_key:
-                raise ValueError(FMP_KEY_HINT)
+        if not effective_key:
+            raise ValueError(FMP_KEY_HINT)
 
-            toolkit_instance: Toolkit = Toolkit(
-                tickers=tickers,
-                api_key=effective_key,
-                fred_api_key=effective_fred_key,
-                start_date=start_date,
-                end_date=end_date,
-                quarterly=quarterly,
-                benchmark_ticker=benchmark_ticker,
-                risk_free_rate=toolkit_risk_free_rate,
-                basket=toolkit_basket,
-                currency=toolkit_currency or None,
-                point_in_time=point_in_time,
-                use_cached_data=self._use_cached_data,
-                rounding=None,
-            )
+        toolkit_instance: Toolkit = Toolkit(
+            tickers=tickers,
+            api_key=effective_key,
+            fred_api_key=effective_fred_key,
+            start_date=start_date,
+            end_date=end_date,
+            quarterly=quarterly,
+            benchmark_ticker=benchmark_ticker,
+            risk_free_rate=toolkit_risk_free_rate,
+            basket=toolkit_basket,
+            currency=toolkit_currency or None,
+            point_in_time=point_in_time,
+            use_cached_data=self._use_cached_data,
+            rounding=None,
+        )
+
+        # Built outside the lock, as building asks for the plan of the key: every call of every
+        # user takes the lock, so none waits for the request of another. Of a Toolkit built
+        # twice at once the first one stored is kept.
+        with self._lock:
             return self._toolkit_cache.keep(cache_key, toolkit_instance)
 
     def call_sub_module_functionality(
@@ -1516,41 +1521,42 @@ class ToolkitProvider:
             ).hexdigest()
             cache_key = f"{module_name}|{start_date}|{end_date}|{quarterly}|{point_in_time}|{key_hash}"
 
-        # Locked across check-create-store to stop two threads building duplicates.
         with self._lock:
             instance = self._standalone_cache.recall(cache_key)
 
-            if instance is None:
-                if module_name == "economics":
-                    instance = Economics(
-                        start_date=start_date,
-                        end_date=end_date,
-                        quarterly=quarterly,
-                        fred_api_key=effective_fred_key,
-                        cache=self._cache,
-                        api_key=effective_key,
-                        rounding=None,
-                        point_in_time=point_in_time,
-                    )
-                elif module_name == "fixedincome":
-                    # get_treasury_rates is served by FMP, so without the key it silently returns no data.
-                    instance = FixedIncome(
-                        api_key=effective_key,
-                        start_date=start_date,
-                        end_date=end_date,
-                        quarterly=quarterly,
-                        fred_api_key=effective_fred_key,
-                        cache=self._cache,
-                        rounding=None,
-                    )
-                elif module_name == "discovery":
-                    instance = Discovery(
-                        api_key=effective_key, use_cached_data=self._use_cached_data
-                    )
-                else:
-                    raise ValueError(f"Unknown standalone module: {module_name}")
+        if instance is None:
+            if module_name == "economics":
+                instance = Economics(
+                    start_date=start_date,
+                    end_date=end_date,
+                    quarterly=quarterly,
+                    fred_api_key=effective_fred_key,
+                    cache=self._cache,
+                    api_key=effective_key,
+                    rounding=None,
+                    point_in_time=point_in_time,
+                )
+            elif module_name == "fixedincome":
+                # get_treasury_rates is served by FMP, so without the key it silently returns no data.
+                instance = FixedIncome(
+                    api_key=effective_key,
+                    start_date=start_date,
+                    end_date=end_date,
+                    quarterly=quarterly,
+                    fred_api_key=effective_fred_key,
+                    cache=self._cache,
+                    rounding=None,
+                )
+            elif module_name == "discovery":
+                instance = Discovery(
+                    api_key=effective_key, use_cached_data=self._use_cached_data
+                )
+            else:
+                raise ValueError(f"Unknown standalone module: {module_name}")
 
-                self._standalone_cache.keep(cache_key, instance)
+            # Built outside the lock, see get_toolkit_instance.
+            with self._lock:
+                instance = self._standalone_cache.keep(cache_key, instance)
 
         method = getattr(instance, method_name)
         sig = inspect.signature(method)
@@ -1583,7 +1589,33 @@ class ToolkitProvider:
         # Countries requested but not accepted by the method, so filter post-call.
         if countries and not countries_handled and isinstance(result, pd.DataFrame):
             available = [c for c in countries if c in result.columns]
+            # A table with a row per country, such as the market risk premium.
+            rows = result.index.isin(countries)
+            has_values = result.notna().to_numpy().any()
+            labels = country_labels(result)
+            missing = [
+                c for c in countries if c not in available and c not in result.index
+            ]
             if available:
                 result = result[available]
+            elif rows.any():
+                result = result[rows]
+            if labels and has_values:
+                if missing:
+                    logger.warning(
+                        "%s has no figures for %s. It has them for %s.",
+                        method_name,
+                        ", ".join(missing),
+                        ", ".join(sorted(labels)),
+                        extra=QUALIFIES_ANSWER,
+                    )
+            elif countries != ["United States"] and has_values:
+                logger.warning(
+                    "%s is not published per country, so countries=%s does not change it: "
+                    "these are the same figures for every country asked for.",
+                    method_name,
+                    ",".join(countries),
+                    extra=QUALIFIES_ANSWER,
+                )
 
         return result

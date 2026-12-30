@@ -201,6 +201,24 @@ def test_a_failed_refresh_is_tried_again_after_an_hour(source, cache, caplog):
     assert "indices" in {file for file, _ in source.requested}
 
 
+def test_a_blank_line_in_a_file_holds_no_instrument(source, cache):
+    source.files["etfs"] = "\n" + source.files["etfs"] + "\n"
+
+    assert _search("chips etf", cache, ["etfs"]) == ["SEMI.AS"]
+
+
+def test_a_row_that_does_not_fit_its_header_refuses_the_file(source, cache):
+    # A file cut short mid-row: refused as a whole with the usual retrieval
+    # error, so a refresh reports the file missing instead of crashing on it
+    # and leaving the asset classes after it unrefreshed.
+    source.files["etfs"] = source.files["etfs"].rsplit(",", 2)[0] + "\n"
+
+    with pytest.raises(ValueError, match="could not be retrieved"):
+        finance_database_model.get_database("etfs", cache)
+    assert not finance_database_model.refresh_databases(cache)
+    assert _search("AEX", cache, ["indices"]) == ["^AEX"]
+
+
 def test_a_failed_download_is_not_repeated_by_every_request(source, cache):
     source.reachable = False
     for _ in range(3):

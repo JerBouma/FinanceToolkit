@@ -3630,6 +3630,20 @@ def test_a_custom_ratio_with_a_broken_formula(ratios_module, formula):
         module.collect_custom_ratios(custom_ratios_dict={"Broken": formula})
 
 
+@pytest.mark.parametrize(
+    "formula", ["1 / 0", "1 % 0", "10 ** 400", "9 ** 9 ** 9", "(-1) ** 0.5"]
+)
+def test_a_custom_ratio_without_a_real_answer_is_refused(ratios_module, formula):
+    # A constant-only formula has no figures to turn an undefined answer into
+    # NaN: it is refused like a broken formula, instead of crashing with a
+    # ZeroDivisionError or OverflowError, building an enormous integer, or
+    # silently keeping the real part of a complex answer.
+    with pytest.raises(InvalidArgumentError, match="The formula of Broken"):
+        copy.deepcopy(ratios_module).collect_custom_ratios(
+            custom_ratios_dict={"Broken": formula}
+        )
+
+
 def test_custom_ratios_take_any_name(ratios_module):
     result = copy.deepcopy(ratios_module).collect_custom_ratios(
         custom_ratios_dict={

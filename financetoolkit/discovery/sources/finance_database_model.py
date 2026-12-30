@@ -157,7 +157,8 @@ def _build_database(content: bytes, etag: str, location: Path) -> None:
             ) as file,
         ):
             rows = csv.reader(file)
-            columns = next(rows, [""])
+            # A blank line holds no instrument, wherever it stands in the file.
+            columns = next((row for row in rows if row), [""])
             if columns[0] != "symbol":
                 raise ValueError(
                     "The Finance Database file does not start with symbols."
@@ -170,13 +171,27 @@ def _build_database(content: bytes, etag: str, location: Path) -> None:
             connection.execute(f"PRAGMA user_version = {_FORMAT}")
             names = ", ".join(f'"{column}"' for column in [*columns, SEARCH_NAME])
             connection.execute(f"CREATE TABLE instruments ({names})")
+
+            def instruments():
+                for row in rows:
+                    if not row:
+                        continue
+                    if len(row) != len(columns):
+                        # A row that does not fit its header means the file was cut
+                        # short or changed shape: refuse it as a whole, so the
+                        # earlier copy (or a later retry) stands instead of a
+                        # database built from half a file.
+                        raise ValueError(
+                            "The Finance Database file has a row with "
+                            f"{len(row)} values where its header has {len(columns)}."
+                        )
+                    yield [value or None for value in row] + [
+                        None if name is None else normalize_text(row[name])
+                    ]
+
             connection.executemany(
                 f"INSERT INTO instruments VALUES ({', '.join('?' * (len(columns) + 1))})",  # noqa: S608
-                (
-                    [value or None for value in row]
-                    + [None if name is None else normalize_text(row[name])]
-                    for row in rows
-                ),
+                instruments(),
             )
             connection.execute("CREATE INDEX symbols ON instruments (symbol)")
             connection.execute("CREATE TABLE version (etag)")

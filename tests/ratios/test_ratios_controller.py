@@ -2934,6 +2934,16 @@ def test_get_factor_portfolios_refuses_more_quantiles_than_tickers(ratios_module
         ratios_module.get_factor_portfolios("valuation")
 
 
+def test_factor_portfolios_of_a_single_period_say_what_is_missing(caplog):
+    toolkit = _offline_toolkit()
+    toolkit._start_date = str(toolkit._daily_historical_data.index[-15])
+
+    with caplog.at_level("ERROR", logger="financetoolkit"):
+        toolkit.ratios.get_factor_portfolios(period="yearly")
+
+    assert "No portfolio has a return" in caplog.text
+
+
 def test_the_ratios_on_interest_paid_name_a_statement_without_it(caplog):
     # FinancialModelingPrep gives 0 where a cash flow statement does not state the interest
     # paid, so those periods are left out and the ticker is named rather than left silent.

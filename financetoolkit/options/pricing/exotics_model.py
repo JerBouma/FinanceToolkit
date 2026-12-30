@@ -9,6 +9,7 @@ from financetoolkit.options.helpers import (
     validate_numeric_inputs,
     validate_positive_inputs,
 )
+from financetoolkit.options.pricing.black_scholes_model import get_d1
 from financetoolkit.utilities.error_model import check_option
 
 
@@ -438,10 +439,13 @@ def get_asian_option(
     adjusted_volatility = volatility / np.sqrt(3)
     adjusted_cost_of_carry = 0.5 * (cost_of_carry - volatility**2 / 6)
 
-    d1 = (
-        np.log(stock_price / strike_price)
-        + (adjusted_cost_of_carry + adjusted_volatility**2 / 2) * time_to_expiration
-    ) / (adjusted_volatility * np.sqrt(time_to_expiration))
+    d1 = get_d1(
+        stock_price=stock_price,
+        strike_price=strike_price,
+        risk_free_rate=adjusted_cost_of_carry,
+        volatility=adjusted_volatility,
+        time_to_expiration=time_to_expiration,
+    )
     d2 = d1 - adjusted_volatility * np.sqrt(time_to_expiration)
 
     if put_option:

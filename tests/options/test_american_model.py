@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit.options import options_model
+from financetoolkit.options.numerical import finite_difference_model
 from financetoolkit.options.pricing import american_model, black_scholes_model
 
 # Each case: stock price, strike price, risk-free rate, dividend yield, volatility, days to
@@ -508,3 +509,28 @@ def test_american_cash_dividends_refuses_a_missing_dividend(position):
     arguments[position] = [0.1, np.nan]
     with pytest.raises(ValueError):
         american_model.get_american_cash_dividends(*arguments)
+
+
+@pytest.mark.parametrize(
+    ("risk_free_rate", "dividend_yield", "volatility", "put_option"),
+    [(0.1, 0.01, 0.1, True), (0.01, 0.2, 0.2, False), (1e-12, 0.01, 0.2, True)],
+)
+def test_the_fixed_point_converges_where_it_gains_little_per_iteration(
+    risk_free_rate, dividend_yield, volatility, put_option
+):
+    inputs = {
+        "stock_price": 100.0,
+        "strike_price": 100.0,
+        "risk_free_rate": risk_free_rate,
+        "volatility": volatility,
+        "time_to_expiration": 1.0,
+        "dividend_yield": dividend_yield,
+        "put_option": put_option,
+    }
+
+    assert american_model.get_qd_fixed_point(**inputs) == pytest.approx(
+        finite_difference_model.get_finite_difference_option(
+            **inputs, american_option=True, price_steps=1000, time_steps=1000
+        ),
+        abs=1e-3,
+    )

@@ -40,7 +40,7 @@ _BOUNDARY_ITERATIONS = 50
 _BOUNDARY_TOLERANCE = 1e-13
 
 # The QD fixed point boundary is held at 25 Chebyshev-Lobatto nodes in √τ and the iteration
-# stops once the boundary changes less than 1e-12 relative (about 15 iterations, at most 100).
+# stops once the boundary changes less than 1e-12 relative (about 15 iterations).
 # Its integrals use the tanh-sinh rule of Takahasi and Mori (1974) with a step of 1/12 (77
 # points): near expiration the boundary moves like √(τ * ln τ), which Gauss-Legendre points
 # converge on slowly (64 of them are 3e-6 off) and the tanh-sinh points, crowded at both ends,
@@ -56,7 +56,9 @@ _QD_FIXED_POINT_WEIGHTS = (
     * np.cosh(_TANH_SINH_GRID)
     / np.cosh(0.5 * np.pi * np.sinh(_TANH_SINH_GRID)) ** 2
 )
-_QD_FIXED_POINT_ITERATIONS = 100
+# FP-B gains a constant factor per iteration, as little as a fifth close to a risk-free rate
+# of zero, so it needs more iterations than FP-A to reach the same tolerance.
+_QD_FIXED_POINT_ITERATIONS = {"FP-A": 100, "FP-B": 1000}
 _QD_FIXED_POINT_TOLERANCE = 1e-12
 
 # The exercise dates of the coarser of the two prices that an American option with cash
@@ -1269,7 +1271,7 @@ def _qd_fixed_point_put(
 
     The integrals are taken over s = √(τ - u), which removes the 1 / √(τ - u), with the
     tanh-sinh rule, and the iteration stops once the boundary changes less than 1e-12
-    relative between two iterations (at most 100 iterations per equation). A boundary that
+    relative between two iterations (at most 100 iterations of FP-A and 1,000 of FP-B). A boundary that
     converges with neither returns NaN.
     """
     limit = strike_price * (
@@ -1313,7 +1315,7 @@ def _qd_fixed_point_put(
 
     def iterate(equation: str) -> tuple[np.ndarray, bool]:
         boundary = starting_boundary
-        for _ in range(_QD_FIXED_POINT_ITERATIONS):
+        for _ in range(_QD_FIXED_POINT_ITERATIONS[equation]):
             log_distance = np.append(0.0, np.log(boundary / limit) ** 2)
             earlier_boundary = boundary_at(log_distance, earlier_times)
 

@@ -31,9 +31,9 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 from scipy.integrate import quad
-from scipy.linalg import eigh_tridiagonal
 from scipy.special import ndtr, roots_hermitenorm
 from scipy.stats import (
+    chi2,
     norm,
     t as student_t,
 )
@@ -53,6 +53,8 @@ MAXIMUM_UNIT_DIVISOR = 100
 # How close to a whole multiple of the unit a loss must be: loose enough that tiny
 # perturbations of the inputs keep the same unit.
 UNIT_TOLERANCE = 1e-6
+# The probability left out at each end of the chi-squared scale of the Student-t copula.
+SCALE_TAIL_PROBABILITY = 1e-14
 
 
 def _check_vasicek(
@@ -329,17 +331,28 @@ def get_vasicek_tranche_loss(
     )
 
 
-def _laguerre_nodes(points: int, alpha: float) -> tuple[np.ndarray, np.ndarray]:
+def _scale_nodes(
+    points: int, degrees_of_freedom: float
+) -> tuple[np.ndarray, np.ndarray]:
     """
-    The nodes and the weights, normalised to sum to one, of the generalised Gauss-Laguerre rule for
-    the weight x^alpha e^(-x). They are the eigenvalues of the Jacobi matrix and the squared first
-    components of its eigenvectors (Golub and Welsch, 1969), which stay finite for any number of
-    points where the root finder of `scipy.special.roots_genlaguerre` overflows.
+    The nodes and the weights, normalised to sum to one, of the trapezoidal rule in log(W / ν) for
+    the scale √(W / ν) of a chi-squared W with ν degrees of freedom. A name with a small default
+    probability defaults mostly where W is close to zero, the closer the smaller the probability.
+    In the log of W that region moves but keeps its width, so evenly spaced nodes resolve it at
+    any default probability.
     """
-    order = np.arange(points)
-    off_diagonal = np.sqrt(order[1:] * (order[1:] + alpha))
-    nodes, vectors = eigh_tridiagonal(2 * order + alpha + 1, off_diagonal)
-    return nodes, vectors[0] ** 2
+    # Fewer than 42 points cover less of the tails, or the nodes would be too far apart.
+    tail = max(SCALE_TAIL_PROBABILITY, 10 ** (-points / 3))
+    lowest = chi2.ppf(tail, degrees_of_freedom)
+    highest = chi2.isf(tail, degrees_of_freedom)
+    log_ratio = np.linspace(
+        np.log(lowest / degrees_of_freedom),
+        np.log(highest / degrees_of_freedom),
+        points,
+    )
+    log_density = 0.5 * degrees_of_freedom * (log_ratio - np.expm1(log_ratio))
+    weights = np.exp(log_density)
+    return np.exp(0.5 * log_ratio), weights / weights.sum()
 
 
 def _factor_nodes(
@@ -348,7 +361,7 @@ def _factor_nodes(
     """
     The quadrature nodes and weights of the copula's common variables: the factor Z on
     Gauss-Hermite nodes and, for the Student-t copula, the scale √(W / ν) of a chi-squared W
-    with ν degrees of freedom on generalised Gauss-Laguerre nodes (W = 2u, u ~ Γ(ν / 2)).
+    with ν degrees of freedom on evenly spaced nodes in the log of W.
     Returns the factor values, the scales (1 for the Gaussian copula) and the weights.
     """
     check_option("copula", copula, COPULAS)
@@ -362,14 +375,11 @@ def _factor_nodes(
         raise InvalidArgumentError(
             "The Student-t copula needs positive degrees of freedom."
         )
-    gamma_nodes, gamma_weights = _laguerre_nodes(
-        integration_points, degrees_of_freedom / 2 - 1
-    )
-    scales = np.sqrt(2 * gamma_nodes / degrees_of_freedom)
+    scales, scale_weights = _scale_nodes(integration_points, degrees_of_freedom)
     return (
         np.repeat(factor, integration_points),
         np.tile(scales, integration_points),
-        np.outer(factor_weights, gamma_weights).ravel(),
+        np.outer(factor_weights, scale_weights).ravel(),
     )
 
 
@@ -476,7 +486,7 @@ def get_portfolio_loss_distribution(
     freedom and $$u_k$$ the loss of
     name k in loss units: its loss given default $$N_k$$ ($$1 - R_k$$) divided by the loss unit and
     rounded to a whole number. The integrals use Gauss-Hermite nodes for the factor and
-    generalised Gauss-Laguerre nodes for the chi-squared scale.
+    evenly spaced nodes in the log of w for the chi-squared scale.
 
     For more information, see the following sources:
 

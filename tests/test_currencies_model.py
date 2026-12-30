@@ -439,8 +439,14 @@ def test_determine_currencies_single_period():
         # Yahoo Finance's ARB-USD is another token (ARbit).
         ("ARBUSD", "ARBUSD", "ARB11841-USD"),
         ("ARB-USD", "ARBUSD", "ARB11841-USD"),
-        # Share classes and other symbols are left alone.
+        # A share class has a dash, however it is written.
         ("BRK-B", "BRK-B", "BRK-B"),
+        ("BRK.B", "BRK-B", "BRK-B"),
+        ("brk/b", "BRK-B", "BRK-B"),
+        # Exchanges have a suffix of one letter as well, but never A or B.
+        ("VOD.L", "VOD.L", "VOD.L"),
+        ("7203.T", "7203.T", "7203.T"),
+        ("NOVO-B.CO", "NOVO-B.CO", "NOVO-B.CO"),
         ("AAPL", "AAPL", "AAPL"),
         ("^AEX", "^AEX", "^AEX"),
         ("IWDA.AS", "IWDA.AS", "IWDA.AS"),

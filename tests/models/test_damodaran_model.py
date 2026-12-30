@@ -166,6 +166,11 @@ def test_tickers_become_capital_iq_listings(ticker, listing):
     assert listing in damodaran_model.get_company_listing_codes(ticker)
 
 
+@pytest.mark.parametrize("ticker", ["BRK.B", "BRK/B", "brk-b"])
+def test_a_share_class_has_its_listing_however_it_is_written(ticker):
+    assert "NYSE:BRK.B" in damodaran_model.get_company_listing_codes(ticker)
+
+
 def test_a_company_is_found_by_listing_or_unique_name():
     companies = damodaran_model.parse_company_list(company_sheet())
 

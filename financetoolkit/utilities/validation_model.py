@@ -215,6 +215,13 @@ def validate_toolkit_parameters(
     ticker_list = [yfinance_model.convert_isin_to_ticker(ticker) for ticker in tickers]
 
     # Take out duplicate tickers if applicable; deduplicating through a set would make the ticker order, and therefore the column order of every single output, depend on the hash seed and change between runs.  # noqa: E501
+    if benchmark_ticker:
+        *ticker_list, benchmark_ticker = currencies_model.unify_share_classes(
+            [*ticker_list, benchmark_ticker]
+        )
+    else:
+        ticker_list = currencies_model.unify_share_classes(ticker_list)
+
     deduplicated_tickers = list(dict.fromkeys(ticker_list))
 
     if len(deduplicated_tickers) != len(ticker_list):

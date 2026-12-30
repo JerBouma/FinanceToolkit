@@ -61,6 +61,21 @@ def test_a_benchmark_based_metric_keeps_the_benchmark_and_says_so(toolkit_calls)
     assert "SPY is the benchmark, so it is left out as a ticker" in answer["_notes"][0]
 
 
+def test_a_share_class_may_be_written_with_a_slash(toolkit_calls):
+    answer = call(
+        "performance",
+        {
+            "indicator": "get_beta",
+            "tickers": "NVDA,brk/b",
+            "benchmark_ticker": "SPY",
+        },
+    )
+
+    assert "BRK/B" in answer
+    with pytest.raises(ToolError, match="ticker"):
+        call("performance", {"indicator": "get_beta", "tickers": "NVDA,../B"})
+
+
 @pytest.mark.parametrize(
     ("tool", "indicator"),
     [

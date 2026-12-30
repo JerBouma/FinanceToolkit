@@ -1196,7 +1196,7 @@ def get_option_expiry_dates(ticker: str) -> list[str]:
         lists no options for the ticker or cannot be reached.
     """
     try:
-        expiry_dates = list(yf.Ticker(ticker).options)
+        expiry_dates = list(yf.Ticker(to_yahoo_finance_symbol(ticker)).options)
     except Exception as error:  # noqa: BLE001 - Yahoo Finance fails in many ways
         report_failed_request(error)
         logger.info("Yahoo Finance has no options of %s (%s).", ticker, error)
@@ -1226,7 +1226,9 @@ def get_option_chain(
         empty, with a warning, when it cannot be retrieved.
     """
     try:
-        option_chain = yf.Ticker(ticker).option_chain(expiration_date)
+        option_chain = yf.Ticker(to_yahoo_finance_symbol(ticker)).option_chain(
+            expiration_date
+        )
         options = option_chain.puts if put_option else option_chain.calls
         # The price of the underlying quoted with the chain, so metrics that combine
         # the two use prices of the same moment rather than the last historical close.

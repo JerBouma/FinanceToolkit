@@ -300,6 +300,9 @@ def test_a_missing_ticker_of_one_letter_is_named(answer, ticker, monkeypatch):
         ("T has too few prices.", "T", True),
         ("No prices for V, MA.", "V", True),
         ("BTC-USD trades every day.", "BTC", False),
+        ("No prices for BRK/B.", "B", False),
+        ("No prices for BRK/B.", "BRK", False),
+        ("No prices for BRK/B.", "BRK/B", True),
     ],
 )
 def test_a_note_names_a_ticker_as_a_word_of_its_own(text, ticker, names):

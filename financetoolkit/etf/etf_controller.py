@@ -8,6 +8,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
+from financetoolkit.currencies_model import write_share_class
 from financetoolkit.etf import etf_model
 from financetoolkit.helpers import label_holdings, match_holdings
 from financetoolkit.portfolio import portfolio_model
@@ -2490,7 +2491,11 @@ class ETF:
         wanted: set[str] | None = None
         if exclude is not None:
             names = [exclude] if isinstance(exclude, str) else list(exclude)
-            wanted = {name.strip().upper() for name in names if name and name.strip()}
+            wanted = {
+                write_share_class(name.strip().upper())
+                for name in names
+                if name and name.strip()
+            }
             if not wanted:
                 raise InvalidArgumentError(
                     "Name at least one holding or sector to exclude, or pass None to leave out "

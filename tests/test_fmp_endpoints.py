@@ -1631,7 +1631,7 @@ def test_each_symbol_is_requested_as_itself(monkeypatch):
     names = {
         "M": "Macy's",
         "M&M.NS": "Mahindra & Mahindra",
-        "BRK.B": "Berkshire Hathaway",
+        "BRK-B": "Berkshire Hathaway",
         "^N225": "Nikkei 225",
     }
     requested = []
@@ -1662,7 +1662,7 @@ def test_each_symbol_is_requested_as_itself(monkeypatch):
     # The tickers are requested in parallel, so in any order.
     assert sorted(url.split("?")[1] for url in requested) == [
         "symbol=%5EN225&apikey=K",
-        "symbol=BRK.B&apikey=K",
+        "symbol=BRK-B&apikey=K",
         "symbol=M%26M.NS&apikey=K",
     ]
 
@@ -1677,7 +1677,7 @@ def test_each_symbol_is_requested_as_itself(monkeypatch):
         ),
         (
             "/news?apikey=K&symbols=M&M.NS,BRK.B",
-            "/news?apikey=K&symbols=M%26M.NS,BRK.B",
+            "/news?apikey=K&symbols=M%26M.NS,BRK-B",
         ),
         # An encoded symbol is not encoded twice.
         (

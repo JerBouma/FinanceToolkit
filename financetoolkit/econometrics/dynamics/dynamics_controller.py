@@ -27,7 +27,9 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import apply_rounding
+from financetoolkit.utilities.statistics_model import (
+    apply_rounding,
+)
 from financetoolkit.utilities.transform_model import transform_result
 
 logger = get_logger()
@@ -819,7 +821,7 @@ class DynamicsEconometrics:
         check_option("method", method, ("kalman", "rolling", "expanding"))
 
         period = period if period else "daily"
-        # Every pair is aligned on its own common dates by the model.
+        # Every ticker runs on the dates it shares with the independent ticker.
         data = self._get_series_column(period, column)
 
         tickers = list(data.columns)
@@ -848,15 +850,18 @@ class DynamicsEconometrics:
         # failing the other tickers.
         betas = {}
         for ticker in dependent:
+            dependent_data, independent_data = self._get_shared_pair(
+                data, ticker, independent_ticker, column
+            )
             try:
                 if method == "kalman":
                     betas[ticker] = state_space_model.get_time_varying_beta(
-                        data[ticker], data[independent_ticker]
+                        dependent_data, independent_data
                     )[0]
                 else:
                     fit = regression_model.get_rolling_ols(
-                        data[ticker],
-                        data[[independent_ticker]],
+                        dependent_data,
+                        independent_data.to_frame(),
                         window=window,
                         expanding=method == "expanding",
                     )

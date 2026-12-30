@@ -28,6 +28,8 @@ from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     finalize_dataset,
     get_period_labels,
+    get_shared_observations,
+    get_shared_pair,
     warn_about_short_histories,
     whole_range_period,
 )
@@ -270,7 +272,10 @@ class DependenceRisk:
         result = pd.DataFrame(
             {
                 ticker: copula_model.get_tail_dependence_coefficient(
-                    returns[ticker], returns[other], q=q, method=method, dof=dof
+                    *get_shared_pair(returns, ticker, other, column),
+                    q=q,
+                    method=method,
+                    dof=dof,
                 )
                 for ticker, other in pairs
             }
@@ -443,7 +448,9 @@ class DependenceRisk:
         if len(ticker_pairs) == 1:
             ticker_a, ticker_b = ticker_pairs[0]
             result = pd.Series(
-                fit_functions[copula](returns[ticker_a], returns[ticker_b])
+                fit_functions[copula](
+                    *get_shared_pair(returns, ticker_a, ticker_b, column)
+                )
             )
 
             return apply_rounding(
@@ -452,7 +459,9 @@ class DependenceRisk:
 
         results = calculate_each(
             ticker_pairs,
-            lambda pair: fit_functions[copula](returns[pair[0]], returns[pair[1]]),
+            lambda pair: fit_functions[copula](
+                *get_shared_pair(returns, *pair, column)
+            ),
             "copula",
         )
 
@@ -624,7 +633,7 @@ class DependenceRisk:
             simulation = self._simulate_copula_pair(
                 ticker_a,
                 ticker_b,
-                returns,
+                get_shared_observations(returns[[ticker_a, ticker_b]], column),
                 fit_functions[copula],
                 simulate_functions[copula],
                 empirical_margins,
@@ -639,7 +648,7 @@ class DependenceRisk:
                 ticker_pairs,
                 lambda pair: self._simulate_copula_pair(
                     *pair,
-                    returns,
+                    get_shared_observations(returns[list(pair)], column),
                     fit_functions[copula],
                     simulate_functions[copula],
                     empirical_margins,
@@ -658,19 +667,19 @@ class DependenceRisk:
     def _simulate_copula_pair(
         pair_a: str,
         pair_b: str,
-        returns: pd.DataFrame,
+        pair: pd.DataFrame,
         fit_function,
         simulate_function,
         empirical_margins: bool,
     ) -> pd.DataFrame:
-        fitted_parameters = fit_function(returns[pair_a], returns[pair_b])
+        fitted_parameters = fit_function(pair[pair_a], pair[pair_b])
         simulation = simulate_function(fitted_parameters)
 
         if empirical_margins:
             simulation = pd.DataFrame(
                 {
-                    pair_a: np.quantile(returns[pair_a].dropna(), simulation["U"]),
-                    pair_b: np.quantile(returns[pair_b].dropna(), simulation["V"]),
+                    pair_a: np.quantile(pair[pair_a], simulation["U"]),
+                    pair_b: np.quantile(pair[pair_b], simulation["V"]),
                 }
             )
 
@@ -823,7 +832,10 @@ class DependenceRisk:
         if len(ticker_pairs) == 1:
             ticker_a, ticker_b = ticker_pairs[0]
             comparison_df = self._compare_copula_pair(
-                ticker_a, ticker_b, returns, fit_functions
+                ticker_a,
+                ticker_b,
+                get_shared_observations(returns[[ticker_a, ticker_b]], column),
+                fit_functions,
             )
 
             return apply_rounding(
@@ -835,7 +847,9 @@ class DependenceRisk:
             calculate_each(
                 ticker_pairs,
                 lambda pair: self._compare_copula_pair(
-                    *pair, returns, fit_functions
+                    *pair,
+                    get_shared_observations(returns[list(pair)], column),
+                    fit_functions,
                 ).iloc[[0]],
                 "copula",
             )
@@ -862,10 +876,10 @@ class DependenceRisk:
 
     @staticmethod
     def _compare_copula_pair(
-        pair_a: str, pair_b: str, returns: pd.DataFrame, fit_functions: dict
+        pair_a: str, pair_b: str, pair: pd.DataFrame, fit_functions: dict
     ) -> pd.DataFrame:
         comparison = {
-            copula_name: fit_function(returns[pair_a], returns[pair_b])
+            copula_name: fit_function(pair[pair_a], pair[pair_b])
             for copula_name, fit_function in fit_functions.items()
         }
 
@@ -996,7 +1010,7 @@ class DependenceRisk:
         result = pd.DataFrame(
             {
                 conditioning: covar_model.get_covar(
-                    returns[system], returns[conditioning], alpha=alpha
+                    *get_shared_pair(returns, system, conditioning, column), alpha=alpha
                 )
                 for conditioning, system in pairs
             }

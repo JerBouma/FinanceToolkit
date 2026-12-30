@@ -32,9 +32,14 @@ def test_the_server_reports_the_finance_toolkit_version():
     """Clients show the server's version, which is the package's, not the MCP SDK's."""
     from importlib import metadata
 
+    try:
+        version = metadata.version("financetoolkit")
+    except metadata.PackageNotFoundError:
+        pytest.skip("the package runs from its source without being installed")
+
     options = mcp_controller.mcp._mcp_server.create_initialization_options()
 
-    assert options.server_version == metadata.version("financetoolkit")
+    assert options.server_version == version
 
 
 def test_tickers_without_data_are_named_in_the_answer():

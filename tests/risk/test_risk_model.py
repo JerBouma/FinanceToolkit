@@ -6,7 +6,6 @@ import pytest
 
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.helpers import (
-    compound_into_shared_dates,
     compound_risk_free_rate,
     get_observations_per_year,
     get_risk_free_rate_per_date,
@@ -901,26 +900,6 @@ def test_quantile_of_a_period_with_a_single_return_is_nan():
     assert quantile.loc[pd.Period("2022", "Y"), "A"] == pytest.approx(
         returns["A"].iloc[1:].quantile(0.05)
     )
-
-
-def test_compound_into_shared_dates_compounds_the_weekend_into_monday():
-    index = pd.period_range("2024-01-04", periods=8, freq="D")
-    returns = pd.DataFrame(
-        {
-            "Stock": [np.nan, 0.01, np.nan, np.nan, 0.02, 0.03, np.nan, np.nan],
-            "Crypto": [0.1, 0.04, 0.01, 0.01, 0.01, 0.05, 0.5, np.nan],
-        },
-        index=index,
-    )
-
-    shared = compound_into_shared_dates(returns)
-
-    # The Thursday before the first shared date and the dates after the last are left out,
-    # and each shared date keeps its own returns, in the order of the dates.
-    assert list(shared.index.astype(str)) == ["2024-01-05", "2024-01-08", "2024-01-09"]
-    assert shared["Stock"].to_numpy() == pytest.approx([0.01, 0.02, 0.03])
-    # Monday 8 January holds the Crypto returns of Saturday, Sunday and Monday.
-    assert shared["Crypto"].to_numpy() == pytest.approx([0.04, 1.01**3 - 1, 0.05])
 
 
 def test_observations_per_year_and_risk_free_rate_follow_each_calendar():

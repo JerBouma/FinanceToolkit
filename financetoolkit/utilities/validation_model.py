@@ -194,7 +194,8 @@ def validate_toolkit_parameters(
         )
 
     if isinstance(tickers, str):
-        tickers = [tickers]
+        # No ticker holds a comma, so "AAPL, MSFT" names two of them.
+        tickers = [ticker for ticker in tickers.split(",") if ticker.strip()]
     elif tickers is None:
         raise InvalidArgumentError("Please input a ticker or a list of tickers.")
     elif not isinstance(tickers, list) or not all(

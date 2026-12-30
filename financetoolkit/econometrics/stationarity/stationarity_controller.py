@@ -25,7 +25,9 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import apply_rounding
+from financetoolkit.utilities.statistics_model import (
+    apply_rounding,
+)
 from financetoolkit.utilities.transform_model import transform_result
 
 # ruff: noqa: E501
@@ -1697,7 +1699,8 @@ class StationarityEconometrics:
 
         rows = {
             (ticker_a, ticker_b): causality_model.get_granger_causality(
-                returns[ticker_a], returns[ticker_b], max_lag=max_lag
+                *self._get_shared_pair(returns, ticker_a, ticker_b, column),
+                max_lag=max_lag,
             )
             for ticker_a, ticker_b in pairs
         }

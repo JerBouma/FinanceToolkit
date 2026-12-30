@@ -24,7 +24,7 @@ from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
-    get_returns_between_shared_dates,
+    get_shared_observations,
     warn_about_short_histories,
 )
 from financetoolkit.utilities.transform_model import transform_result
@@ -460,7 +460,7 @@ class StatisticsEconometrics:
         # The returns of two series are paired over the same span: those of the dates only one
         # traded (a coin's weekend) are compounded into the next date both traded, as for the
         # Beta, rather than a coin's move since Sunday meeting a stock's move since Friday.
-        between_shared_dates = column == "Return" and against in series
+        between_shared_dates = against in series
 
         if lags is not None:
             if rolling is not None or lags < 1:
@@ -473,7 +473,7 @@ class StatisticsEconometrics:
                 # Shifted along the dates both have, so a lag is a period of both.
                 pair = pd.concat([data[name], other], axis=1)
                 pair = (
-                    get_returns_between_shared_dates(pair)
+                    get_shared_observations(pair, column, self._changes)
                     if between_shared_dates
                     else pair.dropna()
                 )
@@ -491,7 +491,7 @@ class StatisticsEconometrics:
             # Over the dates both have a value, so neither counts the other's holidays.
             pair = pd.concat([data[name], other], axis=1)
             pair = (
-                get_returns_between_shared_dates(pair)
+                get_shared_observations(pair, column, self._changes)
                 if between_shared_dates
                 else pair.dropna()
             )
@@ -2163,7 +2163,8 @@ class StatisticsEconometrics:
         for ticker in compared:
             try:
                 coherences[ticker] = spectral_model.get_coherence(
-                    data[ticker], data[against], segment_length=segment_length
+                    *self._get_shared_pair(data, ticker, against, column),
+                    segment_length=segment_length,
                 )
             except InvalidArgumentError:
                 raise

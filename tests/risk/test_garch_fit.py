@@ -1184,7 +1184,12 @@ def test_analytic_score_matches_finite_differences(method, mean, distribution):
         "ngarch": [0.05, 0.08, 0.85, 1.4],
         "figarch": [0.1, 0.2, 0.4, 0.5],
     }[method]
-    mean_weights = {"zero": [], "constant": [0.03], "arma": [0.02, 0.1, -0.05]}[mean]
+    mean_weights = {
+        "zero": [],
+        "constant": [0.03],
+        "arma": [0.02, 0.1, -0.05],
+        "arfima": [0.02, 0.1, 0.2, -0.05],
+    }[mean]
     shape = {
         "normal": [],
         "t": [7.0],
@@ -1599,3 +1604,16 @@ def test_the_figarch_fit_does_not_move_with_the_last_digits_of_the_returns(name,
         )
 
         assert negative_log_likelihood == pytest.approx(best, abs=1e-2)
+
+
+@pytest.mark.parametrize("d", [-0.499, 0.0, 0.3, 0.999, 1.0])
+def test_fractional_weight_slopes_follow_their_recursion(d):
+    # pi_k = pi_(k-1) * (k - 1 - D) / k, so dpi_k = dpi_(k-1) * (k - 1 - D) / k - pi_(k-1) / k.
+    weights = garch_model._fractional_weights(d, 200)
+    slopes = np.zeros(200)
+    for k in range(1, 200):
+        slopes[k] = slopes[k - 1] * (k - 1 - d) / k - weights[k - 1] / k
+
+    np.testing.assert_allclose(
+        garch_model._fractional_weight_slopes(d, 200), slopes, atol=1e-10
+    )

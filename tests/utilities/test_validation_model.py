@@ -152,3 +152,10 @@ def test_a_placeholder_fred_key_falls_back_to_the_environment(monkeypatch, place
 
     monkeypatch.delenv("FRED_API_KEY")
     assert validation_model.resolve_fred_api_key(placeholder) == ""
+
+
+@pytest.mark.parametrize(
+    "tickers", ["AAPL, MSFT", "aapl,msft", " AAPL , MSFT ,", [" aapl ", "MSFT"]]
+)
+def test_tickers_are_read_the_same_however_they_are_written(tickers):
+    assert validate(tickers=tickers) == ["AAPL", "MSFT"]

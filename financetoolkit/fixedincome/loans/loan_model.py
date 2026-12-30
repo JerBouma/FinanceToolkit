@@ -5,20 +5,8 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import get_annuity_factor
 from financetoolkit.utilities.error_model import InvalidArgumentError
-
-
-def _annuity_factor(
-    periodic_rate: float | np.ndarray, periods: float | np.ndarray
-) -> np.ndarray:
-    """Present value of a unit payment at the end of each period."""
-    # Keep small rates even when 1 + periodic_rate rounds to one.
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return np.where(
-            periodic_rate == 0,
-            periods,
-            -np.expm1(-periods * np.log1p(periodic_rate)) / periodic_rate,
-        )
 
 
 def get_loan_payment(
@@ -54,7 +42,7 @@ def get_loan_payment(
     periodic_rate = np.asarray(rate, dtype=float) / payments_per_year
     number_of_payments = years * payments_per_year
 
-    payment = principal / _annuity_factor(periodic_rate, number_of_payments)
+    payment = principal / get_annuity_factor(periodic_rate, number_of_payments)
 
     if isinstance(rate, pd.Series):
         return pd.Series(payment, index=rate.index, name=rate.name)
@@ -94,7 +82,7 @@ def get_affordable_loan(
     periodic_rate = np.asarray(rate, dtype=float) / payments_per_year
     number_of_payments = years * payments_per_year
 
-    loan = payment * _annuity_factor(periodic_rate, number_of_payments)
+    loan = payment * get_annuity_factor(periodic_rate, number_of_payments)
 
     if isinstance(rate, pd.Series):
         return pd.Series(loan, index=rate.index, name=rate.name)
@@ -146,7 +134,7 @@ def get_amortization_schedule(
 
     # Discount the remaining payments instead of subtracting two growing amounts.
     periods = np.arange(number_of_payments + 1)
-    balance = payment * _annuity_factor(periodic_rate, number_of_payments - periods)
+    balance = payment * get_annuity_factor(periodic_rate, number_of_payments - periods)
     balance[0] = principal
 
     interest = balance[:-1] * periodic_rate

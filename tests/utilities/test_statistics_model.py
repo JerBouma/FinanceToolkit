@@ -1461,3 +1461,55 @@ def test_a_history_too_short_for_an_indicator_is_named(caplog):
         )
     assert named == []
     assert not caplog.records
+
+
+def test_a_return_measured_against_a_benchmark_spans_the_end_of_a_period():
+    # The coin trades on Saturday 31 December and Sunday 1 January, the market from Friday to
+    # Monday: Monday's returns of 2023 hold the coin's Saturday, which falls in 2022.
+    dates = pd.period_range("2022-12-29", "2023-01-03", freq="D")
+    index = pd.MultiIndex.from_arrays([dates.asfreq("Y"), dates])
+    coin = pd.DataFrame({"Coin": [0.01, 0.02, 0.03, 0.04, 0.05, 0.06]}, index)
+    market = pd.Series([0.01, 0.01, np.nan, np.nan, 0.02, 0.01], index)
+    seen = []
+
+    @statistics_model.by_own_trading_days(compound=True)
+    def measure(returns, benchmark_returns):  # noqa: ARG001
+        seen.append(returns)
+        return returns.sum()
+
+    measure(coin, market)
+
+    assert seen[0]["Coin"].tolist() == pytest.approx(
+        [0.01, 0.02, 1.03 * 1.04 * 1.05 - 1, 0.06]
+    )
+
+
+def test_shared_observations_compound_returns_and_keep_prices():
+    dates = pd.period_range("2024-01-05", periods=4, freq="D")  # Friday to Monday
+    data = pd.DataFrame(
+        {"Coin": [0.1, 0.2, 0.3, 0.4], "Stock": [1, None, None, 2]}, dates
+    )
+
+    returns = statistics_model.get_shared_observations(data, "Return")
+    prices = statistics_model.get_shared_observations(data, "Adj Close")
+
+    assert returns["Coin"].tolist() == pytest.approx([0.1, 1.2 * 1.3 * 1.4 - 1])
+    assert prices["Coin"].tolist() == [0.1, 0.4]
+
+
+def test_returns_between_shared_dates_put_the_dates_in_order():
+    dates = pd.period_range("2024-01-01", periods=6, freq="D")
+    returns = pd.DataFrame(
+        {
+            "A": [0.01, 0.02, np.nan, 0.03, 0.04, 0.05],
+            "B": [0.05, 0.04, 0.03, np.nan, 0.02, 0.01],
+        },
+        index=dates,
+    )
+
+    pd.testing.assert_frame_equal(
+        statistics_model.get_returns_between_shared_dates(
+            returns.iloc[[0, 1, 3, 4, 5, 2]]
+        ),
+        statistics_model.get_returns_between_shared_dates(returns),
+    )

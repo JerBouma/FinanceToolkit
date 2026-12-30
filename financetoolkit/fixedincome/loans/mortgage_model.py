@@ -212,7 +212,7 @@ def get_pass_through_cash_flows(
     periods_left = (months.size - months + 1).astype(float)
     rate = mortgage_rate / MONTHS_PER_YEAR
     repaid_share = (
-        rate / (1 - (1 + rate) ** -periods_left) - rate if rate else 1 / periods_left
+        rate / np.expm1(periods_left * np.log1p(rate)) if rate else 1 / periods_left
     )
     share_left = np.cumprod((1 - repaid_share) * (1 - mortality))
 

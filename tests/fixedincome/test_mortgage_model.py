@@ -200,3 +200,16 @@ def test_pass_through_refuses_impossible_inputs():
             mortgage_model.get_pass_through_measures(cash_flows, **arguments)
     with pytest.raises(InvalidArgumentError, match="at least 1"):
         mortgage_model.get_psa_prepayment_rate(0)
+
+
+@pytest.mark.parametrize("rate", [1e-14, 1e-10, 1e-6])
+def test_payments_at_a_rate_close_to_zero_are_those_of_a_rate_of_zero(rate):
+    # At so small a rate the interest is about rate * balance, so everything lies within a few
+    # thousand times the rate of the values without interest; rounding noise is far larger.
+    annuity = bond_model.get_amortizing_cash_flows(100, rate, 30, 12, "annuity")
+    without = bond_model.get_amortizing_cash_flows(100, 0.0, 30, 12, "annuity")
+    np.testing.assert_allclose(annuity, without, atol=1e4 * rate + 1e-10)
+
+    pool = mortgage_model.get_pass_through_cash_flows(100, rate, 0.0)
+    without = mortgage_model.get_pass_through_cash_flows(100, 0.0, 0.0)
+    np.testing.assert_allclose(pool, without, atol=1e4 * rate + 1e-10)

@@ -242,8 +242,10 @@ def _lognormal_option(
     $$d_1 = (ln(F / K) + v / 2) / sqrt(v)$$ and $$d_2 = d_1 - sqrt(v)$$.
     """
     sign = -1 if put_option else 1
-    deviation = np.sqrt(log_variance)
-    d1 = (np.log(forward / strike_price) + 0.5 * log_variance) / deviation
+    # A variance next to zero can round to just below it. Without variance d1 is infinite, or
+    # any number at the strike, which leaves the discounted intrinsic value.
+    deviation = np.sqrt(np.maximum(log_variance, np.finfo(float).tiny))
+    d1 = np.log(forward / strike_price) / deviation + 0.5 * deviation
     d2 = d1 - deviation
 
     return (

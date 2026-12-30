@@ -257,3 +257,28 @@ def test_option_values_stay_precise_a_day_from_expiration_over_long_ranges():
             ]
         )
         assert np.abs(values - exact).max() < 1e-3
+
+
+@pytest.mark.parametrize(
+    ("volatility", "time_to_expiration"), [(1.5, 4.0), (2.5, 9.0), (5.0, 1.0)]
+)
+@pytest.mark.parametrize("put_option", [False, True])
+def test_values_stay_accurate_at_a_high_volatility(
+    volatility, time_to_expiration, put_option
+):
+    inputs = {
+        "stock_price": 100,
+        "strike_price": 110,
+        "risk_free_rate": 0.03,
+        "volatility": volatility,
+        "time_to_expiration": time_to_expiration,
+        "dividend_yield": 0.06,
+        "put_option": put_option,
+    }
+    european = finite_difference_model.get_finite_difference_option(**inputs)
+    american = finite_difference_model.get_finite_difference_option(
+        **inputs, american_option=True
+    )
+
+    assert european == pytest.approx(get_black_scholes(**inputs), abs=0.01)
+    assert american == pytest.approx(get_qd_fixed_point(**inputs), abs=0.01)

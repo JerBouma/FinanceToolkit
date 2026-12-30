@@ -28354,6 +28354,11 @@ class Ratios:
         portfolio_returns = factor_portfolio_model.get_quantile_portfolios(
             characteristic, returns, quantiles, market_cap, holding_period
         )
+        if portfolio_returns.isna().all(axis=None):
+            raise ValueError(
+                f"No portfolio has a return: each {period} return needs the {metric} of a period before it, and "
+                f"there are {len(prices)} {period} periods. Use an earlier start_date or a shorter period."
+            )
         labels = {
             float(number): f"Quantile {number}" for number in range(1, quantiles + 1)
         }

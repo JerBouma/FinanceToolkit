@@ -266,3 +266,28 @@ def test_barrier_option_on_a_grid_with_negative_and_positive_rates():
     assert np.isfinite(grid).all()
     np.testing.assert_allclose(grid.ravel(), single, rtol=1e-12)
     np.testing.assert_allclose(grid[0], 10.0)
+
+
+@pytest.mark.parametrize(
+    ("volatility", "time_to_expiration"), [(0.0, 1.0), (0.2, 0.0), (0.0, 0.0)]
+)
+def test_an_asian_option_without_uncertainty_is_worth_its_discounted_payoff(
+    volatility, time_to_expiration
+):
+    strikes = np.array([90.0, 100.0, 110.0])
+    average = 100 * np.exp(0.5 * 0.03 * time_to_expiration)
+    discount = np.exp(-0.03 * time_to_expiration)
+
+    for put_option, sign in ((False, 1), (True, -1)):
+        np.testing.assert_allclose(
+            exotics_model.get_asian_option(
+                100.0,
+                strikes,
+                0.03,
+                volatility,
+                time_to_expiration,
+                put_option=put_option,
+            ),
+            discount * np.maximum(sign * (average - strikes), 0),
+            atol=1e-12,
+        )

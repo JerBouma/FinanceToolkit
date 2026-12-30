@@ -226,7 +226,7 @@ def _align_pseudo_observations(
     Raises:
         TypeError: If `series_a` or `series_b` is not a pd.Series.
         ValueError: If fewer than `MINIMUM_OBSERVATIONS_FOR_COPULA_FIT` paired,
-            non-missing observations are available.
+            non-missing observations are available, or one of the series does not change.
 
     Returns:
         tuple[np.ndarray, np.ndarray]: The pseudo-observations of `series_a` and
@@ -242,6 +242,9 @@ def _align_pseudo_observations(
             f"At least {MINIMUM_OBSERVATIONS_FOR_COPULA_FIT} paired, non-missing "
             "observations are required to fit a copula."
         )
+    # Equal values share one rank, so there is no co-movement to measure.
+    if (aligned.min() == aligned.max()).any():
+        raise ValueError("One of the series does not change, so it has no copula.")
 
     u = get_pseudo_observations(aligned.iloc[:, 0]).to_numpy()
     v = get_pseudo_observations(aligned.iloc[:, 1]).to_numpy()

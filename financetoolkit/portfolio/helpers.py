@@ -492,7 +492,11 @@ def get_linear_regression(target: np.ndarray, regressors: np.ndarray) -> dict:
         * (np.log(2 * np.pi) + np.log(sum_of_squares / observations) + 1)
     )
     centred = target - target.mean()
-    r_squared = 1 - sum_of_squares / float(centred @ centred)
+    total_sum_of_squares = float(centred @ centred)
+    # A target that does not change has no variation to explain.
+    r_squared = (
+        1 - sum_of_squares / total_sum_of_squares if total_sum_of_squares else np.nan
+    )
     return {
         "params": params,
         "pvalues": pvalues[1:],

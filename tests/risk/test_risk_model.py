@@ -1358,3 +1358,12 @@ def test_get_deepest_since_finds_the_last_earlier_period_as_deep():
     assert deepest.iloc[2] == "2024-01-02"
     assert pd.isna(deepest.iloc[3])
     assert deepest.iloc[4] == "2024-01-04"
+
+
+@pytest.mark.filterwarnings("error")
+def test_a_price_that_does_not_move_has_no_autocorrelation_or_volatility_multiple():
+    returns = pd.Series(0.0, index=pd.period_range("2024-01-01", periods=300, freq="D"))
+
+    assert risk_model.get_autocorrelation(returns, lags=3).isna().all()
+    significance = risk_model.get_move_significance(returns)
+    assert significance["Volatility Multiple"].isna().all()

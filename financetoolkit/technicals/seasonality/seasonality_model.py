@@ -330,12 +330,17 @@ def get_day_of_week_effect(returns: pd.Series, lags: int | None = None) -> pd.Da
         values.to_numpy(dtype=float), design, cov_type="HAC", lags=lags
     )
 
+    # One return, or equal ones, fit their average exactly, which is no evidence of an effect.
+    varies = np.array(
+        [np.ptp(values.to_numpy(dtype=float)[weekdays == day]) > 0 for day in present]
+    )
+    tested = np.flatnonzero(varies)
+
     equal_means = p_value = np.nan
-    if len(present) > 1:
-        # Every weekday's average against Monday's (or the first weekday present).
-        restrictions = np.column_stack(
-            [-np.ones(len(present) - 1), np.eye(len(present) - 1)]
-        )
+    if len(tested) > 1:
+        # Every weekday's average against Monday's (or the first weekday that is tested).
+        restrictions = np.eye(len(present))[tested[1:]]
+        restrictions[:, tested[0]] = -1
         wald, number_of_restrictions = get_wald_statistic(
             fit["coefficients"], fit["covariance_matrix"], restrictions
         )
@@ -354,6 +359,7 @@ def get_day_of_week_effect(returns: pd.Series, lags: int | None = None) -> pd.Da
         },
         index=[calendar.day_name[day] for day in present],
     )
+    table.loc[~varies, ["Standard Error", "Test Statistic", "p-Value"]] = np.nan
     table.loc["Equal Means"] = [np.nan, np.nan, equal_means, p_value, observations]
     table["Observations"] = table["Observations"].astype(int)
 
@@ -637,7 +643,11 @@ def get_calendar_effect(
     estimates = np.array(
         [fit["coefficients"].sum(), fit["coefficients"][0], fit["coefficients"][1]]
     )
-    standard_errors = np.sqrt([covariance.sum(), covariance[0, 0], covariance[1, 1]])
+    variances = np.array([covariance.sum(), covariance[0, 0], covariance[1, 1]])
+    # One return, or equal ones, fit their average exactly, which is no evidence of an
+    # effect. The difference needs both averages.
+    varies = [np.ptp(values[marked == day]) > 0 for day in (1, 0)]
+    standard_errors = np.sqrt(np.where([*varies, all(varies)], variances, np.nan))
     test_statistics = estimates / standard_errors
 
     return pd.DataFrame(

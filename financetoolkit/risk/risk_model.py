@@ -2152,8 +2152,9 @@ def get_autocorrelation(data: pd.Series, lags: int = 10) -> pd.Series:
 
     acf_values = {}
     for lag in range(1, lags + 1):
-        # A lag at or beyond the number of values has no pairs to correlate.
-        if lag >= len(values):
+        # A lag at or beyond the number of values has no pairs to correlate, and values that
+        # do not change have no correlation.
+        if lag >= len(values) or variance == 0:
             acf_values[lag] = np.nan
             continue
         covariance = np.sum((values[:-lag] - mean) * (values[lag:] - mean))
@@ -2490,7 +2491,9 @@ def get_move_significance(
         pd.DataFrame(
             {
                 "Return": values,
-                "Volatility Multiple": values / trailing_volatility.to_numpy(),
+                # Without any move in the window there is no volatility to scale by.
+                "Volatility Multiple": values
+                / trailing_volatility.where(trailing_volatility > 0).to_numpy(),
                 # A quantile of zero or above is no loss to scale the move by: NaN rather than
                 # an infinite or sign-flipped multiple.
                 "VaR Multiple": values

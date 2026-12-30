@@ -369,7 +369,7 @@ def call_input_info() -> list[str]:
 # available for EURUSD=X.", and metrics that do not apply to some of them, such as the
 # Altman Z-Score of an insurer, and countries an indicator does not cover.
 MISSING_DATA_PATTERN = re.compile(
-    r"^No (?:\w+ )*data (?:is available|found) for\b|\bdoes not apply to\b"
+    r"^No (?:[\w-]+ )*data (?:is available|found) for\b|\bdoes not apply to\b"
     r"|^The following countries are not available for\b"
     # The metrics a factor analysis cannot rank, left out of an answer for the others.
     r"|\bleft out of the factor analysis\b"

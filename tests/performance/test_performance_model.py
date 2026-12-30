@@ -3591,3 +3591,10 @@ def test_residual_standard_deviation_takes_a_benchmark_per_asset_with_gaps(windo
             returns, benchmark, window=window
         ),
     )
+
+
+@pytest.mark.filterwarnings("error")
+def test_a_price_that_does_not_move_has_no_stability():
+    returns = pd.Series(0.0, index=pd.period_range("2024-01-01", periods=30, freq="D"))
+
+    assert np.isnan(performance_model.get_stability_of_returns(returns))

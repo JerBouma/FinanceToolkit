@@ -2324,7 +2324,7 @@ def _synthetic_construction(
     return construction, returns
 
 
-def test_without_company_profiles_the_error_names_the_api_key(monkeypatch):
+def test_without_company_profiles_the_error_names_the_sources(monkeypatch):
     monkeypatch.setenv("FINANCETOOLKIT_STRICT_ERRORS", "1")
     construction, _ = _synthetic_construction(
         pd.bdate_range("2022-01-03", periods=300).to_period("D")
@@ -2352,7 +2352,7 @@ def test_without_company_profiles_the_error_names_the_api_key(monkeypatch):
         (construction.get_look_through_exposure, 'by="holdings"'),
     ]
     for call, alternative in cases:
-        with pytest.raises(ValueError, match="API key") as error:
+        with pytest.raises(ValueError, match="nor Yahoo Finance") as error:
             call()
         assert alternative in str(error.value)
     # Nothing is cached, so every call asks for the profiles again.
@@ -2784,13 +2784,53 @@ def test_equal_weights_are_not_reported_as_rescaled(portfolio_module, caplog):
     assert "The weights sum to" not in caplog.text
 
 
-def test_a_missing_api_key_is_reported_once(portfolio_module, caplog):
+def test_missing_profiles_are_reported_once(portfolio_module, monkeypatch, caplog):
+    monkeypatch.setattr(portfolio_module, "_profile_function", lambda: None)
+    monkeypatch.setattr(
+        portfolio_module, "_fund_function", lambda kind, tickers: pd.DataFrame()
+    )
     with caplog.at_level("ERROR"):
         assert portfolio_module.get_look_through_exposure().empty
 
     errors = [record for record in caplog.records if record.levelname == "ERROR"]
     assert len(errors) == 1
-    assert "Financial Modeling Prep API key" in errors[0].getMessage()
+    assert "neither Financial Modeling Prep nor Yahoo" in errors[0].getMessage()
+
+
+def test_a_fund_without_weightings_for_want_of_a_key_is_named(
+    portfolio_module, monkeypatch, caplog
+):
+    # Yahoo Finance gives the profiles without a key, but not the countries of a fund, nor the
+    # sectors of a bond fund.
+    profile = pd.DataFrame(
+        {
+            "AAPL": ["Technology", "United States", False, False],
+            "MSFT": [None, None, True, False],
+        },
+        index=["Sector", "Country", "isEtf", "isFund"],
+    )
+    monkeypatch.setattr(portfolio_module, "_profile", None)
+    monkeypatch.setattr(portfolio_module, "_profile_function", lambda: profile)
+    monkeypatch.setattr(
+        portfolio_module, "_fund_function", lambda kind, tickers: pd.DataFrame()
+    )
+
+    exposure = portfolio_module.get_look_through_exposure(
+        weights={"AAPL": 0.4, "MSFT": 0.6}
+    )
+
+    assert exposure["Exposure"].to_dict() == {"Unclassified": 0.6, "Technology": 0.4}
+    assert (
+        "No sector weightings data is available for the funds MSFT, so" in caplog.text
+    )
+
+    portfolio_module.get_look_through_exposure(
+        weights={"AAPL": 0.4, "MSFT": 0.6}, by="country"
+    )
+    assert (
+        "No country weightings data is available for the funds MSFT (Financial"
+        in caplog.text
+    )
 
 
 def test_a_fund_without_weightings_of_the_kind_is_unclassified(test_toolkit, caplog):
@@ -2802,7 +2842,7 @@ def test_a_fund_without_weightings_of_the_kind_is_unclassified(test_toolkit, cap
     )
     construction._benchmark_name = None
     construction._fund_function = lambda kind, tickers: (
-        pd.DataFrame({"MSFT": {"Name": "Gold Fund"}})
+        pd.DataFrame({"MSFT": {"Name": "Gold Fund", "Asset Class": "Commodity"}})
         if kind == "information"
         else pd.DataFrame()
     )

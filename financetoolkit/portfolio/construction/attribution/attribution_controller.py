@@ -310,7 +310,7 @@ class AttributionConstruction:
 
         # The fund data is asked only of the assets the profiles do not mark as stocks, so
         # a stock is not reported as missing fund weightings it never has. Without profiles
-        # (no API key) every asset is asked, as the fund data tells the funds apart, and
+        # every asset is asked, as the fund data tells the funds apart, and
         # the stocks among them raise the error of the profiles, which is not retried.
         profile_error = None
         try:
@@ -338,19 +338,36 @@ class AttributionConstruction:
             # A fund without weightings of this kind (a gold fund has no countries) is not
             # classified by its profile, which holds where the fund itself is registered or
             # the sector of its manager, so it counts as "Unclassified". Only ETFs and funds
-            # have fund information.
+            # have fund information, which an API key gives; the profile marks them as well.
             information = self._fund_function("information", without_exposure)
+            # A caller with `by_profile` reports the funds counted by their profile itself.
+            marked_funds = (
+                self._get_known_funds(assets)
+                if by_profile is None and profile_error is None
+                else []
+            )
+            # Only Financial Modeling Prep has countries, and only its information an asset class.
+            has_country_source = (
+                information is not None and "Asset Class" in information.index
+            )
             funds_without = [
                 asset
                 for asset in without_exposure
-                if information is not None and asset in information.columns
+                if (information is not None and asset in information.columns)
+                or asset in marked_funds
             ]
             if funds_without:
                 logger.warning(
-                    "No %s weightings data is available for the funds %s, so their weight "
+                    "No %s weightings data is available for the funds %s%s, so their weight "
                     "counts as Unclassified.",
                     by,
                     ", ".join(funds_without),
+                    (
+                        " (Financial Modeling Prep has it, with an API key and a plan "
+                        "that includes it)"
+                        if by == "country" and not has_country_source
+                        else ""
+                    ),
                 )
             without_exposure = [
                 asset for asset in without_exposure if asset not in funds_without
@@ -433,6 +450,8 @@ class AttributionConstruction:
           https://site.financialmodelingprep.com/developer/docs/stable/information
         - FinancialModelingPrep, Company Profile Data (profile):
           https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
+        - Yahoo Finance, through yfinance, without a key or plan: the profiles, the sector weightings and the ten
+          largest holdings of a fund. It has no country weightings.
 
         Args:
             weights (dict[str, float] | None, optional): The weight per asset; weights that

@@ -467,6 +467,12 @@ def test_etf_methods_do_not_remove_tickers_that_are_not_funds(
         lambda tickers, **kwargs: (pd.DataFrame(), list(tickers)),
     )
 
+    monkeypatch.setattr(
+        toolkit_controller.yfinance_model,
+        "get_fund_portfolio",
+        lambda ticker: (pd.Series(dtype=float), pd.DataFrame()),
+    )
+
     toolkit = toolkit_controller.Toolkit(
         ["AAPL", "MSFT"],
         api_key="test-key",
@@ -2134,15 +2140,13 @@ def test_an_answer_that_is_not_json_is_named_once(monkeypatch, caplog):
 def test_an_unanswered_market_risk_premium_is_empty_and_reported(
     monkeypatch, caplog, error, reason
 ):
-    from financetoolkit import Economics
-
     monkeypatch.setattr(
         fmp_model,
         "get_financial_data",
         lambda url: pd.DataFrame(columns=[error]),  # noqa: ARG005
     )
 
-    premium = Economics(api_key="key").get_market_risk_premium()
+    premium = fmp_model.get_market_risk_premium(api_key="key")
 
     assert premium.empty and list(premium.columns) == []
     assert "The market risk premium could not be retrieved" in caplog.text

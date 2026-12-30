@@ -166,6 +166,7 @@ POLICIES: dict[str, CachePolicy] = {
     # Filings are restated and take no date range, so a refresh asks for everything.
     f"{FINANCIAL_MODELING_PREP}.statements": CachePolicy(ttl_seconds=DAY),
     f"{YAHOO_FINANCE}.statements": CachePolicy(ttl_seconds=DAY),
+    f"{YAHOO_FINANCE}.reported_currencies": CachePolicy(ttl_seconds=DAY),
     # Company descriptors barely move.
     f"{FINANCIAL_MODELING_PREP}.profile": CachePolicy(ttl_seconds=30 * DAY),
     # The statement currency and fiscal year end, Yahoo Finance's part of the profile.
@@ -383,6 +384,8 @@ POLICIES: dict[str, CachePolicy] = {
     f"{DAMODARAN}.company_industries": CachePolicy(ttl_seconds=30 * DAY),
     # The implied equity risk premium is updated at the start of every month.
     f"{DAMODARAN}.implied_equity_risk_premium": CachePolicy(ttl_seconds=DAY),
+    # Every January, with the occasional correction in the weeks after.
+    f"{DAMODARAN}.country_risk_premiums": CachePolicy(ttl_seconds=7 * DAY),
     f"{FEDERAL_RESERVE_BOARD}.scenario": CachePolicy(ttl_seconds=30 * DAY),
     # The fitted Treasury curves and the Kim-Wright term premia are updated every week, as one
     # file per curve with the full daily history.

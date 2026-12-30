@@ -371,6 +371,7 @@ def collect_cached_data(
     fallback: str | None = None,
     quiet: bool = False,
     failures: dict[str, str] | None = None,
+    overwrite: bool = False,
 ) -> pd.DataFrame:
     """
     Retrieves a dataset through the cache, serving the last stored copy when the source
@@ -404,6 +405,8 @@ def collect_cached_data(
             403"), for a caller that reports the missing parts with their reasons in a single
             line. A request not sent because the source could not be reached earlier in the
             call is not recorded: the caller checks is_unreachable. Defaults to None.
+        overwrite (bool): Whether to retrieve the data again when it is cached. The stored
+            copy is only replaced once the source answers. Defaults to False.
 
     Returns:
         pd.DataFrame: The data, or an empty DataFrame when the source cannot be reached
@@ -411,7 +414,7 @@ def collect_cached_data(
     """
     cache = get_active_cache()
 
-    if cache is not None:
+    if cache is not None and not overwrite:
         cached_data = cache.get(source=source, dataset=dataset, entity=entity)
 
         if cached_data is not None:

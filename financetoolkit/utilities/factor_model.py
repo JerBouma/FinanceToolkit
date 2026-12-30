@@ -491,7 +491,7 @@ def get_groups(
         if profile is None or profile.empty:
             raise ValueError(
                 f"group='{group}' takes the groups from the company profiles, and none is "
-                "available (they need a Financial Modeling Prep API key). Alternatively, pass "
+                "available. Alternatively, pass "
                 "the group of each ticker, e.g. group={'AAPL': 'Technology'}."
             )
         items = {str(item).lower(): item for item in profile.index}

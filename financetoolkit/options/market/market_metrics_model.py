@@ -333,17 +333,29 @@ def get_gamma_flip(
     prices = np.linspace(
         stock_price * (1 - price_range), stock_price * (1 + price_range), points
     )
-    totals = np.array(
-        [
-            sum(
-                get_gamma_exposure(
-                    calls, puts, price, time, risk_free_rate, dividend_yield
-                )["Net Gamma Exposure"].sum()
-                for calls, puts, time in expiries
+    # The exposure of get_gamma_exposure summed over the strikes, for every price (rows) at once.
+    totals = np.zeros(points)
+    for calls, puts, time in expiries:
+        for chain, sign in ((calls, 1), (puts, -1)):
+            volatility = pd.to_numeric(
+                chain["Implied Volatility"], errors="coerce"
+            ).to_numpy(dtype=float)
+            interest = pd.to_numeric(chain["Open Interest"], errors="coerce").to_numpy(
+                dtype=float
             )
-            for price in prices
-        ]
-    )
+            held = (volatility > 0) & (interest > 0)
+            if not held.any():
+                continue
+            gamma = greeks_model.get_gamma(
+                stock_price=prices[:, None],
+                strike_price=chain.index.to_numpy(dtype=float)[held],
+                time_to_expiration=float(time),
+                risk_free_rate=float(risk_free_rate),
+                volatility=volatility[held],
+                dividend_yield=float(dividend_yield),
+            )
+            totals += sign * np.nansum(gamma * interest[held], axis=1)
+    totals *= CONTRACT_SIZE * prices**2 * 0.01
     crossings = np.where(np.diff(np.sign(totals)) != 0)[0]
 
     if crossings.size == 0:

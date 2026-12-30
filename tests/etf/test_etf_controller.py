@@ -64,6 +64,7 @@ def fixture_etf():
     datasets = {
         "information": information,
         "holdings": holdings,
+        "largest_holdings": holdings,
         "sector_weightings": sectors,
         "country_weightings": pd.DataFrame(),
     }
@@ -378,6 +379,7 @@ def test_holdings_and_liquidity_use_the_rounding_of_the_toolkit(etf):
     datasets = {
         "information": etf._fund_data_function("information"),
         "holdings": holdings,
+        "largest_holdings": holdings,
     }
     etf._fund_data_function = lambda dataset, overwrite=False: datasets[dataset]
 
@@ -1192,3 +1194,14 @@ def test_the_nav_and_assets_are_converted_to_the_currency(etf):
     assert profile.loc["NAV", "AAA"] == pytest.approx(float(close.iloc[-1]) / 1.01)
     assert profile.loc["Assets Under Management", "AAA"] == pytest.approx(1e10 / 1.25)
     assert profile.loc["Premium/Discount", "AAA"] == pytest.approx(0.01)
+
+
+def test_profile_in_a_currency_without_a_nav_date(etf):
+    information = etf._fund_data_function("information").drop(index="Updated At")
+    etf._fund_data_function = lambda dataset, overwrite=False: information
+    etf._currency = "USD"
+
+    profile = etf.get_profile()
+
+    assert list(profile.columns) == ["AAA", "BBB"]
+    assert profile.loc["NAV Date"].isna().all()

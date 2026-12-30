@@ -429,11 +429,11 @@ class ValuationModels:
 
         - `market_risk_premium` when it is given, for every company.
         - Otherwise the equity risk premium of each company's country (Damodaran's Total
-          Equity Risk Premium, from FinancialModelingPrep), a forward-looking premium of a
+          Equity Risk Premium), a forward-looking premium of a
           few percent. The source keeps no history, so every period uses today's premium,
           also periods long past: a backtest sees the country risk known today.
-        - For a company whose country premium is not available (no API key, or a country
-          the table does not cover), the benchmark's average return above the risk-free
+        - For a company whose country premium is not available (a fund, or a country the
+          table does not cover), the benchmark's average return above the risk-free
           rate over the periods of its own statements, so it does not change with the
           periods other tickers report. A short or strong sample makes this premium
           large: over 2022-2026 the S&P 500's was about 15% a year.
@@ -508,22 +508,29 @@ class ValuationModels:
         country_premiums = self._country_risk_premiums
         premiums = (country_premiums / periods_per_year).fillna(historical_premiums)
 
-        # One premium for every company (an empty one included) keeps a single market return.
-        single_premium = premiums.nunique(dropna=False) == 1  # noqa: PD101
-        if country_premiums.isna().all() and single_premium:
-            return risk_free_span, risk_free_span + premiums.iloc[0] * span
-
-        if without_premium := country_premiums[country_premiums.isna()].index.tolist():
-            logger.info(
+        # The Total of a basket has no share price, so no Cost of Equity to explain.
+        without_premium = [
+            ticker
+            for ticker in country_premiums[country_premiums.isna()].index
+            if ticker != "Total"
+        ]
+        if without_premium:
+            logger.warning(
                 "No country equity risk premium is available for %s, so their Cost of Equity "
                 "uses the benchmark's average return above the risk-free rate over their own "
-                "periods (%s a period).",
+                "periods (%s a period). Pass market_risk_premium to use another one.",
                 ", ".join(without_premium),
                 ", ".join(
                     f"{ticker} {historical_premiums[ticker]:.4f}"
                     for ticker in without_premium
                 ),
+                extra=QUALIFIES_ANSWER,
             )
+
+        # One premium for every company (an empty one included) keeps a single market return.
+        single_premium = premiums.nunique(dropna=False) == 1  # noqa: PD101
+        if country_premiums.isna().all() and single_premium:
+            return risk_free_span, risk_free_span + premiums.iloc[0] * span
 
         return risk_free_span, pd.DataFrame(
             {
@@ -589,6 +596,28 @@ class ValuationModels:
             self._income_statement.loc[:, "Interest Expense", :], trailing
         )
         total_debt = self._balance_sheet_statement.loc[:, "Total Debt", :]
+        # Some companies stopped reporting the interest on their debt, such as Apple from 2024.
+        interest = self._income_statement.loc[:, "Interest Expense", :]
+        undisclosed = slice_periods(
+            interest.fillna(0).eq(0)
+            & (total_debt.reindex_like(interest).astype(float) > 0),
+            self._start_date,
+            self._end_date,
+        )
+        undisclosed = undisclosed.loc[
+            undisclosed.any(axis=1) & (undisclosed.index != "Total")
+        ]
+        if debt_value == "book" and not undisclosed.empty:
+            logger.warning(
+                "No interest expense is reported next to the debt of %s, so the Cost of Debt "
+                "and the Weighted Average Cost of Capital have no value there.",
+                "; ".join(
+                    f"{ticker} in {', '.join(str(period) for period in periods.index[periods])}"
+                    for ticker, periods in undisclosed.iterrows()
+                ),
+                extra=QUALIFIES_ANSWER,
+            )
+
         market_value_debt = cost_of_debt = None
         if debt_value == "market":
             market_value_debt, cost_of_debt = self._market_value_of_debt(
@@ -748,7 +777,7 @@ class ValuationModels:
         - The Cost of Equity follows from the Capital Asset Pricing Model (CAPM): the risk-free rate of
         the period plus Beta times the market risk premium. That premium defaults to the equity risk
         premium of the company's country (Damodaran's Total Equity Risk Premium, about 4.5% for the
-        United States), today's premium for every period, as the source keeps no history. Without it (no API key, or a country the
+        United States), today's premium for every period, as the source keeps no history. Without it (a fund, or a country the
         table does not cover) it is the benchmark's average return above the risk-free rate over the
         periods of the company's own statements, which a short or strong sample makes large: about 15% a
         year for the S&P 500 over 2022-2026. Set `market_risk_premium` to use one premium for every

@@ -373,8 +373,7 @@ class ModelsBase:
         Logs which tickers are banks, insurers or other financial companies, for a score
         estimated on non-financial companies: those in a lending, insuring or dealing industry
         of their company profile (helpers.FINANCIAL_INDUSTRIES), or those without a cost of
-        goods sold in most periods, which also covers tickers without a profile (no API key,
-        Yahoo Finance as the source).
+        goods sold in most periods, which also covers tickers without a profile.
         """
         industries = self._profile_row("Industry")
         cost_of_goods_sold = self._rows(self._income_statement, "Cost of Goods Sold")

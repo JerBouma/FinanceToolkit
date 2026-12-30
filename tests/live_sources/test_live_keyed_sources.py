@@ -20,7 +20,7 @@ from datetime import timedelta
 import pandas as pd
 import pytest
 
-from financetoolkit import Discovery, Toolkit
+from financetoolkit import Discovery, Toolkit, fmp_model
 from financetoolkit.discovery import discovery_model
 from financetoolkit.economics.sources import fred_model as economics_fred_model
 from financetoolkit.fixedincome.sources import fred_model
@@ -141,7 +141,7 @@ FMP_SOURCES = {
     "FMP commitment of traders": (
         lambda: toolkit("GC", START).get_commitment_of_traders()
     ),
-    "FMP market risk premium": lambda: toolkit().get_market_risk_premium(),
+    "FMP market risk premium": lambda: fmp_model.get_market_risk_premium(FMP_API_KEY),
     "FMP ESG scores": lambda: toolkit().get_esg_scores(),
     # Market discovery
     "FMP stock screener": lambda: discovery().get_stock_screener(

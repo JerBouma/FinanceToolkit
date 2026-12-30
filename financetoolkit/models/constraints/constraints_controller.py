@@ -614,8 +614,8 @@ class ConstraintsModels:
             pd.DataFrame: The size-age index, its Size and Age per ticker and period.
 
         Notes:
-            - The age needs the IPO date of the company profile, which requires an API key; without
-              it, or for a company whose profile has no IPO date, the Age and the index are NaN (a
+            - The age needs the IPO date of the company profile, which requires an API key of
+              FinancialModelingPrep; without it, or for a company whose profile has no IPO date, the Age and the index are NaN (a
               warning names the tickers). The IPO date of a company that listed again (after a
               spin-off, merger or bankruptcy) is that of the latest listing, so its age counts
               from then.

@@ -1083,6 +1083,12 @@ STATIC_SOURCES = {
         "Implied Equity Risk Premium",
         (0.01, 0.1),
     ),
+    # The premium of a mature market and up, per country.
+    "Damodaran country equity risk premiums": (
+        damodaran_premium_model.get_market_risk_premium,
+        "Total Equity Risk Premium",
+        (0.02, 0.5),
+    ),
     "Damodaran synthetic rating table": (
         damodaran_model.get_synthetic_rating_table,
         "Default Spread",
@@ -1400,6 +1406,11 @@ def test_yahoo_finance_statistics(name):
     information = yfinance_model.get_company_information(YAHOO_TICKER)
     assert information["financialCurrency"] == "USD"
     assert pd.Timestamp(information["lastFiscalYearEnd"]) <= pd.Timestamp(TODAY)
+
+    # The quote summary gives BRL for Petrobras, which reports in USD.
+    reported = yfinance_model.get_reported_currencies("PBR")
+    assert set(reported) == {"annual", "quarterly"}
+    assert {code for dates in reported.values() for code in dates.values()} == {"USD"}
 
     periods = pd.PeriodIndex([str(TODAY.year - 1)], freq="Y")
     statement = yfinance_model.get_statistics_statement(YAHOO_TICKER, periods)

@@ -644,7 +644,7 @@ The Finance Toolkit never clears the cache on its own, not even when its own int
 
 ```python
 # Remove only the price history of a single ticker
-toolkit.clear_cache(source="FinancialModelingPrep", ticker="AAPL")
+toolkit.clear_cache(source="FinancialModelingPrep", dataset="historical", ticker="AAPL")
 
 # Remove everything retrieved from the OECD
 toolkit.clear_cache(source="OECD")

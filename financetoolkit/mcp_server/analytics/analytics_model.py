@@ -745,7 +745,7 @@ def run_in_thread(function: Callable) -> Any:
             with _running_calls_lock:
                 if _running_calls.get(call["user"], 0) >= _calls_per_user:
                     record_outcome("invalid")
-                    return (
+                    raise ToolError(
                         f"You have {_calls_per_user} calls running on this server, the most "
                         "it runs at a time for one user. Please wait for them to finish "
                         "before making another call."
@@ -761,7 +761,7 @@ def run_in_thread(function: Callable) -> Any:
                 )
         except TimeoutError:
             record_outcome("error")
-            return (
+            raise ToolError(
                 f"The call took longer than the {_call_timeout:g} seconds this server allows "
                 "and was stopped. Please narrow it: fewer tickers or countries, a shorter "
                 "date range, or smaller simulation or window sizes."

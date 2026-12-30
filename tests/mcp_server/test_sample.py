@@ -9,6 +9,7 @@ import pytest
 from financetoolkit.mcp_server import mcp_controller
 from financetoolkit.mcp_server.registry.formatting_model import sample_rows
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
+from financetoolkit.mcp_server.registry.registry_controller import _names_ticker
 from tests.mcp_server.answers import answer_text, read_answer
 
 # Trading days from Monday 1 January to Wednesday 13 March 2024: ten whole weeks and a
@@ -228,3 +229,116 @@ def test_weeks_are_sampled_to_the_month_their_friday_falls_in(answer):
     # The week to Friday 3 February is February's first week, though it starts in January.
     assert dates(result) == ["2023-01-21/2023-01-27", "2023-02-18/2023-02-24"]
     assert "Sampled to the last row of each month (2 of 8 rows)." in result["_notes"]
+
+
+@pytest.mark.parametrize("transform", ["diff", "log,diff", "sma:3,pct_change"])
+def test_changes_over_a_day_are_not_sampled(answer, transform):
+    result = call(sample="monthly", transform=transform)
+
+    assert len(result["data"]) == len(DAYS)
+    assert any("sample='monthly' was not applied" in note for note in result["_notes"])
+
+
+@pytest.mark.parametrize(
+    "transform",
+    [
+        "sma:3",
+        "yoy",
+        "diff,cumsum",
+        "zscore:20",
+        "pct_change:12",
+        "log_diff,std:21",
+        "diff,sum:21",
+    ],
+)
+def test_values_that_hold_on_a_day_are_sampled(answer, transform):
+    assert len(call(sample="monthly", transform=transform)["data"]) == 3
+
+
+@pytest.mark.parametrize(
+    "transform", ["diff", "zscore:20", "log,hp_cycle", "diff,cumsum"]
+)
+def test_changes_and_scores_are_not_indexed(answer, transform):
+    result = call(rebase_to="2024-01", transform=transform)
+
+    assert result["data"][-1]["AAPL"] == DAILY["AAPL"].iloc[-1]
+    assert any(
+        f"with transform='{transform}' the values are changes" in note
+        for note in result["_notes"]
+    )
+
+
+def test_returns_are_not_indexed(answer):
+    result = call("performance", "get_returns", rebase_to="2024-01")
+    assert any("the values of `get_returns` are" in note for note in result["_notes"])
+
+    answer["result"] = pd.concat({"Close": DAILY + 1, "Return": DAILY / 100}, axis=1)
+    history = call(
+        "market_data", "get_historical_data", rebase_to="2024-01", show_columns="Return"
+    )
+    assert any("no level to index" in note for note in history["_notes"])
+    assert DAILY["AAPL"].iloc[-1] / 100 in history["data"][-1].values()
+
+
+@pytest.mark.parametrize("ticker", ["T", "V"])
+def test_a_missing_ticker_of_one_letter_is_named(answer, ticker, monkeypatch):
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "get_transformation_notes",
+        lambda self, **kwargs: ["The benchmark is VTI, as SPY was asked for."],
+    )
+    result = call(tickers=f"AAPL,MSFT,{ticker}")
+
+    assert any(f"No data is available for {ticker}," in x for x in result["_notes"])
+
+
+@pytest.mark.parametrize(
+    ("text", "ticker", "names"),
+    [
+        ("The benchmark is VTI, as SPY was asked for.", "T", False),
+        ("The prices of T.TO start in 2020.", "T", False),
+        ("T has too few prices.", "T", True),
+        ("No prices for V, MA.", "V", True),
+        ("BTC-USD trades every day.", "BTC", False),
+    ],
+)
+def test_a_note_names_a_ticker_as_a_word_of_its_own(text, ticker, names):
+    assert _names_ticker(text, ticker) is names
+
+
+def test_quarterly_data_is_not_called_missing_when_a_period_is_given(answer):
+    answer["result"] = DAILY.groupby(DAILY.index.asfreq("Y")).last()
+    result = call("performance", "get_sharpe_ratio", quarterly=True, period="yearly")
+
+    assert "Quarterly data is not available" not in json.dumps(result)
+
+
+def test_an_argument_set_to_null_takes_its_default(answer):
+    given = call(
+        start_date=None, benchmark_ticker=None, growth=None, rank=None, period=None
+    )
+
+    assert given == call()
+
+
+def test_a_ranking_of_changes_in_money_still_names_the_currencies(answer, monkeypatch):
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "get_value_currencies",
+        lambda self, **kwargs: {"AAPL": "USD", "MSFT": "EUR"},
+    )
+    answer["result"] = DAILY * 100
+
+    def notes(**arguments):
+        return json.dumps(call("valuation", "get_market_cap", rank=True, **arguments))
+
+    assert "own currency" in notes()
+    assert "own currency" in notes(transform="diff")
+    assert "own currency" not in notes(transform="zscore:20")
+    assert "own currency" not in notes(rebase_to="2024-01")
+
+
+def test_a_number_that_cannot_be_read_names_its_argument(answer):
+    text = call("risk", "get_value_at_risk", alpha="nan")
+
+    assert "Invalid input for `risk` (`get_value_at_risk`): alpha='nan'" in text

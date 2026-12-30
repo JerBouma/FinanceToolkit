@@ -92,6 +92,7 @@ def test_a_refusal_is_the_reason_next_to_warnings(words):
     [
         "get_x could not be calculated for AAPL. ValueError: No objects to concatenate",
         "get_x could not be calculated for AAPL due to missing data. IndexError: x",
+        "_capital_asset_pricing_inputs could not be calculated for AAPL. ValueError: x",
     ],
 )
 def test_a_failure_for_want_of_data_gives_way_to_the_warning_that_names_it(failure):
@@ -100,6 +101,24 @@ def test_a_failure_for_want_of_data_gives_way_to_the_warning_that_names_it(failu
 
     assert diagnostics_model.summarize_reasons([warning, failure]) == warning
     assert diagnostics_model.summarize_reasons([failure]) == failure
+
+
+def test_an_answer_without_values_names_the_cause_rather_than_how_values_read():
+    fiscal_years = (
+        "The fiscal years of these companies end in different months (AAPL September, MSFT "
+        "June), so the same year covers different months. calendar_years=True on the balance "
+        "sheet, income and cash flow statements is required to align them."
+    )
+    cause = (
+        "The composite equity issuance compares the market cap with that of 5 periods earlier, "
+        "and 3 periods of statements and prices were available, so it could not be calculated."
+    )
+    failure = "get_x could not be calculated for AAPL. ValueError: No objects"
+
+    # A warning that explains why there are no values is a cause, whatever its last words.
+    assert diagnostics_model.summarize_reasons([fiscal_years, cause, failure]) == cause
+    assert diagnostics_model.summarize_reasons([fiscal_years, failure]) == failure
+    assert "calendar_years=true" in diagnostics_model.summarize_reasons([fiscal_years])
 
 
 def test_a_series_reads_the_errors_of_its_own_series(monkeypatch):

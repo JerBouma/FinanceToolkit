@@ -182,7 +182,9 @@ def with_tool_arguments(message: str) -> str:
 
 # The generic message the error handler logs for any failed metric, only worth passing on
 # when nothing more specific was logged.
-GENERIC_FAILURE_PATTERN = re.compile(r" could not be calculated\b")
+# It starts with the name of the method (error_model.handle_errors), where a warning that
+# explains why a model has no value starts with the model.
+GENERIC_FAILURE_PATTERN = re.compile(r"^_?[a-z]+_\w+ could not be calculated\b")
 # The same message for a refusal, which says why itself: sector and country bounds, or all
 # limits together, that the weights of an optimizer or of the check of given weights cannot
 # meet or that cannot be read (optimization_model.get_weight_constraints). Named by its words,
@@ -439,6 +441,7 @@ VALUE_NOTE_PATTERN = re.compile(
     r"|^No currency found for\b|^The intraday data is in the currency\b"
     r"|^The daily prices do not reach back to the end of\b"
     r"|\bcover more than a quarter per column\b"
+    r"|^The fiscal years of these companies end in different months\b"
     r"|^The Total of the basket leaves out\b"
 )
 

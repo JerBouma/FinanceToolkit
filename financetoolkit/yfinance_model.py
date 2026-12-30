@@ -1251,6 +1251,81 @@ def get_option_chain(
     return options, underlying_price
 
 
+# The lists of movers Yahoo Finance keeps, and what they leave out.
+MARKET_MOVERS = {
+    "gainers": ("day_gainers", " and a price of at least $5 that rose more than 3%"),
+    "losers": ("day_losers", " and a price of at least $5 that fell more than 2.5%"),
+    "most_active": ("most_actives", " and more than 5 million shares traded"),
+}
+MAXIMUM_MARKET_MOVERS = 100
+
+
+def get_market_movers(ranking: str) -> pd.DataFrame:
+    """
+    Retrieve the stocks that rose or fell the most or were traded the most on the current or last trading day.
+
+    Yahoo Finance lists US stocks with a market capitalization of at least $2 billion, which a warning says.
+
+    Args:
+        ranking (str): The list, one of "gainers", "losers" or "most_active".
+
+    Returns:
+        pd.DataFrame: The price, name, change (also as a decimal of the previous close) and exchange per symbol,
+        the largest move or volume first. It is empty when Yahoo Finance cannot be reached.
+    """
+    query, selection = MARKET_MOVERS[ranking]
+
+    try:
+        with quiet_yfinance():
+            quotes = yf.screen(query, count=MAXIMUM_MARKET_MOVERS)["quotes"]
+    except (
+        OSError,
+        # An answer without a result, which yfinance reads as if it had one.
+        LookupError,
+        TypeError,
+        ValueError,
+        yf.exceptions.YFException,
+        *CACHE_DATABASE_ERRORS,
+    ) as error:
+        report_failed_request(error)
+        logger.error("Could not reach Yahoo Finance for the market movers (%s).", error)
+        return pd.DataFrame()
+
+    if not quotes:
+        return pd.DataFrame()
+
+    record_source(policy_model.YAHOO_FINANCE)
+    logger.warning(
+        "The list comes from Yahoo Finance, which includes US stocks with a market capitalization "
+        "of at least $2 billion%s.",
+        selection,
+        extra=logger_model.QUALIFIES_ANSWER,
+    )
+
+    # Quotes can leave out a field, such as the long name.
+    quotes = pd.DataFrame(quotes).reindex(
+        columns=[
+            "symbol",
+            "regularMarketPrice",
+            "longName",
+            "shortName",
+            "regularMarketChange",
+            "regularMarketChangePercent",
+            "fullExchangeName",
+        ]
+    )
+
+    return pd.DataFrame(
+        {
+            "Price": quotes["regularMarketPrice"],
+            "Name": quotes["longName"].fillna(quotes["shortName"]),
+            "Change": quotes["regularMarketChange"],
+            "Change %": quotes["regularMarketChangePercent"] / 100,
+            "Exchange": quotes["fullExchangeName"],
+        }
+    ).set_index(quotes["symbol"].rename("Symbol"))
+
+
 def get_events(ticker: str, events: str) -> pd.Series | None:
     """
     Retrieves every dividend or stock split Yahoo Finance reports for a ticker.

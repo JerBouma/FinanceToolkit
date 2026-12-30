@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model, helpers
+from financetoolkit import currencies_model, helpers, yfinance_model
 from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.cache.request_model import redact_credentials
@@ -1037,14 +1037,60 @@ def get_sectors_performance(
     return sectors_performance
 
 
+def _get_market_movers(
+    endpoint: str, ranking: str, api_key: str | None, user_subscription: str
+) -> pd.DataFrame:
+    """
+    Get a market-wide list of movers from Financial Modeling Prep, or from Yahoo Finance when it
+    gives none: without an API key, or with the limit of the plan reached.
+
+    Args:
+        endpoint (str): The endpoint of Financial Modeling Prep.
+        ranking (str): The list, one of "gainers", "losers" or "most_active".
+        api_key (str | None): the API key from Financial Modeling Prep.
+        user_subscription (str): The user subscription level.
+
+    Returns:
+        pd.DataFrame: The list in the order of its source, indexed by symbol.
+    """
+    movers = pd.DataFrame()
+
+    if api_key:
+        movers = get_cached_financial_data(
+            url=f"https://financialmodelingprep.com/stable/{endpoint}?apikey={api_key}",
+            user_subscription=user_subscription,
+        )
+
+    if movers.empty:
+        return yfinance_model.get_market_movers(ranking)
+
+    movers = movers.rename(
+        columns={
+            "symbol": "Symbol",
+            "name": "Name",
+            "change": "Change",
+            "price": "Price",
+            "changesPercentage": "Change %",
+            "exchange": "Exchange",
+        }
+    )
+
+    # The change is published in percent and returned as a decimal (0.0125 is +1.25%).
+    if "Change %" in movers.columns:
+        movers["Change %"] = pd.to_numeric(movers["Change %"], errors="coerce") / 100
+
+    return movers.set_index("Symbol")
+
+
 def get_biggest_gainers(
-    api_key: str, user_subscription: str = "Free", index: str | None = None
+    api_key: str | None, user_subscription: str = "Free", index: str | None = None
 ) -> pd.DataFrame:
     """
     Get the biggest gainers of the market or, with an index, among its members.
 
     Args:
-        api_key (str): the API key from Financial Modeling Prep.
+        api_key (str | None): the API key from Financial Modeling Prep. The market-wide list comes from
+            Yahoo Finance without one.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
         index (str | None, optional): The index whose members are ranked, one of
             INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
@@ -1054,54 +1100,32 @@ def get_biggest_gainers(
     """
     if index is not None:
         return get_index_movers(
-            api_key=api_key,
+            api_key=api_key or "",
             index=index,
             ranking="gainers",
             user_subscription=user_subscription,
         )
 
-    url = f"https://financialmodelingprep.com/stable/biggest-gainers?apikey={api_key}"
-
-    biggest_gainers = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
+    biggest_gainers = _get_market_movers(
+        "biggest-gainers", "gainers", api_key, user_subscription
     )
 
     if biggest_gainers.empty:
         return biggest_gainers
 
-    biggest_gainers = biggest_gainers.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "change": "Change",
-            "price": "Price",
-            "changesPercentage": "Change %",
-            "exchange": "Exchange",
-        }
-    )
-
-    # The change is published in percent and returned as a decimal (0.0125 is +1.25%).
-    if "Change %" in biggest_gainers.columns:
-        biggest_gainers["Change %"] = (
-            pd.to_numeric(biggest_gainers["Change %"], errors="coerce") / 100
-        )
-
     # The largest rise first, so the head of the list is what its name promises.
-    biggest_gainers = biggest_gainers.set_index("Symbol").sort_values(
-        "Change %", ascending=False, kind="stable"
-    )
-
-    return biggest_gainers
+    return biggest_gainers.sort_values("Change %", ascending=False, kind="stable")
 
 
 def get_biggest_losers(
-    api_key: str, user_subscription: str = "Free", index: str | None = None
+    api_key: str | None, user_subscription: str = "Free", index: str | None = None
 ) -> pd.DataFrame:
     """
     Get the biggest losers of the market or, with an index, among its members.
 
     Args:
-        api_key (str): the API key from Financial Modeling Prep.
+        api_key (str | None): the API key from Financial Modeling Prep. The market-wide list comes from
+            Yahoo Finance without one.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
         index (str | None, optional): The index whose members are ranked, one of
             INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
@@ -1111,54 +1135,32 @@ def get_biggest_losers(
     """
     if index is not None:
         return get_index_movers(
-            api_key=api_key,
+            api_key=api_key or "",
             index=index,
             ranking="losers",
             user_subscription=user_subscription,
         )
 
-    url = f"https://financialmodelingprep.com/stable/biggest-losers?apikey={api_key}"
-
-    biggest_losers = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
+    biggest_losers = _get_market_movers(
+        "biggest-losers", "losers", api_key, user_subscription
     )
 
     if biggest_losers.empty:
         return biggest_losers
 
-    biggest_losers = biggest_losers.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "change": "Change",
-            "price": "Price",
-            "changesPercentage": "Change %",
-            "exchange": "Exchange",
-        }
-    )
-
-    # The change is published in percent and returned as a decimal (0.0125 is +1.25%).
-    if "Change %" in biggest_losers.columns:
-        biggest_losers["Change %"] = (
-            pd.to_numeric(biggest_losers["Change %"], errors="coerce") / 100
-        )
-
     # The largest fall first, so the head of the list is what its name promises.
-    biggest_losers = biggest_losers.set_index("Symbol").sort_values(
-        "Change %", ascending=True, kind="stable"
-    )
-
-    return biggest_losers
+    return biggest_losers.sort_values("Change %", ascending=True, kind="stable")
 
 
 def get_most_active_stocks(
-    api_key: str, user_subscription: str = "Free", index: str | None = None
+    api_key: str | None, user_subscription: str = "Free", index: str | None = None
 ) -> pd.DataFrame:
     """
     Get the most active stocks of the market or, with an index, among its members.
 
     Args:
-        api_key (str): the API key from Financial Modeling Prep.
+        api_key (str | None): the API key from Financial Modeling Prep. The market-wide list comes from
+            Yahoo Finance without one.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
         index (str | None, optional): The index whose members are ranked, one of
             INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
@@ -1168,42 +1170,14 @@ def get_most_active_stocks(
     """
     if index is not None:
         return get_index_movers(
-            api_key=api_key,
+            api_key=api_key or "",
             index=index,
             ranking="most_active",
             user_subscription=user_subscription,
         )
 
-    url = f"https://financialmodelingprep.com/stable/most-actives?apikey={api_key}"
-
-    most_active = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
-    )
-
-    if most_active.empty:
-        return most_active
-
-    most_active = most_active.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "change": "Change",
-            "price": "Price",
-            "changesPercentage": "Change %",
-            "exchange": "Exchange",
-        }
-    )
-
-    # The change is published in percent and returned as a decimal (0.0125 is +1.25%).
-    if "Change %" in most_active.columns:
-        most_active["Change %"] = (
-            pd.to_numeric(most_active["Change %"], errors="coerce") / 100
-        )
-
     # Kept in the source's order, the most traded first, as there is no volume to sort on.
-    most_active = most_active.set_index("Symbol")
-
-    return most_active
+    return _get_market_movers("most-actives", "most_active", api_key, user_subscription)
 
 
 # How the members of an index are ranked: the column sorted on and whether the lowest come

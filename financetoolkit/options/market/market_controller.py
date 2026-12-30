@@ -15,7 +15,11 @@ from financetoolkit.options.helpers import (
     no_options_reason,
     validate_positive_inputs,
 )
-from financetoolkit.options.market import hedging_model, market_metrics_model
+from financetoolkit.options.market import (
+    hedging_model,
+    implied_dividend_model,
+    market_metrics_model,
+)
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -43,6 +47,9 @@ _CHAIN_INPUTS_FROM_HISTORY = (
 # Above this bid-ask spread, as a fraction of the straddle, the middle of the quotes says
 # little about where the straddle trades.
 _WIDE_STRADDLE_SPREAD = 0.5
+
+# The index whose options are American; those of the other indices are European.
+_AMERICAN_INDEX_OPTIONS = ("^OEX",)
 
 
 def _implied_move_noting_quotes(
@@ -164,7 +171,7 @@ def _volatility_skew_from_solved_volatility(
 @track_sources
 class MarketOptions:
     """
-    Metrics from the option chains: the put-call ratio, max pain, gamma exposure, the implied volatility term structure and skew, the implied move, the model-free implied volatility, the volatility risk premium, the risk-neutral moments, the SKEW index and the fair strikes of variance, volatility, gamma and corridor variance swaps.
+    Metrics from the option chains: the put-call ratio, max pain, gamma exposure, the implied volatility term structure and skew, the implied move, the model-free implied volatility, the volatility risk premium, the risk-neutral moments, the SKEW index, the fair strikes of variance, volatility, gamma and corridor variance swaps, and the implied dividends, forward price and interest rate.
     """
 
     def _expiries(
@@ -2122,6 +2129,272 @@ class MarketOptions:
             rounding,
             with_ticker=True,
         )
+
+    def _index_option_rate(
+        self, rate_ticker: str, expiration_date: str, rates: dict[str, float]
+    ) -> float:
+        """
+        The interest rate that the European options of an index imply for the expiry nearest to a
+        date and at least a week away, NaN without quotes. `rates` keeps the rates of the expiries
+        already read. The options of a day or two are left out as their prices say little about
+        a rate per year.
+        """
+        now = self._current_time()
+        dates = [
+            date
+            for date in options_model.get_option_expiry_dates(rate_ticker)
+            if get_days_to_expiration(date, now) >= market_metrics_model.MINIMUM_DAYS
+        ]
+        if not dates:
+            return np.nan
+        target = pd.Timestamp(expiration_date)
+        nearest = min(dates, key=lambda date: abs(pd.Timestamp(date) - target))
+        if nearest not in rates:
+            calls = options_model.get_option_chains([rate_ticker], nearest, False)
+            puts = options_model.get_option_chains([rate_ticker], nearest, True)
+            if calls.empty or puts.empty:
+                rates[nearest] = np.nan
+            else:
+                quotes = implied_dividend_model.get_paired_quotes(
+                    calls.loc[rate_ticker], puts.loc[rate_ticker]
+                )
+                discount, _, _ = implied_dividend_model.get_implied_discount_factor(
+                    quotes.index.to_numpy(dtype=float),
+                    quotes["Call Price"].to_numpy(),
+                    quotes["Put Price"].to_numpy(),
+                    quotes["Quote Uncertainty"].to_numpy(),
+                )
+                rates[nearest] = float(
+                    -np.log(discount) / get_time_to_expiration(nearest, now)
+                )
+        return rates[nearest]
+
+    @handle_errors
+    def get_implied_dividends(
+        self,
+        expiration_dates: list[str] | None = None,
+        number_of_expirations: int = 6,
+        american_option: bool | None = None,
+        risk_free_rate: float | None = None,
+        rate_ticker: str | None = "^SPX",
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the dividends that the option chain expects a stock to pay up to every
+        expiry, with the forward price and the interest rate that belong to them, next to the
+        dividends the stock would pay if it kept paying as it did.
+
+        A call and a put with the same strike together give the same exposure as the stock, except that the holder of
+        the options does not receive the dividends and pays the strike later. The difference between the two option
+        prices therefore tells which dividends the market expects. An implied dividend below the expected one can point
+        to a dividend cut, and one above it to an increase, or to a stock that is expensive to borrow.
+
+        The formula for the implied dividends is as follows:
+
+            - Implied Dividend Yield = -ln(1 - Implied Dividends / S) / T
+            - Forward Price = (S - Implied Dividends) * exp(r * T)
+            - Expected Dividends = sum(i=1..n, D_i * exp(-r * t_i))
+
+        For European options, such as those on an index, both follow from put-call parity:
+
+            - Implied Dividends = S - A
+            - r = -ln(D) / T
+            - B_ij = (P(K_j) - C(K_j) - P(K_i) + C(K_i)) / (K_j - K_i)
+            - A_i = C(K_i) - P(K_i) + D * K_i
+
+        Where S is the stock price, $$C(K)$$ and $$P(K)$$ the mid price of the call and the put with strike K, T the time to
+        expiration in years, r the continuously compounded Interest Rate, D the discount factor, the median of $$B_ij$$
+        over every pair of strikes whose quotes agree, A the present value of the forward price, the median of $$A_i$$
+        over those strikes, and $$D_i$$ the n projected dividends with their ex-dividend dates $$t_i$$ years from now.
+
+        The options on single stocks are American, for which put-call parity does not hold. For those the method finds
+        the dividends and the volatility at which the American call and put of a strike are both worth their mid price,
+        and takes the median over the five strikes nearest to the stock price. It uses the projected ex-dividend dates,
+        as a dividend just before or just after the expiry changes when it pays to exercise. A stock without
+        projected dividends before the expiry gets a continuous yield instead.
+
+        For more information, see the following papers:
+
+        - van Binsbergen, J., Brandt, M. and Koijen, R. (2012). "On the Timing and Pricing of Dividends." American
+          Economic Review, 102(4), 1596-1618.
+        - van Binsbergen, J.H., Diamond, W.F. and Grotteria, M. (2022). "Risk-Free Interest Rates." Journal of
+          Financial Economics, 143(1), 1-29.
+        - Haug, E.G., Haug, J. and Lewis, A. (2003). "Back to Basics: a New Approach to the Discrete Dividend Problem."
+          Wilmott Magazine, September, 37-47.
+
+        Compare the difference between the implied and the expected dividends with the Quote Uncertainty before drawing a
+        conclusion: a smaller difference lies within the bid-ask spreads. The implied dividends are the price of the
+        dividends today, which includes a discount for their risk, so they are not a pure forecast.
+
+        Also known as: option-implied dividend, dividend strip price, implied forward, box spread rate, implied borrow
+        cost, implied repo rate.
+
+        Args:
+            expiration_dates (list[str] | None, optional): The expiries to use. Defaults to None,
+                the nearest `number_of_expirations` expiries.
+            number_of_expirations (int, optional): The number of nearest expiries to use when
+                no dates are given, at least 1. Defaults to 6.
+            american_option (bool | None, optional): Whether the options can be exercised early.
+                Defaults to None, which is False for an index (a ticker that starts with ^, other
+                than ^OEX) and True for the others.
+            risk_free_rate (float | None, optional): The continuously compounded interest rate for
+                American options. Defaults to None, which uses that of `rate_ticker`.
+            rate_ticker (str | None, optional): The index whose European options give the interest
+                rate for American options, from the expiry nearest to that of the stock. Defaults to
+                "^SPX". None uses the Toolkit's risk-free rate, as does an index without quotes.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and expiry the Days to Expiration, Stock Price, Forward Price, Interest
+            Rate, Implied Dividends and Expected Dividends (present values per share up to the expiry),
+            Implied Dividend Yield (per year), Quote Uncertainty (per share, of the best quoted strike) and the
+            number of Strikes used.
+
+        Raises:
+            InvalidArgumentError: If the risk_free_rate is not a number.
+
+        Notes:
+        - The implied dividends include every other cost or income of holding the stock. A stock that is hard to borrow
+          has higher implied dividends, also when it pays none.
+        - An error in the interest rate of 0.1% per year changes the implied dividend yield by about as much, as the
+          options only show the difference between the two. The Treasury yield is usually below the rate that options
+          imply (van Binsbergen, Diamond and Grotteria, 2022), which is why the rate comes from index options.
+        - Only strikes with a bid and an ask for both options count. Outside US market hours Yahoo Finance can report
+          a bid and ask of 0, or one from months ago. European options need at least ten strikes of which half or
+          more agree with put-call parity within their bid-ask spreads, and give NaN otherwise. The quotes of an index can also be from the night session,
+          while the index itself is from the last close: the implied dividends are then off by the move in between.
+        - For an expiry within a few weeks the yield per year is a small amount divided by a short time, so it moves a
+          lot with the quotes. Look at the Implied Dividends themselves there.
+        - The Expected Dividends repeat the latest dividend at its usual interval (see `get_projected_dividends`), so
+          they do not know of a dividend that has been announced since. They are NaN for an index, which has no
+          dividends of its own in the data.
+        - Options on ^VIX follow the futures rather than the index, so their implied dividends have no meaning.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(["KO", "AAPL", "^NDX"], api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        toolkit.options.get_implied_dividends(
+            expiration_dates=["2027-03-19", "2027-06-17"], rate_ticker="^NDX"
+        )
+        ```
+
+        Which returns:
+
+        |                        |   Days to Expiration |   Stock Price |   Forward Price |   Interest Rate |   Implied Dividends |   Expected Dividends |   Implied Dividend Yield |   Quote Uncertainty |   Strikes |
+        |:-----------------------|---------------------:|--------------:|----------------:|----------------:|--------------------:|---------------------:|-------------------------:|--------------------:|----------:|
+        | ('KO', '2027-03-19')   |                   80 |          94.7 |         95.2559 |          0.0479 |              0.4391 |               0.5255 |                   0.0212 |               0.175 |         5 |
+        | ('KO', '2027-06-17')   |                  170 |          94.7 |         95.8608 |          0.0501 |              1.0474 |               1.0439 |                   0.0239 |               0.175 |         5 |
+        | ('AAPL', '2027-03-19') |                   80 |         343.4 |        346.837  |          0.0479 |              0.1856 |               0.2684 |                   0.0025 |               0.35  |         5 |
+        | ('AAPL', '2027-06-17') |                  170 |         343.4 |        350.835  |          0.0501 |              0.6468 |               0.5334 |                   0.004  |               0.35  |         5 |
+        | ('^NDX', '2027-03-19') |                   80 |       27755.8 |      28006.5    |          0.0479 |             41.7884 |             nan      |                   0.0069 |              53.7   |        73 |
+        | ('^NDX', '2027-06-17') |                  170 |       27755.8 |      28328.8    |          0.0501 |             79.5964 |             nan      |                   0.0062 |              90.75  |        37 |
+        """
+        if risk_free_rate is not None and not np.isfinite(risk_free_rate):
+            raise InvalidArgumentError(
+                f"The risk_free_rate must be a number, 0.04 for 4%, not {risk_free_rate!r}."
+            )
+        rates: dict[str, float] = {}
+        without_rate: dict[str, list[str]] = {}
+
+        def terms(
+            ticker, expiration_date, calls, puts, stock_price, time, toolkit_rate, _
+        ) -> pd.Series:
+            is_index = ticker.startswith("^")
+            american = (
+                not is_index or ticker in _AMERICAN_INDEX_OPTIONS
+                if american_option is None
+                else american_option
+            )
+            rate = toolkit_rate if risk_free_rate is None else risk_free_rate
+            if american and risk_free_rate is None and rate_ticker is not None:
+                implied = self._index_option_rate(rate_ticker, expiration_date, rates)
+                if np.isfinite(implied):
+                    rate = implied
+                else:
+                    without_rate.setdefault(ticker, []).append(expiration_date)
+            today = pd.Period(self._current_time().date(), freq="D")
+            projected = (
+                pd.Series(dtype=float)
+                if is_index
+                else self._projected_dividends(
+                    ticker,
+                    today,
+                    get_days_to_expiration(expiration_date, self._current_time()),
+                )
+            )
+            times = projected.index.to_numpy(dtype=float) / 365
+            amounts = projected.to_numpy(dtype=float)
+            result = implied_dividend_model.get_implied_dividend_terms(
+                calls,
+                puts,
+                stock_price,
+                time,
+                float(rate),
+                american,
+                times,
+                amounts,
+            )
+            if np.isnan(result["Implied Dividends"]):
+                logger.warning(
+                    "%s has too few strikes with a usable bid and ask for its %s options, so its "
+                    "implied dividends are empty. Outside US market hours Yahoo Finance can "
+                    "report a bid and ask of 0 or an old one; try again during market hours.",
+                    ticker,
+                    expiration_date,
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+            expected = (
+                np.nan
+                if is_index
+                else float(amounts @ np.exp(-result["Interest Rate"] * times))
+            )
+            result = result.to_dict()
+            return pd.Series(
+                {
+                    name: result.get(name, expected)
+                    for name in (
+                        "Stock Price",
+                        "Forward Price",
+                        "Interest Rate",
+                        "Implied Dividends",
+                        "Expected Dividends",
+                        "Implied Dividend Yield",
+                        "Quote Uncertainty",
+                        "Strikes",
+                    )
+                }
+            )
+
+        table = self._per_expiry(
+            terms,
+            expiration_dates,
+            number_of_expirations,
+            rounding,
+            with_ticker=True,
+        )
+        if without_rate:
+            logger.warning(
+                "The options of %s have too few strikes with a usable bid and ask to take the "
+                "interest rate from, so the implied dividends of %s use the Toolkit's risk-free "
+                "rate.",
+                rate_ticker,
+                "; ".join(
+                    f"{ticker} ({', '.join(dates)})"
+                    for ticker, dates in without_rate.items()
+                ),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+        return table
 
     def _hedge_inputs(
         self, ticker: str, date: pd.Period, volatility: float | None

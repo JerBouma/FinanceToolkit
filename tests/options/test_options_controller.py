@@ -3166,3 +3166,122 @@ def test_a_failed_expiry_request_is_not_named_as_a_ticker_without_options(
         "Finance could not be reached for its option expiries." in caplog.text
     )
     assert "lists no options of it" not in caplog.text
+
+
+def test_get_implied_dividends_of_european_options(option_market):
+    module, _ = option_market
+    # The chains are priced at 3% without dividends.
+    table = module.get_implied_dividends(
+        american_option=False, rate_ticker=None, rounding=8
+    )
+    assert table.index.get_level_values(0).unique().tolist() == list(module._tickers)
+    assert table["Interest Rate"].to_numpy() == pytest.approx(0.03, abs=1e-4)
+    assert (table["Implied Dividends"].abs() <= table["Quote Uncertainty"]).all(), table
+    assert (table["Strikes"] >= 10).all()
+
+
+def test_get_implied_dividends_of_american_options(option_market, monkeypatch):
+    import numpy as np  # noqa: PLC0415
+
+    from financetoolkit.options import options_model  # noqa: PLC0415
+    from financetoolkit.options.pricing import (  # noqa: PLC0415
+        american_model,
+        black_scholes_model,
+    )
+
+    module, _ = option_market
+    today = module._valuation_time.normalize()
+    rate, requested = 0.047, []
+
+    def chains(tickers, expiration_date, put_option=False):
+        (ticker,) = tickers
+        requested.append(ticker)
+        time = (pd.Timestamp(expiration_date) - today).days / 365
+        index = ticker == "^SPX"
+        price = 5000.0 if index else float(module._prices[ticker].dropna().iloc[-1])
+        strikes = np.linspace(0.9, 1.1, 21 if index else 5) * price
+        values = np.array(
+            [
+                (
+                    black_scholes_model.get_black_scholes(
+                        price, strike, rate, 0.2, time, 0.012, put_option
+                    )
+                    if index
+                    else american_model.get_american_cash_dividends(
+                        price,
+                        strike,
+                        rate,
+                        0.3,
+                        time,
+                        [5 / 365],
+                        [0.01 * price],
+                        put_option,
+                    )
+                )
+                for strike in strikes
+            ]
+        )
+        frame = pd.DataFrame(
+            {"Bid": values * 0.999, "Ask": values * 1.001, "Underlying Price": price},
+            index=pd.Index(strikes, name="Strike Price"),
+        )
+        return pd.concat({ticker: frame}, names=["Ticker"])
+
+    monkeypatch.setattr(options_model, "get_option_chains", chains)
+    # The projection is off by half, only its date counts.
+    monkeypatch.setattr(
+        module,
+        "_projected_dividends",
+        lambda ticker, date, horizon_days: pd.Series(
+            [0.015 * float(module._prices[ticker].dropna().iloc[-1])], index=[5]
+        ),
+    )
+
+    table = module.get_implied_dividends(number_of_expirations=2, rounding=8)
+    discount = np.exp(-rate * 5 / 365)
+    share = table["Implied Dividends"] / table["Stock Price"]
+
+    assert table["Interest Rate"].to_numpy() == pytest.approx(rate, abs=1e-5)
+    assert share.to_numpy() == pytest.approx(0.01 * discount, abs=5e-5)
+    assert (table["Expected Dividends"] / table["Stock Price"]).to_numpy() == (
+        pytest.approx(0.015 * discount, abs=1e-6)
+    )
+    # The rate of an expiry is read once, also for several tickers.
+    assert requested.count("^SPX") == 4
+
+    given = module.get_implied_dividends(
+        number_of_expirations=1, risk_free_rate=0.02, rounding=8
+    )
+    assert (given["Interest Rate"] == 0.02).all()
+    assert requested.count("^SPX") == 4
+
+
+def test_get_implied_dividends_without_quotes_says_why(
+    option_market, monkeypatch, caplog
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _ = option_market
+    chains = options_model.get_option_chains
+    monkeypatch.setattr(
+        options_model,
+        "get_option_chains",
+        lambda tickers, *arguments: (
+            pd.DataFrame()
+            if tickers == ["^SPX"]
+            else chains(tickers, *arguments).assign(Bid=0.0, Ask=0.0)
+        ),
+    )
+    table = module.get_implied_dividends(number_of_expirations=1)
+
+    assert table["Implied Dividends"].isna().all()
+    assert (table["Strikes"] == 0).all()
+    assert "report a bid and ask of 0" in caplog.text
+    assert "use the Toolkit's risk-free rate" in caplog.text
+
+
+@pytest.mark.parametrize("rate", [float("nan"), float("inf")])
+def test_get_implied_dividends_refuses_a_missing_rate(option_market, rate):
+    module, _ = option_market
+    with pytest.raises(ValueError, match="risk_free_rate"):
+        module.get_implied_dividends(risk_free_rate=rate)

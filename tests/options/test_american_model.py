@@ -437,3 +437,74 @@ def test_barone_adesi_whaley_overprices_a_long_dated_call():
     assert american_model.get_qd_fixed_point(*arguments) == pytest.approx(
         43.169233, abs=1e-2
     )
+
+
+# Each case: strike, risk-free rate, volatility, days to expiration, days to each dividend, the
+# amount of each and put option, for a stock at 100, with the price of QuantLib's
+# FdBlackScholesVanillaEngine with a dividend schedule on 6,400 by 6,400 points.
+CASH_DIVIDEND_CASES = [
+    (87.21150163372381, 0.0597, 0.551, 271, [52, 143, 234], 1.85, False, 23.771181),
+    (
+        95.64912761982649,
+        0.0413,
+        0.358,
+        536,
+        [53, 144, 235, 326, 417, 508],
+        1.5,
+        False,
+        17.465653,
+    ),
+    (105.0, 0.05, 0.25, 200, [30, 121], 1.5, True, 10.66469),
+]
+
+
+@pytest.mark.parametrize("case", CASH_DIVIDEND_CASES)
+def test_american_cash_dividends_match_finite_differences(case):
+    strike, rate, volatility, days, dates, amount, put_option, expected = case
+    price = american_model.get_american_cash_dividends(
+        100.0,
+        strike,
+        rate,
+        volatility,
+        days / 365,
+        np.array(dates) / 365,
+        [amount] * len(dates),
+        put_option,
+    )
+    assert price == pytest.approx(expected, abs=1e-3)
+
+
+def test_american_cash_dividends_without_early_exercise():
+    # With a rate of zero a put is not exercised early, and neither is the call after its
+    # last dividend, so a dividend after the expiry changes nothing.
+    arguments = (100.0, 100.0, 0.0, 0.3, 0.5)
+    european = black_scholes_model.get_black_scholes(*arguments, 0.0, True)
+    assert american_model.get_american_cash_dividends(
+        *arguments, [0.75], [2.0], True
+    ) == pytest.approx(european, abs=1e-3)
+
+
+def test_american_cash_dividends_call_is_exercised_before_a_large_dividend():
+    # Exercising just before the dividend is worth more than the option after it.
+    arguments = (100.0, 80.0, 0.0, 0.05, 0.5)
+    price = american_model.get_american_cash_dividends(*arguments, [0.25], [15.0])
+    assert price == pytest.approx(20.0, abs=1e-2)
+
+
+@pytest.mark.parametrize(
+    ("position", "value"),
+    [(0, 0.0), (1, -1.0), (3, 0.0), (4, 0.0), (6, [-1.0]), (5, [0.1, 0.2])],
+)
+def test_american_cash_dividends_refuses_impossible_inputs(position, value):
+    arguments = [100.0, 100.0, 0.03, 0.2, 0.5, [0.1], [1.0]]
+    arguments[position] = value
+    with pytest.raises(ValueError):
+        american_model.get_american_cash_dividends(*arguments)
+
+
+@pytest.mark.parametrize("position", [5, 6])
+def test_american_cash_dividends_refuses_a_missing_dividend(position):
+    arguments = [100.0, 100.0, 0.03, 0.2, 0.5, [0.1, 0.3], [1.0, 1.0]]
+    arguments[position] = [0.1, np.nan]
+    with pytest.raises(ValueError):
+        american_model.get_american_cash_dividends(*arguments)

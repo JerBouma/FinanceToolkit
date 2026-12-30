@@ -1191,19 +1191,43 @@ class Ratios:
                     figures[text] = financials.xs(text, level=1).reindex(self._tickers)
 
             # The names become lookups, so only their figures, numbers and operators are left.
+            # A whole number is written as a decimal, so a constant power such as
+            # 9 ** 9 ** 9 overflows at once instead of building an integer with
+            # hundreds of millions of digits.
             expression = " ".join(
-                f"figures[{text!r}]" if kind == "name" else text
+                (
+                    f"figures[{text!r}]"
+                    if kind == "name"
+                    else (
+                        f"{text}.0"
+                        if kind == "number" and not any(mark in text for mark in ".eE")
+                        else text
+                    )
+                )
                 for kind, text in formulas[name]
             )
             try:
                 calculation = eval(  # noqa: S307
                     expression, {"__builtins__": {}, "figures": figures}
                 )
-            except (SyntaxError, TypeError) as error:
+            except (
+                SyntaxError,
+                TypeError,
+                ZeroDivisionError,
+                OverflowError,
+            ) as error:
                 raise InvalidArgumentError(
                     f"The formula of {name} can not be calculated: {custom_ratios_dict[name]}. "
                     "Check its operators and brackets."
                 ) from error
+
+            # The root of a negative number, (-1) ** 0.5, is complex: as a decimal only its real
+            # part, about zero, would be left, also once multiplied by a figure.
+            if np.iscomplexobj(calculation):
+                raise InvalidArgumentError(
+                    f"The formula of {name} can not be calculated: {custom_ratios_dict[name]}. "
+                    "It has no real answer."
+                )
 
             # A zero denominator is undefined (NaN), as in every other ratio.
             figures[name] = drop_non_finite(

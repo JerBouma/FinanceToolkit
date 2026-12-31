@@ -32,6 +32,9 @@ from financetoolkit.utilities.error_model import InvalidArgumentError, check_opt
 # The swaption integral runs over the first factor at expiry within this many standard
 # deviations of its mean: the density beyond 12 standard deviations is below 1e-32.
 INTEGRATION_WIDTH = 12.0
+# How far the search for the exercise boundary of a swaption goes, as the log of a bond price:
+# hundreds of standard deviations, and short of where its exponential overflows.
+MAXIMUM_LOG_BOND_PRICE = 500.0
 
 
 def _check_parameters(
@@ -394,7 +397,7 @@ def get_g2_swaption(
     Args:
         option_expiry (float): The expiry T of the swaption, the start of the swap, in years.
         tenor (float): The length of the swap in years.
-        fixed_rate (float): The fixed rate K of the swap (decimal).
+        fixed_rate (float): The fixed rate K of the swap (decimal), which may be negative.
         zero_curve (pd.Series): The annually compounded zero-coupon rates (decimals),
             indexed by maturity in years.
         speed_x (float): The speed of mean reversion a of the first factor.
@@ -484,18 +487,28 @@ def get_g2_swaption(
     rho_xy = cross * _decay(a + b, expiry) / (deviation_x * deviation_y)
     residual = np.sqrt(1 - rho_xy**2)
     omega = 1.0 if swaption_type == "payer" else -1.0
+    bound = MAXIMUM_LOG_BOND_PRICE / b_y.max()
 
     def critical_y(x: float) -> float:
-        # The coupon bond less 1 is a decreasing, convex function of y, so Newton's method
-        # converges from any start: after at most one step it approaches the root from
-        # below, monotonically.
-        log_weights = np.log(coupons) + log_a - b_x * x
+        # The swap is worth zero where the payments received equal the 1 and, at a negative
+        # fixed rate, the coupons paid. The log of the received part falls faster in y than
+        # that of the paid part, as the last payment is the most sensitive to y, so there is
+        # one root. The difference of the logs is convex or, at a negative fixed rate, concave:
+        # Newton's method converges from any start. At a very negative fixed rate the root can
+        # lie further out than y ever comes, where the bound stands in for it.
+        values = coupons * np.exp(log_a - b_x * x)
+        received, paid = np.maximum(values, 0.0), np.maximum(-values, 0.0)
         y = 0.0
         for _ in range(200):
-            terms = np.exp(log_weights - b_y * y)
-            step = (terms.sum() - 1) / (b_y @ terms)
-            y += step
-            if abs(step) <= 1e-15 * max(1.0, abs(y)):
+            decay = np.exp(-b_y * y)
+            received_total, paid_total = received @ decay, 1 + paid @ decay
+            slope = (b_y * received) @ decay / received_total - (
+                b_y * paid
+            ) @ decay / paid_total
+            previous = y
+            y += np.log(received_total / paid_total) / slope
+            y = min(max(y, -bound), bound)
+            if abs(y - previous) <= 1e-15 * max(1.0, abs(y)):
                 break
         return float(y)
 
@@ -505,14 +518,13 @@ def get_g2_swaption(
             deviation_y * residual
         ) - rho_xy * standardised / residual
         h_2 = h_1 + b_y * deviation_y * residual
-        log_lambda = np.log(coupons) + log_a - b_x * x
         kappa = -b_y * (
             mean_y
             - 0.5 * residual**2 * deviation_y**2 * b_y
             + rho_xy * deviation_y * standardised
         )
         value = ndtr(-omega * h_1) - np.sum(
-            np.exp(log_lambda + kappa) * ndtr(-omega * h_2)
+            coupons * np.exp(log_a - b_x * x + kappa) * ndtr(-omega * h_2)
         )
         return float(
             np.exp(-0.5 * standardised**2) / (deviation_x * np.sqrt(2 * np.pi)) * value

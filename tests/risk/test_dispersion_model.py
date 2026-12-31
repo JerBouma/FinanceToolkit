@@ -103,6 +103,16 @@ def test_l_moment_risk_measure():
         dispersion_model.get_l_moment_risk_measure(RETURNS, method="me")
 
 
+def test_crra_l_moment_risk_beyond_int64_factorials():
+    # 21! is the first factorial that overflows int64. The reference uses exact
+    # rational CRRA factors and integer binomial coefficients for the L-moments.
+    returns = pd.Series(np.arange(-125, 125) / 10_000)
+    result = dispersion_model.get_l_moment_risk_measure(
+        returns, order=21, method="crra"
+    )
+    assert result == pytest.approx(0.0013850991369316423, rel=1e-10, abs=1e-14)
+
+
 def test_central_moments_and_worst_realization():
     # skfolio third_central_moment and fourth_central_moment, riskfolio-lib Kurtosis.
     assert dispersion_model.get_central_moment(RETURNS, 3) == pytest.approx(

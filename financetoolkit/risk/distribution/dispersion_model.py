@@ -240,9 +240,9 @@ def get_owa_l_moment_crm_weights(
     moments = moment_weights.shape[1]
 
     if method == "crra":
-        factors = np.cumprod(risk_aversion + np.arange(moments)) / np.cumprod(
-            np.arange(2, moments + 2)
-        )
+        # Multiply the ratios directly since 21! already exceeds the range of int64.
+        steps = np.arange(moments)
+        factors = np.cumprod((risk_aversion + steps) / (steps + 2))
         weights = moment_weights @ (factors / factors.sum())
 
         return np.maximum.accumulate(weights)

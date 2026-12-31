@@ -147,6 +147,15 @@ def get_svi_parameters(
             "to calibrate the 5 raw SVI parameters."
         )
 
+    # The optimizer stops once a step improves the sum of squares by less than about 1e-9,
+    # which is all of it for an expiry of a few days (a total variance of 0.0005). The fit is
+    # therefore done with the highest total variance as 1; a and b scale along with it.
+    scale = float(total_variance.max())
+    if scale > 0:
+        total_variance = total_variance / scale
+    else:
+        scale = 1.0
+
     def to_raw_parameters(parameters: np.ndarray) -> tuple[float, ...]:
         # The optimizer works with the minimum total variance c instead of a, so the
         # bound c >= 0 enforces a + b * sigma * sqrt(1 - rho^2) >= 0 exactly.
@@ -207,8 +216,8 @@ def get_svi_parameters(
     a, b, rho, m, sigma = to_raw_parameters(best_result.x)
 
     return {
-        "a": float(a),
-        "b": float(b),
+        "a": float(a * scale),
+        "b": float(b * scale),
         "rho": float(rho),
         "m": float(m),
         "sigma": float(sigma),

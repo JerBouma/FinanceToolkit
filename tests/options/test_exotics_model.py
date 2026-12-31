@@ -64,6 +64,29 @@ def test_svi_fit_keeps_the_total_variance_non_negative():
         ).all()
 
 
+@pytest.mark.parametrize("days", [2, 10, 30, 365])
+def test_svi_fit_finds_an_svi_curve_at_every_expiry(days):
+    """The fit of an exact SVI curve gives that curve, also with little variance left."""
+    from financetoolkit.options.volatility import svi_model
+
+    time_to_expiration = days / 365
+    log_moneyness = np.linspace(-0.05, 0.05, 25)
+    curve = {"a": 0.02, "b": 0.5, "rho": -0.4, "m": 0.01, "sigma": 0.03}
+    curve["a"] *= time_to_expiration
+    curve["b"] *= time_to_expiration
+    total_variance = svi_model.get_svi_total_variance(log_moneyness, **curve)
+
+    fitted = svi_model.get_svi_total_variance(
+        log_moneyness, **svi_model.get_svi_parameters(log_moneyness, total_variance)
+    )
+
+    np.testing.assert_allclose(
+        np.sqrt(fitted / time_to_expiration),
+        np.sqrt(total_variance / time_to_expiration),
+        atol=1e-3,
+    )
+
+
 def test_risk_neutral_density_recovers_the_lognormal_density():
     """
     A flat smile gives a lognormal density. The three-point second difference is accurate

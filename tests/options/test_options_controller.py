@@ -3285,3 +3285,60 @@ def test_get_implied_dividends_refuses_a_missing_rate(option_market, rate):
     module, _ = option_market
     with pytest.raises(ValueError, match="risk_free_rate"):
         module.get_implied_dividends(risk_free_rate=rate)
+
+
+def test_get_option_implied_returns(option_market):
+    import numpy as np  # noqa: PLC0415
+
+    module, _ = option_market
+    table = module.get_option_implied_returns(
+        number_of_expirations=2, american_option=False, rounding=10
+    )
+    time = table["Days to Expiration"] / 365
+    rate = float(module._risk_free_rate.dropna().iloc[-1])
+
+    assert table.index.get_level_values(0).unique().tolist() == list(module._tickers)
+    # The bound of Martin (2017) follows from the SVIX.
+    np.testing.assert_allclose(
+        table["Expected Excess Return"], np.exp(rate * time) * table["SVIX"] ** 2
+    )
+    # The chains are priced with a volatility of 25% at the money that rises for low strikes.
+    assert table["SVIX"].between(0.245, 0.27).all()
+    # The strikes of the first expiry with a bid may end before a fall of 10%.
+    fall = table[["Probability of Fall", "Risk-Neutral Probability of Fall"]].dropna()
+    assert len(fall) >= len(module._tickers)
+    assert (fall.iloc[:, 0] < fall.iloc[:, 1]).all()
+
+    neutral = module.get_option_implied_returns(
+        number_of_expirations=2, risk_aversion=0, american_option=False, rounding=10
+    )
+    assert neutral["Expected Excess Return"].to_numpy() == pytest.approx(0, abs=1e-6)
+    # The options priced as European barely change when they are read as American.
+    american = module.get_option_implied_returns(number_of_expirations=2, rounding=10)
+    np.testing.assert_allclose(american["SVIX"], table["SVIX"], rtol=0.01)
+
+
+def test_get_option_implied_returns_without_quotes_says_why(
+    option_market, monkeypatch, caplog
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _ = option_market
+    chains = options_model.get_option_chains
+    monkeypatch.setattr(
+        options_model,
+        "get_option_chains",
+        lambda *arguments: chains(*arguments).assign(Bid=0.0, Ask=0.0),
+    )
+    table = module.get_option_implied_returns(number_of_expirations=1)
+
+    assert table["SVIX"].isna().all()
+    assert table["Probability of Rise"].isna().all()
+    assert "report a bid and ask of 0" in " ".join(caplog.text.split())
+
+
+@pytest.mark.parametrize("name", ["risk_aversion", "price_change"])
+def test_get_option_implied_returns_refuses_a_missing_number(option_market, name):
+    module, _ = option_market
+    with pytest.raises(ValueError, match=name):
+        module.get_option_implied_returns(**{name: float("nan")})

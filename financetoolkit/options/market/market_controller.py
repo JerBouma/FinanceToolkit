@@ -19,6 +19,7 @@ from financetoolkit.options.market import (
     hedging_model,
     implied_dividend_model,
     market_metrics_model,
+    option_implied_return_model,
 )
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -167,11 +168,21 @@ def _volatility_skew_from_solved_volatility(
     )
 
 
+def _is_american(ticker: str, american_option: bool | None) -> bool:
+    """
+    Whether the options on a ticker can be exercised early: as given, or else True for everything
+    but an index other than those in _AMERICAN_INDEX_OPTIONS.
+    """
+    if american_option is not None:
+        return american_option
+    return not ticker.startswith("^") or ticker in _AMERICAN_INDEX_OPTIONS
+
+
 @filter_shown_columns
 @track_sources
 class MarketOptions:
     """
-    Metrics from the option chains: the put-call ratio, max pain, gamma exposure, the implied volatility term structure and skew, the implied move, the model-free implied volatility, the volatility risk premium, the risk-neutral moments, the SKEW index, the fair strikes of variance, volatility, gamma and corridor variance swaps, and the implied dividends, forward price and interest rate.
+    Metrics from the option chains: the put-call ratio, max pain, gamma exposure, the implied volatility term structure and skew, the implied move, the model-free implied volatility, the volatility risk premium, the risk-neutral moments, the SKEW index, the fair strikes of variance, volatility, gamma and corridor variance swaps, the implied dividends, forward price and interest rate, and the expected returns that option prices imply.
     """
 
     def _expiries(
@@ -2169,6 +2180,25 @@ class MarketOptions:
                 )
         return rates[nearest]
 
+    def _dividends_until(
+        self, ticker: str, expiration_date: str
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """
+        The times in years and the amounts of the dividends a ticker is projected to pay up to an
+        expiry, none for an index.
+        """
+        if ticker.startswith("^"):
+            return np.array([]), np.array([])
+        projected = self._projected_dividends(
+            ticker,
+            pd.Period(self._current_time().date(), freq="D"),
+            get_days_to_expiration(expiration_date, self._current_time()),
+        )
+        return (
+            projected.index.to_numpy(dtype=float) / 365,
+            projected.to_numpy(dtype=float),
+        )
+
     @handle_errors
     def get_implied_dividends(
         self,
@@ -2309,12 +2339,7 @@ class MarketOptions:
         def terms(
             ticker, expiration_date, calls, puts, stock_price, time, toolkit_rate, _
         ) -> pd.Series:
-            is_index = ticker.startswith("^")
-            american = (
-                not is_index or ticker in _AMERICAN_INDEX_OPTIONS
-                if american_option is None
-                else american_option
-            )
+            american = _is_american(ticker, american_option)
             rate = toolkit_rate if risk_free_rate is None else risk_free_rate
             if american and risk_free_rate is None and rate_ticker is not None:
                 implied = self._index_option_rate(rate_ticker, expiration_date, rates)
@@ -2322,18 +2347,7 @@ class MarketOptions:
                     rate = implied
                 else:
                     without_rate.setdefault(ticker, []).append(expiration_date)
-            today = pd.Period(self._current_time().date(), freq="D")
-            projected = (
-                pd.Series(dtype=float)
-                if is_index
-                else self._projected_dividends(
-                    ticker,
-                    today,
-                    get_days_to_expiration(expiration_date, self._current_time()),
-                )
-            )
-            times = projected.index.to_numpy(dtype=float) / 365
-            amounts = projected.to_numpy(dtype=float)
+            times, amounts = self._dividends_until(ticker, expiration_date)
             result = implied_dividend_model.get_implied_dividend_terms(
                 calls,
                 puts,
@@ -2355,7 +2369,7 @@ class MarketOptions:
                 )
             expected = (
                 np.nan
-                if is_index
+                if ticker.startswith("^")
                 else float(amounts @ np.exp(-result["Interest Rate"] * times))
             )
             result = result.to_dict()
@@ -2395,6 +2409,186 @@ class MarketOptions:
                 extra=logger_model.QUALIFIES_ANSWER,
             )
         return table
+
+    @handle_errors
+    def get_option_implied_returns(
+        self,
+        expiration_dates: list[str] | None = None,
+        number_of_expirations: int = 6,
+        risk_aversion: float = 1.0,
+        price_change: float = 0.1,
+        american_option: bool | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the return above the interest rate that investors expect according to the
+        option prices, with the volatility and the probability of a large fall or rise they
+        expect, for every expiry.
+
+        Expected returns are usually estimated from decades of past returns, so they hardly move. Option prices show how
+        much risk investors see today, and Martin (2017) derives from them how much extra return investors at least
+        require for that risk. The estimate reacts at once: it rises when options become expensive, such as in a crisis.
+
+        The formula for the expected excess return is as follows:
+
+            - SVIX = sqrt((E((S_T / F)^2) - 1) / T)
+            - Expected Excess Return = exp(r * T) * (m_1 - 1) / T
+            - Expected Volatility = exp(r * T) * sqrt((m_2 - m_1^2) / T)
+            - m_n = E((S_T / F)^(g + n)) / E((S_T / F)^g)
+
+        Where $$S_T$$ is the stock price at expiration, F the forward price, T the time to expiration in years, r the
+        continuously compounded risk-free rate, g the risk aversion, E the expectation according to the prices of all
+        out-of-the-money options of the expiry and $$m_n$$ the moments that the investor expects. All are per year.
+
+        With a risk aversion of 1 the Expected Excess Return equals $$exp(r * T) * SVIX^2$$. Martin (2017) shows that this
+        is a lower bound for the expected excess return of the market under a mild condition, and finds that it is
+        close to the return itself. The options show the probabilities of an investor without risk aversion. An
+        investor who holds only the market and requires a reward for risk must find a rise more likely, and a fall less
+        likely, to pay those prices. The Probability of Fall and Probability of Rise are what such an investor
+        believes, and the Risk-Neutral ones what the option prices say without that correction.
+
+        For more information, see the following papers:
+
+        - Martin, I. (2017). "What is the Expected Return on the Market?" The Quarterly Journal of Economics, 132(1),
+          367-433.
+        - Kadan, O. and Tang, X. (2020). "A Bound on Expected Stock Returns." The Review of Financial Studies, 33(4),
+          1565-1617.
+        - Martin, I. and Wagner, C. (2019). "What Is the Expected Return on a Stock?" The Journal of Finance, 74(4),
+          1887-1929.
+        - Bliss, R.R. and Panigirtzoglou, N. (2004). "Option-Implied Risk Aversion Estimates." The Journal of Finance,
+          59(1), 407-446.
+
+        The method is made for the market, such as ^SPX or SPY. For a single stock the Expected Excess Return with a
+        risk aversion of 1 is a lower bound under a stricter condition (Kadan and Tang, 2020), which can fail for a
+        stock whose risk is mostly its own: a high SVIX of such a stock is no promise of a high return. Martin and Wagner
+        (2019) expect the returns of two stocks to differ by about half the difference between their $$SVIX^2$$.
+
+        Also known as: SVIX, option-implied equity risk premium, Martin bound, crash probability index.
+
+        Args:
+            expiration_dates (list[str] | None, optional): The expiries to use. Defaults to None,
+                the nearest `number_of_expirations` expiries.
+            number_of_expirations (int, optional): The number of nearest expiries to use when
+                no dates are given, at least 1. Defaults to 6.
+            risk_aversion (float, optional): The relative risk aversion of the investor, from 0 to 10.
+                Defaults to 1, which gives the lower bound of Martin (2017). 0 gives an expected
+                excess return of 0.
+            price_change (float, optional): The fall and the rise in the stock price to give the
+                probability of, between 0 and 1. Defaults to 0.1, for 10%.
+            american_option (bool | None, optional): Whether the options can be exercised early.
+                Defaults to None, which is False for an index (a ticker that starts with ^, other
+                than ^OEX) and True for the others.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and expiry the Days to Expiration, Stock Price, Forward Price, SVIX, Expected
+            Excess Return and Expected Volatility (per year), the Probability of Fall and Probability of Rise up
+            to the expiry, the same two Risk-Neutral, and the number of Strikes used.
+
+        Raises:
+            InvalidArgumentError: If the risk_aversion or the price_change is out of range.
+
+        Notes:
+        - The returns include dividends. The probabilities are of the stock price at the expiry compared to today's,
+          so without dividends and without a fall that recovers before it.
+        - An excess return per year is the one up to the expiry divided by the time in years, not compounded. For an
+          expiry within days it moves a lot with the quotes.
+        - Options on single stocks are American. The volatility of each option is solved with the right to exercise
+          early, and the European price at that volatility is used. The forward price of these comes from
+          `get_implied_dividends` with the Toolkit's risk-free rate.
+        - Only out-of-the-money options with a bid count, without the ones whose volatility lies far from a smooth smile.
+          Nothing is added for prices beyond the lowest and the highest strike, so the SVIX and the Expected Excess
+          Return are somewhat low when few strikes are quoted. A probability there is NaN.
+        - Outside US market hours Yahoo Finance can report a bid and ask of 0, and the values are NaN.
+        - The higher the risk aversion, the more the result depends on the prices of the highest strikes.
+        - Related measures: `get_model_free_implied_volatility`, `get_risk_neutral_moments`, `get_implied_dividends`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(["^SPX"], api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        toolkit.options.get_option_implied_returns(
+            expiration_dates=["2027-01-29", "2027-03-19", "2027-06-17"]
+        )
+        ```
+
+        Which returns:
+
+        |                        |   Days to Expiration |   Stock Price |   Forward Price |   SVIX |   Expected Excess Return |   Expected Volatility |   Probability of Fall |   Probability of Rise |   Risk-Neutral Probability of Fall |   Risk-Neutral Probability of Rise |   Strikes |
+        |:-----------------------|---------------------:|--------------:|----------------:|-------:|-------------------------:|----------------------:|----------------------:|----------------------:|-----------------------------------:|-----------------------------------:|----------:|
+        | ('^SPX', '2027-01-29') |                   30 |       7331.44 |         7328.34 | 0.1645 |                   0.0272 |                0.1539 |                0.0243 |                0.0117 |                             0.0287 |                             0.0087 |       498 |
+        | ('^SPX', '2027-03-19') |                   79 |       7331.44 |         7361.21 | 0.1755 |                   0.0311 |                0.1586 |                0.0588 |                0.1616 |                             0.0764 |                             0.1072 |       465 |
+        | ('^SPX', '2027-06-17') |                  169 |       7331.44 |         7437.87 | 0.1836 |                   0.0345 |                0.162  |                0.1015 |                0.2553 |                             0.1312 |                             0.2271 |       231 |
+        """
+        option_implied_return_model.validate_risk_aversion(risk_aversion)
+        option_implied_return_model.validate_price_change(price_change)
+
+        def terms(
+            ticker, expiration_date, calls, puts, stock_price, time, rate, _
+        ) -> pd.Series:
+            american = _is_american(ticker, american_option)
+            strip, forward = market_metrics_model.get_model_free_strip(
+                calls, puts, time, rate
+            )
+            if american and not strip.empty:
+                implied = implied_dividend_model.get_implied_dividend_terms(
+                    calls,
+                    puts,
+                    stock_price,
+                    time,
+                    rate,
+                    True,
+                    *self._dividends_until(ticker, expiration_date),
+                )["Forward Price"]
+                forward = implied if np.isfinite(implied) else forward
+            volatility = (
+                pd.Series(dtype=float)
+                if strip.empty
+                else option_implied_return_model.get_out_of_the_money_volatility(
+                    strip, stock_price, forward, rate, time, american
+                )
+            )
+            result = option_implied_return_model.get_option_implied_return_terms(
+                volatility,
+                stock_price,
+                forward if np.isfinite(forward) else stock_price,
+                rate,
+                time,
+                risk_aversion,
+                price_change,
+            )
+            if np.isnan(result["SVIX"]):
+                logger.warning(
+                    "%s has too few options with a bid for its %s expiry, so its implied "
+                    "returns are empty. Outside US market hours Yahoo Finance can report a bid "
+                    "and ask of 0; try again during market hours.",
+                    ticker,
+                    expiration_date,
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+            return pd.concat(
+                [
+                    pd.Series({"Stock Price": stock_price, "Forward Price": forward}),
+                    result,
+                ]
+            )
+
+        return self._per_expiry(
+            terms,
+            expiration_dates,
+            number_of_expirations,
+            rounding,
+            with_ticker=True,
+        )
 
     def _hedge_inputs(
         self, ticker: str, date: pd.Period, volatility: float | None

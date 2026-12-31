@@ -86,8 +86,6 @@ _MODULES = {
         "get_power_moment",
         "get_price_probability",
         "get_smooth_smile",
-        "validate_price_change",
-        "validate_risk_aversion",
     ],
     "financetoolkit.options.multiasset.multi_asset_model": [
         "get_basket_option",
@@ -403,8 +401,6 @@ __all__ = [
     "get_zomma",
     "simulate_gbm_paths",
     "simulate_heston_paths",
-    "validate_price_change",
-    "validate_risk_aversion",
 ]
 
 if TYPE_CHECKING:
@@ -482,8 +478,6 @@ if TYPE_CHECKING:
         get_power_moment,
         get_price_probability,
         get_smooth_smile,
-        validate_price_change,
-        validate_risk_aversion,
     )
     from financetoolkit.options.multiasset.multi_asset_model import (
         get_basket_option,

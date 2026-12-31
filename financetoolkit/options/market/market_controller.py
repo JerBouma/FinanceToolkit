@@ -14,6 +14,8 @@ from financetoolkit.options.helpers import (
     get_time_to_expiration,
     no_options_reason,
     validate_positive_inputs,
+    validate_price_change,
+    validate_risk_aversion,
 )
 from financetoolkit.options.market import (
     hedging_model,
@@ -2523,14 +2525,14 @@ class MarketOptions:
 
         Which returns:
 
-        |                        |   Days to Expiration |   Stock Price |   Forward Price |   SVIX |   Expected Excess Return |   Expected Volatility |   Probability of Fall |   Probability of Rise |   Risk-Neutral Probability of Fall |   Risk-Neutral Probability of Rise |   Strikes |
-        |:-----------------------|---------------------:|--------------:|----------------:|-------:|-------------------------:|----------------------:|----------------------:|----------------------:|-----------------------------------:|-----------------------------------:|----------:|
-        | ('^SPX', '2027-01-29') |                   30 |       7331.44 |         7328.34 | 0.1645 |                   0.0272 |                0.1539 |                0.0243 |                0.0117 |                             0.0287 |                             0.0087 |       498 |
-        | ('^SPX', '2027-03-19') |                   79 |       7331.44 |         7361.21 | 0.1755 |                   0.0311 |                0.1586 |                0.0588 |                0.1616 |                             0.0764 |                             0.1072 |       465 |
-        | ('^SPX', '2027-06-17') |                  169 |       7331.44 |         7437.87 | 0.1836 |                   0.0345 |                0.162  |                0.1015 |                0.2553 |                             0.1312 |                             0.2271 |       231 |
+        | Ticker   | Expiration   |   Days to Expiration |   Stock Price |   Forward Price |   SVIX |   Expected Excess Return |   Expected Volatility |   Probability of Fall |   Probability of Rise |   Risk-Neutral Probability of Fall |   Risk-Neutral Probability of Rise |   Strikes |
+        |:---------|:-------------|---------------------:|--------------:|----------------:|-------:|-------------------------:|----------------------:|----------------------:|----------------------:|-----------------------------------:|-----------------------------------:|----------:|
+        | ^SPX     | 2027-01-29   |                   29 |       7288.85 |         7309.9  | 0.1681 |                   0.0284 |                0.157  |                0.0258 |                0.0024 |                             0.0304 |                             0.0021 |       529 |
+        | ^SPX     | 2027-03-19   |                   78 |       7288.47 |         7343.23 | 0.1771 |                   0.0317 |                0.1598 |                0.0678 |                0.0564 |                             0.0833 |                             0.0507 |       468 |
+        | ^SPX     | 2027-06-17   |                  168 |       7301.38 |         7427.61 | 0.1836 |                   0.0345 |                0.162  |                0.1037 |                0.2599 |                             0.1343 |                             0.2319 |       232 |
         """
-        option_implied_return_model.validate_risk_aversion(risk_aversion)
-        option_implied_return_model.validate_price_change(price_change)
+        validate_risk_aversion(risk_aversion)
+        validate_price_change(price_change)
 
         def terms(
             ticker, expiration_date, calls, puts, stock_price, time, rate, _

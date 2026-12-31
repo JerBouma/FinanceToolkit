@@ -4,20 +4,23 @@ __docformat__ = "google"
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import brentq
 from scipy.stats import norm
 
 from financetoolkit.options.helpers import (
     validate_numeric_inputs,
     validate_positive_inputs,
+    validate_price_change,
+    validate_risk_aversion,
 )
 from financetoolkit.options.market.market_metrics_model import (
     get_replicated_payoff,
 )
 from financetoolkit.options.pricing.american_model import get_qd_plus
-from financetoolkit.options.pricing.black_scholes_model import get_black_scholes
+from financetoolkit.options.pricing.black_scholes_model import (
+    get_black_scholes,
+    get_implied_volatility,
+)
 from financetoolkit.options.volatility import svi_model
-from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The strikes per standard deviation of the return at which the smile is read, and the fewest
 # in total, so that the payoffs are close to linear between two strikes.
@@ -29,12 +32,59 @@ MINIMUM_GRID = 200
 OUTLIER_THRESHOLD = 6.0
 MINIMUM_DISTANCE = 0.01
 
-# The highest volatility that is searched for.
-MAXIMUM_VOLATILITY = 10.0
+# The volatility of an American option is found when a step changes it by less than this, which
+# takes a few steps.
+VOLATILITY_TOLERANCE = 1e-7
+MAXIMUM_STEPS = 50
 
-# The highest relative risk aversion: beyond it the result rests on the prices of the few
-# highest strikes.
-MAXIMUM_RISK_AVERSION = 10.0
+# How far the quotes around a strike count for the distance of the smile to the smooth curve, in
+# standard deviations of the return: narrow enough to follow the smile, wide enough to average out
+# the noise of single quotes.
+SMILE_BANDWIDTH = 0.4
+DISTANCE_GRID = 801
+
+
+def _solve_volatility(
+    market_price: float,
+    stock_price: float,
+    strike_price: float,
+    risk_free_rate: float,
+    time_to_expiration: float,
+    dividend_yield: float,
+    put_option: bool,
+    american_option: bool,
+) -> float:
+    """
+    The volatility at which an out-of-the-money option is worth its market price. That of an
+    American option is the European volatility of the price without the value of early exercise,
+    which follows from the volatility itself and is found in a few steps.
+    """
+    terms = (stock_price, strike_price, risk_free_rate)
+    volatility = get_implied_volatility(
+        market_price, *terms, time_to_expiration, dividend_yield, put_option
+    )
+    if not american_option:
+        return volatility
+
+    for _ in range(MAXIMUM_STEPS):
+        if np.isnan(volatility):
+            return np.nan
+        option = (*terms, volatility, time_to_expiration, dividend_yield)
+        early_exercise = float(
+            get_qd_plus(*option, put_option=put_option)
+            - get_black_scholes(*option, put_option=put_option)
+        )
+        previous, volatility = volatility, get_implied_volatility(
+            market_price - max(early_exercise, 0.0),
+            *terms,
+            time_to_expiration,
+            dividend_yield,
+            put_option,
+        )
+        if abs(volatility - previous) < VOLATILITY_TOLERANCE:
+            return volatility
+
+    return np.nan
 
 
 def get_out_of_the_money_volatility(
@@ -69,38 +119,42 @@ def get_out_of_the_money_volatility(
     dividend_yield = (
         risk_free_rate - np.log(forward_price / stock_price) / time_to_expiration
     )
-    price_option = get_qd_plus if american_option else get_black_scholes
-
-    def solve(strike: float, market_price: float, put_option: bool) -> float:
-        def error(volatility: float) -> float:
-            return (
-                float(
-                    price_option(
-                        stock_price,
-                        strike,
-                        risk_free_rate,
-                        volatility,
-                        time_to_expiration,
-                        dividend_yield,
-                        put_option=put_option,
-                    )
-                )
-                - market_price
-            )
-
-        try:
-            return brentq(error, 1e-3, MAXIMUM_VOLATILITY, xtol=1e-8)
-        except ValueError:
-            return np.nan
-
     volatility = {}
     for strike, prices in strip.iterrows():
         put_option = float(strike) <= forward_price
         price = float(prices["Put Price" if put_option else "Call Price"])
         if price > 0:
-            volatility[float(strike)] = solve(float(strike), price, put_option)
+            volatility[float(strike)] = _solve_volatility(
+                price,
+                stock_price,
+                float(strike),
+                risk_free_rate,
+                time_to_expiration,
+                dividend_yield,
+                put_option,
+                american_option,
+            )
 
     return pd.Series(volatility, dtype=float).dropna().sort_index()
+
+
+def _fit_smile(
+    volatility: pd.Series, forward_price: float, time_to_expiration: float
+) -> dict[str, float]:
+    """The SVI parameters of a smile, fitted in units of the at-the-money standard deviation."""
+    log_moneyness = np.log(volatility.index.to_numpy(dtype=float) / forward_price)
+    variance = volatility.to_numpy() ** 2 * time_to_expiration
+    level = float(variance[np.argmin(np.abs(log_moneyness))])
+    width = np.sqrt(level)
+    scaled = svi_model.get_svi_parameters(log_moneyness / width, variance / level)
+
+    return {
+        "a": scaled["a"] * level,
+        "b": scaled["b"] * level / width,
+        "rho": scaled["rho"],
+        "m": scaled["m"] * width,
+        "sigma": scaled["sigma"] * width,
+    }
 
 
 def get_smooth_smile(
@@ -124,27 +178,13 @@ def get_smooth_smile(
     """
     fewest = svi_model.MINIMUM_OBSERVATIONS_FOR_SVI_FIT
 
-    def fit(kept: pd.Series) -> dict[str, float]:
-        log_moneyness = np.log(kept.index.to_numpy(dtype=float) / forward_price)
-        variance = kept.to_numpy() ** 2 * time_to_expiration
-        level = float(variance[np.argmin(np.abs(log_moneyness))])
-        width = np.sqrt(level)
-        scaled = svi_model.get_svi_parameters(log_moneyness / width, variance / level)
-        return {
-            "a": scaled["a"] * level,
-            "b": scaled["b"] * level / width,
-            "rho": scaled["rho"],
-            "m": scaled["m"] * width,
-            "sigma": scaled["sigma"] * width,
-        }
-
     kept = volatility
     parameters: dict[str, float] = {}
     # Each round without the worst quotes gives a curve that the next ones stand out from.
     for _ in range(5):
         if len(kept) < fewest:
             return volatility.iloc[:0], {}
-        parameters = fit(kept)
+        parameters = _fit_smile(kept, forward_price, time_to_expiration)
         curve = svi_model.get_svi_implied_volatility(
             np.log(volatility.index.to_numpy(dtype=float) / forward_price),
             time_to_expiration,
@@ -231,8 +271,71 @@ def get_power_moment(
     )
 
 
+def _smooth_distance(
+    log_moneyness: np.ndarray, distance: np.ndarray, grid: np.ndarray, bandwidth: float
+) -> np.ndarray:
+    """
+    The distance of the quoted smile to the smooth curve on a grid: at every point a straight line
+    through the quotes around it, weighted by a normal density (a local linear regression).
+    """
+    gap = log_moneyness - grid[:, None]
+    # In logs, so that the closest quote still counts where the strikes lie far apart.
+    log_weights = -0.5 * (gap / bandwidth) ** 2
+    weights = np.exp(log_weights - log_weights.max(axis=1, keepdims=True))
+    weights /= weights.sum(axis=1, keepdims=True)
+    mean_gap, mean_distance = (weights * gap).sum(axis=1), weights @ distance
+    spread = (weights * gap**2).sum(axis=1) - mean_gap**2
+    covariance = (weights * gap) @ distance - mean_gap * mean_distance
+    # The line needs quotes on more than one point; otherwise the average is used.
+    slope = np.divide(
+        covariance,
+        spread,
+        out=np.zeros_like(spread),
+        where=spread > 1e-4 * bandwidth**2,
+    )
+
+    return mean_distance - slope * mean_gap
+
+
+def _curve_volatility(
+    log_moneyness: np.ndarray,
+    svi_parameters: dict[str, float],
+    time_to_expiration: float,
+) -> np.ndarray:
+    """The volatility of the smooth curve, see `get_smooth_smile`."""
+    return np.asarray(
+        svi_model.get_svi_implied_volatility(
+            log_moneyness, time_to_expiration, **svi_parameters
+        )
+    )
+
+
+def _smile_volatility(
+    log_moneyness: np.ndarray,
+    quoted: np.ndarray,
+    distance: np.ndarray,
+    svi_parameters: dict[str, float],
+    time_to_expiration: float,
+) -> np.ndarray:
+    """
+    The volatility of the smooth curve plus the average distance of the quotes to it. Beyond the
+    lowest and highest strike it stays that of the last strike: the curve can rise there faster
+    than any distribution allows, after which the probabilities no longer add up to 1.
+    """
+    deviation = float(
+        _curve_volatility(np.array([0.0]), svi_parameters, time_to_expiration)[0]
+    ) * np.sqrt(time_to_expiration)
+    grid = np.linspace(quoted[0], quoted[-1], DISTANCE_GRID)
+    smooth = _smooth_distance(quoted, distance, grid, SMILE_BANDWIDTH * deviation)
+    nearest = np.clip(log_moneyness, quoted[0], quoted[-1])
+    curve = _curve_volatility(nearest, svi_parameters, time_to_expiration)
+
+    return np.maximum(curve + np.interp(nearest, grid, smooth), 1e-3)
+
+
 def get_price_probability(
     price: float,
+    volatility: pd.Series,
     svi_parameters: dict[str, float],
     forward_price: float,
     time_to_expiration: float,
@@ -247,7 +350,9 @@ def get_price_probability(
         - Probability = E(I * S_T^g) / E(S_T^g)
 
     with $$S_T$$ the stock price at expiration, I equal to 1 when it is below the price K and 0
-    otherwise, g the risk aversion and E the risk-neutral expectation under the smooth smile.
+    otherwise, g the risk aversion and E the risk-neutral expectation under the smooth smile. The
+    smile is the curve of `get_smooth_smile` plus the average distance of the quotes around each
+    strike to it, as one curve can not follow every shape, such as that before an earnings report.
     With a risk aversion of 0 this is the risk-neutral probability, and with 1 the crash
     probability of Martin (2017), which follows from the put prices alone:
 
@@ -263,6 +368,7 @@ def get_price_probability(
 
     Args:
         price (float): The price K.
+        volatility (pd.Series): The volatility by strike, see `get_smooth_smile`.
         svi_parameters (dict[str, float]): The parameters of the smile, see `get_smooth_smile`.
         forward_price (float): The forward price of the underlying for the expiry.
         time_to_expiration (float): The time to expiration in years.
@@ -272,22 +378,27 @@ def get_price_probability(
         float: The probability.
     """
 
-    def put_prices(strikes: np.ndarray) -> np.ndarray:
-        smile = svi_model.get_svi_implied_volatility(
-            np.log(strikes), time_to_expiration, **svi_parameters
-        )
-        return _forward_prices(strikes, np.asarray(smile), time_to_expiration)[1]
+    deviation = float(
+        _curve_volatility(np.array([0.0]), svi_parameters, time_to_expiration)[0]
+    ) * np.sqrt(time_to_expiration)
 
-    level = svi_model.get_svi_implied_volatility(
-        np.array([0.0]), time_to_expiration, **svi_parameters
+    quoted = np.log(volatility.index.to_numpy(dtype=float) / forward_price)
+    distance = volatility.to_numpy() - _curve_volatility(
+        quoted, svi_parameters, time_to_expiration
     )
-    deviation = float(np.asarray(level)[0]) * np.sqrt(time_to_expiration)
+
+    def put_prices(strikes: np.ndarray) -> np.ndarray:
+        smile = _smile_volatility(
+            np.log(strikes), quoted, distance, svi_parameters, time_to_expiration
+        )
+        return _forward_prices(strikes, smile, time_to_expiration)[1]
+
     target = price / forward_price
     # The probability up to each strike is the slope of the put price; the steps between them
     # are the weights of the risk-neutral distribution.
     reach = max(12 * deviation, 2 * abs(np.log(target)))
     edges = np.exp(np.linspace(-reach, reach, 6001))
-    step = edges * 1e-4
+    step = edges * 0.02 * deviation
     below = (put_prices(edges + step) - put_prices(edges - step)) / (2 * step)
     middles = (edges[1:] + edges[:-1]) / 2
     weights = np.diff(below) * middles**risk_aversion
@@ -373,7 +484,7 @@ def get_option_implied_return_terms(
         if kept.empty or not kept.index[0] <= price <= kept.index[-1]:
             return np.nan
         return get_price_probability(
-            price, parameters, forward_price, time_to_expiration, aversion
+            price, kept, parameters, forward_price, time_to_expiration, aversion
         )
 
     fall, rise = stock_price * (1 - price_change), stock_price * (1 + price_change)
@@ -390,36 +501,3 @@ def get_option_implied_return_terms(
             "Strikes": float(len(kept)),
         }
     )
-
-
-def validate_risk_aversion(risk_aversion: float) -> None:
-    """
-    Refuse a relative risk aversion outside 0 to 10.
-
-    Args:
-        risk_aversion (float): The relative risk aversion.
-
-    Raises:
-        InvalidArgumentError: If it is not a number from 0 to 10.
-    """
-    if not 0 <= risk_aversion <= MAXIMUM_RISK_AVERSION:
-        raise InvalidArgumentError(
-            f"The risk_aversion must be a number from 0 to {MAXIMUM_RISK_AVERSION:g}, not "
-            f"{risk_aversion!r}."
-        )
-
-
-def validate_price_change(price_change: float) -> None:
-    """
-    Refuse a price change that is not between 0 and 1.
-
-    Args:
-        price_change (float): The price change as a decimal.
-
-    Raises:
-        InvalidArgumentError: If it is not a number between 0 and 1.
-    """
-    if not 0 < price_change < 1:
-        raise InvalidArgumentError(
-            f"The price_change is a decimal between 0 and 1, 0.1 for 10%, not {price_change!r}."
-        )

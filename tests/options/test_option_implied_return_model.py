@@ -7,7 +7,7 @@ from scipy.stats import norm
 
 from financetoolkit.options.market import option_implied_return_model
 from financetoolkit.options.pricing import american_model, black_scholes_model
-from financetoolkit.options.volatility import heston_model
+from financetoolkit.options.volatility import heston_model, svi_model
 
 STOCK = 100.0
 NAMES = [
@@ -151,6 +151,77 @@ def test_probability_follows_the_put_prices():
     assert terms["Probability of Fall"] == pytest.approx(
         (80 * slope - price) / STOCK, abs=3e-3
     )
+
+
+def test_the_probability_follows_a_smile_that_no_smooth_curve_fits():
+    # Two outcomes, as before an earnings report: the average of a lognormal price 8% above and
+    # one 8% below the forward price.
+    time, volatility = 0.05, 0.25
+    strikes = np.arange(85.0, 120.0, 1.0)
+    strip = pd.DataFrame(
+        {
+            name: np.mean(
+                [
+                    black_scholes_model.get_black_scholes(
+                        STOCK * level, strikes, 0.0, volatility, time, put_option=put
+                    )
+                    for level in (0.92, 1.08)
+                ],
+                axis=0,
+            )
+            for name, put in (("Call Price", False), ("Put Price", True))
+        },
+        index=strikes,
+    )
+    smile = option_implied_return_model.get_out_of_the_money_volatility(
+        strip, STOCK, STOCK, 0.0, time
+    )
+    terms = option_implied_return_model.get_option_implied_return_terms(
+        smile, STOCK, STOCK, 0.0, time
+    )
+    deviation = volatility * np.sqrt(time)
+    fall, rise = (
+        np.mean(
+            norm.cdf(
+                (np.log(price / np.array([92.0, 108.0]))) / deviation + deviation / 2
+            )
+        )
+        for price in (90.0, 110.0)
+    )
+
+    assert terms["Risk-Neutral Probability of Fall"] == pytest.approx(fall, abs=6e-3)
+    assert terms["Risk-Neutral Probability of Rise"] == pytest.approx(
+        1 - rise, abs=6e-3
+    )
+
+
+@pytest.mark.parametrize("price", [80.0, 95.0, 110.0])
+def test_a_curve_that_is_too_steep_beyond_the_strikes_does_not_move_the_probability(
+    price,
+):
+    # The curve of an index chain: it follows the quotes, but beyond the last strike the total
+    # variance rises by 10 times the log-moneyness, where a distribution allows at most 2.
+    time = 78 / 365
+    curve = {"a": -0.38256, "b": 5.42491, "rho": 0.964345, "m": 1.09824}
+    curve["sigma"] = 0.268357
+    strikes = np.arange(70.0, 121.0, 1.0)
+
+    def volatility(strike):
+        return svi_model.get_svi_implied_volatility(
+            np.log(strike / STOCK), time, **curve
+        )
+
+    low, high = (
+        black_scholes_model.get_black_scholes(
+            STOCK, strike, 0.0, volatility(strike), time, put_option=True
+        )
+        for strike in (price - 0.01, price + 0.01)
+    )
+    probability = option_implied_return_model.get_price_probability(
+        price, pd.Series(volatility(strikes), index=strikes), curve, STOCK, time
+    )
+
+    assert probability == pytest.approx((high - low) / 0.02, abs=2e-3)
 
 
 def test_old_quotes_are_left_out():

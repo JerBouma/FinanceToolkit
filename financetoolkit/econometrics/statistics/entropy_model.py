@@ -457,11 +457,25 @@ def get_ordinal_patterns(
 
     Returns:
         np.ndarray: A pattern number per stretch, from 0 to order^order - 1.
+            Orders of 16 or more use Python integers to keep every digit.
     """
     embedded = delay_embedding(np.asarray(data, dtype=float), order, delay)
+    if len(embedded) == 0:
+        return np.empty(0, dtype=np.int64)
+
     ranks = np.argsort(embedded, axis=1, kind="stable")
 
-    return ranks @ (order ** np.arange(order))
+    # All base-order codes fit in a signed 64-bit integer up to order 15.
+    if order < 16:  # noqa: PLR2004
+        return ranks @ (order ** np.arange(order, dtype=np.int64))
+
+    # Accumulate from the highest digit without storing all the large powers.
+    order = int(order)
+    codes = np.zeros(len(ranks), dtype=object)
+    for digit in ranks.T[::-1]:
+        codes *= order
+        codes += digit
+    return codes
 
 
 def get_permutation_entropy(
@@ -513,7 +527,7 @@ def get_permutation_entropy(
     shares = np.unique(patterns, return_counts=True)[1] / len(patterns)
     entropy = -np.sum(shares * np.log2(shares))
 
-    return float(entropy / np.log2(math.factorial(order)) if normalize else entropy)
+    return float(entropy / math.log2(math.factorial(order)) if normalize else entropy)
 
 
 def get_spectral_entropy(

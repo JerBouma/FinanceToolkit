@@ -528,6 +528,13 @@ def test_growth_of_intraday_bars_is_taken_over_the_previous_bar():
     assert growth.iloc[1:].tolist() == pytest.approx([0.1, -0.1])
 
 
+def test_compound_growth_of_intraday_bars_is_refused():
+    minutes = pd.period_range("2024-01-02 09:00", periods=3, freq="min")
+
+    with pytest.raises(ValueError, match="not min"):
+        statistics_model.periods_per_year(pd.Series([1.0, 2.0, 3.0], index=minutes))
+
+
 def test_growth_is_missing_for_a_missing_period_and_the_period_after_it():
     periods = pd.period_range("2019", periods=5, freq="Y")
     data = pd.DataFrame([[100, 110, np.nan, 130, 143.0]], index=["A"], columns=periods)

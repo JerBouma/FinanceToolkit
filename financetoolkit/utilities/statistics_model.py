@@ -1720,7 +1720,7 @@ def shift_periods(
         and len(labels) > 0
         and labels.is_unique
         and not labels.hasnans
-        and labels.freqstr.upper().startswith(("Y", "A", "Q", "M", "W"))
+        and labels.freqstr.startswith(("Y", "A", "Q", "M", "W"))
     ):
         every_period = pd.period_range(labels.min(), labels.max(), freq=labels.freq)
 
@@ -1787,8 +1787,9 @@ def periods_per_year(dataset: pd.Series | pd.DataFrame, axis: str = "columns") -
     frequency = getattr(dates, "freqstr", None)
 
     # The frequency's first letter names its unit, e.g. "Y-DEC", "A", "Q-DEC", "QE", "M" or "W-SUN".
+    # Its case matters: "M" is a month and "min" a minute.
     for prefix, count in (("Y", 1), ("A", 1), ("Q", 4), ("M", 12), ("W", 52)):
-        if frequency and frequency.upper().startswith(prefix):
+        if frequency and frequency.startswith(prefix):
             return count
 
     raise ValueError(

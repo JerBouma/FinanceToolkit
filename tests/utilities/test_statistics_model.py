@@ -512,6 +512,29 @@ def test_apply_rounding_prints_no_negative_zero():
     )
 
 
+def test_growth_of_intraday_bars_is_taken_over_the_previous_bar():
+    # Hourly bars are indexed by minutes, whose code "min" is not the "M" of months: the bar
+    # before 10:00 is the one of 09:00, not the empty minute of 09:59.
+    bars = pd.Series(
+        [100.0, 110.0, 99.0],
+        index=pd.PeriodIndex(
+            ["2024-01-02 09:00", "2024-01-02 10:00", "2024-01-02 11:00"], freq="min"
+        ),
+    )
+
+    growth = statistics_model.calculate_growth(bars)
+
+    assert np.isnan(growth.iloc[0])
+    assert growth.iloc[1:].tolist() == pytest.approx([0.1, -0.1])
+
+
+def test_compound_growth_of_intraday_bars_is_refused():
+    minutes = pd.period_range("2024-01-02 09:00", periods=3, freq="min")
+
+    with pytest.raises(ValueError, match="not min"):
+        statistics_model.periods_per_year(pd.Series([1.0, 2.0, 3.0], index=minutes))
+
+
 def test_growth_is_missing_for_a_missing_period_and_the_period_after_it():
     periods = pd.period_range("2019", periods=5, freq="Y")
     data = pd.DataFrame([[100, 110, np.nan, 130, 143.0]], index=["A"], columns=periods)

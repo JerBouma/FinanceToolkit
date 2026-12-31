@@ -714,3 +714,11 @@ def test_bill_yield_of_a_dated_price_counts_the_following_year():
 
     assert round(yield_to_maturity * 100, 2) == 5.44
     assert duration == pytest.approx(28 / 366 / (1 + yield_to_maturity * 28 / 366))
+
+
+def test_a_bond_without_a_price_has_no_current_yield():
+    current_yield = bond_model.get_current_yield(100, 0.05, pd.Series([80.0, np.nan]))
+
+    assert current_yield.iloc[0] == pytest.approx(0.0625)
+    assert np.isnan(current_yield.iloc[1])
+    assert np.isnan(bond_model.get_current_yield(100, 0.05, np.nan))

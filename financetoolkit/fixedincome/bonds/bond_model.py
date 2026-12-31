@@ -347,7 +347,7 @@ def get_current_yield(par_value: float, coupon_rate: float, bond_price: float):
         float: The current yield of the bond.
     """
     for name, value in (("par_value", par_value), ("bond_price", bond_price)):
-        if not value > 0:
+        if np.any(np.asarray(value) <= 0):
             raise InvalidArgumentError(
                 f"{name} must be above 0, not {value!r}. A bond with no {name.replace('_', ' ')} "
                 "has no current yield."
@@ -399,7 +399,7 @@ def get_effective_yield(coupon_rate: float, frequency: int) -> float:
         raise InvalidArgumentError(
             "The frequency must be a positive number of payments per year."
         )
-    if not coupon_rate > -frequency:
+    if np.any(np.asarray(coupon_rate) <= -frequency):
         # At -100% a coupon period or below the compounding turns a loss of more than the
         # whole coupon into a smaller one (a -300% coupon paid twice a year would read as
         # -75%), which no reinvestment earns.

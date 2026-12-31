@@ -132,3 +132,9 @@ def test_loan_terms_without_an_annuity_are_refused():
 
     # A negative rate above -100% a payment still has an annuity.
     assert loan_model.get_loan_payment(1000, -0.05, 1) > 0
+
+
+def test_a_missing_rate_has_no_payment():
+    payment = loan_model.get_loan_payment(1000, pd.Series([0.05, np.nan]), 1)
+
+    assert payment.isna().tolist() == [False, True]

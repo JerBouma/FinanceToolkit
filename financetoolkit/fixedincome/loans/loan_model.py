@@ -19,17 +19,17 @@ def _check_loan_terms(
     """Refuse terms that have no annuity, as the loans controller does: an amount, a term or a
     number of payments of zero or below, or a rate of -100% a period or below, at which a
     balance cannot grow back. Without this a term of zero gives a payment of -inf and a
-    negative term a negative payment."""
+    negative term a negative payment. A missing value stays missing."""
     for name, value in (
         (amount_name, amount),
         ("years", years),
         ("payments_per_year", payments_per_year),
     ):
-        if not value > 0:
+        if np.any(np.asarray(value) <= 0):
             raise InvalidArgumentError(
                 f"{name} must be above 0, not {value!r}. Please pass a positive {name}."
             )
-    if not np.all(np.asarray(rate, dtype=float) > -payments_per_year):
+    if np.any(np.asarray(rate, dtype=float) <= -payments_per_year):
         raise InvalidArgumentError(
             f"rate must be above {-payments_per_year} (above -100% a payment), not {rate!r}."
         )

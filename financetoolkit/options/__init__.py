@@ -33,6 +33,10 @@ _MODULES = {
         "get_vomma",
         "get_zomma",
     ],
+    "financetoolkit.options.market.earnings_volatility_model": [
+        "get_earnings_volatility_terms",
+        "get_expected_absolute_move",
+    ],
     "financetoolkit.options.market.hedging_model": [
         "get_delta_hedging_profit_and_loss",
         "get_delta_hedging_simulation",
@@ -284,8 +288,10 @@ __all__ = [
     "get_double_touch_option",
     "get_dual_delta",
     "get_dual_gamma",
+    "get_earnings_volatility_terms",
     "get_epsilon",
     "get_exchange_option",
+    "get_expected_absolute_move",
     "get_extendible_option",
     "get_finite_difference_barrier_option",
     "get_finite_difference_option",
@@ -424,6 +430,10 @@ if TYPE_CHECKING:
         get_veta,
         get_vomma,
         get_zomma,
+    )
+    from financetoolkit.options.market.earnings_volatility_model import (
+        get_earnings_volatility_terms,
+        get_expected_absolute_move,
     )
     from financetoolkit.options.market.hedging_model import (
         get_delta_hedging_profit_and_loss,

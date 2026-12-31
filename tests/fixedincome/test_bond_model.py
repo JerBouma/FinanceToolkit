@@ -384,6 +384,19 @@ def test_get_effective_yield_compounds_the_coupon_payments():
     with pytest.raises(ValueError, match="positive"):
         bond_model.get_effective_yield(0.06, 0)
 
+    # A price of zero divided by zero and a negative price read as a negative yield;
+    # a coupon of -100% a period or below compounds into a smaller loss than it is.
+    with pytest.raises(ValueError, match="bond_price must be above 0"):
+        bond_model.get_current_yield(1000, 0.05, 0)
+    with pytest.raises(ValueError, match="bond_price must be above 0"):
+        bond_model.get_current_yield(1000, 0.05, -100)
+    with pytest.raises(ValueError, match="par_value must be above 0"):
+        bond_model.get_current_yield(0, 0.05, 950)
+    with pytest.raises(ValueError, match="coupon_rate must be above -2"):
+        bond_model.get_effective_yield(-3, 2)
+    with pytest.raises(ValueError, match="coupon_rate must be above -1"):
+        bond_model.get_effective_yield(-2, 1)
+
 
 def test_dollar_duration_and_dv01_of_a_zero_coupon_bond():
     # A two-year zero at 5%: price 100 / 1.05^2, Macaulay duration 2, modified 2 / 1.05.

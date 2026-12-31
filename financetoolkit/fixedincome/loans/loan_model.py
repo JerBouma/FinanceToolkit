@@ -9,6 +9,32 @@ from financetoolkit.helpers import get_annuity_factor
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
+def _check_loan_terms(
+    amount_name: str,
+    amount: float,
+    rate: float | pd.Series,
+    years: float,
+    payments_per_year: int,
+) -> None:
+    """Refuse terms that have no annuity, as the loans controller does: an amount, a term or a
+    number of payments of zero or below, or a rate of -100% a period or below, at which a
+    balance cannot grow back. Without this a term of zero gives a payment of -inf and a
+    negative term a negative payment. A missing value stays missing."""
+    for name, value in (
+        (amount_name, amount),
+        ("years", years),
+        ("payments_per_year", payments_per_year),
+    ):
+        if np.any(np.asarray(value) <= 0):
+            raise InvalidArgumentError(
+                f"{name} must be above 0, not {value!r}. Please pass a positive {name}."
+            )
+    if np.any(np.asarray(rate, dtype=float) <= -payments_per_year):
+        raise InvalidArgumentError(
+            f"rate must be above {-payments_per_year} (above -100% a payment), not {rate!r}."
+        )
+
+
 def get_loan_payment(
     principal: float,
     rate: float | pd.Series,
@@ -39,6 +65,7 @@ def get_loan_payment(
     Returns:
         float | pd.Series: The payment per period, a series when rate is one.
     """
+    _check_loan_terms("principal", principal, rate, years, payments_per_year)
     periodic_rate = np.asarray(rate, dtype=float) / payments_per_year
     number_of_payments = years * payments_per_year
 
@@ -79,6 +106,7 @@ def get_affordable_loan(
     Returns:
         float | pd.Series: The principal, a series when rate is one.
     """
+    _check_loan_terms("payment", payment, rate, years, payments_per_year)
     periodic_rate = np.asarray(rate, dtype=float) / payments_per_year
     number_of_payments = years * payments_per_year
 
@@ -122,6 +150,7 @@ def get_amortization_schedule(
         ValueError: If the term is not a whole number of payments, as the schedule has a
             row per payment.
     """
+    _check_loan_terms("principal", principal, rate, years, payments_per_year)
     number_of_payments = int(round(years * payments_per_year))
     if not np.isclose(years * payments_per_year, number_of_payments):
         raise InvalidArgumentError(

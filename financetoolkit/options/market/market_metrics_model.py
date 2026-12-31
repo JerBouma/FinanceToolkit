@@ -427,7 +427,9 @@ def get_delta_volatility(
     the continuously compounded dividend yield, T the time to expiration in years and σ the
     option's own implied volatility (the spot delta, with the dividend discount, not the
     forward delta). The implied volatility at exactly `delta` is interpolated linearly in
-    delta between the two quoted strikes around it, not read from a fitted smile.
+    delta between the two quoted strikes around it, not read from a fitted smile. Far from the
+    stock price a last trade of weeks ago can give an option the same delta once more, so the two
+    strikes closest to the stock price are used.
 
     For more information, see the following book:
 
@@ -484,10 +486,11 @@ def get_delta_volatility(
     volatility = _positive_volatility(chain)
     if len(volatility) < 2:  # noqa: PLR2004
         return np.nan
+    strikes = volatility.index.to_numpy(dtype=float)
     option_delta = np.abs(
         greeks_model.get_delta(
             stock_price=float(stock_price),
-            strike_price=volatility.index.to_numpy(dtype=float),
+            strike_price=strikes,
             time_to_expiration=float(time_to_expiration),
             risk_free_rate=float(risk_free_rate),
             volatility=volatility.to_numpy(dtype=float),
@@ -495,11 +498,18 @@ def get_delta_volatility(
             put_option=put_option,
         )
     )
-    order = np.argsort(option_delta)
-    option_delta, values = option_delta[order], volatility.to_numpy()[order]
-    if not option_delta.min() <= delta <= option_delta.max():
+    volatility = volatility.to_numpy(dtype=float)
+    around = np.flatnonzero(
+        (np.minimum(option_delta[:-1], option_delta[1:]) <= delta)
+        & (np.maximum(option_delta[:-1], option_delta[1:]) >= delta)
+    )
+    if around.size == 0:
         return np.nan
-    return float(np.interp(delta, option_delta, values))
+    distance = np.abs((strikes[around] + strikes[around + 1]) / 2 - stock_price)
+    lower = around[np.argmin(distance)]
+    pair = np.array([lower, lower + 1])
+    pair = pair[np.argsort(option_delta[pair])]
+    return float(np.interp(delta, option_delta[pair], volatility[pair]))
 
 
 def get_volatility_skew(

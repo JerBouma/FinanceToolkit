@@ -11488,7 +11488,7 @@ class Toolkit:
         toolkit = Toolkit(["AAPL", "MSFT"], api_key="FINANCIAL_MODELING_PREP_KEY")
 
         # Remove only the price history of a single ticker
-        toolkit.clear_cache(source="YahooFinance", ticker="AAPL")
+        toolkit.clear_cache(source="YahooFinance", dataset="historical", ticker="AAPL")
 
         # Remove everything retrieved from the OECD
         toolkit.clear_cache(source="OECD")

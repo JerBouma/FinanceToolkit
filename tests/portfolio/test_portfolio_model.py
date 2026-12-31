@@ -915,3 +915,47 @@ def test_text_that_is_no_number_is_refused():
     for text in ("1,23,456", "1.234,5.6", "12a", ""):
         with pytest.raises(ValueError, match="Cannot convert"):
             convert_to_float(text)
+
+
+@pytest.mark.parametrize("decimal", [".", ","])
+def test_portfolio_csv_with_scientific_numbers(tmp_path, decimal):
+    location = tmp_path / "transactions.csv"
+    source = pd.DataFrame(
+        {
+            "Date": ["2024-01-02"] * 3,
+            "Name": ["Asset"] * 3,
+            "Ticker": ["BTC-USD"] * 3,
+            "Price": [1.2e-8, 2.5e-7, 3.0e-9],
+            "Volume": [1.5e8, -2.5e7, 3.0e6],
+            "Currency": ["USD"] * 3,
+            "Costs": [0.0] * 3,
+        }
+    )
+    source.to_csv(location, sep=";", decimal=decimal, float_format="%.2e", index=False)
+    result = read_portfolio_dataset(
+        excel_location=[str(location)],
+        adjust_duplicates=False,
+        date_column=["Date"],
+        date_format_options=["%Y-%m-%d"],
+        name_columns=["Name"],
+        ticker_columns=["Ticker"],
+        price_columns=["Price"],
+        volume_columns=["Volume"],
+        currency_columns=["Currency"],
+        costs_columns=["Costs"],
+        column_mapping={
+            column.lower(): column
+            for column in ["Date", "Name", "Price", "Volume", "Costs", "Currency"]
+        }
+        | {"identifier": "Ticker"},
+    )[0]
+    np.testing.assert_allclose(result["Price"], source["Price"], rtol=1e-12, atol=0)
+    np.testing.assert_allclose(result["Volume"], source["Volume"], rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize("text", ["1,2e", "1,2e+", "1,2e1,5"])
+def test_scientific_numbers_need_a_whole_exponent(text):
+    from financetoolkit.portfolio.helpers import convert_to_float
+
+    with pytest.raises(ValueError, match="Cannot convert"):
+        convert_to_float(text)

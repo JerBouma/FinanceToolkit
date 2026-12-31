@@ -109,8 +109,8 @@ def read_yaml_file(location: str):
 # thousands separated by dots with a decimal comma. Thousands come in groups of three digits
 # behind one to three digits that do not start with a zero.
 NUMBER_NOTATIONS = {
-    "point": re.compile(r"[-+]?(\d+|[1-9]\d{0,2}(,\d{3})+)(\.\d+)?"),
-    "comma": re.compile(r"[-+]?(\d+|[1-9]\d{0,2}(\.\d{3})+)(,\d+)?"),
+    "point": re.compile(r"[-+]?(\d+|[1-9]\d{0,2}(,\d{3})+)(\.\d+)?([eE][-+]?\d+)?"),
+    "comma": re.compile(r"[-+]?(\d+|[1-9]\d{0,2}(\.\d{3})+)(,\d+)?([eE][-+]?\d+)?"),
 }
 
 

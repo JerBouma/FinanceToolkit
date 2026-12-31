@@ -885,3 +885,18 @@ def test_the_valuation_time_is_the_last_close_while_the_market_is_closed():
     assert helpers.get_valuation_time(None, late) == late.tz_localize(
         "America/New_York"
     )
+
+
+@pytest.mark.parametrize("put_option", [False, True])
+def test_a_stale_far_strike_does_not_move_the_delta_volatility(put_option):
+    # A flat volatility of 20%, and options far from the stock price whose last trade is weeks
+    # old: at 200% their delta passes 0.10 once more.
+    strikes = np.arange(80.0, 121.0, 1.0)
+    options = pd.DataFrame({"Implied Volatility": 0.2}, index=strikes)
+    for strike in (50.0, 55.0, 60.0) if put_option else (160.0, 180.0, 200.0):
+        options.loc[strike] = 2.0
+
+    for delta in (0.25, 0.10):
+        assert market_metrics_model.get_delta_volatility(
+            options, STOCK_PRICE, TIME, RATE, delta=delta, put_option=put_option
+        ) == pytest.approx(0.2)

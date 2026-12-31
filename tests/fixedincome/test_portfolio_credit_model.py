@@ -249,6 +249,58 @@ def test_student_t_copula_matches_monte_carlo():
     assert distribution.iloc[3:].sum() > gaussian.iloc[3:].sum()
 
 
+@pytest.mark.parametrize("degrees_of_freedom", [3.0, 4.0, 5.0, 10.0])
+@pytest.mark.parametrize("probability", [1e-5, 1e-4, 1e-3, 1e-2])
+def test_student_t_copula_keeps_small_default_probabilities(
+    probability, degrees_of_freedom
+):
+    # A copula ties the names together and leaves the default probability of each as it is: one
+    # name defaults with its own probability, and a portfolio loses 1 - R times it on average.
+    copula = {"copula": "student_t", "degrees_of_freedom": degrees_of_freedom}
+    assert portfolio_credit_model.get_nth_to_default_probability(
+        [probability], 0.3, 1, **copula
+    ) == pytest.approx(probability, rel=1e-6)
+    distribution = portfolio_credit_model.get_portfolio_loss_distribution(
+        np.full(5, probability), 0.3, recovery_rates=0.4, **copula
+    )
+    assert distribution.to_numpy() @ distribution.index.to_numpy() == pytest.approx(
+        0.6 * probability, rel=1e-6
+    )
+
+
+@pytest.mark.parametrize(
+    "probability, correlation, degrees_of_freedom, expected",
+    [
+        (1e-3, 0.3, 3.0, 0.003469032),
+        (1e-4, 0.3, 4.0, 0.000379265),
+        (1e-3, 0.6, 3.0, 0.002777410),
+    ],
+)
+def test_student_t_first_to_default_at_small_probabilities(
+    probability, correlation, degrees_of_freedom, expected
+):
+    # Nested adaptive integrals over the factor and the log of the scale (scipy quad).
+    assert portfolio_credit_model.get_nth_to_default_probability(
+        np.full(5, probability),
+        correlation,
+        1,
+        copula="student_t",
+        degrees_of_freedom=degrees_of_freedom,
+    ) == pytest.approx(expected, abs=1e-9)
+
+
+def test_student_t_copula_is_close_with_few_integration_points():
+    # The first case above, to 0.1% with 16 points instead of 64.
+    assert portfolio_credit_model.get_nth_to_default_probability(
+        np.full(5, 1e-3),
+        0.3,
+        1,
+        copula="student_t",
+        degrees_of_freedom=3.0,
+        integration_points=16,
+    ) == pytest.approx(0.003469032, rel=1e-3)
+
+
 def test_student_t_copula_keeps_its_value_at_many_integration_points():
     # Direct two-dimensional integral over the factor and the chi-squared mixing (scipy dblquad, error
     # 1e-13) of P(at least one of five names defaults) with p = 0.05, rho = 0.25 and nu = 6.

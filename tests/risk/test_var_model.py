@@ -387,6 +387,18 @@ def test_get_var_studentt_uses_fitted_location():
     )
 
 
+@pytest.mark.parametrize("scale", [0.01, 0.003, 0.0001])
+def test_get_var_studentt_of_small_returns(scale):
+    # A share, a bond fund and a fund of Treasury bills with the same fat tails.
+    draws = stats.t.rvs(5, size=1000, random_state=np.random.default_rng(4))
+    degrees_of_freedom, location, fitted_scale = stats.t.fit(draws)
+    expected = location + fitted_scale * stats.t.ppf(0.05, degrees_of_freedom)
+
+    result = var_model.get_var_studentt(pd.Series(draws * scale), 0.05)
+
+    assert result.item() / scale == pytest.approx(expected, rel=1e-3)
+
+
 def test_get_var_studentt_too_few_observations_is_nan():
     returns = pd.DataFrame({"A": [0.01, np.nan, np.nan], "B": [0.01, -0.02, 0.03]})
 

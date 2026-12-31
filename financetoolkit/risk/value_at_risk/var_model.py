@@ -1064,14 +1064,18 @@ def fit_student_t(
         else [returns[column].dropna() for column in returns.columns]
     )
 
-    fitted = [
-        (
-            stats.t.fit(column)
-            if len(column) >= MINIMUM_STUDENT_T_OBSERVATIONS
-            else (np.nan, np.nan, np.nan)
-        )
-        for column in columns
-    ]
+    fitted = []
+    for column in columns:
+        if len(column) < MINIMUM_STUDENT_T_OBSERVATIONS:
+            fitted.append((np.nan, np.nan, np.nan))
+            continue
+        # scipy stops searching once the parameters move by less than 0.0001, which is too
+        # early for the returns of a bond fund or currency pair, whose scale is 0.004 or less.
+        # The returns are therefore fitted in units of their interquartile range, which a few
+        # extreme returns do not stretch as they do the standard deviation.
+        unit = float(column.quantile(0.75) - column.quantile(0.25)) or 1.0
+        degrees_of_freedom, location, scale = stats.t.fit(column / unit)
+        fitted.append((degrees_of_freedom, location * unit, scale * unit))
 
     return (
         np.array([parameters[0] for parameters in fitted], dtype=float),

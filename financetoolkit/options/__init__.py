@@ -80,6 +80,13 @@ _MODULES = {
         "get_weighted_variance_swap_fair_strike",
         "get_weighted_variance_swap_terms",
     ],
+    "financetoolkit.options.market.option_implied_return_model": [
+        "get_option_implied_return_terms",
+        "get_out_of_the_money_volatility",
+        "get_power_moment",
+        "get_price_probability",
+        "get_smooth_smile",
+    ],
     "financetoolkit.options.multiasset.multi_asset_model": [
         "get_basket_option",
         "get_exchange_option",
@@ -325,11 +332,15 @@ __all__ = [
     "get_monte_carlo_option_prices",
     "get_option_chains",
     "get_option_expiry_dates",
+    "get_option_implied_return_terms",
     "get_option_payoff_trees",
     "get_option_payoffs",
     "get_out_of_the_money_prices",
+    "get_out_of_the_money_volatility",
     "get_paired_quotes",
     "get_partial_time_barrier_option",
+    "get_power_moment",
+    "get_price_probability",
     "get_projected_dividends",
     "get_put_call_parity",
     "get_put_call_parity_gap",
@@ -350,6 +361,7 @@ __all__ = [
     "get_sabr_volatility",
     "get_second_order_partial_derivative",
     "get_skew_index",
+    "get_smooth_smile",
     "get_soft_barrier_option",
     "get_speed",
     "get_spread_option",
@@ -459,6 +471,13 @@ if TYPE_CHECKING:
         get_weighted_variance_payoff,
         get_weighted_variance_swap_fair_strike,
         get_weighted_variance_swap_terms,
+    )
+    from financetoolkit.options.market.option_implied_return_model import (
+        get_option_implied_return_terms,
+        get_out_of_the_money_volatility,
+        get_power_moment,
+        get_price_probability,
+        get_smooth_smile,
     )
     from financetoolkit.options.multiasset.multi_asset_model import (
         get_basket_option,

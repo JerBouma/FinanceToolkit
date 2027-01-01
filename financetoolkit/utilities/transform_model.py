@@ -894,19 +894,20 @@ def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.Dat
         return dataset.rolling(size).skew()
     if name == "kurt":
         return dataset.rolling(size).kurt()
-    if name == "shift":
-        return dataset.shift(size)
-    if name == "yoy_diff":
-        return dataset - dataset.shift(periods_in_a_year(dataset, name))
-    if name == "diff":
-        return dataset - dataset.shift(size)
-    if name in ("pct_change", "yoy"):
-        lag = size if name == "pct_change" else periods_in_a_year(dataset, name)
-        previous = dataset.shift(lag)
-        return (dataset - previous) / previous.abs()
-    if name == "log_diff":
-        logs = np.log(dataset.where(dataset > 0))
-        return logs - logs.shift(size)
+    if name in ("shift", "diff", "yoy_diff", "pct_change", "yoy", "log_diff"):
+        # Imported here: statistics_model imports this module.
+        from financetoolkit.utilities.statistics_model import (  # noqa: PLC0415
+            shift_periods,
+        )
+
+        # As for growth, a period missing from the data still counts as a period.
+        lag = periods_in_a_year(dataset, name) if name.startswith("yoy") else size
+        values = np.log(dataset.where(dataset > 0)) if name == "log_diff" else dataset
+        previous = shift_periods(values, lag, "rows")
+        if name == "shift":
+            return previous
+        change = values - previous
+        return change / previous.abs() if name in ("pct_change", "yoy") else change
     if name == "annualize":
         return (1 + dataset) ** (periods_in_a_year(dataset, name) / size) - 1
     if name == "log":

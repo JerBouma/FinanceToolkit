@@ -236,3 +236,28 @@ def test_kelly_ignores_flat_trades():
         stats = trades_model.get_trade_statistics(trades, DATES)["All"]
         assert stats["Win Rate"] == pytest.approx(2 / n)
         assert stats["Kelly Criterion"] == pytest.approx(1 / 3)
+
+
+def test_a_position_series_uses_the_prices_of_its_own_ticker():
+    prices = pd.DataFrame({"A": [100, 110], "B": [200, 180]}, index=DATES[:2])
+    positions = pd.Series([1, 0], index=prices.index, name="B")
+
+    trades = trades_model.get_trades_from_positions(prices, positions)
+
+    assert trades["Ticker"].tolist() == ["B"]
+    assert trades["PnL"].tolist() == [-20]
+    pd.testing.assert_frame_equal(
+        trades, trades_model.get_trades_from_positions(prices, positions.to_frame())
+    )
+    with pytest.raises(ValueError, match="No prices.*C"):
+        trades_model.get_trades_from_positions(prices, positions.rename("C"))
+
+
+def test_an_unnamed_position_series_needs_a_single_price_column():
+    prices = pd.DataFrame({"A": [100, 110], "B": [200, 180]}, index=DATES[:2])
+    positions = pd.Series([1, 0], index=prices.index)
+
+    trades = trades_model.get_trades_from_positions(prices[["B"]], positions)
+    assert trades["Ticker"].tolist() == ["B"]
+    with pytest.raises(ValueError, match="ticker"):
+        trades_model.get_trades_from_positions(prices, positions)

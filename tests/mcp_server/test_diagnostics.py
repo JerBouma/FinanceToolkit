@@ -584,8 +584,8 @@ def test_messages_name_the_tool_arguments_rather_than_the_python_api():
         == "It needs a Toolkit with a currency, e.g. currency='EUR'."
     )
     assert (
-        diagnostics_model.with_tool_arguments("Pass accept_licence=True to confirm.")
-        == "Pass accept_licence=true to confirm."
+        diagnostics_model.with_tool_arguments("Pass put_option=True for the puts.")
+        == "Pass put_option=true for the puts."
     )
     assert (
         diagnostics_model.with_tool_arguments(

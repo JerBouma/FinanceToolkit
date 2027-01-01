@@ -251,6 +251,20 @@ def test_project_configs_leave_out_keys_the_global_env_holds(monkeypatch, tmp_pa
     assert setup_model.keys_outside_global_env("OTHER", "") == ("OTHER", "")
 
 
+def test_manual_setup_prints_the_complete_package_spec(monkeypatch, tmp_path):
+    import json
+
+    from financetoolkit.mcp_server.setup import setup_model
+
+    monkeypatch.setattr(setup_model.pathlib.Path, "home", lambda: tmp_path)
+    with setup_model.console.capture() as output:
+        setup_model.write_client_config_uvx("gemini", tmp_path)
+
+    text = output.get()
+    block = json.loads(text[text.index("{") : text.rindex("}") + 1])
+    assert "financetoolkit[mcp]" in block["mcpServers"]["finance-toolkit"]["args"]
+
+
 def test_claude_desktop_on_linux_reads_its_capitalised_config_folder(
     monkeypatch, tmp_path
 ):

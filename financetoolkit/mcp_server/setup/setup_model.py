@@ -278,6 +278,16 @@ def mask_entry(entry: object) -> object:
     }
 
 
+def _print_current_entry(entry: object) -> None:
+    """Show the current entry without interpreting square brackets as markup."""
+    console.print(
+        "  " + json.dumps(mask_entry(entry), indent=4),
+        style="dim",
+        markup=False,
+        soft_wrap=True,
+    )
+
+
 def _replace_file(path: pathlib.Path, content: bytes) -> None:
     """
     Replace a file in one step with a new one only its owner can read and write.
@@ -773,7 +783,7 @@ def _write_global_client_config(
         warn(
             f"Existing [bold]'finance-toolkit'[/] entry found in [dim cyan]{config_path}[/]"
         )
-        console.print(f"  [dim]{json.dumps(mask_entry(current_entry), indent=4)}[/]")
+        _print_current_entry(current_entry)
         console.print()
         if not Confirm.ask("  Overwrite this entry?", default=False):
             info(f"Skipped — existing {display_name} config left unchanged.")
@@ -917,7 +927,7 @@ def write_client_config_uvx(
             )
             console.print()
             block = {"mcpServers": {"finance-toolkit": mask_entry(entry)}}
-            console.print(json.dumps(block, indent=2))
+            console.print(json.dumps(block, indent=2), markup=False, soft_wrap=True)
             console.print()
             info("API keys are masked: put your own keys in their place.")
             return
@@ -978,7 +988,7 @@ def write_claude_code_config(api_key: str, fred_api_key: str = "") -> None:
         warn(
             f"Existing [bold]'finance-toolkit'[/] entry found in [dim cyan]{config_path}[/]"
         )
-        console.print(f"  [dim]{json.dumps(mask_entry(current_entry), indent=4)}[/]")
+        _print_current_entry(current_entry)
         console.print()
         if not Confirm.ask("  Overwrite this entry?", default=False):
             info("Skipped — existing Claude Code config left unchanged.")
@@ -1039,7 +1049,7 @@ def write_vscode_config(
         warn(
             f"Existing [bold]'finance-toolkit'[/] entry found in [dim cyan]{config_path}[/]"
         )
-        console.print(f"  [dim]{json.dumps(mask_entry(current_entry), indent=4)}[/]")
+        _print_current_entry(current_entry)
         console.print()
         if not Confirm.ask("  Overwrite this entry?", default=False):
             info("Skipped — existing VS Code config left unchanged.")
@@ -1094,7 +1104,7 @@ def write_cursor_config(
         warn(
             f"Existing [bold]'finance-toolkit'[/] entry found in [dim cyan]{config_path}[/]"
         )
-        console.print(f"  [dim]{json.dumps(mask_entry(current_entry), indent=4)}[/]")
+        _print_current_entry(current_entry)
         console.print()
         if not Confirm.ask("  Overwrite this entry?", default=False):
             info("Skipped — existing Cursor config left unchanged.")
@@ -1143,7 +1153,7 @@ def write_claude_config(api_key: str, fred_api_key: str = "") -> None:
         warn(
             f"Existing [bold]'finance-toolkit'[/] entry found in [dim cyan]{config_path}[/]"
         )
-        console.print(f"  [dim]{json.dumps(mask_entry(current_entry), indent=4)}[/]")
+        _print_current_entry(current_entry)
         console.print()
         if not Confirm.ask("  Overwrite this entry?", default=False):
             info("Skipped — existing Claude Desktop config left unchanged.")

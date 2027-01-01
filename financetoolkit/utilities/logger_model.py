@@ -175,9 +175,14 @@ _written_messages: ContextVar[set[tuple[int, str]] | None] = ContextVar(
 )
 
 
+# Whether the current call is in a log_nothing block.
+_log_nothing: ContextVar[bool] = ContextVar("log_nothing", default=False)
+
+
 def _first_time(record: logging.LogRecord) -> bool:
     """
-    Lets a record through unless the current `log_each_message_once` block already wrote it.
+    Lets a record through unless the current `log_each_message_once` block already wrote it
+    or the call is in a `log_nothing` block.
 
     Args:
         record (logging.LogRecord): The record to write.
@@ -185,6 +190,8 @@ def _first_time(record: logging.LogRecord) -> bool:
     Returns:
         bool: Whether to write the record.
     """
+    if _log_nothing.get():
+        return False
     written = _written_messages.get()
     if written is None:
         return True
@@ -219,3 +226,22 @@ def log_each_message_once() -> Generator[None]:
         yield
     finally:
         _written_messages.reset(token)
+
+
+@contextmanager
+def log_nothing() -> Generator[None]:
+    """
+    Write no messages of the Finance Toolkit's logger while the block runs, for data a
+    method needs next to what was asked for, whose own messages (a statement without one
+    of its items, a stock that never split) say nothing about the answer. The method says
+    itself what the answer lacks without that data. Like
+    `log_each_message_once`, it applies to this call only.
+
+    Yields:
+        None: Nothing; the messages are filtered until the block ends.
+    """
+    token = _log_nothing.set(True)
+    try:
+        yield
+    finally:
+        _log_nothing.reset(token)

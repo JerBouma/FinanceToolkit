@@ -54,6 +54,40 @@ logger = logger_model.get_logger()
 # The columns of the historical data an indicator can be calculated on.
 PRICE_COLUMNS = ("Open", "High", "Low", "Close", "Adj Close")
 
+# How far Adj Close / Close can move between two ex-dividend dates by the rounding of the closes.
+FACTOR_ROUNDING = 1e-6
+
+
+def _remove_factor_rounding(
+    factor: pd.DataFrame, dividends: pd.DataFrame | None
+) -> pd.DataFrame:
+    """
+    The factor Adj Close / Close as one number between two ex-dividend dates. The rounding of the
+    closes moves it a little every day, which gives two equal highs a different adjusted price, and
+    an indicator that looks for the latest highest high then finds the wrong day.
+
+    Args:
+        factor (pd.DataFrame): Adj Close / Close, a column per ticker.
+        dividends (pd.DataFrame | None): The dividends on their ex-dividend dates, a column per
+            ticker, or None without them.
+
+    Returns:
+        pd.DataFrame: The factor, unchanged between dates where it moves by more than rounding.
+    """
+    result = factor.copy()
+    for ticker in factor.columns:
+        stretch = (
+            pd.Series(0, index=factor.index)
+            if dividends is None
+            else (dividends[ticker] > 0).cumsum()
+        )
+        first = factor[ticker].groupby(stretch).transform("first")
+        distance = (factor[ticker] / first - 1).abs().groupby(stretch).transform("max")
+        result[ticker] = factor[ticker].where(
+            (distance > FACTOR_ROUNDING) | factor[ticker].isna(), first
+        )
+    return result
+
 
 @report_missing_values
 @filter_shown_columns
@@ -397,7 +431,10 @@ class TechnicalsBase:
 
         key = ("consistent", period)
         if key not in self._consistent_data:
-            factor = historical_data["Adj Close"] / historical_data["Close"]
+            factor = _remove_factor_rounding(
+                historical_data["Adj Close"] / historical_data["Close"],
+                historical_data["Dividends"] if "Dividends" in columns else None,
+            )
             adjusted = {
                 column: historical_data[column] * factor
                 for column in ("Open", "High", "Low")

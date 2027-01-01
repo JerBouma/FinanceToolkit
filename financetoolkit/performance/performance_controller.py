@@ -4943,8 +4943,11 @@ class Performance:
         Where R is the return of the asset and $$R_f$$ the risk free rate over the same period, for example the daily
         returns within a year. A higher Sortino Ratio is a better return for the downside risk taken; for symmetric
         returns it is about the square root of 2 times the Sharpe ratio, so a Sortino Ratio well above that points to
-        returns skewed to the upside. A sample with few returns below zero gives a small, imprecise downside deviation,
-        and a sample without any has no Sortino Ratio at all.
+        returns skewed to the upside. The size also depends on the period of the returns. The example below uses daily
+        returns, while fund reports usually annualize the ratio by multiplying it by the square root of 252, the trading
+        days in a year. A daily Sortino Ratio of 0.19 is then about 3.0 a year, so only compare ratios that are on the
+        same scale. A sample with few returns below zero gives a small, imprecise downside deviation, and a sample
+        without any has no Sortino Ratio at all.
 
         The Smart Sortino Ratio of quantstats divides the Sortino Ratio by the autocorrelation penalty that also gives
         the Smart Sharpe Ratio, so that serially correlated returns no longer flatter it. Positively autocorrelated

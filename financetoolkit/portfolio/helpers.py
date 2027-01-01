@@ -1,5 +1,6 @@
 """Helpers Module"""
 
+import math
 import re
 from collections.abc import Callable
 
@@ -109,8 +110,12 @@ def read_yaml_file(location: str):
 # thousands separated by dots with a decimal comma. Thousands come in groups of three digits
 # behind one to three digits that do not start with a zero.
 NUMBER_NOTATIONS = {
-    "point": re.compile(r"[-+]?(\d+|[1-9]\d{0,2}(,\d{3})+)(\.\d+)?([eE][-+]?\d+)?"),
-    "comma": re.compile(r"[-+]?(\d+|[1-9]\d{0,2}(\.\d{3})+)(,\d+)?([eE][-+]?\d+)?"),
+    "point": re.compile(
+        r"[-+]?((\d+|[1-9]\d{0,2}(,\d{3})+)(\.\d*)?|\.\d+)([eE][-+]?\d+)?"
+    ),
+    "comma": re.compile(
+        r"[-+]?((\d+|[1-9]\d{0,2}(\.\d{3})+)(,\d*)?|,\d+)([eE][-+]?\d+)?"
+    ),
 }
 
 
@@ -180,14 +185,23 @@ def convert_to_float(value: str | float, notation: str | None = None) -> float:
     if own_notation is None:
         own_notation = notation or ("comma" if "," in number else "point")
 
-    if NUMBER_NOTATIONS[own_notation].fullmatch(number):
-        thousands, decimal = (",", ".") if own_notation == "point" else (".", ",")
-        number = number.replace(thousands, "").replace(decimal, ".")
+    if not NUMBER_NOTATIONS[own_notation].fullmatch(number):
+        # float() alone would also read "inf", "nan" and "1_000", none of which
+        # is a price, volume or cost a portfolio file can hold.
+        raise ValueError(f"Cannot convert {value} to float: not a number")
+
+    thousands, decimal = (",", ".") if own_notation == "point" else (".", ",")
+    number = number.replace(thousands, "").replace(decimal, ".")
 
     try:
-        return float(number)
+        converted = float(number)
     except ValueError as error:
         raise ValueError(f"Cannot convert {value} to float: {error}") from error
+
+    if not math.isfinite(converted):
+        raise ValueError(f"Cannot convert {value} to float: not a finite number")
+
+    return converted
 
 
 def convert_column_to_float(column: pd.Series) -> pd.Series:

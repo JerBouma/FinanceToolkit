@@ -483,6 +483,14 @@ def test_a_price_of_zero_is_accepted():
         ("1\u2019234.56", 1234.56),
         ("1\u202f234,56", 1234.56),
         ("1.5e-3", 0.0015),
+        (".5", 0.5),
+        (",5", 0.5),
+        ("-,5", -0.5),
+        (",5e2", 50.0),
+        ("5.", 5.0),
+        ("5,", 5.0),
+        ("1,234.", 1234.0),
+        ("1.234,", 1234.0),
     ],
 )
 def test_numbers_with_thousands_separators_are_read(text, number):
@@ -558,6 +566,8 @@ def test_duplicates_in_another_case_are_merged(tmp_path):
         # A decimal point anywhere makes the comma one of thousands.
         (["12.5", "2,500"], [12.5, 2500.0]),
         (["0.5", "2,500"], [0.5, 2500.0]),
+        ([",5", "2.500"], [0.5, 2500.0]),
+        ([".5", "2,500"], [0.5, 2500.0]),
     ],
 )
 def test_a_column_reads_its_separators_once(column, numbers):
@@ -912,7 +922,17 @@ def test_a_column_written_in_one_notation_reads_back(separators):
 def test_text_that_is_no_number_is_refused():
     from financetoolkit.portfolio.helpers import convert_to_float
 
-    for text in ("1,23,456", "1.234,5.6", "12a", ""):
+    for text in (
+        "1,23,456",
+        "1.234,5.6",
+        "12a",
+        "",
+        "inf",
+        "-inf",
+        "nan",
+        "1_000",
+        "1e999",
+    ):
         with pytest.raises(ValueError, match="Cannot convert"):
             convert_to_float(text)
 

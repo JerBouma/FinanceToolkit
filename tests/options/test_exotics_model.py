@@ -70,10 +70,16 @@ def test_svi_fit_finds_an_svi_curve_at_every_expiry(days):
     from financetoolkit.options.volatility import svi_model
 
     time_to_expiration = days / 365
-    log_moneyness = np.linspace(-0.05, 0.05, 25)
-    curve = {"a": 0.02, "b": 0.5, "rho": -0.4, "m": 0.01, "sigma": 0.03}
-    curve["a"] *= time_to_expiration
-    curve["b"] *= time_to_expiration
+    # The strikes that are quoted and the smile both widen with the square root of time.
+    width = np.sqrt(time_to_expiration)
+    log_moneyness = np.linspace(-0.5, 0.4, 31) * width
+    curve = {
+        "a": 0.01 * time_to_expiration,
+        "b": 0.06 * width,
+        "rho": -0.4,
+        "m": 0.02 * width,
+        "sigma": 0.2 * width,
+    }
     total_variance = svi_model.get_svi_total_variance(log_moneyness, **curve)
 
     fitted = svi_model.get_svi_total_variance(
@@ -83,7 +89,39 @@ def test_svi_fit_finds_an_svi_curve_at_every_expiry(days):
     np.testing.assert_allclose(
         np.sqrt(fitted / time_to_expiration),
         np.sqrt(total_variance / time_to_expiration),
-        atol=1e-3,
+        atol=1e-4,
+    )
+
+
+def test_svi_fit_implies_no_negative_probability():
+    """
+    A smile that is steep below the price and flat above it: the closest SVI curve bends so
+    sharply below the lowest strike that the density there is negative.
+    """
+    from financetoolkit.options.volatility import risk_neutral_density_model, svi_model
+
+    log_moneyness = np.linspace(-0.3, 0.33, 64)
+    curve = {"a": 0.0019, "b": 0.2627, "rho": -0.999, "m": -0.3565, "sigma": 0.0692}
+    total_variance = svi_model.get_svi_total_variance(log_moneyness, **curve)
+    fitted = svi_model.get_svi_parameters(log_moneyness, total_variance)
+    densities = [
+        risk_neutral_density_model.get_risk_neutral_density(
+            stock_price=100,
+            forward_price=100,
+            time_to_expiration=0.08,
+            risk_free_rate=0.0,
+            dividend_yield=0.0,
+            svi_parameters=parameters,
+        )
+        for parameters in (curve, fitted)
+    ]
+
+    assert densities[0].min() < -1e-3
+    assert densities[1].min() >= 0
+    np.testing.assert_allclose(
+        svi_model.get_svi_total_variance(log_moneyness, **fitted),
+        total_variance,
+        atol=0.15 * total_variance.mean(),
     )
 
 

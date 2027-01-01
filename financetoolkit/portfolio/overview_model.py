@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from financetoolkit.performance.helpers import has_variation
 from financetoolkit.portfolio.helpers import (
     divide_by_capital,
     get_trading_day_locations,
@@ -216,7 +217,9 @@ def calculate_trailing_beta(
             pd.concat([recent_assets[ticker], recent_benchmark], axis=1)
         ).iloc[-window:]
 
-        if len(paired_returns) < 2:  # noqa: PLR2004
+        if len(paired_returns) < 2 or not has_variation(  # noqa: PLR2004
+            paired_returns.iloc[:, 1].to_numpy(dtype=float)
+        ):
             betas[ticker] = float("nan")
             continue
 

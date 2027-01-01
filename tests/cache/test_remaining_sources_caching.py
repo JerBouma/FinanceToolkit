@@ -58,6 +58,46 @@ def test_redact_credentials_removes_every_key_the_log_redacts():
     )
 
 
+def test_redact_credentials_collapses_consecutive_credential_separators():
+    """Test that removing multiple adjacent credentials leaves valid query separators."""
+    assert (
+        request_model.redact_credentials(
+            "https://api.example/data?a=1&apikey=SECRET1&token=SECRET2&b=2"
+        )
+        == "https://api.example/data?a=1&b=2"
+    )
+    assert (
+        request_model.redact_credentials(
+            "https://api.example/data?apikey=SECRET1&token=SECRET2&b=2"
+        )
+        == "https://api.example/data?b=2"
+    )
+    assert (
+        request_model.redact_credentials(
+            "https://api.example/data?a=1&apikey=SECRET1&api_key=SECRET2&token=SECRET3"
+        )
+        == "https://api.example/data?a=1"
+    )
+    assert (
+        request_model.redact_credentials(
+            "https://api.example/data?apikey=SECRET1&token=SECRET2"
+        )
+        == "https://api.example/data"
+    )
+    assert (
+        request_model.redact_credentials(
+            "https://api.example/data?apikey=SECRET1&token=SECRET2#section"
+        )
+        == "https://api.example/data#section"
+    )
+    assert (
+        request_model.redact_credentials(
+            "https://api.example/data?a=1&apikey=SECRET1&token=SECRET2#section"
+        )
+        == "https://api.example/data?a=1#section"
+    )
+
+
 def test_two_api_keys_share_one_discovery_entry(cache, monkeypatch):
     """Test that the credential is not part of what identifies a discovery response."""
     calls: list[str] = []

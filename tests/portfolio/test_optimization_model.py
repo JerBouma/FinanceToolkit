@@ -5096,3 +5096,41 @@ def test_the_gnpr_histograms_sit_on_the_common_grid_of_multiples_of_the_bandwidt
     assert distance.loc["A", "B"] == pytest.approx(0.581467331055, rel=1e-9)
     assert distance.loc["A", "C"] == pytest.approx(0.516406512019, rel=1e-9)
     assert distance.loc["B", "C"] == pytest.approx(0.554477218364, rel=1e-9)
+
+
+def test_maximum_sharpe_matches_expected_returns_by_asset():
+    expected = optimization_model.get_maximum_sharpe_weights(
+        EXPECTED_RETURNS, COVARIANCE
+    )
+    result = optimization_model.get_maximum_sharpe_weights(
+        EXPECTED_RETURNS.iloc[::-1], COVARIANCE
+    )
+    pd.testing.assert_series_equal(result, expected)
+
+
+def test_mean_variance_matches_expected_returns_by_asset():
+    weights = optimization_model.get_mean_variance_weights(
+        EXPECTED_RETURNS.iloc[::-1], COVARIANCE, target_return=0.1
+    )
+    assert weights @ EXPECTED_RETURNS == pytest.approx(0.1, abs=1e-6)
+
+
+def test_the_frontier_matches_expected_returns_by_asset():
+    frontier = optimization_model.get_efficient_frontier(
+        EXPECTED_RETURNS.iloc[::-1], COVARIANCE, points=5
+    )
+    assert frontier["Expected Return"].is_monotonic_increasing
+    assert frontier["Expected Return"].iloc[-1] == pytest.approx(EXPECTED_RETURNS.max())
+
+
+@pytest.mark.parametrize(
+    "optimizer",
+    [
+        optimization_model.get_maximum_sharpe_weights,
+        optimization_model.get_mean_variance_weights,
+        optimization_model.get_efficient_frontier,
+    ],
+)
+def test_the_optimizer_needs_an_expected_return_for_each_asset(optimizer):
+    with pytest.raises(ValueError, match="Every asset needs an expected return"):
+        optimizer(EXPECTED_RETURNS.rename({"A": "Other"}), COVARIANCE)

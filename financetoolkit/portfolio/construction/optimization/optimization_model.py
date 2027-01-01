@@ -1877,6 +1877,14 @@ def get_minimum_variance_weights(
     return _as_series(weights, covariance.index)
 
 
+def _align_expected_returns(expected_returns: pd.Series, assets: pd.Index) -> pd.Series:
+    """The expected returns in the order of the assets in the covariance matrix."""
+    aligned = expected_returns.reindex(assets).astype(float)
+    if not np.isfinite(aligned).all():
+        raise ValueError("Every asset needs an expected return.")
+    return aligned
+
+
 def get_maximum_sharpe_weights(
     expected_returns: pd.Series,
     covariance: pd.DataFrame,
@@ -1954,6 +1962,7 @@ def get_maximum_sharpe_weights(
         pd.Series: The weight per asset.
     """
     _validate_covariance(covariance)
+    expected_returns = _align_expected_returns(expected_returns, covariance.index)
     mu = expected_returns.to_numpy() - risk_free_rate
     sigma = get_regularized_covariance(covariance.to_numpy(), l2_regularization)
     constraints = get_weight_constraints(
@@ -2107,6 +2116,7 @@ def get_mean_variance_weights(
             "A portfolio takes a target return or a target volatility, not both: the "
             "one fixes the other on the efficient frontier."
         )
+    expected_returns = _align_expected_returns(expected_returns, covariance.index)
     mu = expected_returns.to_numpy()
     sigma = covariance.to_numpy()
     # SLSQP stops on an absolute change of the objective (ftol), which variances of
@@ -2299,6 +2309,7 @@ def get_efficient_frontier(
         maximum_turnover,
         l2_regularization,
     )
+    expected_returns = _align_expected_returns(expected_returns, covariance.index)
     lowest = float(minimum_variance @ expected_returns)
 
     mu = expected_returns.to_numpy()

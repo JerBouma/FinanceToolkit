@@ -3598,3 +3598,37 @@ def test_a_price_that_does_not_move_has_no_stability():
     returns = pd.Series(0.0, index=pd.period_range("2024-01-01", periods=30, freq="D"))
 
     assert np.isnan(performance_model.get_stability_of_returns(returns))
+
+
+@pytest.mark.parametrize("missing", [False, True])
+@pytest.mark.parametrize("per_asset", [False, True])
+def test_covariance_matches_each_assets_benchmark(missing, per_asset):
+    returns = pd.DataFrame(
+        {"A": [0.1, 0.2, 0.3, 0.4], "B": [0.3, 0.2, 0.1, 0.0]},
+        index=pd.date_range("2024-01-01", periods=4),
+    )
+    benchmark = pd.DataFrame(
+        {"B": [0.4, 0.1, 0.2, 0.3], "A": [0.1, 0.2, 0.3, 0.4]},
+        index=returns.index,
+    )
+    if missing:
+        returns.loc[returns.index[0], "A"] = np.nan
+        benchmark.loc[returns.index[-1], "B"] = np.nan
+    if not per_asset:
+        benchmark = benchmark["A"]
+    expected = pd.Series(
+        {
+            name: returns[name].cov(benchmark[name] if per_asset else benchmark)
+            for name in returns
+        }
+    )
+    pd.testing.assert_series_equal(
+        performance_model.get_covariance(returns, benchmark), expected
+    )
+
+
+def test_covariance_refuses_mismatched_benchmark_columns():
+    returns = pd.DataFrame({"A": [0.1, 0.2, 0.3]})
+    benchmark = returns.rename(columns={"A": "B"})
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_covariance(returns, benchmark)

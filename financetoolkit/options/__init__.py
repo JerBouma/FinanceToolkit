@@ -117,6 +117,7 @@ _MODULES = {
         "get_continuously_compounded_rate",
         "get_monte_carlo_option_price",
         "get_monte_carlo_option_prices",
+        "get_expected_dividend_yield",
         "get_option_chains",
         "get_option_expiry_dates",
         "get_projected_dividends",
@@ -292,6 +293,7 @@ __all__ = [
     "get_epsilon",
     "get_exchange_option",
     "get_expected_absolute_move",
+    "get_expected_dividend_yield",
     "get_extendible_option",
     "get_finite_difference_barrier_option",
     "get_finite_difference_option",
@@ -513,6 +515,7 @@ if TYPE_CHECKING:
     )
     from financetoolkit.options.options_model import (
         get_continuously_compounded_rate,
+        get_expected_dividend_yield,
         get_monte_carlo_option_price,
         get_monte_carlo_option_prices,
         get_option_chains,

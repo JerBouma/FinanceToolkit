@@ -425,6 +425,28 @@ def test_the_heston_calibration_recovers_the_parameters_of_a_heston_surface():
     assert parameters["quotes"] == 33
 
 
+def test_the_heston_calibration_takes_a_dividend_yield_per_expiration():
+    # The smile of a Heston surface is the same function of the strike over the forward price
+    # whatever the yield, so strikes moved along with each forward give the same parameters.
+    days = np.repeat(list(CALIBRATION_SURFACE), 9) / 365
+    yields = np.repeat([0.12, 0.0, 0.05, 0.03], 9)
+    strikes = np.tile(CALIBRATION_STRIKES, 4) * np.exp((DIVIDEND_YIELD - yields) * days)
+
+    parameters = heston_model.get_heston_parameters(
+        STOCK_PRICE,
+        strikes,
+        days,
+        np.concatenate(list(CALIBRATION_SURFACE.values())),
+        RISK_FREE_RATE,
+        yields,
+    )
+
+    expected = {"v0": 0.04, "kappa": 1.5, "theta": 0.06, "sigma": 0.5, "rho": -0.7}
+    for name, value in expected.items():
+        assert parameters[name] == pytest.approx(value, abs=1e-5)
+    assert parameters["rmse"] < 1e-7
+
+
 def test_the_heston_calibration_needs_enough_quotes():
     with pytest.raises(ValueError):
         heston_model.get_heston_parameters(

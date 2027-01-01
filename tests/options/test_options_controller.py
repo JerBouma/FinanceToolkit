@@ -832,6 +832,11 @@ def option_market(monkeypatch, options_module):
     monkeypatch.setattr(
         options_module, "_valuation_time", today + pd.Timedelta(hours=16)
     )
+    # The chains are priced without dividends. Projected from the prices, which end in 2022, they
+    # would depend on the day the tests run.
+    monkeypatch.setattr(
+        options_module, "_projected_dividends", lambda *_: pd.Series(dtype=float)
+    )
     labels = {date: f"Expiry {number}" for number, date in enumerate(expiries, 1)}
     return options_module, labels
 
@@ -1284,19 +1289,45 @@ def test_an_expiry_that_has_closed_is_left_out(option_market, monkeypatch):
     assert not gamma_exposure.empty
 
 
-def test_the_market_metrics_use_the_trailing_continuous_dividend_yield(option_market):
+def test_the_implied_volatility_uses_the_dividends_paid_before_the_expiry(
+    option_market, monkeypatch
+):
     import numpy as np  # noqa: PLC0415
 
     module, labels = option_market
-    ticker = module._tickers[0]
-    last_date = module._daily_historical.index[-1]
-
-    dividend_yield = module._expiry_inputs(ticker, list(labels)[0])[5]
-
-    assert dividend_yield == pytest.approx(module._dividend_yield_on(ticker, last_date))
-    assert dividend_yield == pytest.approx(
-        np.log1p(module._daily_dividend_yield.loc[last_date, ticker])
+    ticker, expiry = module._tickers[0], list(labels)[0]
+    monkeypatch.setattr(
+        module,
+        "_dividends_until",
+        lambda *_: (np.array([1 / 365]), np.array([2.0])),
     )
+
+    _, _, stock, time, rate, dividend_yield = module._expiry_inputs(ticker, expiry)
+    _, _, _, yields, _ = module._solve_implied_volatility(expiry, False, None, None)
+
+    forward = (stock - 2 * np.exp(-rate / 365)) * np.exp(rate * time)
+    assert stock * np.exp((rate - dividend_yield) * time) == pytest.approx(forward)
+    assert yields[ticker] == pytest.approx(dividend_yield)
+
+    # A dividend on the expiration date counts, also when the hours left are fewer than its days.
+    monkeypatch.setattr(
+        module,
+        "_dividends_until",
+        lambda *_: (np.array([time + 1e-4]), np.array([2.0])),
+    )
+    assert module._expiry_inputs(ticker, expiry)[-1] > 0
+
+    # Without the dividends, the trailing yield of the adjusted prices is used.
+    history = module._daily_historical.copy()
+    history["Dividends"] = float("nan")
+    monkeypatch.setattr(module, "_daily_historical", history)
+    assert module._expiry_inputs(ticker, expiry)[-1] == pytest.approx(
+        module._dividend_yield_on(ticker, history.index[-1])
+    )
+
+    # A yield of the user is used as it is.
+    _, _, _, yields, _ = module._solve_implied_volatility(expiry, False, None, 0.03)
+    assert yields[ticker] == 0.03
 
 
 def test_the_implied_volatility_is_solved_from_mid_prices_and_the_quoted_price(
@@ -3233,7 +3264,9 @@ def test_get_implied_dividends_of_american_options(option_market, monkeypatch):
         module,
         "_projected_dividends",
         lambda ticker, date, horizon_days: pd.Series(
-            [0.015 * float(module._prices[ticker].dropna().iloc[-1])], index=[5]
+            [0.015 * float(module._prices[ticker].dropna().iloc[-1])],
+            # Five days from now, counted from the last date of the prices.
+            index=[(today - date).days + 5],
         ),
     )
 

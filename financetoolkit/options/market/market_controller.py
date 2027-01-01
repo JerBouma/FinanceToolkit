@@ -1301,7 +1301,11 @@ class MarketOptions:
         if not expirations:
             raise ValueError("No upcoming earnings date is known for these tickers.")
 
-        volatilities: dict[str, dict[float, float]] = {name: {} for name in expirations}
+        # Per ticker and expiry the time to expiration and the volatility. The clock runs on between
+        # the expiries, so an expiry is found by its date.
+        volatilities: dict[str, dict[str, tuple[float, float]]] = {
+            name: {} for name in expirations
+        }
 
         def at_the_money(
             ticker, expiration_date, calls, puts, stock_price, time, rate, _
@@ -1317,13 +1321,12 @@ class MarketOptions:
                 _is_american(ticker, american_option),
             )
             if not smile.empty and smile.index[0] <= forward <= smile.index[-1]:
-                volatilities[ticker][time] = float(
-                    np.interp(
-                        np.log(forward),
-                        np.log(smile.index.to_numpy(dtype=float)),
-                        smile.to_numpy(),
-                    )
+                level = np.interp(
+                    np.log(forward),
+                    np.log(smile.index.to_numpy(dtype=float)),
+                    smile.to_numpy(),
                 )
+                volatilities[ticker][expiration_date] = (time, float(level))
             return pd.Series(dtype=float)
 
         self._per_expiry(at_the_money, expirations, 1, None, with_ticker=True)
@@ -1334,7 +1337,7 @@ class MarketOptions:
             if not options_model.get_option_expiry_dates(ticker):
                 continue
             time_to_earnings = max(get_time_to_expiration(earnings_date, now), 0.0)
-            quoted = pd.Series(volatilities[ticker], dtype=float)
+            quoted = pd.Series(dict(volatilities[ticker].values()), dtype=float)
             terms = earnings_volatility_model.get_earnings_volatility_terms(
                 quoted, time_to_earnings
             )
@@ -1342,8 +1345,7 @@ class MarketOptions:
                 (
                     date
                     for date in expirations[ticker]
-                    if date > earnings_date
-                    and get_time_to_expiration(date, now) in volatilities[ticker]
+                    if date > earnings_date and date in volatilities[ticker]
                 ),
                 None,
             )

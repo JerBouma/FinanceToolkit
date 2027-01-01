@@ -3412,6 +3412,23 @@ def test_get_earnings_volatility(earnings_market):
     )
 
 
+def test_get_earnings_volatility_names_the_expiry_while_the_clock_runs(
+    earnings_market, monkeypatch
+):
+    # During market hours every expiry is valued at a slightly later time.
+    module, earnings_date, dates = earnings_market
+    times = iter(
+        pd.date_range(
+            pd.Timestamp.now(tz="America/New_York"), periods=1000, freq="1min"
+        )
+    )
+    monkeypatch.setattr(module, "_current_time", lambda: next(times))
+    table = module.get_earnings_volatility(earnings_date, american_option=False)
+
+    assert (table["Expiration"] == dates[3]).all()
+    assert table["Earnings Volatility"].to_numpy(float) == pytest.approx(0.06, abs=2e-3)
+
+
 def test_get_earnings_volatility_leaves_out_a_ticker_without_a_date(
     earnings_market, caplog
 ):

@@ -22,6 +22,22 @@ from financetoolkit.utilities.statistics_model import by_own_trading_days
 
 logger = get_logger()
 
+# A dividend above this multiple of the median of the recent ones is a special dividend, paid
+# once. It takes a few dividends to tell, see `get_projected_dividends`.
+SPECIAL_DIVIDEND_MULTIPLE = 3
+MINIMUM_DIVIDENDS_FOR_SPECIAL = 3
+
+# An ex-dividend date comes back 52 weeks later, on the same weekday, give or take some weeks.
+DAYS_BETWEEN_YEARLY_EX_DATES = 364
+MAXIMUM_EX_DATE_SHIFT = 45
+
+# A dividend that differs by more than this ratio from the one before it in the year is not a raise
+# or a cut but an uneven payment, such as an interim and a final dividend.
+UNEVEN_DIVIDEND_RATIO = 1.5
+
+# The most days a dividend can be late before it counts as skipped.
+MAXIMUM_DAYS_LATE = 30
+
 
 def get_option_expiry_dates(ticker: str) -> list[str]:
     """
@@ -740,6 +756,116 @@ def get_monte_carlo_option_prices(
     return option_prices, standard_errors
 
 
+def _get_regular_dividends(paid: pd.Series, usual_dividends: int) -> pd.Series:
+    """
+    Calculate the regular dividends of a stock: its latest dividends without the special ones, which are paid
+    once.
+
+    A dividend of more than `SPECIAL_DIVIDEND_MULTIPLE` times the median is special, unless one
+    of a similar size was paid about a year earlier or later (a large final or yearly dividend) or on the regular
+    date before or after it, without a smaller one since (a raise). A special dividend that was paid on the
+    date of a regular one holds that dividend too, so the regular amount before it is kept.
+
+    Args:
+        paid (pd.Series): The dividends per share, above zero, by ex-dividend date in date order.
+        usual_dividends (int): The number of latest dividends the median is taken over.
+
+    Returns:
+        pd.Series: The regular dividend per share by ex-dividend date.
+    """
+    recent = paid.iloc[-usual_dividends:]
+    amounts = recent.to_numpy(dtype=float)
+    large = amounts > SPECIAL_DIVIDEND_MULTIPLE * np.median(amounts)
+    if len(recent) < MINIMUM_DIVIDENDS_FOR_SPECIAL or not large.any():
+        return recent
+
+    days = (recent.index - recent.index[0]).days.to_numpy()
+    usual = np.flatnonzero(~large)
+    interval = np.median(np.diff(days[usual])) if len(usual) > 1 else 365
+    regular = amounts.copy()
+
+    for position in np.flatnonzero(large):
+        similar = amounts >= amounts[position] / SPECIAL_DIVIDEND_MULTIPLE
+        distance = np.abs(days - days[position])
+        before, after = usual[usual < position], usual[usual > position]
+
+        year_apart = (
+            np.abs(distance - DAYS_BETWEEN_YEARLY_EX_DATES) <= MAXIMUM_EX_DATE_SHIFT
+        )
+        next_to_it = np.isin(np.arange(len(days)), (position - 1, position + 1))
+        raised = similar & next_to_it & (distance > 0.5 * interval)
+        if (similar & year_apart).any() or (raised.any() and not len(after)):
+            continue
+
+        if not len(before):
+            # Without an earlier dividend to compare with, the one after it is the regular amount.
+            regular[position] = amounts[after[0]]
+            continue
+
+        # It was paid on the date of a regular dividend when that one is missing around it.
+        since = days[position] - days[before[-1]]
+        gap = days[after[0]] - days[before[-1]] if len(after) else 2 * since
+        regular[position] = (
+            amounts[before[-1]] if gap > 1.5 * interval else float("nan")
+        )
+
+    return pd.Series(regular, index=recent.index).dropna()
+
+
+def _is_uneven(dividend: float, reference: float) -> bool:
+    """Whether a dividend is more than `UNEVEN_DIVIDEND_RATIO` times larger or smaller than another."""
+    ratio = dividend / reference
+    return not 1 / UNEVEN_DIVIDEND_RATIO <= ratio <= UNEVEN_DIVIDEND_RATIO
+
+
+def _get_amounts_a_year_later(paid: pd.Series, past_year: pd.Series) -> list[float]:
+    """
+    Calculate the dividend per share a stock is expected to pay a year after each dividend of
+    the past year: the latest amount, or the amount of the payment itself when the company
+    pays uneven dividends.
+
+    A latest dividend far above both the one before it and the one of a year earlier can hold a
+    special dividend, so it only counts for its own date until the next dividend confirms it.
+
+    Args:
+        paid (pd.Series): The regular dividends by ex-dividend date in date order.
+        past_year (pd.Series): The last of those dividends, those of the past year.
+
+    Returns:
+        list[float]: The expected dividend per share for every dividend of the past year.
+    """
+    amounts = paid.to_numpy(dtype=float)
+    days = (paid.index - paid.index[0]).days.to_numpy()
+    # The position of the payment a year before each one, itself when the history is too short.
+    distance = np.abs(days[:, None] - DAYS_BETWEEN_YEARLY_EX_DATES - days[None, :])
+    earlier = np.where(
+        distance.min(axis=1) <= MAXIMUM_EX_DATE_SHIFT,
+        distance.argmin(axis=1),
+        np.arange(len(days)),
+    )
+    last = len(amounts) - 1
+    unconfirmed = amounts[last] > UNEVEN_DIVIDEND_RATIO * max(
+        amounts[last - 1], amounts[earlier[last]]
+    )
+    latest = last - 1 if unconfirmed else last
+    reference = earlier[latest]
+
+    # The latest amount is the new level of every dividend when the one before it was alike.
+    settled = not _is_uneven(amounts[latest], amounts[max(latest - 1, 0)])
+
+    expected = []
+    for position in range(len(amounts) - len(past_year), len(amounts)):
+        # A raise or a cut differs from a year earlier once, an uneven dividend in both years.
+        uneven = _is_uneven(amounts[position], amounts[reference]) and (
+            not settled
+            or _is_uneven(amounts[earlier[position]], amounts[earlier[reference]])
+        )
+        own_amount = uneven or (unconfirmed and position == last)
+        expected.append(float(amounts[position if own_amount else latest]))
+
+    return expected
+
+
 def get_projected_dividends(
     dividends: pd.Series,
     pricing_date: pd.Timestamp,
@@ -750,13 +876,23 @@ def get_projected_dividends(
     Calculate the projected cash dividends of a stock after a pricing date: the dividends it
     may pay up to expiration, from the dividends it paid up to that date.
 
-    The latest dividend is repeated at the usual interval between its ex-dividend dates, so
-    a past pricing date only uses what was known on that date. The interval is the median number of days
-    between the last `history` + 1 ex-dividend dates (365 days with a single dividend), the next ex-date is
-    the last ex-date plus the interval, moved on by the interval until it lies after the pricing date, with
-    every interval after it up to the horizon, and the amount is the latest dividend per share.
+    Every dividend of the past year is repeated 52 weeks later, so a past pricing date only uses what
+    was known on that date. The amount is the latest dividend per share, or the amount of a year
+    before where the company pays uneven dividends, such as a small interim and a large final one: when it
+    was more than 1.5 times larger or smaller than the one a year before the latest, unless that was a
+    raise or a cut that the latest two dividends confirm. A latest dividend more than 1.5 times the one before it and
+    the one a year earlier only counts for its own date, until the next one confirms the raise. Without a full year of
+    dividends, or after a change in how often a company pays, the latest dividend is repeated at the
+    usual interval instead: the median number of days between the last `history` + 1 ex-dividend dates (365
+    days with a single dividend).
 
-    A stock whose latest dividend lies more than twice the interval before the pricing date
+    A dividend expected on a date that has just passed is late rather than cancelled: for a third of the
+    interval, up to 30 days, it is expected on the next business day.
+
+    A special dividend is paid once, so it is not repeated. A dividend of more than three times the
+    median is special, unless one of a similar size was paid a year apart from it or on the regular date next to it.
+
+    A stock whose latest regular dividend lies more than twice the interval before the pricing date
     has stopped paying and projects no dividends, as does a stock without dividends.
 
     Args:
@@ -780,28 +916,98 @@ def get_projected_dividends(
     if paid.empty:
         return pd.Series(dtype=float, name="Dividend")
 
-    ex_dates = paid.index[-(history + 1) :]
-    interval = (
-        int(np.median(np.diff(ex_dates).astype("timedelta64[D]").astype(int)))
-        if len(ex_dates) > 1
-        else 365
-    )
-    last_date = paid.index[-1]
+    # Three years of dividends show whether a large one comes back every year.
+    paid = _get_regular_dividends(paid, usual_dividends=3 * history + 1)
+    ex_dates = paid.index
+    last_date = ex_dates[-1]
+    intervals = np.diff(ex_dates[-(history + 1) :]).astype("timedelta64[D]").astype(int)
+    interval = int(np.median(intervals)) if len(intervals) else 365
 
     if interval <= 0 or (pricing_date - last_date).days > 2 * interval:
         return pd.Series(dtype=float, name="Dividend")
 
-    next_date = last_date + pd.Timedelta(days=interval)
-    while next_date <= pricing_date:
-        next_date += pd.Timedelta(days=interval)
+    year_before = last_date - pd.Timedelta(days=DAYS_BETWEEN_YEARLY_EX_DATES)
+    shift = pd.Timedelta(days=min(interval / 2, MAXIMUM_EX_DATE_SHIFT))
+    past_year = paid[ex_dates > year_before + shift]
+    dividends_per_year = max(round(365 / interval), 1)
 
-    days = []
-    while (next_date - pricing_date).days <= horizon_days:
-        days.append((next_date - pricing_date).days)
-        next_date += pd.Timedelta(days=interval)
+    if len(past_year) == dividends_per_year and len(paid) > dividends_per_year:
+        step = DAYS_BETWEEN_YEARLY_EX_DATES
+        amounts = _get_amounts_a_year_later(paid, past_year)
+        expected = {
+            (ex_date - pricing_date).days + step: amount
+            for ex_date, amount in zip(past_year.index, amounts, strict=True)
+        }
+    else:
+        step = interval
+        expected = {(last_date - pricing_date).days + step: float(paid.iloc[-1])}
+
+    next_business_day = (pricing_date + pd.offsets.BDay(1) - pricing_date).days
+    projected: dict[int, float] = {}
+    for first_day, amount in expected.items():
+        days = first_day
+        if days <= 0:
+            if -days <= min(interval / 3, MAXIMUM_DAYS_LATE):
+                projected[next_business_day] = amount
+            days += step * (-days // step + 1)
+        for day in range(days, horizon_days + 1, step):
+            projected[day] = amount
+
+    days_ahead = sorted(day for day in projected if day <= horizon_days)
 
     return pd.Series(
-        float(paid.iloc[-1]),
-        index=pd.Index(days, name="Days", dtype=int),
+        [projected[day] for day in days_ahead],
+        index=pd.Index(days_ahead, name="Days", dtype=int),
         name="Dividend",
+        dtype=float,
     )
+
+
+def get_expected_dividend_yield(
+    stock_price: float,
+    dividend_times: list[float] | np.ndarray,
+    dividend_amounts: list[float] | np.ndarray,
+    risk_free_rate: float,
+    time_to_expiration: float,
+) -> float:
+    """
+    Calculate the continuous dividend yield that is worth as much as the cash dividends a
+    stock is expected to pay before an option expires.
+
+    The formula is as follows:
+
+    - Present Value = sum(i=1..n, D_i * exp(-r * t_i))
+    - Expected Dividend Yield = -ln(1 - Present Value / S) / T
+
+    Where $$D_i$$ is the dividend per share paid after $$t_i$$ years, r the continuously compounded risk
+    free rate, S the stock price and T the time to expiration in years.
+
+    A company pays on a few dates a year, so the yield over the life of an option differs from
+    the yield of a year: it is zero when no dividend falls before the expiration date, and far above
+    the yearly yield when one falls in the few weeks that are left. With this yield the forward price is
+    $$(S - Present Value) * exp(r * T)$$, the forward price with the cash dividends themselves.
+
+    Args:
+        stock_price (float): The price of the stock.
+        dividend_times (list[float] | np.ndarray): The time to each ex-dividend date in years.
+        dividend_amounts (list[float] | np.ndarray): The dividend per share on each date.
+        risk_free_rate (float): The continuously compounded risk free rate.
+        time_to_expiration (float): The time to expiration in years.
+
+    Returns:
+        float: The continuous dividend yield as a decimal, 0 without dividends before the
+        expiration date and NaN when the dividends are worth as much as the stock.
+    """
+    times = np.asarray(dividend_times, dtype=float)
+    amounts = np.asarray(dividend_amounts, dtype=float)
+    before = times <= time_to_expiration
+    present_value = float(
+        np.sum(amounts[before] * np.exp(-risk_free_rate * times[before]))
+    )
+
+    if present_value == 0:
+        return 0.0
+    if not present_value < stock_price:
+        return float("nan")
+
+    return float(-np.log1p(-present_value / stock_price) / time_to_expiration)

@@ -552,7 +552,7 @@ def get_heston_parameters(
     time_to_expiration: np.ndarray,
     implied_volatility: np.ndarray,
     risk_free_rate: float,
-    dividend_yield: float = 0.0,
+    dividend_yield: float | np.ndarray = 0.0,
 ) -> dict[str, float]:
     """
     Calibrate the Heston (1993) model to the implied volatilities of an option chain: the
@@ -602,7 +602,9 @@ def get_heston_parameters(
         time_to_expiration (np.ndarray): The time to expiration of every quote, in years.
         implied_volatility (np.ndarray): The market implied volatility of every quote.
         risk_free_rate (float): The continuously compounded risk-free rate.
-        dividend_yield (float, optional): The continuous dividend yield. Defaults to 0.
+        dividend_yield (float | np.ndarray, optional): The continuous dividend yield, one for
+            all quotes or that of every quote, the same for the quotes of one expiration.
+            Defaults to 0.
 
     Returns:
         dict[str, float]: v0, kappa, theta, sigma and rho, the Feller ratio 2κθ / σ²,
@@ -659,6 +661,8 @@ def get_heston_parameters(
     times = np.asarray(time_to_expiration, dtype=float)
     volatilities = np.asarray(implied_volatility, dtype=float)
 
+    yields = np.broadcast_to(np.asarray(dividend_yield, dtype=float), strikes.shape)
+
     if not len(strikes) == len(times) == len(volatilities):
         raise ValueError(
             "strike_price, time_to_expiration and implied_volatility differ in length."
@@ -667,19 +671,18 @@ def get_heston_parameters(
     # whose price hardly moves with the volatility says little about it, and its price error
     # over its vega is mostly the rounding of two prices close to the exercise value.
     vegas = 100 * np.asarray(
-        get_vega(
-            stock_price, strikes, times, risk_free_rate, volatilities, dividend_yield
-        )
+        get_vega(stock_price, strikes, times, risk_free_rate, volatilities, yields)
     )
     at_the_money_vega = (
-        stock_price * np.exp(-dividend_yield * times) * np.sqrt(times / (2 * np.pi))
+        stock_price * np.exp(-yields * times) * np.sqrt(times / (2 * np.pi))
     )
     informative = vegas >= MINIMUM_RELATIVE_VEGA * at_the_money_vega
-    strikes, times, volatilities, vegas = (
+    strikes, times, volatilities, vegas, yields = (
         strikes[informative],
         times[informative],
         volatilities[informative],
         vegas[informative],
+        yields[informative],
     )
 
     if len(strikes) < MINIMUM_QUOTES_FOR_HESTON_FIT:
@@ -690,7 +693,7 @@ def get_heston_parameters(
         )
 
     market_prices = get_black_scholes(
-        stock_price, strikes, risk_free_rate, volatilities, times, dividend_yield
+        stock_price, strikes, risk_free_rate, volatilities, times, yields
     )
 
     expirations = np.unique(times)
@@ -710,7 +713,7 @@ def get_heston_parameters(
                 strikes[group],
                 risk_free_rate,
                 expiration,
-                dividend_yield,
+                yields[group][0],
                 method="cos",
                 cos_terms=terms or HESTON_CALIBRATION_TERMS,
                 cos_tolerance=COS_TOLERANCE if terms is None else None,
@@ -735,7 +738,7 @@ def get_heston_parameters(
     # The at-the-money variance of the nearest and the farthest expiration start v0 and θ,
     # with a slow and a fast mean reversion and a low and a high volatility of variance.
     log_moneyness = np.abs(
-        np.log(strikes / stock_price) - (risk_free_rate - dividend_yield) * times
+        np.log(strikes / stock_price) - (risk_free_rate - yields) * times
     )
     nearest = groups[0]
     farthest = groups[-1]
@@ -789,7 +792,7 @@ def get_heston_parameters(
                     risk_free_rate,
                     fitted_volatility,
                     times,
-                    dividend_yield,
+                    yields,
                 )
                 - fitted_prices
             )
@@ -801,7 +804,7 @@ def get_heston_parameters(
                     times,
                     risk_free_rate,
                     fitted_volatility,
-                    dividend_yield,
+                    yields,
                 )
             ),
             1e-4,

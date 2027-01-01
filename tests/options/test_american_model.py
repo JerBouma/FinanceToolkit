@@ -304,6 +304,118 @@ def test_the_projected_dividends_repeat_the_latest_dividend():
     ).empty
 
 
+def test_a_special_dividend_is_not_projected():
+    # Costco: a special dividend of 30 dollars, weeks after a regular one of 1.47.
+    dates = ["2026-02-06", "2026-05-01", "2026-07-24", "2026-10-30", "2026-11-24"]
+    dividends = pd.Series([1.3, 1.47, 1.47, 1.47, 30.0], index=pd.to_datetime(dates))
+
+    projected = options_model.get_projected_dividends(
+        dividends, pd.Timestamp("2026-12-31"), horizon_days=120
+    )
+
+    # 84 days, the median interval of the regular dividends, after 2026-10-30.
+    assert projected.to_dict() == {22: 1.47, 106: 1.47}
+
+
+def project(dates, amounts, pricing_date, horizon_days=365):
+    return options_model.get_projected_dividends(
+        pd.Series(amounts, index=pd.to_datetime(dates), dtype=float),
+        pd.Timestamp(pricing_date),
+        horizon_days,
+    )
+
+
+def test_uneven_dividends_are_projected_at_their_own_amount():
+    # A small interim and a large final dividend: the next one is the interim of 1.
+    dates = ["2024-05-02", "2024-10-31", "2025-05-02", "2025-10-31", "2026-05-02"]
+    projected = project(dates, [2.5, 1.0, 2.6, 1.0, 2.7], "2026-06-01")
+    assert projected.tolist() == [1.0, 2.7]
+
+    # HSBC: a yearly dividend of more than four times the quarterly ones.
+    dates = ["2025-03-06", "2025-05-08", "2025-08-14", "2025-11-06"]
+    dates += ["2026-03-12", "2026-05-14", "2026-08-13", "2026-11-05"]
+    amounts = [1.8, 0.5, 0.5, 0.5, 2.25, 0.5, 0.5, 0.5]
+    assert project(dates, amounts, "2026-12-31").tolist() == [2.25, 0.5, 0.5, 0.5]
+
+
+def test_a_large_raise_is_not_a_special_dividend():
+    # NVIDIA: from 0.01 to 0.25 a quarter.
+    dates = ["2025-03-12", "2025-06-11", "2025-09-11", "2025-12-04"]
+    dates += ["2026-03-11", "2026-06-04", "2026-09-10", "2026-12-02"]
+    amounts = [0.01] * 5 + [0.25] * 3
+    for payments, date in ((7, "2026-09-30"), (8, "2026-12-31")):
+        projected = project(dates[:payments], amounts[:payments], date)
+        assert projected.tolist() == [0.25] * 4, date
+    # One large dividend can also be special, so the next one has to confirm it.
+    assert project(dates[:6], amounts[:6], "2026-06-30").tolist() == [0.01] * 4
+
+    # Followed by a regular dividend, the large one held a special dividend after all.
+    amounts = [0.01] * 5 + [0.25, 0.01, 0.01]
+    assert project(dates, amounts, "2026-12-31").tolist() == [0.01] * 4
+
+
+def test_a_special_dividend_on_a_regular_date_is_not_spread_over_the_year():
+    # CME (7.45 with a yearly extra of 6.15) and Ford (0.33 with an extra of 0.18).
+    dates = ["2025-03-07", "2025-06-09", "2025-09-09", "2025-12-09", "2026-03-09"]
+    projected = project(dates, [1.25, 1.25, 1.25, 1.25, 7.45], "2026-03-31")
+    assert projected.tolist() == [1.25] * 4
+
+    projected = project(dates, [0.15, 0.15, 0.15, 0.15, 0.33], "2026-03-31")
+    assert projected.tolist() == [0.15, 0.15, 0.15, 0.33]
+
+    # Ford paid an extra in February of both years, the first of 0.65.
+    earlier = ["2022-08-10", "2022-11-14", "2023-02-10", "2023-04-25"]
+    earlier += ["2023-07-24", "2023-10-31", "2024-02-15"]
+    projected = project(
+        earlier, [0.15, 0.15, 0.8, 0.15, 0.15, 0.15, 0.33], "2024-03-15"
+    )
+    assert projected.tolist() == [0.15, 0.15, 0.15, 0.33]
+
+    # Two special dividends close together do not make a raise.
+    dates += ["2026-03-29", "2026-04-18", "2026-06-08", "2026-09-08"]
+    amounts = [0.5] * 5 + [10, 10, 0.5, 0.5]
+    for payments, date in ((7, "2026-04-20"), (9, "2026-09-30")):
+        projected = project(dates[:payments], amounts[:payments], date)
+        assert projected.tolist() == [0.5] * 4, date
+
+
+def test_a_second_raise_counts_for_every_dividend():
+    dates = pd.date_range("2024-03-08", periods=9, freq="91D").strftime("%Y-%m-%d")
+    amounts = [0.1] * 5 + [0.25] * 3 + [0.28]
+    assert project(dates, amounts, "2026-03-20").tolist() == [0.28] * 4
+
+
+def test_a_late_dividend_is_still_expected():
+    # Coca-Cola on the day before its ex-date of 2026-03-13, 103 days after the last one.
+    dates = ["2024-09-13", "2024-11-29", "2025-03-07", "2025-06-13"]
+    dates += ["2025-09-15", "2025-12-01"]
+    amounts = [0.485, 0.485, 0.51, 0.51, 0.51, 0.51]
+    assert project(dates, amounts, "2026-03-12", 30).to_dict() == {1: 0.51}
+    # Over the weekend, no ex-date can have passed.
+    assert project(dates, amounts, "2026-03-13", 30).to_dict() == {3: 0.51}
+    # A dividend that is more than 30 days late is skipped.
+    assert project(dates, amounts, "2026-04-20", 30).empty
+
+
+def test_the_expected_dividend_yield_gives_the_forward_price_with_cash_dividends():
+    stock, rate, time = 305.29, 0.037, 15 / 365
+
+    dividend_yield = options_model.get_expected_dividend_yield(
+        stock, [6 / 365, 97 / 365], [1.65, 1.65], rate, time
+    )
+    forward = (stock - 1.65 * np.exp(-rate * 6 / 365)) * np.exp(rate * time)
+
+    assert stock * np.exp((rate - dividend_yield) * time) == pytest.approx(forward)
+    # No dividend before the expiration date is no yield, whatever is paid after it.
+    assert (
+        options_model.get_expected_dividend_yield(stock, [97 / 365], [1.65], rate, time)
+        == 0
+    )
+    assert np.isnan(
+        options_model.get_expected_dividend_yield(1.0, [0.01], [1.65], rate, time)
+    )
+
+
 @pytest.mark.parametrize("period_index", [False, True])
 def test_projected_dividends_use_the_latest_ex_date_in_unsorted_history(period_index):
     dates = pd.to_datetime(

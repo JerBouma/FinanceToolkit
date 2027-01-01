@@ -44,7 +44,7 @@ logger = logger_model.get_logger()
 
 # What the market metrics take from the historical data while the option chains are live.
 _CHAIN_INPUTS_FROM_HISTORY = (
-    "the risk free rate, the dividend yield and, when a chain quotes no price of "
+    "the risk free rate, the dividends and, when a chain quotes no price of "
     "the underlying, the stock price come from that date"
 )
 
@@ -262,8 +262,8 @@ class MarketOptions:
         The calls, puts, stock price, time to expiration, risk free rate and dividend yield.
         The stock price is the one quoted with the chain when available (see _spot_price),
         the time to expiration runs from _current_time to 16:00 New York time on the
-        expiration date, and the dividend yield is the continuously compounded trailing
-        yield on the last historical date (see _dividend_yield_on).
+        expiration date, and the dividend yield is that of the dividends projected before the
+        expiration date (see _dividend_yield_until).
         """
         calls = options_model.get_option_chains([ticker], expiration_date, False)
         puts = options_model.get_option_chains([ticker], expiration_date, True)
@@ -281,10 +281,15 @@ class MarketOptions:
                 "expiration date that lies ahead."
             )
         risk_free_rate = float(self._risk_free_rate.dropna().iloc[-1])
-        # The trailing dividend yield on the last historical date, continuously compounded
-        # as ln(1 + q) like the risk free rate, and 0 for a ticker without dividend data.
+        # 0 for a ticker without dividend data.
         dividend_yield = (
-            self._dividend_yield_on(ticker, self._daily_historical.index[-1])
+            self._dividend_yield_until(
+                ticker,
+                expiration_date,
+                stock_price,
+                risk_free_rate,
+                time_to_expiration,
+            )
             if not self._dividend_yield[ticker].empty
             else 0.0
         )
@@ -643,8 +648,8 @@ class MarketOptions:
         - The stock price is the price of the underlying quoted with the live option chain
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
-          implied volatilities and the gamma use the risk free rate and the dividend yield of
-          the last historical date (both continuously compounded), so leave `end_date` at
+          implied volatilities and the gamma use the risk free rate of the last historical
+          date and the yield of the dividends projected before the expiry (both continuously compounded), so leave `end_date` at
           today: a warning is logged when the history ends more than 5 days before today.
 
         As an example:
@@ -911,8 +916,8 @@ class MarketOptions:
         - The stock price is the price of the underlying quoted with the live option chain
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
-          implied volatilities and the deltas use the risk free rate and the dividend yield
-          of the last historical date (both continuously compounded), so leave `end_date` at
+          implied volatilities and the deltas use the risk free rate of the last historical
+          date and the yield of the dividends projected before the expiry (both continuously compounded), so leave `end_date` at
           today: a warning is logged when the history ends more than 5 days before today.
         - A delta that the quoted strikes of an expiry do not reach (often 10 delta on the
           nearest expiries, which list few far out-of-the-money strikes) is NaN.
@@ -2477,25 +2482,6 @@ class MarketOptions:
                 )
         return rates[nearest]
 
-    def _dividends_until(
-        self, ticker: str, expiration_date: str
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """
-        The times in years and the amounts of the dividends a ticker is projected to pay up to an
-        expiry, none for an index.
-        """
-        if ticker.startswith("^"):
-            return np.array([]), np.array([])
-        projected = self._projected_dividends(
-            ticker,
-            pd.Period(self._current_time().date(), freq="D"),
-            get_days_to_expiration(expiration_date, self._current_time()),
-        )
-        return (
-            projected.index.to_numpy(dtype=float) / 365,
-            projected.to_numpy(dtype=float),
-        )
-
     @handle_errors
     def get_implied_dividends(
         self,
@@ -2598,8 +2584,8 @@ class MarketOptions:
           while the index itself is from the last close: the implied dividends are then off by the move in between.
         - For an expiry within a few weeks the yield per year is a small amount divided by a short time, so it moves a
           lot with the quotes. Look at the Implied Dividends themselves there.
-        - The Expected Dividends repeat the latest dividend at its usual interval (see `get_projected_dividends`), so
-          they do not know of a dividend that has been announced since. They are NaN for an index, which has no
+        - The Expected Dividends repeat those of the past year at the latest amount, without special dividends (see
+          `get_projected_dividends`), so they do not know of a dividend that has been announced since. They are NaN for an index, which has no
           dividends of its own in the data.
         - Options on ^VIX follow the futures rather than the index, so their implied dividends have no meaning.
 

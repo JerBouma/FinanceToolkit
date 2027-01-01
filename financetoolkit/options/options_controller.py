@@ -453,6 +453,86 @@ class OptionsBase:
             horizon_days=horizon_days,
         )
 
+    def _dividends_until(
+        self, ticker: str, expiration_date: str
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """
+        The times in years from now and the amounts of the dividends a ticker is projected to pay
+        up to an expiry, from the dividends in its price history. None for an index.
+
+        Args:
+            ticker (str): The ticker.
+            expiration_date (str): The expiration date.
+
+        Returns:
+            tuple[np.ndarray, np.ndarray]: The time to each ex-dividend date in years and the
+            dividend per share.
+        """
+        if ticker.startswith("^"):
+            return np.array([]), np.array([])
+        # Projected from the last date of the price history, so that a history that ends
+        # earlier is not mistaken for a stock that stopped paying.
+        last_date = self._daily_historical.index[-1]
+        if isinstance(last_date, pd.Period):
+            last_date = last_date.to_timestamp()
+        now = self._current_time()
+        days_passed = (now.date() - last_date.date()).days
+        if days_passed <= 7:  # noqa: PLR2004
+            # A history up to the last trading day misses no dividends.
+            last_date, days_passed = pd.Timestamp(now.date()), 0
+        projected = self._projected_dividends(
+            ticker,
+            last_date,
+            days_passed + helpers.get_days_to_expiration(expiration_date, now),
+        )
+        projected = projected[projected.index > days_passed]
+
+        return (
+            (projected.index.to_numpy(dtype=float) - days_passed) / 365,
+            projected.to_numpy(dtype=float),
+        )
+
+    def _dividend_yield_until(
+        self,
+        ticker: str,
+        expiration_date: str,
+        stock_price: float,
+        risk_free_rate: float,
+        time_to_expiration: float,
+    ) -> float:
+        """
+        The continuous dividend yield of a ticker up to an expiry of its option chain: the
+        dividends projected before that date (see `options_model.get_expected_dividend_yield`), as a
+        dividend moves the option prices of an expiry in full or not at all. A price history
+        whose dividends are missing gives the trailing yield on its last date.
+
+        Args:
+            ticker (str): The ticker.
+            expiration_date (str): The expiration date.
+            stock_price (float): The price of the underlying.
+            risk_free_rate (float): The continuously compounded risk free rate.
+            time_to_expiration (float): The time to expiration in years.
+
+        Returns:
+            float: The dividend yield as a decimal.
+        """
+        if (
+            "Dividends" not in self._daily_historical.columns.get_level_values(0)
+            or self._daily_historical["Dividends"][ticker].isna().all()
+        ):
+            return self._dividend_yield_on(ticker, self._daily_historical.index[-1])
+
+        times, amounts = self._dividends_until(ticker, expiration_date)
+
+        return options_model.get_expected_dividend_yield(
+            stock_price,
+            # A dividend on the expiration date counts, also when the hours left are fewer than the days.
+            np.minimum(times, time_to_expiration),
+            amounts,
+            risk_free_rate=risk_free_rate,
+            time_to_expiration=time_to_expiration,
+        )
+
     def _expiration_dates(self) -> dict[str, list[str]]:
         """The expiration dates Yahoo Finance lists for each ticker, as each has its own."""
         dates: dict[str, list[str]] = {}

@@ -433,11 +433,11 @@ def get_kaufman_adaptive_moving_average(
     if length == 0:
         return kama
 
-    first_valid_index = smoothing_constant.first_valid_index()
-    if first_valid_index is None:
+    valid_positions = np.flatnonzero(smoothing_constant.notna().to_numpy())
+    if not valid_positions.size:
         return kama
 
-    start_position = prices.index.get_loc(first_valid_index)
+    start_position = int(valid_positions[0])
 
     # The recursion runs on plain Python lists, since writing a pandas Series one element
     # at a time costs tens of microseconds per element.
@@ -802,11 +802,11 @@ def get_mcginley_dynamic(
     simple_moving_average = prices.rolling(window=window).mean()
     dynamic = pd.Series(index=prices.index, dtype="float64")
 
-    first_valid_index = simple_moving_average.first_valid_index()
-    if first_valid_index is None:
+    valid_positions = np.flatnonzero(simple_moving_average.notna().to_numpy())
+    if not valid_positions.size:
         return dynamic
 
-    start_position = prices.index.get_loc(first_valid_index)
+    start_position = int(valid_positions[0])
     previous_dynamic = float(simple_moving_average.iloc[start_position])
     price_values = prices.to_numpy(dtype="float64").tolist()
     averages = [math.nan] * len(prices)

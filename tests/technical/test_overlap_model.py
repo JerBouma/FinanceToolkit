@@ -942,3 +942,35 @@ def test_vwap_date_anchor_with_and_without_a_timezone(timezone, anchor):
     pd.testing.assert_series_equal(
         result, pd.Series([np.nan, 110.0, 117.5], index=index)
     )
+
+
+def test_recursive_moving_averages_handle_duplicate_dates_at_first_valid_index():
+    index = pd.DatetimeIndex(
+        [
+            "2024-01-01",
+            "2024-01-02",
+            "2024-01-02",
+            "2024-01-02",
+            "2024-01-03",
+            "2024-01-04",
+            "2024-01-05",
+        ]
+    )
+    values = [10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0]
+    prices = pd.Series(values, index=index)
+    unique_prices = pd.Series(values)
+
+    pd.testing.assert_series_equal(
+        overlap_model.get_kaufman_adaptive_moving_average(prices, 2, 3, 5).reset_index(
+            drop=True
+        ),
+        overlap_model.get_kaufman_adaptive_moving_average(
+            unique_prices, 2, 3, 5
+        ).reset_index(drop=True),
+    )
+    pd.testing.assert_series_equal(
+        overlap_model.get_mcginley_dynamic(prices, window=3).reset_index(drop=True),
+        overlap_model.get_mcginley_dynamic(unique_prices, window=3).reset_index(
+            drop=True
+        ),
+    )

@@ -85,7 +85,8 @@ def get_covariance(
         returns (pd.Series | pd.DataFrame): The asset returns, one column per asset, or a
             rolling window object of them.
         benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns, aligned on the
-            same index as `returns`.
+            same index as `returns`, either one Series for all assets or a DataFrame
+            with one benchmark per asset and matching column names.
 
     Returns:
         pd.Series | pd.DataFrame | float: The sample covariance (with n - 1 in the denominator) of each asset with
@@ -95,10 +96,16 @@ def get_covariance(
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         if isinstance(returns, pd.DataFrame):
+            benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
             covariance = pd.Series(index=returns.columns)
 
             for column in returns.columns:
-                covariance.loc[column] = returns[column].cov(benchmark_returns)
+                benchmark = (
+                    benchmark_returns[column]
+                    if isinstance(benchmark_returns, pd.DataFrame)
+                    else benchmark_returns
+                )
+                covariance.loc[column] = returns[column].cov(benchmark)
 
             return covariance
 

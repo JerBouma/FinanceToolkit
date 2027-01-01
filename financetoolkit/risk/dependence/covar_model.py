@@ -7,7 +7,10 @@ import pandas as pd
 from scipy import optimize, sparse
 
 from financetoolkit.risk.helpers import get_paired_windows
-from financetoolkit.utilities.statistics_model import validate_period
+from financetoolkit.utilities.statistics_model import (
+    has_variation,
+    validate_period,
+)
 
 MINIMUM_COVAR_OBSERVATIONS = 10
 
@@ -318,11 +321,10 @@ def get_market_beta(
     for end, asset, market in get_paired_windows(
         returns, market_returns, period, rolling
     ):
-        market_variance = market.var(ddof=1) if len(market) > 1 else 0.0
-
         beta[end] = (
-            np.cov(asset, market, ddof=1)[0, 1] / market_variance
-            if len(market) >= MINIMUM_BETA_OBSERVATIONS and market_variance > 0
+            np.cov(asset, market, ddof=1)[0, 1] / market.var(ddof=1)
+            if len(market) >= MINIMUM_BETA_OBSERVATIONS
+            and has_variation(np.asarray(market, dtype=float))
             else np.nan
         )
 

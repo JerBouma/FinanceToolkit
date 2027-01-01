@@ -11,7 +11,6 @@ import pandas as pd
 from scipy import stats
 
 from financetoolkit.helpers import mask_non_trading_days
-from financetoolkit.performance.helpers import has_variation
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -19,7 +18,10 @@ from financetoolkit.utilities.error_model import (
     check_period,
 )
 from financetoolkit.utilities.logger_model import get_logger
-from financetoolkit.utilities.statistics_model import PERIODS_PER_YEAR
+from financetoolkit.utilities.statistics_model import (
+    PERIODS_PER_YEAR,
+    has_variation,
+)
 
 logger = get_logger()
 

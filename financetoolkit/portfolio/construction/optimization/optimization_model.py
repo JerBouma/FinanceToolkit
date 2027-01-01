@@ -39,6 +39,7 @@ from financetoolkit.utilities.error_model import (
     check_option,
     validate_alpha,
 )
+from financetoolkit.utilities.statistics_model import has_variation
 
 # pylint: disable=too-many-arguments,too-many-locals
 
@@ -1004,7 +1005,7 @@ def get_ledoit_wolf_single_factor_covariance(
     sample = centered.T @ centered / periods
     covariance_market = centered.T @ factor / periods
     variance_market = float(factor @ factor / periods)
-    if variance_market <= 0:
+    if not has_variation(market.to_numpy(dtype=float)):
         raise ValueError("The benchmark's returns have no variance.")
     target = np.outer(covariance_market, covariance_market) / variance_market
     np.fill_diagonal(target, np.diag(sample))
@@ -1617,7 +1618,7 @@ def get_expected_returns(
         if len(market) < 2:  # noqa: PLR2004
             raise ValueError("The benchmark shares too few periods with the assets.")
         variance = market.var()
-        if variance <= 0:
+        if not has_variation(market.to_numpy(dtype=float)):
             raise ValueError("The benchmark's returns have no variance.")
         beta = (
             returns.loc[market.index].apply(lambda column: column.cov(market))
@@ -7146,7 +7147,7 @@ def get_market_implied_risk_aversion(
             "The market risk aversion needs at least two benchmark returns."
         )
     variance = float(market.var()) * periods_per_year
-    if variance <= 0:
+    if not has_variation(market.to_numpy(dtype=float)):
         raise ValueError("The benchmark's returns have no variance.")
     risk_aversion = (
         float(market.mean()) * periods_per_year - risk_free_rate

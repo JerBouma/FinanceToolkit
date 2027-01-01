@@ -131,7 +131,7 @@ def get_arima_aicc(
                 order=(p, d, q),
                 trend=get_arima_trend(d, add_constant),
             ).fit(method="innovations_mle")
-    except (ValueError, np.linalg.LinAlgError):
+    except (ValueError, ZeroDivisionError, np.linalg.LinAlgError):
         return np.inf
 
     return float(result.aicc) if np.isfinite(result.aicc) else np.inf

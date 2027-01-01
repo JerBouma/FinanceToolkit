@@ -697,7 +697,10 @@ class DrawdownRisk:
         The Maximum Drawdown (MDD) is the largest decline of an investment portfolio or asset from a high to a later low
         over a given time horizon, the worst loss an investor who bought at the top would have seen. It sums up the
         downside risk of an investment in one figure: a Maximum Drawdown of -0.35 means that at the worst point the
-        investment stood 35% below its earlier high, and it would need a gain of about 54% to get back to it.
+        investment stood 35% below its earlier high, and it would need a gain of about 54% to get back to it. To
+        calculate it, follow the value of the investment over time and keep track of the highest value so far. The
+        drawdown on each date is how far the value stands below that high, in percent, and the Maximum Drawdown is the
+        deepest of them.
 
         The formula for the Maximum Drawdown is as follows:
 
@@ -712,7 +715,8 @@ class DrawdownRisk:
         The Maximum Drawdown is a single-path statistic: it depends entirely on the window chosen, so a figure over a
         window that includes a market crash and one over a window that starts after it are not comparable. It says how
         deep the worst fall was, not how long it lasted, so read it together with the drawdown duration and recovery
-        time. It underlies return-to-risk ratios such as the Calmar ratio.
+        time. It underlies return-to-risk ratios such as the Calmar ratio and the return over maximum drawdown (RoMaD),
+        which divide the return by it.
 
         For more information, see the following sources:
 

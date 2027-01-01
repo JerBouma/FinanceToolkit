@@ -782,7 +782,8 @@ class ValueAtRiskRisk:
         - I_t = 0 if Return_t > VaR
         - Historical CVaR = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
 
-        The Historical CVaR depends heavily on the window: a calm year gives a much smaller figure than a window that
+        On an investment of 100,000, a CVaR of -2.48% means that the worst 5% of days cost 2,480 on average. The
+        Historical CVaR depends heavily on the window: a calm year gives a much smaller figure than a window that
         includes a crisis, and it can never be worse than the worst return in the window.
 
         The Gaussian CVaR, also called the parametric or variance-covariance CVaR, assumes normally distributed

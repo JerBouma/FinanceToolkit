@@ -17,10 +17,8 @@ from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.econometrics.least_squares_model import fit_least_squares
 from financetoolkit.helpers import concat_periods, periods_to_rows
 from financetoolkit.performance.helpers import (
-    RETURN_ROUNDING,
     get_benchmark_frame,
     get_newey_west_lags,
-    has_variation,
     match_benchmark_columns,
     remove_undefined_ratios,
 )
@@ -48,10 +46,12 @@ from financetoolkit.utilities.requests_model import TOOLKIT_HEADERS, get_request
 from financetoolkit.utilities.sources_model import record_url
 from financetoolkit.utilities.statistics_model import (
     PERIODS_PER_YEAR,
+    RETURN_ROUNDING,
     by_own_trading_days,
     drop_non_finite,
     get_period_labels,
     get_returns_between_shared_dates,
+    has_variation,
     to_period_index,
     validate_period,
 )
@@ -7428,7 +7428,9 @@ def get_bull_bear_beta(
         asset, benchmark = pairs.loc[observations, 0], pairs.loc[observations, 1]
         variance = ((benchmark - benchmark.mean()) ** 2).sum()
 
-        if len(asset) < minimum_observations or variance == 0:
+        if len(asset) < minimum_observations or not has_variation(
+            benchmark.to_numpy(dtype=float)
+        ):
             results[f"{side} Alpha"], results[f"{side} Beta"] = np.nan, np.nan
             continue
 
@@ -7671,7 +7673,9 @@ def get_risk_decomposition(
     asset, benchmark = pairs[0], pairs[1]
     benchmark_variance = benchmark.var()
 
-    if len(pairs) < 3 or not benchmark_variance > 0:  # noqa: PLR2004
+    if len(pairs) < 3 or not has_variation(  # noqa: PLR2004
+        benchmark.to_numpy(dtype=float)
+    ):
         return {
             "Systematic Risk": np.nan,
             "Specific Risk": np.nan,
@@ -7743,7 +7747,9 @@ def get_capital_market_line(
     benchmark_volatility = pairs[1].std()
     market_risk_premium = (pairs[1] - pairs[2]).mean()
 
-    if len(pairs) < 2 or not benchmark_volatility > 0:  # noqa: PLR2004
+    if len(pairs) < 2 or not has_variation(  # noqa: PLR2004
+        pairs[1].to_numpy(dtype=float)
+    ):
         return {
             "Capital Market Line Slope": np.nan,
             "Capital Market Line Return": np.nan,
@@ -7803,7 +7809,9 @@ def get_regression_epsilon(
     ).dropna()
     benchmark_variance = pairs[1].var()
 
-    if len(pairs) < 3 or not benchmark_variance > 0:  # noqa: PLR2004
+    if len(pairs) < 3 or not has_variation(  # noqa: PLR2004
+        pairs[1].to_numpy(dtype=float)
+    ):
         return np.nan
 
     beta = pairs[0].cov(pairs[1]) / benchmark_variance

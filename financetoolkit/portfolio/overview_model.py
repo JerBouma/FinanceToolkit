@@ -3,7 +3,6 @@
 import numpy as np
 import pandas as pd
 
-from financetoolkit.performance.helpers import has_variation
 from financetoolkit.portfolio.helpers import (
     divide_by_capital,
     get_trading_day_locations,
@@ -15,6 +14,7 @@ from financetoolkit.utilities.error_model import check_option
 from financetoolkit.utilities.statistics_model import (
     drop_non_finite,
     get_returns_between_shared_dates,
+    has_variation,
     to_period_index,
 )
 
@@ -225,7 +225,7 @@ def calculate_trailing_beta(
 
         covariance = paired_returns.iloc[:, 0].cov(paired_returns.iloc[:, 1])
         variance = paired_returns.iloc[:, 1].var()
-        betas[ticker] = covariance / variance if variance else float("nan")
+        betas[ticker] = covariance / variance
 
     return pd.Series(betas, dtype=float)
 

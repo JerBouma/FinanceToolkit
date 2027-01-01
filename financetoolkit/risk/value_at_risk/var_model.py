@@ -15,7 +15,10 @@ from financetoolkit.utilities.error_model import (
     validate_window,
 )
 from financetoolkit.utilities.logger_model import get_logger
-from financetoolkit.utilities.statistics_model import by_own_trading_days
+from financetoolkit.utilities.statistics_model import (
+    by_own_trading_days,
+    has_variation,
+)
 
 logger = get_logger()
 
@@ -1359,7 +1362,9 @@ def get_marginal_var(
     portfolio_var = as_float(_get_portfolio_var(portfolio_returns, alpha, method))
     portfolio_variance = portfolio_returns.var(ddof=1)
 
-    if portfolio_variance == 0 or np.isnan(portfolio_variance):
+    if np.isnan(portfolio_variance) or not has_variation(
+        portfolio_returns.to_numpy(dtype=float)
+    ):
         return pd.Series(np.nan, index=returns.columns)
 
     covariance_with_portfolio = returns.apply(

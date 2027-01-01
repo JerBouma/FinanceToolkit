@@ -187,6 +187,15 @@ def test_equal_highs_stay_equal_after_the_adjustment():
     assert aroon["Aroon Up"].item() == pytest.approx(100)
     assert aroon["Aroon Down"].item() == pytest.approx(64.2857)
 
+    # The close takes the same factor, so a close at the high of its day stays at the high.
+    prices.loc["2024-06-21", "Close"] = 18.45
+    prices.loc["2024-06-21", "Adj Close"] = 18.45 * 0.8886191
+    historical = pd.concat({"T": prices}, axis=1).swaplevel(axis=1)
+    at_the_high = Technicals(["T"], {"daily": historical})._get_historical_data(
+        "daily", "Adj Close"
+    )
+    assert at_the_high["Adj Close"]["T"].iloc[-1] == at_the_high["High"]["T"].iloc[-1]
+
     # A dividend still changes the factor from its ex-dividend date.
     prices.loc["2024-06-14":, "Adj Close"] *= 1.01
     prices.loc["2024-06-14", "Dividends"] = 0.18

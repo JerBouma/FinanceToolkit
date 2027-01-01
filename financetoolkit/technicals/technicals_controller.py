@@ -440,6 +440,8 @@ class TechnicalsBase:
                 for column in ("Open", "High", "Low")
                 if column in columns
             }
+            # The close takes the same factor, so that a close at the high of the day stays there.
+            adjusted["Adj Close"] = historical_data["Close"] * factor
 
             daily_data = self._historical_data.get("daily", pd.DataFrame())
             if (
@@ -456,6 +458,7 @@ class TechnicalsBase:
                     ("Open", "first"),
                     ("High", "max"),
                     ("Low", "min"),
+                    ("Adj Close", "last"),
                 ):
                     if column in adjusted:
                         # A period the daily data does not cover, or without a trading day of the ticker, keeps the end-of-period factor.  # noqa: E501

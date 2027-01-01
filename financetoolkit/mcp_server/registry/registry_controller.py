@@ -471,6 +471,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "gmdb_source": "true uses the Global Macro Database instead of the OECD.",
     "annualize": "true annualizes the ratio.",
     "primary_only": "true keeps only the most traded listing of each company.",
+    "query": "The name, ticker, ISIN, CUSIP, FIGI, LEI or CIK to search for.",
     "fiscal_period": "The company's fiscal quarter, e.g. '2025Q4'; empty for the latest.",
     "column": "The price column to use, e.g. 'Close'.",
     "strike_price_range": "Strikes within this fraction of the price, e.g. 0.05.",
@@ -1280,6 +1281,10 @@ def _offer_indicator_list(mcp: Any, tool_name: str) -> None:
 # The fewest indicators of a tool that take a parameter for its input schema to list it.
 MINIMUM_INDICATORS_IN_SCHEMA = 2
 
+# Listed although one indicator takes it: finding a symbol is often the first call a client
+# makes, before it has looked up any indicator.
+ALWAYS_IN_SCHEMA = frozenset({"query"})
+
 
 def _list_shared_parameters(mcp: Any, tool_name: str, own_parameters: set[str]) -> None:
     """Leave the parameters that only one indicator of a tool takes out of its input schema.
@@ -1302,7 +1307,7 @@ def _list_shared_parameters(mcp: Any, tool_name: str, own_parameters: set[str]) 
         return
 
     properties = tool.parameters.get("properties", {})
-    for name in own_parameters:
+    for name in own_parameters - ALWAYS_IN_SCHEMA:
         properties.pop(name, None)
     if "required" in tool.parameters:
         tool.parameters["required"] = [
@@ -2421,6 +2426,8 @@ class RouterGroupSpec(NamedTuple):
             get_* methods.
         method_override (list[str] | None): Explicit ordered list of method names.
             When set, method discovery is bypassed entirely.
+        include_methods (list[str] | None): Methods to add to the discovered get_* ones, whose
+            name starts with something else (search_instruments).
         method_to_module (dict[str, dict[str, str]] | None): Per-method routing table
             used by Mixed groups, mapping method names to {"module": ..., "category": ...}
             dicts.
@@ -2449,6 +2456,7 @@ class RouterGroupSpec(NamedTuple):
     category: str
     collect_method: str | None = None
     method_override: list[str] | None = None
+    include_methods: list[str] | None = None
     method_to_module: dict[str, dict[str, str]] | None = None
     index_category: str | None = None
     description: str | None = None
@@ -3108,6 +3116,7 @@ class ToolRegistry:
                     category=raw["category"],
                     collect_method=raw.get("collect_method"),
                     method_override=method_override,
+                    include_methods=raw.get("include_methods"),
                     method_to_module=raw.get("method_to_module"),
                     index_category=raw.get("index_category"),
                     description=raw.get("description"),
@@ -5884,7 +5893,10 @@ class ToolRegistry:
                 [m for m in spec.method_override if m not in self._skip_methods]
                 if spec.method_override is not None
                 else self._inspector.discover_group_methods(
-                    cls, spec.collect_method, self._skip_methods
+                    cls,
+                    spec.collect_method,
+                    self._skip_methods,
+                    spec.include_methods,
                 )
             )
             extra_params = self._inspector.collect_group_extra_params(

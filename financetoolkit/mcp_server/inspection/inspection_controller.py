@@ -129,6 +129,7 @@ class ControllerInspector:
         cls: type,
         collect_method: str | None,
         skip_methods: frozenset[str],
+        include_methods: list[str] | None = None,
     ) -> list[str]:
         """
         Inspect a class to determine which of its ``get_`` instance methods
@@ -153,6 +154,8 @@ class ControllerInspector:
                 source inspection is attempted and the fallback behavior is used.
             skip_methods (frozenset[str]): A set of method names to exclude from
                 the result (e.g., utility or internal getters).
+            include_methods (list[str] | None): Methods of the class to add whose name does
+                not start with ``get_``. Defaults to None, which adds none.
 
         Returns:
             list[str]: A list of method names that start with ``get_`` and belong
@@ -180,7 +183,8 @@ class ControllerInspector:
         return sorted(
             name
             for name, _ in inspect.getmembers(cls, predicate=inspect.isfunction)
-            if name.startswith("get_") and name not in skip_methods
+            if (name.startswith("get_") or name in (include_methods or ()))
+            and name not in skip_methods
         )
 
     def extract_extra_params(self, method: Any) -> list[inspect.Parameter]:

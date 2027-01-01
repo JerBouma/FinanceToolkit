@@ -60,10 +60,41 @@ def test_the_search_tools_say_they_belong_to_the_finance_toolkit():
     for name in ("search_metric_categories", "search_by_category", "search_metrics"):
         assert tools[name].description.startswith("Finance Toolkit:")
 
-    # Looking up instruments is left to the Finance Database MCP server, whose tools do
-    # not share a name with these.
+    # The Finance Database MCP server has tools with these names. Both servers can be
+    # connected at once, so looking up instruments is an indicator of the discovery tool.
     assert "search_instruments" not in tools
     assert "search_categories" not in tools
+
+
+def test_an_instrument_is_found_with_the_discovery_tool(monkeypatch):
+    import pandas as pd
+
+    from financetoolkit.discovery.instruments import instruments_model
+
+    asked = {}
+
+    def search(**arguments):
+        asked.update(arguments)
+        return pd.DataFrame(
+            {"Name": ["ASML Holding N.V."]}, index=pd.Index(["ASML"], name="Symbol")
+        )
+
+    monkeypatch.setattr(instruments_model, "search_instruments", search)
+
+    tools = {tool.name: tool for tool in asyncio.run(mcp_controller.mcp.list_tools())}
+    assert "query" in tools["discovery"].inputSchema["properties"]
+
+    answer = asyncio.run(
+        mcp_controller.mcp.call_tool(
+            "discovery",
+            {"indicator": "search_instruments", "query": "asml", "limit": 3},
+        )
+    )
+    assert "ASML Holding N.V." in answer[0].text
+    assert (asked["query"], asked["limit"]) == ("asml", 3)
+
+    # The news searches repeat the get_ methods, so they stay out.
+    assert "search_stock_news" not in str(tools["discovery"].inputSchema)
 
 
 def test_the_categories_count_the_indicators_of_every_tool():

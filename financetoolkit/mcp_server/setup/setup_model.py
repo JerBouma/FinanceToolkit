@@ -279,7 +279,13 @@ def mask_entry(entry: object) -> object:
 
 
 def _print_current_entry(entry: object) -> None:
-    """Show the current entry without interpreting square brackets as markup."""
+    """
+    Show the entry a client config holds, as it is: without reading square brackets as markup
+    or breaking a long line, either of which changes the JSON.
+
+    Args:
+        entry (object): The server entry from a client config.
+    """
     console.print(
         "  " + json.dumps(mask_entry(entry), indent=4),
         style="dim",

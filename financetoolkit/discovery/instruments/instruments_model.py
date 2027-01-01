@@ -464,7 +464,7 @@ def get_instruments(
             of the Finance Database, see `resolve_category`. Defaults to None, which keeps all.
         description (str | None): Words that all have to be in the description or name. Defaults
             to None.
-        primary_only (bool): Whether to keep only the primary listing of every instrument. Defaults
+        primary_only (bool): Whether to keep only the primary listings of every instrument. Defaults
             to False.
         include_delisted (bool): Whether to include instruments that no longer trade. Defaults to
             False.
@@ -546,7 +546,7 @@ def search_instruments(
         asset_classes (list[str]): The asset classes to search. Options are: "stocks", "etfs",
             "indices", "currencies", "cryptocurrencies", "commodities".
         limit (int): The most instruments to return. Defaults to 25.
-        primary_only (bool): Whether to keep only the primary listing of every instrument. Defaults
+        primary_only (bool): Whether to keep only the primary listings of every instrument. Defaults
             to False.
         include_delisted (bool): Whether to include instruments that no longer trade. Defaults to
             False.
@@ -663,7 +663,7 @@ def get_instrument_categories(
         category (str): The column to count by, as the Finance Database names it.
         filters (dict[str, str | list[str] | None] | None): The value or values to keep per column
             before counting. Defaults to None, which counts all.
-        primary_only (bool): Whether to count only the primary listing of every instrument.
+        primary_only (bool): Whether to count only the primary listings of every instrument.
             Defaults to False.
         include_delisted (bool): Whether to count instruments that no longer trade. Defaults to
             False.

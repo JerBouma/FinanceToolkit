@@ -301,8 +301,9 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "per day, so roughly sqrt(252) smaller than the annualized figure)."
     ),
     "primary_only": (
-        "Set to true to keep only the most traded listing of each company rather than "
-        "every listing (e.g. ING in Amsterdam, New York, Toronto and Frankfurt)."
+        "Set to true to keep only the main listing of each company or fund rather than every "
+        "listing (e.g. ING in Amsterdam, New York, Toronto and Frankfurt). One that trades on "
+        "several large exchanges can keep more than one in the lists of instruments."
     ),
     "maturity_years": (
         "Comma-separated maturities in years to return, e.g. '1,2,5,10,20,30'."
@@ -470,7 +471,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "period": "'daily', 'weekly', 'monthly', 'quarterly' or 'yearly'.",
     "gmdb_source": "true uses the Global Macro Database instead of the OECD.",
     "annualize": "true annualizes the ratio.",
-    "primary_only": "true keeps only the most traded listing of each company.",
+    "primary_only": "true keeps only the main listing of each company or fund.",
     "query": "The name, ticker, ISIN, CUSIP, FIGI, LEI or CIK to search for.",
     "fiscal_period": "The company's fiscal quarter, e.g. '2025Q4'; empty for the latest.",
     "column": "The price column to use, e.g. 'Close'.",

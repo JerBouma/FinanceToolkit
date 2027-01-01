@@ -7,6 +7,7 @@ import pandas as pd
 from scipy import optimize, stats
 
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
+from financetoolkit.utilities.statistics_model import has_variation
 
 LONG_MEMORY_METHODS = ["gph", "local_whittle", "modified_rescaled_range"]
 
@@ -133,14 +134,27 @@ def get_long_memory_test(
     count = len(values)
     if count < 50:  # noqa: PLR2004
         raise ValueError(f"At least 50 values are needed, not {count}.")
+    if not has_variation(values):
+        raise ValueError(
+            "At least two distinct values are needed to test for long memory."
+        )
 
     if method == "modified_rescaled_range":
+        if lags is not None and lags >= count:
+            raise InvalidArgumentError(
+                f"lags must be less than the number of observations ({count}), "
+                f"not {lags}."
+            )
         deviations = values - values.mean()
         if lags is None:
             first = np.sum(deviations[1:] * deviations[:-1]) / np.sum(deviations**2)
             first = np.clip(first, -0.99, 0.99)
-            lags = int(
-                (1.5 * count) ** (1 / 3) * (2 * abs(first) / (1 - first**2)) ** (2 / 3)
+            lags = min(
+                int(
+                    (1.5 * count) ** (1 / 3)
+                    * (2 * abs(first) / (1 - first**2)) ** (2 / 3)
+                ),
+                count - 1,
             )
         autocovariances = np.array(
             [
@@ -151,8 +165,16 @@ def get_long_memory_test(
         weights = 1 - np.arange(1, lags + 1) / (lags + 1)
         variance = autocovariances[0] + 2 * np.sum(weights * autocovariances[1:])
         cumulative = np.cumsum(deviations)
-        statistic = (cumulative.max() - cumulative.min()) / np.sqrt(variance * count)
-        probability = get_modified_rescaled_range_probability(statistic)
+        statistic = (
+            (cumulative.max() - cumulative.min()) / np.sqrt(variance * count)
+            if variance > 0
+            else np.nan
+        )
+        probability = (
+            get_modified_rescaled_range_probability(statistic)
+            if np.isfinite(statistic)
+            else np.nan
+        )
 
         return {
             "Statistic": float(statistic),

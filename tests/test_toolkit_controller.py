@@ -1798,7 +1798,17 @@ def test_looking_at_the_intraday_data_keeps_the_interval_of_the_toolkit(monkeypa
     assert len(toolkit._intraday_historical_data) == 60
     # An interval that is asked for is still used, and so is one hour without a setting.
     assert len(toolkit.get_intraday_data(period="1hour")) == 5
-    toolkit._intraday_period = None
+    # Only by that call: the next one has the interval of the Toolkit again.
+    assert len(toolkit.get_intraday_data()) == 60
+
+    toolkit = Toolkit(
+        ["AAPL"],
+        start_date="2026-11-16",
+        end_date="2026-11-20",
+        benchmark_ticker=None,
+    )
+    assert len(toolkit.get_intraday_data()) == 5
+    assert len(toolkit.get_intraday_data(period="5min")) == 60
     assert len(toolkit.get_intraday_data()) == 5
 
 

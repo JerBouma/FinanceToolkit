@@ -1835,3 +1835,921 @@ look_ahead_bias:
       47(2), 427-465.'
   related: [get_income_statement, get_balance_sheet_statement, get_price_to_earnings_ratio,
     get_analyst_recommendations, concept:survivorship_bias]
+
+monte_carlo_simulation:
+  title: Monte Carlo Simulation
+  module: options
+  also_known_as:
+    - Monte Carlo method
+    - simulation-based valuation
+  description: |
+    A Monte Carlo simulation finds the value of something uncertain by drawing many random outcomes and looking at the
+    whole set of them. Instead of one forecast of where a stock ends, it draws thousands of possible endings from a model
+    of how the stock moves. The average of the outcomes is the estimate, and their spread shows how far reality may end
+    up from it. Metropolis and Ulam (1949) described the method, which Ulam thought of while wondering how often a game
+    of solitaire comes out, and Boyle (1977) brought it to the pricing of options.
+
+    The formula for the Monte Carlo estimate and its standard error is as follows:
+
+    - Estimate = sum(i=1..N, X_i) / N
+    - Standard Error = s / sqrt(N)
+
+    Where X_i is the outcome of simulation i, N the number of simulations and s the standard deviation of the outcomes.
+    The standard error says how far the estimate may be off because the number of simulations is limited. It shrinks with
+    the square root of that number, so halving the error takes four times as many simulations.
+
+    More simulations make the estimate more precise, but not more correct. Every outcome comes from the assumptions of the
+    model: a simulation with a volatility that is too low, or with returns that never crash, gives a very precise answer
+    that is wrong. A simulation also earns its cost only where no formula exists, such as for an option on the average
+    price or for a portfolio with withdrawals, because a formula gives the same answer at once and without an error.
+
+    The Finance Toolkit prices options by Monte Carlo simulation, both plain ones, which can be compared with the
+    Black-Scholes price, and ones that depend on the path, such as Asian options. It also simulates the returns of GARCH
+    models, the joint returns of a portfolio with copulas, short-term interest rates and the intrinsic value of a company.
+  example: |
+    ```python
+    import pandas as pd
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["COST"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2025-01-01",
+        end_date="2025-12-31",
+    )
+
+    price, standard_error = toolkit.options.get_monte_carlo_option_price(
+        strike_price_range=0.05,
+        strike_step_size=10,
+        days_to_expiration=30,
+        simulations=10000,
+        seed=42,
+        show_standard_error=True,
+    )
+
+    pd.DataFrame(
+        {
+            "Price": price.loc["COST"].iloc[:, 0],
+            "Standard Error": standard_error.loc["COST"].iloc[:, 0],
+        }
+    )
+    ```
+
+    Which returns:
+
+    |   Strike Price |   Price |   Standard Error |
+    |---------------:|--------:|-----------------:|
+    |            810 | 58.49   |           0.473  |
+    |            820 | 50.2664 |           0.4526 |
+    |            830 | 42.5944 |           0.4285 |
+    |            840 | 35.5504 |           0.4012 |
+    |            850 | 29.1762 |           0.3712 |
+    |            860 | 23.5432 |           0.3392 |
+    |            870 | 18.6827 |           0.306  |
+    |            880 | 14.5838 |           0.2725 |
+    |            890 | 11.2047 |           0.2395 |
+    |            900 |  8.4756 |           0.2079 |
+    |            910 |  6.2838 |           0.1784 |
+  references:
+    - >-
+      Metropolis, N. & Ulam, S. (1949). "The Monte Carlo Method." Journal of the American Statistical Association,
+      44(247), 335-341.
+    - >-
+      Boyle, P.P. (1977). "Options: A Monte Carlo Approach." Journal of Financial Economics, 4(3), 323-338.
+    - >-
+      Glasserman, P. (2003). "Monte Carlo Methods in Financial Engineering." Springer.
+  related:
+    - get_monte_carlo_option_price
+    - get_asian_option
+    - get_black_scholes_model
+    - get_garch_simulation
+    - get_copula_simulation
+    - get_short_rate_simulation
+    - get_monte_carlo_intrinsic_valuation
+    - concept:random_walk
+
+markov_chains:
+  title: Markov Chains and Hidden Markov Models
+  module: econometrics
+  also_known_as:
+    - Markov chain
+    - hidden Markov model
+    - HMM
+  description: |
+    A Markov chain is a process that moves between a number of states, in which the chance of the next state depends only
+    on the current one and not on how the process got there. A market can be in a calm or in a turbulent state, for
+    example. If a calm week is followed by another calm week 96% of the time, that holds after two calm weeks as well as
+    after twenty.
+
+    In a hidden Markov model, introduced by Baum and Petrie (1966), the state itself cannot be seen. Only something that
+    depends on it can, such as the return of each week, and the model works out how likely every state was from there.
+    Nobody announces that a market has turned, but a run of large moves makes the turbulent state more and more likely.
+    Hamilton (1989) used this idea to date recessions from the growth of the economy.
+
+    The formula for the chance of a state one step ahead, and for how long a state lasts on average, is as follows:
+
+    - pi_1(t+1) = pi_1(t) * p_(1,1) + pi_2(t) * p_(2,1)
+    - Expected Duration of State j = 1 / (1 - p_(j,j))
+
+    Where pi_1 and pi_2 are the chances of being in state 1 and in state 2, and p_(i,j) is the chance that state i is
+    followed by state j. The states are persistent when p_(1,1) and p_(2,2) are close to 1: with a chance of 96% to stay,
+    a state lasts 25 periods on average.
+
+    The chances of the states say how sure the model is. Close to 0 or 1 it has little doubt, around one half it cannot
+    tell the states apart. They are clearest afterwards, because the returns that follow a turning point help to date it,
+    so a chart of the past looks more certain than the model was at the time. The number of states is a choice as well,
+    and a model with more of them fits the past better without being more useful.
+
+    The Finance Toolkit fits a hidden Markov model to returns with the Markov regime switching model, which gives the
+    average return, the volatility and the expected duration of each state, and the probability of each state on every
+    date.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["^GSPC"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2015-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    probabilities = toolkit.econometrics.get_markov_regime_switching(
+        period="weekly", probabilities=True
+    )
+
+    probabilities["^GSPC"].iloc[263:273]
+    ```
+
+    Which returns:
+
+    | Date                  |   Regime 1 |   Regime 2 |
+    |:----------------------|-----------:|-----------:|
+    | 2020-01-20/2020-01-26 |     0.795  |     0.205  |
+    | 2020-01-27/2020-02-02 |     0.6046 |     0.3954 |
+    | 2020-02-03/2020-02-09 |     0.493  |     0.507  |
+    | 2020-02-10/2020-02-16 |     0.4327 |     0.5673 |
+    | 2020-02-17/2020-02-23 |     0.2615 |     0.7385 |
+    | 2020-02-24/2020-03-01 |     0      |     1      |
+    | 2020-03-02/2020-03-08 |     0.0138 |     0.9862 |
+    | 2020-03-09/2020-03-15 |     0      |     1      |
+    | 2020-03-16/2020-03-22 |     0      |     1      |
+    | 2020-03-23/2020-03-29 |     0      |     1      |
+  references:
+    - >-
+      Baum, L.E. & Petrie, T. (1966). "Statistical Inference for Probabilistic Functions of Finite State Markov
+      Chains." The Annals of Mathematical Statistics, 37(6), 1554-1563.
+    - >-
+      Hamilton, J.D. (1989). "A New Approach to the Economic Analysis of Nonstationary Time Series and the Business
+      Cycle." Econometrica, 57(2), 357-384.
+    - >-
+      Rabiner, L.R. (1989). "A Tutorial on Hidden Markov Models and Selected Applications in Speech Recognition."
+      Proceedings of the IEEE, 77(2), 257-286.
+  related:
+    - get_markov_regime_switching
+    - get_structural_breaks
+    - get_garch
+    - concept:volatility_clustering
+    - concept:random_walk
+
+kalman_filter:
+  title: Kalman Filter
+  module: econometrics
+  also_known_as:
+    - linear quadratic estimation
+    - state space filtering
+  description: |
+    The Kalman filter estimates something that cannot be observed directly from measurements that contain noise, and
+    updates the estimate with every new one. The sensitivity of a stock to the market is an example: nobody can look it
+    up, and the return of a single month says only a little about it. Kalman (1960) developed the filter for engineering,
+    where it became the standard way to follow the position of aircraft and spacecraft.
+
+    The filter repeats two steps. It first predicts the next value from what it knows, and then corrects that prediction
+    with the new measurement. How large the correction is depends on which of the two is more reliable.
+
+    The formula for the Kalman filter is as follows:
+
+    - x̂_t = x̂_(t|t-1) + K_t * (z_t - x̂_(t|t-1))
+    - K_t = P_(t|t-1) / (P_(t|t-1) + R)
+
+    Where x̂_t is the new estimate, x̂_(t|t-1) the prediction before the measurement z_t, and K_t the Kalman gain, which
+    lies between 0 and 1. P_(t|t-1) is the variance of the prediction and R the variance of the noise in the measurement.
+    This is the version for a single value that is measured directly, and the general filter does the same with matrices.
+
+    A gain close to 1 trusts the measurement, so the estimate moves fast and takes over a lot of noise. A gain close to 0
+    trusts the prediction, which gives a smooth estimate that reacts late to a real change. An exponential moving average
+    works in the same way with a fixed weight, while the Kalman filter sets the weight from the two variances. Those
+    variances are usually estimated from the same data, and the estimate is only as good as they are.
+
+    The Finance Toolkit uses the Kalman filter to estimate an alpha and a beta that change over time. Unlike a rolling
+    regression, that needs no choice of a window, because the filter decides how much weight the past still gets.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["NVDA", "KO"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2015-01-01",
+        end_date="2025-12-31",
+    )
+
+    beta = toolkit.econometrics.get_time_varying_beta(period="monthly")
+
+    beta.xs("Beta", axis=1, level=1).loc["2017-12":].iloc[::12]
+    ```
+
+    Which returns:
+
+    | Date    |   NVDA |     KO |
+    |:--------|-------:|-------:|
+    | 2017-12 | 1.2982 | 0.5143 |
+    | 2018-12 | 2.2065 | 0.4782 |
+    | 2019-12 | 2.1725 | 0.3547 |
+    | 2020-12 | 1.0843 | 0.6567 |
+    | 2021-12 | 1.0723 | 0.8639 |
+    | 2022-12 | 2.0986 | 0.5517 |
+    | 2023-12 | 1.9816 | 0.5052 |
+    | 2024-12 | 2.0344 | 0.4785 |
+    | 2025-12 | 2.091  | 0.2556 |
+  references:
+    - >-
+      Kalman, R.E. (1960). "A New Approach to Linear Filtering and Prediction Problems." Journal of Basic Engineering,
+      82(1), 35-45.
+    - >-
+      Durbin, J. & Koopman, S.J. (2012). "Time Series Analysis by State Space Methods." Oxford University Press, 2nd
+      edition.
+  related:
+    - get_time_varying_beta
+    - get_unobserved_components
+    - get_beta
+    - get_exponential_smoothing_forecast
+    - concept:factor_models
+
+principal_component_analysis:
+  title: Principal Component Analysis
+  module: econometrics
+  also_known_as:
+    - PCA
+    - eigenvalue decomposition
+  description: |
+    Principal component analysis, or PCA, replaces many series that move together by a few new ones that hold most of
+    their movement. Interest rates are a good example: the yields of bonds of two, five and ten years are three series,
+    but on most days they go up or down together, so one number already says most of what happened. Pearson (1901) and
+    Hotelling (1933) developed the method.
+
+    The first component is the combination of the series that varies most. The second is the one that varies most of what
+    is left and is uncorrelated with the first, and so on. There are as many components as series, but the first few are
+    often enough.
+
+    The formula for a component and for the share of the movement it explains is as follows:
+
+    - PC_(j,t) = sum(i=1..n, w_(i,j) * x_(i,t))
+    - Explained Variance_j = lambda_j / sum(k=1..n, lambda_k)
+
+    Where x_(i,t) is series i on date t, measured from its average, w_(i,j) its weight in component j, the loading, and
+    lambda_j the variance of component j. The loadings and variances are the eigenvectors and eigenvalues of the
+    covariance matrix of the n series.
+
+    The loadings show what a component stands for. When all of them have the same sign, the component is a move of
+    everything together, and when they change sign it is a difference between two groups. The sign of a whole component is
+    arbitrary, so a component with every sign reversed is the same one. Series with a large variance dominate the result,
+    which is why series in different units are first scaled to the same variance. The components describe the sample they
+    come from, and nothing guarantees that they have an economic meaning.
+
+    The Finance Toolkit applies it to the yield curve of a country, where Litterman and Scheinkman (1991) found that
+    the first three components are the level, the slope and the curvature. The absorption ratio uses the same components
+    to measure how much of the movement of a market comes from a few common sources.
+  example: |
+    ```python
+    from financetoolkit import FixedIncome
+
+    fixedincome = FixedIncome(start_date="2016-01-01", end_date="2025-12-31")
+
+    components = fixedincome.get_yield_curve_principal_components(
+        country="Germany", period="monthly"
+    )
+
+    components.iloc[[0, 1, 4, 9, 19, 29, 30]]
+    ```
+
+    Which returns:
+
+    | Maturity           |    PC1 |     PC2 |     PC3 |
+    |:-------------------|-------:|--------:|--------:|
+    | 1Y                 | 0.1085 | -0.3657 |  0.6996 |
+    | 2Y                 | 0.1432 | -0.4168 |  0.2686 |
+    | 5Y                 | 0.1712 | -0.2705 | -0.1858 |
+    | 10Y                | 0.1881 | -0.0626 | -0.1515 |
+    | 20Y                | 0.1912 |  0.1197 |  0.0072 |
+    | 30Y                | 0.1863 |  0.1502 |  0.2107 |
+    | Explained Variance | 0.9356 |  0.0497 |  0.0086 |
+  references:
+    - >-
+      Pearson, K. (1901). "On Lines and Planes of Closest Fit to Systems of Points in Space." Philosophical Magazine,
+      2(11), 559-572.
+    - >-
+      Hotelling, H. (1933). "Analysis of a Complex of Statistical Variables into Principal Components." Journal of
+      Educational Psychology, 24(6), 417-441.
+    - >-
+      Litterman, R. & Scheinkman, J. (1991). "Common Factors Affecting Bond Returns." The Journal of Fixed Income,
+      1(1), 54-61.
+  related:
+    - get_yield_curve_principal_components
+    - get_absorption_ratio
+    - get_factor_risk_contributions
+    - concept:factor_models
+    - concept:term_structure_of_interest_rates
+    - concept:diversification
+
+log_returns:
+  title: Log-Normal Distribution and Log Returns
+  module: performance
+  also_known_as:
+    - lognormal distribution
+    - logarithmic returns
+    - continuously compounded returns
+  description: |
+    A log return is the natural logarithm of a price divided by the price before it, and a price has a log-normal
+    distribution when its log returns have a normal one. The two go together because of compounding: returns multiply
+    over time, and the logarithm turns that multiplication into a sum. A sum of many small, independent changes tends to
+    a normal distribution, so the price itself tends to a log-normal one.
+
+    The formula for the log return, and for the return over several periods, is as follows:
+
+    - r_t = ln(P_t / P_(t-1))
+    - ln(P_T / P_0) = sum(t=1..T, r_t)
+
+    Where P_t is the price at time t and r_t the log return. A simple return R follows from it as exp(r) - 1, and the
+    log return from the simple one as ln(1 + R).
+
+    A log-normal price cannot fall below zero, while it has no upper limit, so its distribution leans to the right. In
+    logarithms a doubling and a halving are equally large moves, 69.3% up and 69.3% down, although as simple returns
+    they are 100% up and 50% down. Adding up simple returns over time therefore goes wrong: a rise of 100% and a fall of
+    50% add up to 50%, while the price is back where it started. Log returns do add up, to the log return of the
+    whole period.
+
+    For a single day the two are almost the same, and they drift apart as the move gets larger. The choice also depends
+    on what is added up: log returns add up over time, but the return of a portfolio is the weighted average of the
+    simple returns of its parts. Real prices are only roughly log-normal, because large daily moves are more common than
+    a normal distribution allows, which is the subject of fat tails.
+
+    The Finance Toolkit gives simple returns with its historical data, from which the log returns follow in one step.
+    The normality tests show how far returns are from a normal distribution, and the Black-Scholes model assumes a
+    log-normal stock price.
+  example: |
+    ```python
+    import numpy as np
+    import pandas as pd
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["NVDA"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2020-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    returns = toolkit.get_historical_data(period="yearly")["Return"].dropna()
+
+    pd.DataFrame({"Simple Return": returns, "Log Return": np.log(1 + returns)}).round(4)
+    ```
+
+    Which returns:
+
+    | Date   |   Simple Return |   Log Return |
+    |:-------|----------------:|-------------:|
+    | 2021   |          1.2539 |       0.8127 |
+    | 2022   |         -0.5028 |      -0.6988 |
+    | 2023   |          2.391  |       1.2211 |
+    | 2024   |          1.7126 |       0.9979 |
+    | 2025   |          0.3892 |       0.3287 |
+  references:
+    - >-
+      Osborne, M.F.M. (1959). "Brownian Motion in the Stock Market." Operations Research, 7(2), 145-173.
+    - >-
+      Hudson, R.S. & Gregoriou, A. (2015). "Calculating and Comparing Security Returns Is Harder than You Think: A
+      Comparison between Logarithmic and Simple Returns." International Review of Financial Analysis, 38, 151-162.
+  related:
+    - get_historical_data
+    - get_normality_test
+    - get_return_distribution
+    - get_compound_growth_rate
+    - concept:compounding
+    - concept:fat_tails
+    - concept:geometric_brownian_motion
+
+ornstein_uhlenbeck_process:
+  title: Ornstein-Uhlenbeck Process
+  module: econometrics
+  also_known_as:
+    - OU process
+    - Vasicek process
+  description: |
+    The Ornstein-Uhlenbeck process is a random path that is pulled back to an average. It moves by chance every day, as
+    a random walk does, but the further it is from its average, the stronger the pull. Uhlenbeck and Ornstein (1930)
+    used it for the speed of a particle in a fluid, and Vasicek (1977) for the short-term interest rate, which wanders
+    for years but doesn't keep rising or falling for good.
+
+    The formula for the expected value, and for how far the process strays from its average in the long run, is as
+    follows:
+
+    - E[X_t] = b + (X_0 - b) * e^(-a * t)
+    - Long-Run Standard Deviation = sigma / sqrt(2 * a)
+
+    Where X_0 is the value now, b the long-run mean, a the speed at which the process returns to it, t the time ahead
+    and sigma the volatility of the random moves. Both follow from the change of the process over a very short time,
+    which is a * (b - X) * dt plus a random move of sigma * dW.
+
+    The forecast starts at the current value and ends at the mean, and with a high speed it gets there soon. The
+    uncertainty first grows with the horizon, as in a random walk, and then levels off at the long-run standard
+    deviation. That makes the process suitable for interest rates, for volatility and for the spread between two related
+    prices, and unsuitable for a stock price, which has no fixed level to return to. It can become negative, and the
+    speed is hard to estimate: in a short sample a slow pull looks much like none at all.
+
+    The Finance Toolkit fits the process to a short-term interest rate as the Vasicek model, with the speed, the
+    long-run mean and the half-life, which is the time it takes to close half the gap. Pairs trading estimates the same
+    half-life for the spread between two stocks, and the optimal trading rule simulates the process to choose where to
+    take a profit or a loss.
+  example: |
+    ```python
+    from financetoolkit import FixedIncome
+
+    fixedincome = FixedIncome(start_date="2000-01-01", end_date="2025-12-31")
+
+    model = fixedincome.get_short_rate_model(short_rate="3M", show_columns="Vasicek")
+
+    model.iloc[:5]
+    ```
+
+    Which returns:
+
+    | Parameter               |   Vasicek |
+    |:------------------------|----------:|
+    | Speed of Mean Reversion |    0.1113 |
+    | Long-Run Mean           |    0.0131 |
+    | Volatility              |    0.0072 |
+    | Current Rate            |    0.0365 |
+    | Half-Life               |    6.2265 |
+  references:
+    - >-
+      Uhlenbeck, G.E. & Ornstein, L.S. (1930). "On the Theory of the Brownian Motion." Physical Review, 36(5),
+      823-841.
+    - >-
+      Vasicek, O. (1977). "An Equilibrium Characterization of the Term Structure." Journal of Financial Economics,
+      5(2), 177-188.
+  related:
+    - get_short_rate_model
+    - get_short_rate_simulation
+    - get_pairs_trading
+    - get_optimal_trading_rule
+    - concept:mean_reversion
+    - concept:random_walk
+    - concept:stationarity
+
+modern_portfolio_theory:
+  title: Modern Portfolio Theory
+  module: portfolio
+  also_known_as:
+    - MPT
+    - mean-variance analysis
+    - Markowitz portfolio theory
+  description: |
+    Modern portfolio theory says that an investment should be judged by what it adds to the risk and return of the whole
+    portfolio, and not on its own. Markowitz (1952) showed that the risk of a portfolio depends on how its parts move
+    together. Two volatile investments that fall at different times can form a portfolio that is calmer than either of
+    them.
+
+    The formula for the volatility of a portfolio of two investments is as follows:
+
+    - sigma_p = sqrt(w_1^2 * sigma_1^2 + w_2^2 * sigma_2^2 + 2 * w_1 * w_2 * rho * sigma_1 * sigma_2)
+
+    Where w_1 and w_2 are the weights, sigma_1 and sigma_2 the volatilities and rho the correlation between the two. The
+    expected return is simply the weighted average of the two expected returns. Only with a correlation of 1 is the
+    volatility a weighted average as well, and with any lower one it is smaller.
+
+    For every level of risk there is a mix with the highest expected return, and together those mixes form the efficient
+    frontier. A portfolio below it takes risk that isn't paid for. Tobin (1958) added cash to the choice, after which
+    one portfolio on the frontier, the one with the highest Sharpe ratio, suits every investor, who only decides how
+    much to hold in cash next to it.
+
+    The theory needs expected returns, volatilities and correlations of the future, and nobody knows those. Estimates
+    from the past are especially poor for the expected returns, and a small change in them can move the best mix a long
+    way. Correlations also tend to rise in a crisis, when diversification is needed most. This is why methods that do
+    without expected returns, such as the minimum variance portfolio and risk parity, are popular in practice.
+
+    The Finance Toolkit calculates the efficient frontier, the minimum variance and the maximum Sharpe ratio portfolio,
+    and alternatives such as risk parity and the Black-Litterman model. Its optimization backtest shows how each of them
+    would have done on data that was not used to choose the weights.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["SPY", "TLT", "GLD"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2016-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    toolkit.portfolio.get_efficient_frontier(points=8)
+    ```
+
+    Which returns:
+
+    |   Portfolio |   Expected Return |   Volatility |   Sharpe Ratio |    SPY |    TLT |    GLD |
+    |------------:|------------------:|-------------:|---------------:|-------:|-------:|-------:|
+    |           1 |            0.0938 |       0.0956 |         0.6996 | 0.3246 | 0.3924 | 0.283  |
+    |           2 |            0.1026 |       0.0961 |         0.7868 | 0.3384 | 0.331  | 0.3306 |
+    |           3 |            0.1114 |       0.0979 |         0.8627 | 0.3521 | 0.2696 | 0.3783 |
+    |           4 |            0.1202 |       0.1007 |         0.9256 | 0.3659 | 0.2082 | 0.4259 |
+    |           5 |            0.129  |       0.1046 |         0.9756 | 0.3797 | 0.1468 | 0.4736 |
+    |           6 |            0.1378 |       0.1093 |         1.0137 | 0.3935 | 0.0853 | 0.5212 |
+    |           7 |            0.1466 |       0.1149 |         1.0413 | 0.4072 | 0.0239 | 0.5688 |
+    |           8 |            0.1554 |       0.1801 |         0.7133 | 1      | 0      | 0      |
+  references:
+    - >-
+      Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
+    - >-
+      Tobin, J. (1958). "Liquidity Preference as Behavior Towards Risk." The Review of Economic Studies, 25(2), 65-86.
+  related:
+    - get_efficient_frontier
+    - get_optimization_backtest
+    - concept:diversification
+    - concept:risk_premium
+    - concept:factor_models
+    - concept:backtesting
+
+hedging:
+  title: Hedging
+  module: risk
+  also_known_as:
+    - hedge ratio
+    - minimum variance hedge
+  description: |
+    Hedging is taking a second position that gains when the first one loses, to make the outcome of the two together
+    less uncertain. A farmer who sells wheat futures before the harvest knows the price in advance, and an investor who
+    owns a technology stock can sell an index fund short to remove the part of the risk that comes from the market.
+
+    How large the second position has to be depends on how the two move together. Johnson (1960) and Ederington (1979)
+    derived the size that leaves the least risk.
+
+    The formula for the minimum variance hedge ratio is as follows:
+
+    - h = rho * sigma_S / sigma_F
+
+    Where h is the value of the hedge for each 1 of the position, rho the correlation between the returns of the
+    position and those of the hedge, sigma_S the volatility of the position and sigma_F the volatility of the hedge.
+    When the hedge is the market, this ratio is the Beta of the position.
+
+    The correlation also says how much can be gained. The hedge removes a share of the variance equal to the correlation
+    squared, so with a correlation of 0.8 it removes 64% of it. What is left is the risk that belongs to the position
+    alone, also called basis risk.
+
+    Hedging lowers the expected profit together with the risk, because the hedge has a cost and gives up gains as well
+    as losses. The ratio comes from past returns and changes over time, so a hedge that fitted last year can be too
+    small or too large now. Options work differently: a put limits the loss and keeps the gains, for a premium paid in
+    advance, and its seller hedges by trading the stock as the delta changes.
+
+    The Finance Toolkit gives the hedge ratio against the market as the Beta, and for two stocks as the hedge ratio of
+    pairs trading. The delta hedging simulation and backtest show what it costs to hedge an option, and the duration
+    says how sensitive a bond that has to be hedged is to interest rates.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL", "JPM", "KO", "NVDA"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.performance.get_beta(period="yearly")
+    ```
+
+    Which returns:
+
+    | Date   |   AAPL |    JPM |     KO |   NVDA |
+    |:-------|-------:|-------:|-------:|-------:|
+    | 2021   | 1.3195 | 0.8376 | 0.5288 | 2.0431 |
+    | 2022   | 1.3027 | 0.8815 | 0.4883 | 2.2013 |
+    | 2023   | 1.1139 | 0.8718 | 0.384  | 2.0205 |
+    | 2024   | 0.9687 | 0.8006 | 0.0507 | 2.6586 |
+    | 2025   | 1.2551 | 0.9481 | 0.0469 | 1.873  |
+  references:
+    - >-
+      Johnson, L.L. (1960). "The Theory of Hedging and Speculation in Commodity Futures." The Review of Economic
+      Studies, 27(3), 139-151.
+    - >-
+      Ederington, L.H. (1979). "The Hedging Performance of the New Futures Markets." The Journal of Finance, 34(1),
+      157-170.
+  related:
+    - get_beta
+    - get_delta_hedging_simulation
+    - get_delta_hedging_backtest
+    - get_delta
+    - get_pairs_trading
+    - concept:the_greeks
+    - concept:arbitrage
+
+backtesting:
+  title: Backtesting
+  module: portfolio
+  also_known_as:
+    - historical simulation of a strategy
+    - walk-forward testing
+  description: |
+    Backtesting is applying the rules of an investment strategy to past data, to see how it would have done. A fair
+    backtest decides at every date with the information of that date only. The weights for 2020, for example, may use
+    the returns up to the end of 2019, and the year 2020 then shows what they were worth.
+
+    The formula for the return of a strategy in one period is as follows:
+
+    - Strategy Return_t = sum(i=1..n, w_(i,t-1) * R_(i,t)) - c * Turnover_t
+
+    Where w_(i,t-1) is the weight of investment i, chosen before period t starts, R_(i,t) its return in period t, c the
+    cost of a trade as a share of its value and the turnover the share of the portfolio that was traded.
+
+    The results on the data used to set up a strategy, the in-sample results, always look better than what follows,
+    since the rules were chosen to fit them. The results on later data, out of sample, are the ones to judge a strategy
+    by, and a large gap between the two is a sign of overfitting. Trying many variations makes this worse: with enough
+    attempts one of them looks good by chance. White (2000) gave a test that takes the number of attempts into account,
+    and Bailey and others (2017) a way to estimate the probability that a backtest is overfitted.
+
+    Other mistakes make a backtest too optimistic as well. Look-ahead bias uses figures that were not known yet, such as
+    results published months later, survivorship bias leaves out the companies that failed, and trading costs are easily
+    forgotten. Even a clean backtest describes one path of history, and says little about circumstances that did not
+    occur in it.
+
+    The Finance Toolkit backtests portfolio methods with weights that are refitted over time on earlier data only, and
+    shows the in-sample figures next to the real ones. It also estimates the probability of backtest overfitting,
+    corrects the Sharpe ratio for the number of attempts and tests whether a Value at Risk would have held.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["XLK", "XLV", "XLF", "XLE", "XLP", "XLU", "XLI"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2016-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.portfolio.get_optimization_backtest(
+        show_columns=["Sharpe Ratio", "In-Sample Sharpe Ratio"]
+    ).drop("Benchmark")
+    ```
+
+    Which returns:
+
+    | Portfolio                |   Sharpe Ratio |   In-Sample Sharpe Ratio |
+    |:-------------------------|---------------:|-------------------------:|
+    | Minimum Variance         |         0.4451 |                   0.8445 |
+    | Maximum Sharpe           |         0.7175 |                   1.7373 |
+    | Risk Parity              |         0.6406 |                   0.977  |
+    | Hierarchical Risk Parity |         0.6185 |                   0.9565 |
+    | Maximum Diversification  |         0.6512 |                   1.0202 |
+    | Inverse Volatility       |         0.6246 |                   0.9546 |
+    | Equal Weight             |         0.648  |                   0.9577 |
+  references:
+    - >-
+      White, H. (2000). "A Reality Check for Data Snooping." Econometrica, 68(5), 1097-1126.
+    - >-
+      Bailey, D.H., Borwein, J.M., López de Prado, M. & Zhu, Q.J. (2017). "The Probability of Backtest Overfitting."
+      Journal of Computational Finance, 20(4), 39-69.
+  related:
+    - get_optimization_backtest
+    - get_probability_of_backtest_overfitting
+    - get_var_backtest
+    - concept:look_ahead_bias
+    - concept:survivorship_bias
+    - concept:benchmark
+
+geometric_brownian_motion:
+  title: Geometric Brownian Motion
+  module: options
+  also_known_as:
+    - GBM
+    - exponential Brownian motion
+  description: |
+    Geometric Brownian motion is the standard model of a stock price that grows at a steady average rate with random
+    moves around it. The moves are a percentage of the price, so a stock at 200 moves twice as many dollars as the same
+    stock at 100, and the price never falls below zero. Osborne (1959) described stock prices this way, and Black and
+    Scholes (1973) built their option formula on it.
+
+    The formula for the price under geometric Brownian motion is as follows:
+
+    - S_t = S_0 * e^((mu - sigma^2 / 2) * t + sigma * W_t)
+
+    Where S_0 is the price now, mu the expected return a year, sigma the volatility, t the time in years and W_t a
+    Brownian motion, a random number that starts at 0 and has a variance of t.
+
+    The term with sigma squared separates the average from the typical path. The average of all possible prices grows at
+    mu, but the price in the middle, which half of the paths stay below, grows at mu minus half the variance. A few
+    paths that do very well lift the average, while the typical path lags behind it, and the more volatile the stock,
+    the larger that gap. This is also why an investor who loses 50% and then gains 50% is not back where they started.
+
+    The model keeps the volatility constant and lets every move be independent and normally distributed. Real returns
+    have calm and turbulent periods, and crashes that the model practically rules out. It remains the starting point
+    because it is simple and gives formulas that can be solved, and later models such as stochastic volatility and jumps
+    each relax one of its assumptions.
+
+    The Finance Toolkit uses it in the Black-Scholes model and in the Monte Carlo option price, which simulates paths of
+    this kind. The Heston model, whose volatility changes over time, is the one to compare it with.
+  example: |
+    ```python
+    import numpy as np
+    import pandas as pd
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["^GSPC", "GLD", "NVDA", "BTCUSD"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2016-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    returns = toolkit.get_historical_data(period="monthly")["Return"].dropna()
+    log_returns = np.log(1 + returns)
+
+    average = returns.mean() * 12
+    volatility = log_returns.std() * np.sqrt(12)
+
+    pd.DataFrame(
+        {
+            "Average Return": average,
+            "Volatility": volatility,
+            "Average Less Half the Variance": average - volatility**2 / 2,
+            "Actual Growth": log_returns.mean() * 12,
+        }
+    ).round(4)
+    ```
+
+    Which returns:
+
+    |        |   Average Return |   Volatility |   Average Less Half the Variance |   Actual Growth |
+    |:-------|-----------------:|-------------:|---------------------------------:|----------------:|
+    | ^GSPC  |           0.1391 |       0.1507 |                           0.1277 |          0.1271 |
+    | GLD    |           0.1426 |       0.1396 |                           0.1329 |          0.1321 |
+    | NVDA   |           0.6829 |       0.461  |                           0.5767 |          0.5612 |
+    | BTCUSD |           0.81   |       0.6845 |                           0.5757 |          0.5517 |
+  references:
+    - >-
+      Osborne, M.F.M. (1959). "Brownian Motion in the Stock Market." Operations Research, 7(2), 145-173.
+    - >-
+      Black, F. & Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+      Economy, 81(3), 637-654.
+  related:
+    - get_black_scholes_model
+    - get_monte_carlo_option_price
+    - get_heston_parameters
+    - get_compound_growth_rate
+    - concept:log_returns
+    - concept:monte_carlo_simulation
+    - concept:random_walk
+
+volatility_smile:
+  title: Volatility Smile
+  module: options
+  also_known_as:
+    - volatility skew
+    - implied volatility smile
+  description: |
+    The volatility smile is the pattern that options on the same stock with the same expiration date have a different
+    implied volatility at each strike price. The implied volatility is the volatility that makes the Black-Scholes model
+    give the price at which the option trades. If the model were right, every strike would give the same number and the
+    line would be flat. In practice it is lowest near the current price and rises on both sides, which looks like a
+    smile.
+
+    The smile exists because large moves are more common than the model assumes. Options far from the current price only
+    pay out after such a move, so they cost more than the model says, and a higher price means a higher implied
+    volatility.
+
+    The shape differs per market. For currencies, where a large move can go either way, it is often close to
+    symmetrical. For stocks and stock indices it is mostly a skew: the low strikes have a much higher implied volatility
+    than the high ones, as investors pay for protection against a crash. Rubinstein (1994) found that this skew in index
+    options appeared after the crash of October 1987 and was hardly there before it.
+
+    A steep skew means that protection against a fall is expensive compared with a bet on a rise, and it usually gets
+    steeper when investors are nervous. The smile is also stronger for options that expire soon and flatter for later
+    ones. Options that are rarely traded can distort the picture, since an old price gives a wrong implied volatility,
+    so the strikes around the current price are the most reliable.
+
+    The Finance Toolkit calculates the implied volatility of every option of a company and combines them in the
+    volatility surface, which shows the smile of each expiration date next to each other. The volatility skew sums up
+    the slope in one number.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(["JPM"], api_key="FINANCIAL_MODELING_PREP_KEY")
+
+    volatility_surface = toolkit.options.get_volatility_surface(number_of_expirations=4)
+
+    volatility_surface.loc["JPM"].loc[range(300, 381, 10), ["2026-12-18"]]
+    ```
+
+    Which returns:
+
+    |   Strike Price |   2026-12-18 |
+    |---------------:|-------------:|
+    |            300 |       0.3137 |
+    |            310 |       0.2800 |
+    |            320 |       0.2574 |
+    |            330 |       0.2467 |
+    |            340 |       0.2476 |
+    |            350 |       0.2582 |
+    |            360 |       0.2764 |
+    |            370 |       0.2997 |
+    |            380 |       0.3263 |
+  references:
+    - >-
+      Rubinstein, M. (1994). "Implied Binomial Trees." The Journal of Finance, 49(3), 771-818.
+    - >-
+      Black, F. & Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+      Economy, 81(3), 637-654.
+  related:
+    - get_volatility_surface
+    - get_volatility_skew
+    - get_implied_volatility
+    - get_black_scholes_model
+    - concept:moneyness
+    - concept:fat_tails
+
+cointegration:
+  title: Cointegration
+  module: econometrics
+  also_known_as:
+    - cointegrated series
+    - long-run equilibrium
+  description: |
+    Two series are cointegrated when each of them wanders without a fixed level, while a combination of the two keeps
+    returning to the same one. The prices of two companies in the same business are the usual example. Both prices can
+    double over the years, but when the gap between them becomes unusually large, it tends to close again. Engle and
+    Granger (1987) introduced the concept.
+
+    The formula for the cointegrating relation is as follows:
+
+    - z_t = y_t - alpha - beta * x_t
+
+    Where y_t and x_t are the two series, beta the number of units of x that offset one unit of y, alpha a constant and
+    z_t the gap between them. Both y and x have a unit root, and they are cointegrated if z is stationary.
+
+    Cointegration is not the same as correlation. Correlation is about the moves of each day, cointegration about the
+    levels over a long time. Two stocks can rise and fall on the same days and still drift apart for good, and two
+    others can move differently from day to day and still never lose each other.
+
+    The tests of cointegration start from the assumption that there is none, and a low p-value rejects that. With a
+    threshold of 5%, one in twenty unrelated pairs passes by chance, so testing every pair in a long list always finds
+    some. A pair with an economic reason behind it is more convincing. Even then the relation can end, for example after
+    a merger or a change of strategy, and the gap then never closes.
+
+    The Finance Toolkit tests two series with the Engle-Granger and the Phillips-Ouliaris test and several at once with
+    the Johansen test. Pairs trading uses the gap as a signal, and the vector error correction model forecasts how the
+    series move back to each other.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["MA", "V", "KO", "PEP"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    engle_granger = toolkit.econometrics.get_engle_granger_cointegration()
+
+    engle_granger.loc[
+        [("MA", "V"), ("PEP", "KO")],
+        ["Engle-Granger Statistic", "P-Value", "Critical Value 5%", "Cointegrated (5%)"],
+    ]
+    ```
+
+    Which returns:
+
+    |               |   Engle-Granger Statistic |   P-Value |   Critical Value 5% | Cointegrated (5%)   |
+    |:--------------|--------------------------:|----------:|--------------------:|:--------------------|
+    | ('MA', 'V')   |                   -3.8948 |    0.0101 |              -3.341 | True                |
+    | ('PEP', 'KO') |                   -2.0562 |    0.4993 |              -3.341 | False               |
+  references:
+    - >-
+      Engle, R.F. & Granger, C.W.J. (1987). "Co-Integration and Error Correction: Representation, Estimation, and
+      Testing." Econometrica, 55(2), 251-276.
+    - >-
+      Johansen, S. (1988). "Statistical Analysis of Cointegration Vectors." Journal of Economic Dynamics and Control,
+      12(2-3), 231-254.
+  related:
+    - get_engle_granger_cointegration
+    - get_johansen_cointegration
+    - get_pairs_trading
+    - get_vecm_forecast
+    - concept:stationarity
+    - concept:random_walk
+    - concept:mean_reversion

@@ -1844,28 +1844,30 @@ monte_carlo_simulation:
     - simulation-based valuation
   description: |
     A Monte Carlo simulation finds the value of something uncertain by drawing many random outcomes and looking at the
-    whole set of them. Instead of one forecast of where a stock ends, it draws thousands of possible endings from a model
-    of how the stock moves. The average of the outcomes is the estimate, and their spread shows how far reality may end
-    up from it. Metropolis and Ulam (1949) described the method, which Ulam thought of while wondering how often a game
-    of solitaire comes out, and Boyle (1977) brought it to the pricing of options.
+    whole set of them. Instead of one forecast of where a stock ends, it draws thousands of possible endings from a
+    model of how the stock moves. The average of the outcomes is the estimate, and their spread shows how far reality
+    may end up from it. Metropolis and Ulam (1949) described the method, which Ulam thought of while wondering how often
+    a game of solitaire comes out, and Boyle (1977) brought it to the pricing of options.
 
     The formula for the Monte Carlo estimate and its standard error is as follows:
 
     - Estimate = sum(i=1..N, X_i) / N
     - Standard Error = s / sqrt(N)
 
-    Where X_i is the outcome of simulation i, N the number of simulations and s the standard deviation of the outcomes.
-    The standard error says how far the estimate may be off because the number of simulations is limited. It shrinks with
-    the square root of that number, so halving the error takes four times as many simulations.
+    Where $$X_i$$ is the outcome of simulation $$i$$, $$N$$ the number of simulations and $$s$$ the standard deviation
+    of the outcomes. The standard error says how far the estimate may be off because the number of simulations is
+    limited. It shrinks with the square root of that number, so halving the error takes four times as many simulations.
 
-    More simulations make the estimate more precise, but not more correct. Every outcome comes from the assumptions of the
-    model: a simulation with a volatility that is too low, or with returns that never crash, gives a very precise answer
-    that is wrong. A simulation also earns its cost only where no formula exists, such as for an option on the average
-    price or for a portfolio with withdrawals, because a formula gives the same answer at once and without an error.
+    More simulations make the estimate more precise, but not more correct. Every outcome comes from the assumptions of
+    the model: a simulation with a volatility that is too low, or with returns that never crash, gives a very precise
+    answer that is wrong. A simulation also earns its cost only where no formula exists, such as for an option on the
+    average price or for a portfolio with withdrawals, because a formula gives the same answer at once and without an
+    error.
 
     The Finance Toolkit prices options by Monte Carlo simulation, both plain ones, which can be compared with the
     Black-Scholes price, and ones that depend on the path, such as Asian options. It also simulates the returns of GARCH
-    models, the joint returns of a portfolio with copulas, short-term interest rates and the intrinsic value of a company.
+    models, the joint returns of a portfolio with copulas, short-term interest rates and the intrinsic value of a
+    company.
   example: |
     ```python
     import pandas as pd
@@ -1936,8 +1938,8 @@ markov_chains:
     - hidden Markov model
     - HMM
   description: |
-    A Markov chain is a process that moves between a number of states, in which the chance of the next state depends only
-    on the current one and not on how the process got there. A market can be in a calm or in a turbulent state, for
+    A Markov chain is a process that moves between a number of states, in which the chance of the next state depends
+    only on the current one and not on how the process got there. A market can be in a calm or in a turbulent state, for
     example. If a calm week is followed by another calm week 96% of the time, that holds after two calm weeks as well as
     after twenty.
 
@@ -1948,17 +1950,17 @@ markov_chains:
 
     The formula for the chance of a state one step ahead, and for how long a state lasts on average, is as follows:
 
-    - pi_1(t+1) = pi_1(t) * p_(1,1) + pi_2(t) * p_(2,1)
-    - Expected Duration of State j = 1 / (1 - p_(j,j))
+    - pi_{1,t+1} = pi_{1,t} * p_{1,1} + pi_{2,t} * p_{2,1}
+    - Expected Duration of State j = 1 / (1 - p_{j,j})
 
-    Where pi_1 and pi_2 are the chances of being in state 1 and in state 2, and p_(i,j) is the chance that state i is
-    followed by state j. The states are persistent when p_(1,1) and p_(2,2) are close to 1: with a chance of 96% to stay,
-    a state lasts 25 periods on average.
+    Where $$pi_1$$ and $$pi_2$$ are the chances of being in state 1 and in state 2, and $$p_{i,j}$$ is the chance that
+    state $$i$$ is followed by state $$j$$. The states are persistent when $$p_{1,1}$$ and $$p_{2,2}$$ are close to 1:
+    with a chance of 96% to stay, a state lasts 25 periods on average.
 
     The chances of the states say how sure the model is. Close to 0 or 1 it has little doubt, around one half it cannot
-    tell the states apart. They are clearest afterwards, because the returns that follow a turning point help to date it,
-    so a chart of the past looks more certain than the model was at the time. The number of states is a choice as well,
-    and a model with more of them fits the past better without being more useful.
+    tell the states apart. They are clearest afterwards, because the returns that follow a turning point help to date
+    it, so a chart of the past looks more certain than the model was at the time. The number of states is a choice as
+    well, and a model with more of them fits the past better without being more useful.
 
     The Finance Toolkit fits a hidden Markov model to returns with the Markov regime switching model, which gives the
     average return, the volatility and the expected duration of each state, and the probability of each state on every
@@ -2022,25 +2024,26 @@ kalman_filter:
   description: |
     The Kalman filter estimates something that cannot be observed directly from measurements that contain noise, and
     updates the estimate with every new one. The sensitivity of a stock to the market is an example: nobody can look it
-    up, and the return of a single month says only a little about it. Kalman (1960) developed the filter for engineering,
-    where it became the standard way to follow the position of aircraft and spacecraft.
+    up, and the return of a single month says only a little about it. Kalman (1960) developed the filter for
+    engineering, where it became the standard way to follow the position of aircraft and spacecraft.
 
     The filter repeats two steps. It first predicts the next value from what it knows, and then corrects that prediction
     with the new measurement. How large the correction is depends on which of the two is more reliable.
 
     The formula for the Kalman filter is as follows:
 
-    - x̂_t = x̂_(t|t-1) + K_t * (z_t - x̂_(t|t-1))
-    - K_t = P_(t|t-1) / (P_(t|t-1) + R)
+    - Estimate_t = Prediction_t + K_t * (z_t - Prediction_t)
+    - K_t = P_t / (P_t + R)
 
-    Where x̂_t is the new estimate, x̂_(t|t-1) the prediction before the measurement z_t, and K_t the Kalman gain, which
-    lies between 0 and 1. P_(t|t-1) is the variance of the prediction and R the variance of the noise in the measurement.
-    This is the version for a single value that is measured directly, and the general filter does the same with matrices.
+    Where the prediction is made before the measurement $$z_t$$ comes in, and $$K_t$$ is the Kalman gain, which lies
+    between 0 and 1. $$P_t$$ is the variance of the prediction and $$R$$ the variance of the noise in the measurement.
+    This is the version for a single value that is measured directly, and the general filter does the same with
+    matrices.
 
-    A gain close to 1 trusts the measurement, so the estimate moves fast and takes over a lot of noise. A gain close to 0
-    trusts the prediction, which gives a smooth estimate that reacts late to a real change. An exponential moving average
-    works in the same way with a fixed weight, while the Kalman filter sets the weight from the two variances. Those
-    variances are usually estimated from the same data, and the estimate is only as good as they are.
+    A gain close to 1 trusts the measurement, so the estimate moves fast and takes over a lot of noise. A gain close to
+    0 trusts the prediction, which gives a smooth estimate that reacts late to a real change. An exponential moving
+    average works in the same way with a fixed weight, while the Kalman filter sets the weight from the two variances.
+    Those variances are usually estimated from the same data, and the estimate is only as good as they are.
 
     The Finance Toolkit uses the Kalman filter to estimate an alpha and a beta that change over time. Unlike a rolling
     regression, that needs no choice of a window, because the filter decides how much weight the past still gets.
@@ -2099,28 +2102,28 @@ principal_component_analysis:
     but on most days they go up or down together, so one number already says most of what happened. Pearson (1901) and
     Hotelling (1933) developed the method.
 
-    The first component is the combination of the series that varies most. The second is the one that varies most of what
-    is left and is uncorrelated with the first, and so on. There are as many components as series, but the first few are
-    often enough.
+    The first component is the combination of the series that varies most. The second is the one that varies most of
+    what is left and is uncorrelated with the first, and so on. There are as many components as series, but the first
+    few are often enough.
 
     The formula for a component and for the share of the movement it explains is as follows:
 
-    - PC_(j,t) = sum(i=1..n, w_(i,j) * x_(i,t))
+    - PC_{j,t} = sum(i=1..n, w_{i,j} * x_{i,t})
     - Explained Variance_j = lambda_j / sum(k=1..n, lambda_k)
 
-    Where x_(i,t) is series i on date t, measured from its average, w_(i,j) its weight in component j, the loading, and
-    lambda_j the variance of component j. The loadings and variances are the eigenvectors and eigenvalues of the
-    covariance matrix of the n series.
+    Where $$x_{i,t}$$ is series $$i$$ on date $$t$$, measured from its average, $$w_{i,j}$$ its weight in component
+    $$j$$, the loading, and $$lambda_j$$ the variance of component $$j$$. The loadings and variances are the
+    eigenvectors and eigenvalues of the covariance matrix of the $$n$$ series.
 
     The loadings show what a component stands for. When all of them have the same sign, the component is a move of
-    everything together, and when they change sign it is a difference between two groups. The sign of a whole component is
-    arbitrary, so a component with every sign reversed is the same one. Series with a large variance dominate the result,
-    which is why series in different units are first scaled to the same variance. The components describe the sample they
-    come from, and nothing guarantees that they have an economic meaning.
+    everything together, and when they change sign it is a difference between two groups. The sign of a whole component
+    is arbitrary, so a component with every sign reversed is the same one. Series with a large variance dominate the
+    result, which is why series in different units are first scaled to the same variance. The components describe the
+    sample they come from, and nothing guarantees that they have an economic meaning.
 
-    The Finance Toolkit applies it to the yield curve of a country, where Litterman and Scheinkman (1991) found that
-    the first three components are the level, the slope and the curvature. The absorption ratio uses the same components
-    to measure how much of the movement of a market comes from a few common sources.
+    The Finance Toolkit applies it to the yield curve of a country, where Litterman and Scheinkman (1991) found that the
+    first three components are the level, the slope and the curvature. The absorption ratio uses the same components to
+    measure how much of the movement of a market comes from a few common sources.
   example: |
     ```python
     from financetoolkit import FixedIncome
@@ -2181,14 +2184,14 @@ log_returns:
     - r_t = ln(P_t / P_(t-1))
     - ln(P_T / P_0) = sum(t=1..T, r_t)
 
-    Where P_t is the price at time t and r_t the log return. A simple return R follows from it as exp(r) - 1, and the
-    log return from the simple one as ln(1 + R).
+    Where $$P_t$$ is the price at time $$t$$ and $$r_t$$ the log return. A simple return $$R$$ follows from it as
+    $$exp(r) - 1$$, and the log return from the simple one as $$ln(1 + R)$$.
 
     A log-normal price cannot fall below zero, while it has no upper limit, so its distribution leans to the right. In
     logarithms a doubling and a halving are equally large moves, 69.3% up and 69.3% down, although as simple returns
     they are 100% up and 50% down. Adding up simple returns over time therefore goes wrong: a rise of 100% and a fall of
-    50% add up to 50%, while the price is back where it started. Log returns do add up, to the log return of the
-    whole period.
+    50% add up to 50%, while the price is back where it started. Log returns do add up, to the log return of the whole
+    period.
 
     For a single day the two are almost the same, and they drift apart as the move gets larger. The choice also depends
     on what is added up: log returns add up over time, but the return of a portfolio is the weighted average of the
@@ -2259,9 +2262,9 @@ ornstein_uhlenbeck_process:
     - E[X_t] = b + (X_0 - b) * e^(-a * t)
     - Long-Run Standard Deviation = sigma / sqrt(2 * a)
 
-    Where X_0 is the value now, b the long-run mean, a the speed at which the process returns to it, t the time ahead
-    and sigma the volatility of the random moves. Both follow from the change of the process over a very short time,
-    which is a * (b - X) * dt plus a random move of sigma * dW.
+    Where $$X_0$$ is the value now, $$b$$ the long-run mean, $$a$$ the speed at which the process returns to it, $$t$$
+    the time ahead and $$sigma$$ the volatility of the random moves. Both follow from the change of the process over a
+    very short time, which is $$a * (b - X) * dt$$ plus a random move of $$sigma * dW$$.
 
     The forecast starts at the current value and ends at the mean, and with a high speed it gets there soon. The
     uncertainty first grows with the horizon, as in a random walk, and then levels off at the long-run standard
@@ -2326,9 +2329,9 @@ modern_portfolio_theory:
 
     - sigma_p = sqrt(w_1^2 * sigma_1^2 + w_2^2 * sigma_2^2 + 2 * w_1 * w_2 * rho * sigma_1 * sigma_2)
 
-    Where w_1 and w_2 are the weights, sigma_1 and sigma_2 the volatilities and rho the correlation between the two. The
-    expected return is simply the weighted average of the two expected returns. Only with a correlation of 1 is the
-    volatility a weighted average as well, and with any lower one it is smaller.
+    Where $$w_1$$ and $$w_2$$ are the weights, $$sigma_1$$ and $$sigma_2$$ the volatilities and $$rho$$ the correlation
+    between the two. The expected return is simply the weighted average of the two expected returns. Only with a
+    correlation of 1 is the volatility a weighted average as well, and with any lower one it is smaller.
 
     For every level of risk there is a mix with the highest expected return, and together those mixes form the efficient
     frontier. A portfolio below it takes risk that isn't paid for. Tobin (1958) added cash to the choice, after which
@@ -2394,16 +2397,14 @@ hedging:
     less uncertain. A farmer who sells wheat futures before the harvest knows the price in advance, and an investor who
     owns a technology stock can sell an index fund short to remove the part of the risk that comes from the market.
 
-    How large the second position has to be depends on how the two move together. Johnson (1960) and Ederington (1979)
-    derived the size that leaves the least risk.
-
     The formula for the minimum variance hedge ratio is as follows:
 
     - h = rho * sigma_S / sigma_F
 
-    Where h is the value of the hedge for each 1 of the position, rho the correlation between the returns of the
-    position and those of the hedge, sigma_S the volatility of the position and sigma_F the volatility of the hedge.
-    When the hedge is the market, this ratio is the Beta of the position.
+    Where $$h$$ is the value of the hedge for each 1 of the position, $$rho$$ the correlation between the returns of the
+    position and those of the hedge, $$sigma_S$$ the volatility of the position and $$sigma_F$$ the volatility of the
+    hedge. Johnson (1960) and Ederington (1979) derived it as the size of the hedge that leaves the least risk. When the
+    hedge is the market, the ratio is the Beta of the position.
 
     The correlation also says how much can be gained. The hedge removes a share of the variance equal to the correlation
     squared, so with a correlation of 0.8 it removes 64% of it. What is left is the risk that belongs to the position
@@ -2469,16 +2470,17 @@ backtesting:
 
     The formula for the return of a strategy in one period is as follows:
 
-    - Strategy Return_t = sum(i=1..n, w_(i,t-1) * R_(i,t)) - c * Turnover_t
+    - Strategy Return_t = sum(i=1..n, w_{i,t-1} * R_{i,t}) - c * Turnover_t
 
-    Where w_(i,t-1) is the weight of investment i, chosen before period t starts, R_(i,t) its return in period t, c the
-    cost of a trade as a share of its value and the turnover the share of the portfolio that was traded.
+    Where $$w_{i,t-1}$$ is the weight of investment $$i$$, chosen before period $$t$$ starts, $$R_{i,t}$$ its return in
+    period $$t$$, $$c$$ the cost of a trade as a share of its value and the turnover the share of the portfolio that was
+    traded.
 
-    The results on the data used to set up a strategy, the in-sample results, always look better than what follows,
-    since the rules were chosen to fit them. The results on later data, out of sample, are the ones to judge a strategy
-    by, and a large gap between the two is a sign of overfitting. Trying many variations makes this worse: with enough
-    attempts one of them looks good by chance. White (2000) gave a test that takes the number of attempts into account,
-    and Bailey and others (2017) a way to estimate the probability that a backtest is overfitted.
+    The results on the data used to set up a strategy, the in-sample results, nearly always look better than what
+    follows, since the rules were chosen to fit them. The results on later data, out of sample, are the ones to judge a
+    strategy by, and a large gap between the two is a sign of overfitting. Trying many variations makes this worse: with
+    enough attempts one of them looks good by chance. White (2000) gave a test that takes the number of attempts into
+    account, and Bailey and others (2017) a way to estimate the probability that a backtest is overfitted.
 
     Other mistakes make a backtest too optimistic as well. Look-ahead bias uses figures that were not known yet, such as
     results published months later, survivorship bias leaves out the companies that failed, and trading costs are easily
@@ -2545,13 +2547,14 @@ geometric_brownian_motion:
 
     - S_t = S_0 * e^((mu - sigma^2 / 2) * t + sigma * W_t)
 
-    Where S_0 is the price now, mu the expected return a year, sigma the volatility, t the time in years and W_t a
-    Brownian motion, a random number that starts at 0 and has a variance of t.
+    Where $$S_0$$ is the price now, $$mu$$ the expected return a year, $$sigma$$ the volatility, $$t$$ the time in years
+    and $$W_t$$ a Brownian motion, a random number that starts at 0 and has a variance of $$t$$.
 
-    The term with sigma squared separates the average from the typical path. The average of all possible prices grows at
-    mu, but the price in the middle, which half of the paths stay below, grows at mu minus half the variance. A few
-    paths that do very well lift the average, while the typical path lags behind it, and the more volatile the stock,
-    the larger that gap. This is also why an investor who loses 50% and then gains 50% is not back where they started.
+    The term with $$sigma^2$$ separates the average from the typical path. The average of all possible prices grows at
+    $$mu$$, but the price in the middle, which half of the paths stay below, grows at $$mu$$ minus half the variance. A
+    few paths that do very well lift the average, while the typical path lags behind it, and the more volatile the
+    stock, the larger that gap. This is also why an investor who loses 50% and then gains 50% is not back where they
+    started.
 
     The model keeps the volatility constant and lets every move be independent and normally distributed. Real returns
     have calm and turbulent periods, and crashes that the model practically rules out. It remains the starting point
@@ -2697,8 +2700,9 @@ cointegration:
 
     - z_t = y_t - alpha - beta * x_t
 
-    Where y_t and x_t are the two series, beta the number of units of x that offset one unit of y, alpha a constant and
-    z_t the gap between them. Both y and x have a unit root, and they are cointegrated if z is stationary.
+    Where $$y_t$$ and $$x_t$$ are the two series, $$beta$$ the number of units of $$x$$ that offset one unit of $$y$$,
+    $$alpha$$ a constant and $$z_t$$ the gap between them. Both $$y$$ and $$x$$ have a unit root, and they are
+    cointegrated if $$z$$ is stationary.
 
     Cointegration is not the same as correlation. Correlation is about the moves of each day, cointegration about the
     levels over a long time. Two stocks can rise and fall on the same days and still drift apart for good, and two

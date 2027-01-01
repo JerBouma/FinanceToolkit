@@ -55,9 +55,10 @@ def sample_csv_file(sample_portfolio_data):
     os.unlink(tmp.name)
 
 
-def test_folder_ignores_excel_owner_files(tmp_path, sample_portfolio_data):
+def test_folder_ignores_the_files_of_excel_and_macos(tmp_path, sample_portfolio_data):
     sample_portfolio_data.to_excel(tmp_path / "trades.xlsx", index=False)
-    (tmp_path / "~$trades.xlsx").write_bytes(b"not a workbook")
+    for name in ("~$trades.xlsx", "._trades.xlsx", "._trades.csv"):
+        (tmp_path / name).write_bytes(b"not a spreadsheet")
 
     dataset = read_portfolio_dataset(
         excel_location=[str(tmp_path)],

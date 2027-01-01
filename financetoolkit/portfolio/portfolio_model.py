@@ -83,10 +83,10 @@ def read_portfolio_dataset(
     for file in excel_location:
         if file.lower().split(".")[-1] not in ["xlsx", "xls", "csv"]:
             for sub_file in os.listdir(file):
-                lower_name = sub_file.lower()
-                if sub_file.startswith("~$") and lower_name.endswith((".xlsx", ".xls")):
+                # Excel keeps a "~$" file next to an open workbook and macOS a "._" file on a drive of another system, neither of which is a spreadsheet.  # noqa: E501
+                if sub_file.startswith(("~$", "._")):
                     continue
-                if lower_name.endswith(("xlsx", "xls", "csv")):
+                if sub_file.lower().endswith(("xlsx", "xls", "csv")):
                     additional_files.append(f"{file}/{sub_file}")
         else:
             spreadsheet_files.append(file)

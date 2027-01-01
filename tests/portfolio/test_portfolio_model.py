@@ -922,7 +922,17 @@ def test_a_column_written_in_one_notation_reads_back(separators):
 def test_text_that_is_no_number_is_refused():
     from financetoolkit.portfolio.helpers import convert_to_float
 
-    for text in ("1,23,456", "1.234,5.6", "12a", "", "inf", "-inf", "nan", "1_000", "1e999"):
+    for text in (
+        "1,23,456",
+        "1.234,5.6",
+        "12a",
+        "",
+        "inf",
+        "-inf",
+        "nan",
+        "1_000",
+        "1e999",
+    ):
         with pytest.raises(ValueError, match="Cannot convert"):
             convert_to_float(text)
 

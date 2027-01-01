@@ -3342,3 +3342,158 @@ def test_get_option_implied_returns_refuses_a_missing_number(option_market, name
     module, _ = option_market
     with pytest.raises(ValueError, match=name):
         module.get_option_implied_returns(**{name: float("nan")})
+
+
+@pytest.fixture
+def earnings_market(monkeypatch, option_market):
+    """Option chains with an announcement in 17 days that moves the price by 6%."""
+    import numpy as np  # noqa: PLC0415
+
+    from financetoolkit.options import options_model  # noqa: PLC0415
+    from financetoolkit.options.pricing import black_scholes_model  # noqa: PLC0415
+
+    module, _ = option_market
+    today = pd.Timestamp.today().normalize()
+    dates = [
+        (today + pd.Timedelta(days=days)).strftime("%Y-%m-%d")
+        for days in (3, 8, 14, 21, 28, 90)
+    ]
+    chains = options_model.get_option_chains
+    rate = float(module._risk_free_rate.dropna().iloc[-1])
+
+    def priced(tickers, expiration_date, put_option=False):
+        table = chains(tickers, expiration_date, put_option)
+        days = (pd.Timestamp(expiration_date) - today).days
+        # The third day and the last expiry should not be used.
+        volatility = 0.9 if days in (3, 90) else 0.3
+        variance = volatility**2 * days / 365 + (0.06**2 if days > 17 else 0)
+        values = black_scholes_model.get_black_scholes(
+            stock_price=table["Underlying Price"].to_numpy(),
+            strike_price=table.index.get_level_values(1).to_numpy(dtype=float),
+            risk_free_rate=rate,
+            volatility=np.sqrt(variance * 365 / days),
+            time_to_expiration=days / 365,
+            put_option=put_option,
+        )
+        return table.assign(
+            Bid=np.maximum(values - 0.001, 0),
+            Ask=values + 0.001,
+            **{"Last Price": values},
+        )
+
+    monkeypatch.setattr(options_model, "get_option_expiry_dates", lambda ticker: dates)
+    monkeypatch.setattr(options_model, "get_option_chains", priced)
+    return module, (today + pd.Timedelta(days=17)).strftime("%Y-%m-%d"), dates
+
+
+def test_get_earnings_volatility(earnings_market):
+    module, earnings_date, dates = earnings_market
+    table = module.get_earnings_volatility(
+        earnings_date, american_option=False, rounding=6
+    )
+
+    assert table.index.tolist() == list(module._tickers)
+    assert table["Earnings Volatility"].to_numpy(float) == pytest.approx(0.06, abs=1e-3)
+    assert table["Expected Earnings Move"].to_numpy(float) == pytest.approx(
+        0.0479, abs=1e-3
+    )
+    assert table["Volatility Before"].to_numpy(float) == pytest.approx(0.3, abs=3e-3)
+    assert table["Volatility After"].to_numpy(float) == pytest.approx(0.3, abs=1e-2)
+    assert (table["Earnings Date"] == earnings_date).all()
+    assert (table["Days to Earnings"] == 17).all()
+    assert (table["Expiration"] == dates[3]).all()
+    assert (table["Expiries"] == 4).all()
+
+    # Read as American these options barely change, and the dates of the Toolkit are the same.
+    module._earnings_function = lambda: dict.fromkeys(module._tickers, earnings_date)
+    american = module.get_earnings_volatility(rounding=6)
+    assert american["Earnings Volatility"].to_numpy(float) == pytest.approx(
+        0.06, abs=2e-3
+    )
+
+
+def test_get_earnings_volatility_names_the_expiry_while_the_clock_runs(
+    earnings_market, monkeypatch
+):
+    # During market hours every expiry is valued at a slightly later time.
+    module, earnings_date, dates = earnings_market
+    times = iter(
+        pd.date_range(
+            pd.Timestamp.now(tz="America/New_York"), periods=1000, freq="1min"
+        )
+    )
+    monkeypatch.setattr(module, "_current_time", lambda: next(times))
+    table = module.get_earnings_volatility(earnings_date, american_option=False)
+
+    assert (table["Expiration"] == dates[3]).all()
+    assert table["Earnings Volatility"].to_numpy(float) == pytest.approx(0.06, abs=2e-3)
+
+
+def test_get_earnings_volatility_leaves_out_a_ticker_without_a_date(
+    earnings_market, caplog
+):
+    module, earnings_date, _ = earnings_market
+    first, *others = module._tickers
+    table = module.get_earnings_volatility({first: earnings_date})
+
+    assert table.index.tolist() == [first]
+    assert all(ticker in caplog.text for ticker in others)
+    assert "earnings_dates" in caplog.text
+
+
+def test_get_earnings_volatility_says_why_it_is_empty(
+    earnings_market, caplog, monkeypatch
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _, dates = earnings_market
+    # The date is wrong: the real announcement lies between the two expiries after it.
+    table = module.get_earnings_volatility(
+        (pd.Timestamp(dates[1]) + pd.Timedelta(days=2)).strftime("%Y-%m-%d"),
+    )
+    assert table["Volatility After"].isna().all()
+    assert "no upward step" in " ".join(caplog.text.split())
+
+    caplog.clear()
+    chains = options_model.get_option_chains
+    monkeypatch.setattr(
+        options_model,
+        "get_option_chains",
+        lambda *arguments: chains(*arguments).assign(Bid=0.0, Ask=0.0),
+    )
+    table = module.get_earnings_volatility(dates[1])
+    assert table["Earnings Volatility"].isna().all()
+    assert table["Expiration"].isna().all()
+    assert "report a bid and ask of 0" in " ".join(caplog.text.split())
+
+
+@pytest.mark.parametrize(
+    "dates", ["soon", "2020-01-02", 20270114, {"UNKNOWN": "2099-01-14"}]
+)
+def test_get_earnings_volatility_refuses_wrong_dates(earnings_market, dates):
+    module, _, _ = earnings_market
+    with pytest.raises(ValueError):
+        module.get_earnings_volatility(dates)
+
+
+def test_get_earnings_volatility_needs_a_source_of_dates(earnings_market):
+    module, _, _ = earnings_market
+    module._earnings_function = None
+    with pytest.raises(ValueError, match="earnings_dates"):
+        module.get_earnings_volatility()
+
+
+def test_get_earnings_volatility_leaves_out_a_ticker_without_options(
+    earnings_market, monkeypatch
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, earnings_date, dates = earnings_market
+    first, *others = module._tickers
+    monkeypatch.setattr(
+        options_model,
+        "get_option_expiry_dates",
+        lambda ticker: [] if ticker == first else dates,
+    )
+
+    assert module.get_earnings_volatility(earnings_date).index.tolist() == others

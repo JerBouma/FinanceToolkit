@@ -2368,7 +2368,9 @@ def add_target_changes(targets: pd.DataFrame) -> pd.DataFrame:
     previous_date = companies["Date"].shift(1)
     recent = (targets["Date"] - previous_date) <= pd.Timedelta(days=365)
     targets["Previous Target"] = companies["Price Target"].shift(1).where(recent)
-    targets["Previous Date"] = previous_date.where(recent).dt.strftime("%Y-%m-%d")
+    targets["Previous Date"] = (
+        pd.to_datetime(previous_date).where(recent).dt.strftime("%Y-%m-%d")
+    )
     targets["Target Change"] = (
         targets["Price Target"]
         / targets["Previous Target"].where(targets["Previous Target"] > 0)

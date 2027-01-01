@@ -627,3 +627,29 @@ def test_get_standard_deviation_channel_uses_sample_deviation_of_prices():
     assert result["Linear Regression"].iloc[-1] == pytest.approx(23 / 6)
     assert result["Upper Band 1"].iloc[0] == pytest.approx(5 / 6 + deviation)
     assert result["Lower Band 1"].iloc[-1] == pytest.approx(23 / 6 - deviation)
+
+
+def test_wilder_moving_average_handles_duplicate_dates_at_first_valid_index():
+    index = pd.DatetimeIndex(
+        [
+            "2024-01-01",
+            "2024-01-02",
+            "2024-01-02",
+            "2024-01-02",
+            "2024-01-03",
+            "2024-01-04",
+            "2024-01-05",
+        ]
+    )
+    values = [10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0]
+    series = pd.Series(values, index=index)
+    unique_series = pd.Series(values)
+
+    pd.testing.assert_series_equal(
+        volatility_model.get_wilder_moving_average(series, window=3).reset_index(
+            drop=True
+        ),
+        volatility_model.get_wilder_moving_average(unique_series, window=3).reset_index(
+            drop=True
+        ),
+    )

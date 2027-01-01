@@ -126,11 +126,11 @@ def get_wilder_moving_average(
         return wilder_average
 
     seed = values.rolling(window=window).mean()
-    first_valid_index = seed.first_valid_index()
-    if first_valid_index is None:
+    valid_positions = np.flatnonzero(seed.notna().to_numpy())
+    if not valid_positions.size:
         return wilder_average
 
-    start_position = values.index.get_loc(first_valid_index)
+    start_position = int(valid_positions[0])
 
     # The recursion runs on plain Python floats, since writing a pandas Series one
     # element at a time costs tens of microseconds per element.

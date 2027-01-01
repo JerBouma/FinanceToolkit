@@ -4416,6 +4416,33 @@ def test_onc_redoes_the_clusters_of_below_average_quality():
     assert set(labels[:8]).isdisjoint(labels[8:])
 
 
+def test_onc_ignores_clusters_with_constant_nonzero_silhouettes():
+    # Three equidistant assets at distance 0.4 have identical silhouettes (~0.731) whose
+    # floating-point std() is ~1.11e-16 instead of 0; that cluster has no silhouette dispersion
+    # and must be skipped rather than inflating the average quality and triggering re-clustering
+    # of both remaining blocks.
+    def build_distance(intra_distance: float) -> pd.DataFrame:
+        matrix = np.full((11, 11), 1.0)
+        matrix[:3, :3] = intra_distance
+        matrix[3:7, 3:7] = 0.38
+        matrix[3, 4] = matrix[4, 3] = 0.02
+        matrix[5, 6] = matrix[6, 5] = 0.06
+        matrix[3, 5] = matrix[5, 3] = 0.34
+        matrix[7:11, 7:11] = 0.18
+        matrix[7, 8] = matrix[8, 7] = 0.12
+        matrix[9, 10] = matrix[10, 9] = 0.22
+        matrix[7, 9] = matrix[9, 7] = 0.16
+        matrix = 0.5 * (matrix + matrix.T)
+        np.fill_diagonal(matrix, 0.0)
+        return pd.DataFrame(matrix)
+
+    labels = estimation_model.get_optimal_number_of_clusters(build_distance(0.4))
+    reference = estimation_model.get_optimal_number_of_clusters(build_distance(0.5))
+
+    np.testing.assert_array_equal(labels, reference)
+    np.testing.assert_array_equal(labels, [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2])
+
+
 def test_the_silhouette_coefficients_match_the_definition():
     rng = np.random.default_rng(0)
     points = rng.standard_normal((7, 3))

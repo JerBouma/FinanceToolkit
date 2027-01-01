@@ -15,6 +15,7 @@ from financetoolkit.portfolio.helpers import get_linear_regression, get_view_vec
 from financetoolkit.risk.dependence import copula_model
 from financetoolkit.risk.volatility import garch_model
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
+from financetoolkit.utilities.statistics_model import has_variation
 
 # pylint: disable=too-many-arguments,too-many-locals
 
@@ -2423,18 +2424,21 @@ def get_optimal_number_of_clusters(
         return labels
 
     def quality(silhouettes: np.ndarray) -> float:
-        spread = silhouettes.std()
-        if spread > 0:
-            return float(silhouettes.mean() / spread)
+        if has_variation(silhouettes):
+            spread = silhouettes.std()
+            if spread > 0:
+                return float(silhouettes.mean() / spread)
         return np.inf if silhouettes.mean() > 0 else -np.inf
 
     def cluster_qualities(silhouettes: np.ndarray, labels: np.ndarray) -> dict:
         # The quality per cluster; one whose silhouettes are all equal has none.
-        return {
-            label: float(values.mean() / values.std())
-            for label in np.unique(labels)
-            if (values := silhouettes[labels == label]).std() > 0
-        }
+        qualities = {}
+        for label in np.unique(labels):
+            values = silhouettes[labels == label]
+            spread = values.std()
+            if has_variation(values) and spread > 0:
+                qualities[label] = float(values.mean() / spread)
+        return qualities
 
     def base(points: np.ndarray, largest: int) -> tuple[np.ndarray, np.ndarray]:
         euclidean = squareform(pdist(points))

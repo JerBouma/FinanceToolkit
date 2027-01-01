@@ -138,25 +138,6 @@ def get_out_of_the_money_volatility(
     return pd.Series(volatility, dtype=float).dropna().sort_index()
 
 
-def _fit_smile(
-    volatility: pd.Series, forward_price: float, time_to_expiration: float
-) -> dict[str, float]:
-    """The SVI parameters of a smile, fitted in units of the at-the-money standard deviation."""
-    log_moneyness = np.log(volatility.index.to_numpy(dtype=float) / forward_price)
-    variance = volatility.to_numpy() ** 2 * time_to_expiration
-    level = float(variance[np.argmin(np.abs(log_moneyness))])
-    width = np.sqrt(level)
-    scaled = svi_model.get_svi_parameters(log_moneyness / width, variance / level)
-
-    return {
-        "a": scaled["a"] * level,
-        "b": scaled["b"] * level / width,
-        "rho": scaled["rho"],
-        "m": scaled["m"] * width,
-        "sigma": scaled["sigma"] * width,
-    }
-
-
 def get_smooth_smile(
     volatility: pd.Series, forward_price: float, time_to_expiration: float
 ) -> tuple[pd.Series, dict[str, float]]:
@@ -184,7 +165,10 @@ def get_smooth_smile(
     for _ in range(5):
         if len(kept) < fewest:
             return volatility.iloc[:0], {}
-        parameters = _fit_smile(kept, forward_price, time_to_expiration)
+        parameters = svi_model.get_svi_parameters(
+            np.log(kept.index.to_numpy(dtype=float) / forward_price),
+            kept.to_numpy() ** 2 * time_to_expiration,
+        )
         curve = svi_model.get_svi_implied_volatility(
             np.log(volatility.index.to_numpy(dtype=float) / forward_price),
             time_to_expiration,

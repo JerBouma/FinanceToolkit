@@ -781,6 +781,8 @@ class Toolkit:
 
             # Resolved per ticker on request, so a different list reuses what it shares.
 
+        # The interval the Toolkit is set to, and the one of the bars it retrieved last.
+        self._default_intraday_period = intraday_period or "1hour"
         self._intraday_period = intraday_period
 
         # Resolved per ticker and range on request, so an overlap is reused.
@@ -3625,7 +3627,7 @@ class Toolkit:
     @transform_result
     def get_intraday_data(
         self,
-        period: str = "1hour",
+        period: str | None = None,
         return_column: str = "Close",
         fill_nan: bool = True,
         rounding: int | None = None,
@@ -3680,8 +3682,9 @@ class Toolkit:
         - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
-            period (str, optional): The intraday interval to fetch. Options are: "1min" (1 minute), "5min"
-                (5 minutes), "15min" (15 minutes), "30min" (30 minutes), "1hour" (1 hour). Defaults to "1hour".
+            period (str | None, optional): The intraday interval to fetch. Options are: "1min" (1 minute), "5min"
+                (5 minutes), "15min" (15 minutes), "30min" (30 minutes), "1hour" (1 hour). Defaults to None, the
+                interval the Toolkit is set to (its `intraday_period`), or "1hour" without one.
             return_column (str, optional): The column to use for the return calculation. Defaults to "Close".
             fill_nan (bool, optional): Defines whether to forward fill NaN values. Defaults to True.
             rounding (int | None, optional): Defines the number of decimal places to round the data to. Defaults to
@@ -3708,6 +3711,7 @@ class Toolkit:
               product of ($$1 + Return$$)).
             - The data is retrieved once per period, return column and NaN filling, so calling again with other values
               retrieves it again.
+            - The other modules calculate on the interval retrieved last.
 
         As an example:
 
@@ -3737,6 +3741,11 @@ class Toolkit:
         if not self._api_key and self._enforce_source == "FinancialModelingPrep":
             self._missing_api_key_message()
             return None
+
+        # The other modules calculate on the bars retrieved here, so another interval than the
+        # one the Toolkit was given is only used when it is asked for, and only by that call:
+        # a call without one answers the same whatever was asked before it.
+        period = period or self._default_intraday_period
 
         if period not in ["1min", "5min", "15min", "30min", "1hour"]:
             raise InvalidArgumentError(

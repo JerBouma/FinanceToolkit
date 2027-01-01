@@ -11,6 +11,7 @@ import pandas as pd
 from scipy import stats
 
 from financetoolkit.helpers import mask_non_trading_days
+from financetoolkit.performance.helpers import has_variation
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -277,9 +278,17 @@ def summarize_information_coefficient(
     """
     observations = information_coefficient.count()
     mean = information_coefficient.mean()
-    standard_deviation = information_coefficient.std(ddof=1)
     # A constant IC (a perfect factor on every date) has no deviation, and no ratio.
-    standard_deviation = standard_deviation.replace(0, np.nan)
+    varies = pd.Series(
+        {
+            horizon: values.count() > 1
+            and bool(has_variation(values.dropna().to_numpy(dtype=float)))
+            for horizon, values in information_coefficient.items()
+        },
+        index=information_coefficient.columns,
+        dtype=bool,
+    )
+    standard_deviation = information_coefficient.std(ddof=1).where(varies)
     t_statistic = mean / (standard_deviation / np.sqrt(observations))
     p_value = pd.Series(
         2 * stats.t.sf(t_statistic.abs(), observations - 1),
@@ -295,7 +304,7 @@ def summarize_information_coefficient(
             {
                 horizon: (
                     moment(values.dropna())
-                    if values.count() >= MINIMUM_PERIODS and values.std() > 0
+                    if values.count() >= MINIMUM_PERIODS and varies.loc[horizon]
                     else np.nan
                 )
                 for horizon, values in information_coefficient.items()
@@ -782,7 +791,9 @@ def get_alpha_beta(
     both = factor_returns.notna() & universe_returns.notna()
     dependent, independent = factor_returns[both], universe_returns[both]
 
-    if both.sum() < MINIMUM_PERIODS or independent.var(ddof=1) == 0:
+    if both.sum() < MINIMUM_PERIODS or not has_variation(
+        independent.to_numpy(dtype=float)
+    ):
         return np.nan, np.nan
 
     beta = dependent.cov(independent) / independent.var(ddof=1)

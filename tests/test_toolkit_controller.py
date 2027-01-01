@@ -1768,6 +1768,40 @@ def test_intraday_data_follows_the_return_column_and_rounding(monkeypatch):
     assert toolkit._intraday_historical_data[("Close", "AAPL")].iloc[1] == 102.123456
 
 
+def test_looking_at_the_intraday_data_keeps_the_interval_of_the_toolkit(monkeypatch):
+    from financetoolkit import toolkit_controller
+
+    def fake_historical_data(tickers, interval, **kwargs):
+        minutes = {"5min": 5, "1hour": 60}[interval]
+        index = pd.period_range("2026-11-16 14:30", periods=300 // minutes, freq="min")
+        index = index[0] + minutes * np.arange(len(index))
+        prices = pd.DataFrame(
+            {"Close": 100 + np.sin(np.arange(len(index)))},
+            index=pd.PeriodIndex(index, freq="min"),
+        )
+        prices["Return"] = prices["Close"].pct_change()
+        return pd.concat({"AAPL": prices}, axis=1).swaplevel(axis=1), []
+
+    monkeypatch.setattr(
+        toolkit_controller, "_get_historical_data", fake_historical_data
+    )
+    toolkit = Toolkit(
+        ["AAPL"],
+        start_date="2026-11-16",
+        end_date="2026-11-20",
+        benchmark_ticker=None,
+        intraday_period="5min",
+    )
+
+    # The realized variance and the other intraday measures are calculated on these bars.
+    assert len(toolkit.get_intraday_data()) == 60
+    assert len(toolkit._intraday_historical_data) == 60
+    # An interval that is asked for is still used, and so is one hour without a setting.
+    assert len(toolkit.get_intraday_data(period="1hour")) == 5
+    toolkit._intraday_period = None
+    assert len(toolkit.get_intraday_data()) == 5
+
+
 def test_a_history_of_two_days_names_its_observations(caplog):
     historical = pd.read_pickle("tests/datasets/historical_dataset.pickle")
     historical = historical.drop(columns=["Return", "Cumulative Return"], level=0)

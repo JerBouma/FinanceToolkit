@@ -155,7 +155,7 @@ def without_fmp_offer(message: str) -> str:
 
 # The package's messages name its Python API: a setting of the Toolkit, a Portfolio object
 # and Python's booleans. An answer of the server names the argument of the tool instead
-# (currency='EUR', accept_licence=true), as there is no Toolkit to create.
+# (currency='EUR', put_option=true), as there is no Toolkit to create.
 PYTHON_WORDING = (
     (re.compile(r"\bToolkit\(\.\.\., (\w+=[^)]*)\)"), r"\1"),
     (re.compile(r" and the Toolkit does not come from a Portfolio"), ""),

@@ -63,7 +63,6 @@ class HistoryEconomics(PricesEconomics):
         asset_class: str = "equity",
         countries: list[str] | str | None = None,
         real: bool = False,
-        accept_licence: bool = False,
         rolling: int | None = None,
         transform: str | list[str] | None = None,
         growth: bool = False,
@@ -107,9 +106,6 @@ class HistoryEconomics(PricesEconomics):
                 to None, which includes all of them.
             real (bool, optional): Whether to deflate the returns by consumer price
                 inflation. Defaults to False.
-            accept_licence (bool, optional): Confirms that the data is used for
-                non-commercial purposes, as its licence (CC BY-NC-SA 4.0) requires. Defaults
-                to False, which returns nothing.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
@@ -142,9 +138,7 @@ class HistoryEconomics(PricesEconomics):
           wealth). The countries are Australia, Belgium, Canada, Denmark, Finland, France, Germany, Ireland, Italy,
           Japan, the Netherlands, Norway, Portugal, Spain, Sweden, Switzerland, the United Kingdom and the United
           States, with gaps in the war years.
-        - The Jordà-Schularick-Taylor database is licensed under CC BY-NC-SA 4.0: it may be used for non-commercial
-          purposes with attribution, and its authors expressly exclude commercial data providers. Accepting the licence
-          confirms that the use is non-commercial.
+        - Its authors publish the Jordà-Schularick-Taylor database under the CC BY-NC-SA 4.0 licence.
 
         As an example:
 
@@ -157,7 +151,6 @@ class HistoryEconomics(PricesEconomics):
             asset_class='equity',
             countries=['United States', 'United Kingdom', 'Germany', 'Japan'],
             real=True,
-            accept_licence=True,
         )
         ```
 
@@ -176,12 +169,6 @@ class HistoryEconomics(PricesEconomics):
         | 2019 |          0.0624 |           0.1629 |    0.2113 |  0.1793 |
         | 2020 |          0.1115 |          -0.1025 |    0.0719 |  0.0786 |
         """
-        if not accept_licence:
-            raise InvalidArgumentError(
-                "The Jordà-Schularick-Taylor Macrohistory Database is licensed under CC "
-                "BY-NC-SA 4.0, for non-commercial use with attribution. Pass "
-                "accept_licence=True to confirm the use is non-commercial."
-            )
         check_option("asset_class", asset_class, macrohistory_model.ASSET_CLASSES)
 
         asset_returns = macrohistory_model.get_asset_returns(asset_class, real)

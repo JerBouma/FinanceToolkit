@@ -221,6 +221,7 @@ def get_rolling_pair_counts(
     Returns:
         np.ndarray: The number of pairs within r per window.
     """
+    values = np.asarray(values, dtype=float)
     windows = len(radii)
     templates = windows - 1 + number
     sorted_radii = np.sort(radii)
@@ -300,6 +301,7 @@ def get_rolling_template_matches(
         np.ndarray: The number of pairs i < j within r per window, or (with per_template)
         the number of templates within r of each template per window, a row per window.
     """
+    values = np.asarray(values, dtype=float)
     windows = len(values) - window + 1
     counts = (
         np.zeros((windows, number), dtype=np.int64)

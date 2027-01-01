@@ -55,6 +55,31 @@ def sample_csv_file(sample_portfolio_data):
     os.unlink(tmp.name)
 
 
+def test_folder_ignores_excel_owner_files(tmp_path, sample_portfolio_data):
+    sample_portfolio_data.to_excel(tmp_path / "trades.xlsx", index=False)
+    (tmp_path / "~$trades.xlsx").write_bytes(b"not a workbook")
+
+    dataset = read_portfolio_dataset(
+        excel_location=[str(tmp_path)],
+        adjust_duplicates=False,
+        date_column=["Date"],
+        date_format_options=["%Y-%m-%d"],
+        name_columns=["Name"],
+        ticker_columns=["Ticker"],
+        price_columns=["Price"],
+        volume_columns=["Volume"],
+        currency_columns=["Currency"],
+        costs_columns=["Costs"],
+        column_mapping={
+            column.lower(): column
+            for column in ["Date", "Name", "Price", "Volume", "Costs", "Currency"]
+        }
+        | {"identifier": "Ticker"},
+    )[0]
+
+    assert len(dataset) == len(sample_portfolio_data)
+
+
 def test_read_portfolio_dataset_missing_file():
     """Test reading portfolio dataset with missing file"""
     with pytest.raises(FileNotFoundError):

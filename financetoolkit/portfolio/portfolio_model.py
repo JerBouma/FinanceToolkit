@@ -83,7 +83,10 @@ def read_portfolio_dataset(
     for file in excel_location:
         if file.lower().split(".")[-1] not in ["xlsx", "xls", "csv"]:
             for sub_file in os.listdir(file):
-                if sub_file.lower().endswith(("xlsx", "xls", "csv")):
+                lower_name = sub_file.lower()
+                if sub_file.startswith("~$") and lower_name.endswith((".xlsx", ".xls")):
+                    continue
+                if lower_name.endswith(("xlsx", "xls", "csv")):
                     additional_files.append(f"{file}/{sub_file}")
         else:
             spreadsheet_files.append(file)

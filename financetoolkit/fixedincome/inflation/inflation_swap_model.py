@@ -403,8 +403,9 @@ def get_inflation_seasonality(consumer_price_index: pd.Series) -> pd.Series:
     months = pd.PeriodIndex(index.index, freq="M")
     changes = pd.Series(np.log(index.to_numpy(dtype=float)), index=months).diff()
     # Only changes between consecutive months, so a gap in the history is not a month's change.
-    consecutive = np.concatenate([[False], np.diff(months.asi8) == 1])
-    changes = changes[consecutive]
+    if not changes.empty:
+        consecutive = np.concatenate([[False], np.diff(months.asi8) == 1])
+        changes = changes[consecutive]
 
     by_month = changes.groupby(changes.index.month).mean()
     if len(by_month) < MONTHS_PER_YEAR:

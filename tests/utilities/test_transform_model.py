@@ -607,3 +607,22 @@ def test_a_transform_of_a_ticker_with_several_columns_keeps_a_gap_of_one_column(
             ].dropna()
         )
     )
+
+
+def test_a_change_counts_a_missing_year():
+    years = pd.PeriodIndex(["2021", "2023", "2024"], freq="Y")
+    sales = pd.DataFrame([[100.0, 150.0, 180.0]], index=["Revenue"], columns=years)
+
+    change = transform_model.transform_time_series(sales, "pct_change")
+
+    pd.testing.assert_frame_equal(change, statistics_model.calculate_growth(sales))
+
+
+def test_year_on_year_uses_the_same_quarter_of_a_half_yearly_series():
+    quarters = pd.PeriodIndex(["2023Q2", "2023Q4", "2024Q2", "2024Q4"], freq="Q")
+    sales = pd.Series([100.0, 110.0, 150.0, 132.0], index=quarters, name="Sales")
+
+    result = transform_model.apply_transform(sales, "yoy")
+
+    expected = pd.Series([float("nan"), float("nan"), 0.5, 0.2], index=quarters)
+    pd.testing.assert_series_equal(result, expected.rename("Sales"))

@@ -987,3 +987,15 @@ def test_the_portfolio_volatility_next_to_a_coin_is_annualized_by_calendar_days(
     # about 252, so the portfolio of almost only the stock stays close to the stock's own.
     stock = returns["STOCK"].iloc[-252:].dropna().std() * np.sqrt(252)
     assert volatility == pytest.approx(stock, rel=0.05)
+
+
+def test_trailing_beta_is_nan_for_constant_benchmark():
+    dates = pd.bdate_range("2024-01-01", periods=20)
+    asset_returns = pd.DataFrame(
+        {"AAPL": np.linspace(-0.02, 0.02, len(dates))}, index=dates
+    )
+    constant_benchmark = pd.Series(0.01, index=dates)
+
+    betas = calculate_trailing_beta(asset_returns, constant_benchmark)
+
+    assert np.isnan(betas["AAPL"])

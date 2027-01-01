@@ -4,6 +4,7 @@ __docformat__ = "google"
 
 import io
 import json
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
@@ -578,6 +579,78 @@ def get_days_to_cover(
         return short_interest / average_daily_volume.replace(0, np.nan)
 
     return short_interest / average_daily_volume if average_daily_volume else np.nan
+
+
+def is_stock_split(ratio: float) -> bool:
+    """
+    Whether the ratio of new to old shares in a list of stock splits is one of a split or a
+    stock dividend. The sources list spin-offs among the splits, with the ratio the price is
+    adjusted by (1.281 for GE on 2023-01-04), while the number of shares stays the same.
+
+    Splits are simple fractions, such as 4, 3/2, 1/25 or 21/20 for a stock dividend of 5%.
+
+    Args:
+        ratio (float): The new shares per old share.
+
+    Returns:
+        bool: True for a fraction whose smallest part is at most 100.
+    """
+    ratio = max(ratio, 1 / ratio)
+    simple = float(Fraction(ratio).limit_denominator(100))
+
+    return ratio != 1 and abs(simple / ratio - 1) < 1e-5  # noqa: PLR2004
+
+
+def get_historical_float(
+    float_shares: float,
+    dates: pd.PeriodIndex,
+    average_shares: pd.Series | None = None,
+    split_ratios: pd.Series | None = None,
+) -> pd.Series:
+    """
+    Calculate the float of a company on earlier dates from its float today, in the shares of
+    each date, as the source of the float gives no history.
+
+    The formula is as follows:
+
+    - Float = Float Today * (Shares Outstanding / Shares Outstanding Today) / Split Ratio
+
+    The shares outstanding are the split-adjusted weighted average shares of the financial statements. An
+    average over a period stands for the middle of it, with a straight line in between, and the latest one
+    for every date after it. The split ratio is the product of the splits after the date, 4 for a date before a
+    4-for-1 split. The part of the shares that is not available for trading, such as those of insiders, is
+    taken to be the same as today.
+
+    Args:
+        float_shares (float): The shares available for public trading today.
+        dates (pd.PeriodIndex): The dates to give the float of.
+        average_shares (pd.Series | None): The weighted average shares, adjusted for every split up to
+            today, by the middle date of their period. Defaults to None, a constant number of shares.
+        split_ratios (pd.Series | None): The new shares per old share by split date. Defaults
+            to None, no splits.
+
+    Returns:
+        pd.Series: The shares available for public trading on each date, in the shares of that date.
+    """
+    days = dates.to_timestamp()
+    historical_float = pd.Series(float(float_shares), index=dates)
+
+    if average_shares is not None:
+        average_shares = average_shares[average_shares > 0].sort_index()
+        if not average_shares.empty:
+            shares = np.interp(
+                days.to_julian_date(),
+                average_shares.index.to_julian_date(),
+                average_shares,
+            )
+            historical_float *= shares / average_shares.iloc[-1]
+
+    if split_ratios is not None:
+        for split_date, ratio in split_ratios.items():
+            before = days < pd.Period(split_date, freq="D").to_timestamp()
+            historical_float[before] /= ratio
+
+    return historical_float
 
 
 def get_short_interest_to_float(

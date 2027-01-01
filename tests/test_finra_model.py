@@ -381,9 +381,10 @@ def test_the_toolkit_gives_each_ticker_its_short_interest(monkeypatch, caplog):
         _rounding=4,
         _api_key="KEY",
         get_shares_float=lambda: pd.DataFrame(
-            {"GME": [400_000_000.0], "BRK-B": [1_300_000_000.0]},
-            index=["Float Shares"],
+            {"GME": [400_000_000.0, 0.8], "BRK-B": [1_300_000.0, 0.0009]},
+            index=["Float Shares", "Free Float"],
         ),
+        _get_share_history=lambda tickers: ({}, {}),
     )
 
     with caplog.at_level(logging.WARNING):
@@ -400,7 +401,84 @@ def test_the_toolkit_gives_each_ticker_its_short_interest(monkeypatch, caplog):
     assert november[("Short Interest to Float", "GME")] == pytest.approx(0.1026)
     # A cycle without volume has no days to cover.
     assert np.isnan(november[("Days to Cover", "BRK-B")])
+    # The source gives BRK-B the float of another share class.
+    assert np.isnan(november[("Short Interest to Float", "BRK-B")])
+    assert "The number of shares over time is unknown for GME," in caplog.text
     assert "ASML.AS" in caplog.text
+
+
+def test_the_float_of_an_earlier_date_is_in_the_shares_of_that_date():
+    # GameStop: 65 million shares before its 4-for-1 split of 2022-07-22 and 448 million today.
+    shares = pd.Series(
+        [260e6, 260e6, 304e6, 304e6, 448e6, 448e6],
+        index=pd.to_datetime(
+            ["2020-11-15", "2021-02-15", "2022-05-15", "2022-08-15"]
+            + ["2026-05-15", "2026-08-15"]
+        ),
+    )
+    splits = pd.Series([4.0], index=pd.PeriodIndex(["2022-07-22"], freq="D"))
+    dates = pd.PeriodIndex(
+        ["2021-01-15", "2022-07-15", "2022-07-22", "2026-11-13"], freq="D"
+    )
+
+    historical = finra_model.get_historical_float(422e6, dates, shares, splits)
+
+    assert historical.tolist() == pytest.approx(
+        [422e6 * 260 / 448 / 4, 422e6 * 304 / 448 / 4, 422e6 * 304 / 448, 422e6]
+    )
+    # 61.8 million shares sold short were about the whole float.
+    assert finra_model.get_short_interest_to_float(
+        pd.Series([61.8e6], index=dates[:1]), historical[:1]
+    ).tolist() == [pytest.approx(1.01, abs=0.01)]
+    # Without a history of the shares, only the splits count.
+    assert finra_model.get_historical_float(
+        400.0, dates, split_ratios=splits
+    ).tolist() == [100.0, 100.0, 400.0, 400.0]
+
+
+def test_a_spin_off_is_not_a_stock_split():
+    # GE, 3M and AT&T, as listed among the splits.
+    for ratio in (1281 / 1000, 6269 / 5000, 299 / 250, 331 / 250, 1.0):
+        assert not finra_model.is_stock_split(ratio), ratio
+    for ratio in (4, 20, 1.5, 1.25, 1.05, 1.02, 0.1, 0.04, 0.142857, 0.333333, 50):
+        assert finra_model.is_stock_split(ratio), ratio
+
+
+def test_the_share_history_takes_years_where_the_quarters_start_too_late():
+    def statements(quarterly):
+        periods = ["2025Q3", "2025Q4"] if quarterly else ["2021", "2025"]
+        return pd.DataFrame(
+            [[200.0, 220.0] if quarterly else [100.0, 210.0]],
+            index=["Weighted Average Shares"],
+            columns=pd.PeriodIndex(periods, freq="Q" if quarterly else "Y"),
+        )
+
+    asked = []
+
+    def other_toolkit(tickers, start, end, quarterly=False):
+        asked.append((start, end))
+        return SimpleNamespace(
+            get_income_statement=lambda: statements(quarterly),
+            get_stock_splits=lambda: pd.DataFrame(
+                # A split listed twice and a spin-off.
+                {"Numerator": [4, 4, 1281], "Denominator": [1, 1, 1000]},
+                index=pd.PeriodIndex(
+                    ["2022-07-22", "2022-07-22", "2023-01-04"], freq="D"
+                ),
+            ),
+        )
+
+    instance = SimpleNamespace(
+        _start_date="2021-01-01", _end_date="2022-01-01", _other_toolkit=other_toolkit
+    )
+    shares, splits = Toolkit._get_share_history(instance, ["GME"])
+
+    # Both years lie, at their middle, before the third quarter of 2025, and the quarters stay.
+    assert shares["GME"].tolist() == [100.0, 210.0, 200.0, 220.0]
+    assert shares["GME"].index.is_monotonic_increasing
+    assert splits["GME"].tolist() == [4.0]
+    # Splits after the end date count too, as the float is in today's shares.
+    assert all(end > "2022-01-01" for _, end in asked)
 
 
 def test_the_short_interest_to_float_is_empty_without_an_api_key(monkeypatch):
@@ -411,6 +489,7 @@ def test_the_short_interest_to_float_is_empty_without_an_api_key(monkeypatch):
         _end_date="2026-11-27",
         _rounding=4,
         _api_key="",
+        _get_share_history=lambda tickers: ({}, {}),
     )
 
     short_interest = Toolkit.get_short_interest(instance)

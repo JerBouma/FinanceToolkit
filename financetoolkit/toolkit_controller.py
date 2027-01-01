@@ -143,6 +143,9 @@ if TYPE_CHECKING:
 logger_model.setup_logger()
 logger = logger_model.get_logger()
 
+# A free float below this share of the shares outstanding is an error in the source.
+MINIMUM_FREE_FLOAT = 0.01
+
 # How far before the date range the risk free rate is looked up, in calendar days, so the
 # first days of the range take the last quote before it: longer than a bond market is closed
 # (a long weekend around a holiday).
@@ -1581,13 +1584,18 @@ class Toolkit:
         return econometrics
 
     def _other_toolkit(
-        self, tickers: list[str], start: str, end: str, currency: str | None = None
+        self,
+        tickers: list[str],
+        start: str,
+        end: str,
+        currency: str | None = None,
+        quarterly: bool = False,
     ) -> "Toolkit":
         """
         A Toolkit of other tickers (sector funds, a fund's holdings, earlier crises) that
         shares this one's key, cache and source. It is unrounded, as its results are used in
         calculations that are rounded once at the end. With a currency, its prices are in
-        that currency.
+        that currency, and with quarterly its financial statements are quarterly.
         """
         toolkit = Toolkit(
             tickers=tickers,
@@ -1600,6 +1608,7 @@ class Toolkit:
             progress_bar=False,
             rounding=None,
             currency=currency,
+            quarterly=quarterly,
         )
         toolkit._known_price_currencies = self._known_price_currencies  # noqa: SLF001
 
@@ -5943,6 +5952,84 @@ class Toolkit:
 
         return short_volume
 
+    def _get_share_history(
+        self, tickers: list[str]
+    ) -> tuple[dict[str, pd.Series], dict[str, pd.Series]]:
+        """
+        The weighted average shares, adjusted for every split, and the stock splits of each
+        ticker from the start date up to today, whatever the end date.
+
+        Args:
+            tickers (list[str]): The tickers.
+
+        Returns:
+            tuple[dict[str, pd.Series], dict[str, pd.Series]]: The weighted average shares by
+            the middle date of each quarter, with the years before the first quarter, and the
+            new shares per old share by split date, both without the tickers that have none.
+        """
+        if not tickers:
+            return {}, {}
+
+        today = datetime.now().strftime("%Y-%m-%d")
+        start = pd.Timestamp(self._start_date)
+        # A year earlier, so that a recent start date has a published statement too.
+        first_statement = (start - pd.Timedelta(days=365)).strftime("%Y-%m-%d")
+        average_shares: dict[str, pd.Series] = {}
+
+        for quarterly in (True, False):
+            # A plan with a few quarters can have years that start earlier.
+            missing = [
+                ticker
+                for ticker in tickers
+                if ticker not in average_shares
+                or average_shares[ticker].index[0] > start + pd.DateOffset(months=3)
+            ]
+            if not missing:
+                break
+            statements = self._other_toolkit(
+                missing, first_statement, today, quarterly=quarterly
+            ).get_income_statement()
+            if not isinstance(statements, pd.DataFrame) or statements.empty:
+                continue
+            if statements.index.nlevels == 1:
+                statements = pd.concat({missing[0]: statements})
+            starts = statements.columns.to_timestamp(how="start")
+            middles = starts + (statements.columns.to_timestamp(how="end") - starts) / 2
+            for ticker in missing:
+                if (ticker, "Weighted Average Shares") not in statements.index:
+                    continue
+                shares = pd.Series(
+                    pd.to_numeric(
+                        statements.loc[(ticker, "Weighted Average Shares")],
+                        errors="coerce",
+                    ).to_numpy(),
+                    index=middles,
+                )
+                shares = shares[shares > 0].sort_index()
+                if ticker in average_shares:
+                    quarters = average_shares[ticker]
+                    shares = pd.concat(
+                        [shares[shares.index < quarters.index[0]], quarters]
+                    )
+                if not shares.empty:
+                    average_shares[ticker] = shares
+
+        splits = self._other_toolkit(
+            tickers, self._start_date, today
+        ).get_stock_splits()
+        if not isinstance(splits, pd.DataFrame) or splits.empty:
+            return average_shares, {}
+        if splits.index.nlevels == 1:
+            splits = pd.concat({tickers[0]: splits})
+        ratios = splits["Numerator"].astype(float) / splits["Denominator"].astype(float)
+        ratios = ratios[~ratios.index.duplicated()]
+        ratios = ratios[ratios.map(finra_model.is_stock_split)]
+
+        return average_shares, {
+            ticker: ratios.loc[ticker]
+            for ticker in ratios.index.get_level_values(0).unique()
+        }
+
     @transform_result
     def get_short_interest(
         self,
@@ -5972,6 +6059,7 @@ class Toolkit:
 
         - Days to Cover = Short Interest / Average Daily Volume
         - Short Interest to Float = Short Interest / Float Shares
+        - Float Shares = Float Today * (Shares Outstanding / Shares Outstanding Today) / Split Ratio
 
         The data is published twice a month for each settlement date and only after a delay, so read a change between
         settlement dates rather than the latest figure as the current position.
@@ -6010,10 +6098,13 @@ class Toolkit:
         - The average daily volume is FINRA's: the consolidated volume of the business days
           since the previous settlement date, without trades that are not reported to the
           tape, so the days to cover match FINRA's own figure.
-        - The float is today's (the shares float holds no history), so on earlier settlement
-          dates the share of the float uses the current number of float shares, which differs
-          after share issues, buybacks and splits. Without an API key, or for a company the
-          float is unknown for, the Short Interest to Float is NaN.
+        - The short interest and the volume are in the shares of each settlement date, so they jump at a stock split:
+          after a 4-for-1 split, four times as many shares are sold short.
+        - The float has no history, so that of an earlier settlement date is estimated from today's, with the
+          weighted average shares of the financial statements and the stock splits since (not the spin-offs). The part of the shares
+          that insiders and other long-term owners hold is taken to be the same as today. Without an API key, or for a
+          company the float is unknown for (or reported as less than 1% of the shares, an error in the source), the
+          Short Interest to Float is NaN.
         - A ticker FINRA has no short interest for is left out with a warning.
         - A ticker with an exchange suffix (such as ASML.AS) has no data.
 
@@ -6036,13 +6127,13 @@ class Toolkit:
 
         | Date       |   Short Interest |   Average Daily Volume |   Days to Cover |   Short Interest to Float |
         |:-----------|-----------------:|-----------------------:|----------------:|--------------------------:|
-        | 2026-08-14 |      5.40366e+07 |            1.01713e+07 |          5.3126 |                    0.1282 |
-        | 2026-08-31 |      5.699e+07   |            5.86424e+06 |          9.7182 |                    0.1352 |
-        | 2026-09-15 |      3.90691e+07 |            9.10597e+06 |          4.2905 |                    0.0927 |
-        | 2026-09-30 |      4.26737e+07 |            1.07279e+07 |          3.9778 |                    0.1013 |
-        | 2026-10-15 |      4.80316e+07 |            1.20036e+07 |          4.0014 |                    0.114  |
-        | 2026-10-30 |      4.23938e+07 |            8.08133e+06 |          5.2459 |                    0.1006 |
-        | 2026-11-13 |      4.10544e+07 |            5.97783e+06 |          6.8678 |                    0.0974 |
+        | 2026-08-14 |      5.40366e+07 |            1.01713e+07 |          5.3126 |                    0.1283 |
+        | 2026-08-31 |      5.699e+07   |            5.86424e+06 |          9.7182 |                    0.1351 |
+        | 2026-09-15 |      3.90691e+07 |            9.10597e+06 |          4.2905 |                    0.0926 |
+        | 2026-09-30 |      4.26737e+07 |            1.07279e+07 |          3.9778 |                    0.1011 |
+        | 2026-10-15 |      4.80316e+07 |            1.20036e+07 |          4.0014 |                    0.1138 |
+        | 2026-10-30 |      4.23938e+07 |            8.08133e+06 |          5.2459 |                    0.1005 |
+        | 2026-11-13 |      4.10544e+07 |            5.97783e+06 |          6.8678 |                    0.0973 |
         """
         symbols = {
             ticker: finra_model.to_finra_symbol(ticker, separator="")
@@ -6068,7 +6159,31 @@ class Toolkit:
                 float_shares = pd.to_numeric(
                     shares_float.loc["Float Shares"], errors="coerce"
                 )
+                # FMP gives BRK-B the float of BRK-A, 0.09% of its shares; a listed stock with so few
+                # shares to trade is such an error.
+                if "Free Float" in shares_float.index:
+                    float_shares = float_shares.mask(
+                        pd.to_numeric(shares_float.loc["Free Float"], errors="coerce")
+                        < MINIMUM_FREE_FLOAT
+                    )
 
+        known_float = [
+            ticker
+            for ticker, symbol in symbols.items()
+            if not positions[symbol].empty
+            and pd.notna(float_shares.get(ticker, float("nan")))
+        ]
+        with logger_model.log_nothing():
+            average_shares, split_ratios = self._get_share_history(known_float)
+        if without_history := [
+            ticker for ticker in known_float if ticker not in average_shares
+        ]:
+            logger.warning(
+                "The number of shares over time is unknown for %s, so the Short Interest to Float uses "
+                "today's float on every date, adjusted for stock splits only.",
+                ", ".join(without_history),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
         statistics = {}
 
         for ticker, symbol in symbols.items():
@@ -6083,7 +6198,13 @@ class Toolkit:
                         short_interest, positions[symbol]["Average Daily Volume"]
                     ),
                     "Short Interest to Float": finra_model.get_short_interest_to_float(
-                        short_interest, float_shares.get(ticker, float("nan"))
+                        short_interest,
+                        finra_model.get_historical_float(
+                            float_shares.get(ticker, float("nan")),
+                            short_interest.index,
+                            average_shares.get(ticker),
+                            split_ratios.get(ticker),
+                        ),
                     ),
                 }
             )

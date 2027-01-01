@@ -232,3 +232,34 @@ def test_share_entropy_of_the_whole_sample_equals_numpy():
         entropy / np.log(len(prices)), abs=1e-12
     )
     assert np.isnan(entropy_model.get_share_entropy(np.array([])))
+
+
+def test_rolling_template_matches_handles_integer_arrays():
+    rng = np.random.default_rng(0)
+    values = rng.integers(0, 10, size=30)
+
+    pairs = entropy_model.get_rolling_template_matches(
+        values, 5, 3, 3, np.full(26, 1.0)
+    )
+    per_template = entropy_model.get_rolling_template_matches(
+        values, 5, 3, 3, np.full(26, 1.0), per_template=True
+    )
+
+    np.testing.assert_array_equal(
+        pairs,
+        entropy_model.get_rolling_template_matches(
+            values.astype(float), 5, 3, 3, np.full(26, 1.0)
+        ),
+    )
+    np.testing.assert_array_equal(
+        per_template,
+        entropy_model.get_rolling_template_matches(
+            values.astype(float), 5, 3, 3, np.full(26, 1.0), per_template=True
+        ),
+    )
+    np.testing.assert_array_equal(
+        pairs,
+        entropy_model.get_rolling_pair_counts(
+            values.astype(float), 5, 3, 3, np.full(26, 1.0)
+        ),
+    )

@@ -23,6 +23,49 @@ ALPHA_CONSTRAINT = 0.5
 MULTI_PERIOD_INDEX_LEVELS = 2
 
 
+_HALF = 0.5
+
+
+def _cvar_tail_mean(windows: np.ndarray, alpha: float) -> np.ndarray:
+    """
+    Mean of returns at or below the linear-interpolated `alpha` percentile of every row
+    in `windows`, partitioning once at `hi = ceil(alpha * (W - 1))` instead of sorting.
+    """
+    if alpha <= 0.0:
+        return windows.min(axis=1)
+    if alpha >= 1.0:
+        return windows.mean(axis=1)
+
+    width = windows.shape[1]
+    pos = alpha * (width - 1)
+    lo = int(np.floor(pos))
+    hi = int(np.ceil(pos))
+    frac = pos - lo
+
+    partitioned = np.partition(windows, hi, axis=1)
+    s_lo = partitioned[:, lo] if lo == hi else partitioned[:, :hi].max(axis=1)
+    s_hi = partitioned[:, hi]
+    diff = s_hi - s_lo
+    value_at_risk = np.where(
+        frac >= _HALF, s_hi - diff * (1.0 - frac), s_lo + diff * frac
+    )
+
+    # When s_lo <= VaR < s_hi, the tail is exactly the first lo + 1 partitioned entries.
+    strict = (value_at_risk >= s_lo) & (value_at_risk < s_hi)
+    tail = (
+        partitioned[:, : lo + 1].sum(axis=1) / (lo + 1)
+        if lo < hi
+        else partitioned[:, 0].copy()
+    )
+    if not strict.all():
+        for idx in np.flatnonzero(~strict):
+            row = partitioned[idx]
+            in_tail = row[row <= value_at_risk[idx]]
+            tail[idx] = in_tail.mean() if in_tail.size else np.nan
+
+    return tail
+
+
 @by_own_trading_days(rolling_only=True)
 def get_cvar_historic(
     returns: pd.Series | pd.DataFrame, alpha: float, window: int | None = None
@@ -60,16 +103,9 @@ def get_cvar_historic(
     """
     validate_window("window", window, 1)
     if window is not None:
-
-        def _cvar(windows):
-            value_at_risk = np.percentile(windows, alpha * 100, axis=1, keepdims=True)
-
-            # The value at the percentile is always in the tail, so no window has an empty one.
-            return np.nanmean(
-                np.where(windows <= value_at_risk, windows, np.nan), axis=1
-            )
-
-        return risk_model.apply_to_stacked_windows(returns, window, _cvar)
+        return risk_model.apply_to_stacked_windows(
+            returns, window, lambda windows: _cvar_tail_mean(windows, alpha)
+        )
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:

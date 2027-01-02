@@ -1312,13 +1312,15 @@ def get_bond_equivalent_yield(
         )
 
     # Beyond that, an equivalent note would have paid a coupon at the six month point, so the Treasury's semi-annually compounded solution is used instead.  # noqa: E501
-    purchase_price = 1 - discount_yield * days_to_maturity / 360
+    # Its root is written as 2 * r / (a + sqrt(...)), with r the return over the days held, as the usual form subtracts two nearly equal numbers just beyond half a year.  # noqa: E501
+    discount = discount_yield * days_to_maturity
+    holding_return = discount / (360 - discount)
     year_fraction = days_to_maturity / days_in_year
 
-    discriminant = year_fraction**2 - (2 * year_fraction - 1) * (1 - 1 / purchase_price)
+    discriminant = year_fraction**2 + (2 * year_fraction - 1) * holding_return
 
-    bond_equivalent_yield = (-2 * year_fraction + 2 * np.sqrt(discriminant)) / (
-        2 * year_fraction - 1
+    bond_equivalent_yield = (2 * holding_return) / (
+        year_fraction + np.sqrt(discriminant)
     )
 
     return bond_equivalent_yield

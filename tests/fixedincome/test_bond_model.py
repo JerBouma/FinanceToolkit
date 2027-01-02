@@ -114,6 +114,29 @@ def test_get_bond_equivalent_yield_beyond_half_a_year_solves_the_semiannual_pric
     assert 1 / price == pytest.approx(1 + 2 * a * x + (2 * a - 1) * x * x, rel=1e-12)
 
 
+@pytest.mark.parametrize(
+    ("discount_yield", "offset"),
+    [
+        (0.05, 1e-13),
+        (0.05, 1e-12),
+        (0.05, 1e-10),
+        (0.05, 1e-8),
+        (1e-12, 1e-8),
+        (-0.005, 1e-12),
+    ],
+)
+def test_get_bond_equivalent_yield_is_continuous_above_half_a_year(
+    discount_yield, offset
+):
+    half_year = 365 / 2
+    at_half_year = bond_model.get_bond_equivalent_yield(discount_yield, half_year, 365)
+    just_above = bond_model.get_bond_equivalent_yield(
+        discount_yield, half_year + offset, 365
+    )
+
+    assert just_above == pytest.approx(at_half_year, rel=1e-7, abs=1e-16)
+
+
 def test_get_key_rate_duration(recorder):
     spot_rates = pd.Series({1: 0.03, 2: 0.035, 3: 0.04, 5: 0.045, 7: 0.048, 10: 0.05})
     recorder.capture(

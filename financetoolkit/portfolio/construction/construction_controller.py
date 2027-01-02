@@ -234,7 +234,7 @@ class PortfolioConstructionBase:
 
         # Daily returns can start a few days apart when a market is closed on the first days.
         first_returns = raw.apply(
-            lambda column: raw.index.get_loc(column.first_valid_index())
+            lambda column: int(np.flatnonzero(column.notna().to_numpy())[0])
         )
         late = first_returns[
             first_returns

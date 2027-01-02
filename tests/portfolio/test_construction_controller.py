@@ -2940,6 +2940,33 @@ def test_a_late_listing_names_the_dates_of_the_sample(caplog):
     assert diagnostics_model.MISSING_DATA_PATTERN.search(message)
 
 
+def test_get_returns_handles_duplicate_dates_at_first_valid_index(caplog):
+    dates = pd.DatetimeIndex(
+        [
+            "2024-01-01",
+            "2024-01-01",
+            "2024-01-02",
+            "2024-01-01",
+            "2024-01-03",
+            "2024-01-04",
+        ]
+    )
+    returns = pd.DataFrame(
+        {
+            "A": [np.nan, np.nan, 0.01, 0.02, 0.03, 0.04],
+            "B": [0.01, 0.02, 0.01, -0.01, 0.02, 0.01],
+        },
+        index=dates,
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        sample = _closing_construction(returns)._get_returns("daily", False)
+
+    assert len(sample) == 4
+    assert sample.iloc[0]["A"] == pytest.approx(0.01)
+    assert not caplog.records
+
+
 def test_weights_below_one_hold_the_rest_as_cash_at_the_risk_free_rate(caplog):
     construction, returns = _synthetic_construction(
         pd.period_range("2024-01-01", periods=300, freq="B")

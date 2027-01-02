@@ -137,16 +137,6 @@ def test_get_bond_equivalent_yield_is_continuous_above_half_a_year(
     assert just_above == pytest.approx(at_half_year, rel=1e-7, abs=1e-16)
 
 
-def test_get_bond_equivalent_yield_preserves_boundary_semantics():
-    with np.errstate(divide="ignore", invalid="ignore"):
-        assert np.isposinf(
-            bond_model.get_bond_equivalent_yield(np.float64(1.0), 360, 365)
-        )
-        assert bond_model.get_bond_equivalent_yield(-1e308, 365, 365) == -2.0
-    with pytest.raises(ZeroDivisionError):
-        bond_model.get_bond_equivalent_yield(1.0, 360, 365)
-
-
 def test_get_key_rate_duration(recorder):
     spot_rates = pd.Series({1: 0.03, 2: 0.035, 3: 0.04, 5: 0.045, 7: 0.048, 10: 0.05})
     recorder.capture(

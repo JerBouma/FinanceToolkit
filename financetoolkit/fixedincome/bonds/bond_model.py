@@ -1312,30 +1312,14 @@ def get_bond_equivalent_yield(
         )
 
     # Beyond that, an equivalent note would have paid a coupon at the six month point, so the Treasury's semi-annually compounded solution is used instead.  # noqa: E501
-    # Use the rationalized quadratic root so there is no catastrophic cancellation as
-    # days_to_maturity approaches days_in_year / 2 or as discount_yield approaches 0.
+    # Its root is written as 2 * r / (a + sqrt(...)), with r the return over the days held, as the usual form subtracts two nearly equal numbers just beyond half a year.  # noqa: E501
     discount = discount_yield * days_to_maturity
-    denom = 360 - discount
+    holding_return = discount / (360 - discount)
     year_fraction = days_to_maturity / days_in_year
 
-    if (
-        np.isinf(discount)
-        and np.isfinite(discount_yield)
-        and np.isfinite(days_to_maturity)
-    ):
-        # Product overflowed from finite inputs: the exact limit of
-        # discount / (360 - discount) is -1.
-        one_over_price_minus_one = -1.0
-    else:
-        one_over_price_minus_one = discount / denom
-        if denom == 0 and np.isinf(one_over_price_minus_one):
-            # Preserve the infinite limit for NumPy zero-price inputs
-            # (Python floats raise ZeroDivisionError on the division above).
-            return one_over_price_minus_one
+    discriminant = year_fraction**2 + (2 * year_fraction - 1) * holding_return
 
-    discriminant = year_fraction**2 + (2 * year_fraction - 1) * one_over_price_minus_one
-
-    bond_equivalent_yield = (2 * one_over_price_minus_one) / (
+    bond_equivalent_yield = (2 * holding_return) / (
         year_fraction + np.sqrt(discriminant)
     )
 

@@ -11,7 +11,6 @@ from financetoolkit.helpers import handle_portfolio
 from financetoolkit.risk.helpers import (
     as_float,
     check_rolling,
-    compound_into_shared_dates,
 )
 from financetoolkit.risk.value_at_risk import (
     backtesting_model,
@@ -35,6 +34,7 @@ from financetoolkit.utilities.statistics_model import (
     PERIODS_PER_YEAR,
     apply_rounding,
     finalize_dataset,
+    get_returns_between_shared_dates,
     whole_range_period,
 )
 
@@ -782,7 +782,8 @@ class ValueAtRiskRisk:
         - I_t = 0 if Return_t > VaR
         - Historical CVaR = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
 
-        The Historical CVaR depends heavily on the window: a calm year gives a much smaller figure than a window that
+        On an investment of 100,000, a CVaR of -2.48% means that the worst 5% of days cost 2,480 on average. The
+        Historical CVaR depends heavily on the window: a calm year gives a much smaller figure than a window that
         includes a crisis, and it can never be worse than the worst return in the window.
 
         The Gaussian CVaR, also called the parametric or variance-covariance CVaR, assumes normally distributed
@@ -2103,7 +2104,7 @@ class ValueAtRiskRisk:
         """
         The returns of the portfolio constituents on the dates all of them have one. The returns of a
         date only some of them traded on (a holiday on one exchange, a weekend for a cryptocurrency) are
-        compounded into the next shared date (see `helpers.compound_into_shared_dates`), so the portfolio
+        compounded into the next shared date (see `statistics_model.get_returns_between_shared_dates`), so the portfolio
         return of a Monday combines each constituent's return since the Friday. A column other than a
         return (a price) only keeps the shared dates.
 
@@ -2120,7 +2121,7 @@ class ValueAtRiskRisk:
             )
 
         if column.endswith("Return"):
-            return compound_into_shared_dates(returns)
+            return get_returns_between_shared_dates(returns)
 
         return returns.dropna()
 

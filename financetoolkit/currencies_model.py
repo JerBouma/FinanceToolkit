@@ -3,6 +3,8 @@
 __docformat__ = "google"
 
 
+import re
+
 import pandas as pd
 
 from financetoolkit.utilities import logger_model
@@ -221,11 +223,48 @@ def is_currency_pair(ticker: str) -> bool:
 CRYPTO_QUOTE_CURRENCIES = {"USDT", "USDC", "BTC", "ETH"}
 
 
+# A US ticker with its share class after a dot or a slash, as brokers write it. No exchange
+# has the suffix .A or .B; other single letters are one (VOD.L in London, 7203.T in Tokyo).
+SHARE_CLASS = re.compile(r"\s*([A-Z]{1,5})[./]([AB])\s*", re.IGNORECASE)
+
+
+def write_share_class(symbol: str) -> str:
+    """
+    Writes the share class of a US company with a dash, as FinancialModelingPrep and Yahoo
+    Finance do: BRK.B and BRK/B become BRK-B. Any other symbol is returned unchanged.
+
+    Args:
+        symbol (str): The symbol, e.g. "BRK.B".
+
+    Returns:
+        str: The symbol with its share class after a dash.
+    """
+    share_class = SHARE_CLASS.fullmatch(symbol)
+
+    return "-".join(share_class.groups()).upper() if share_class else symbol
+
+
+def unify_share_classes(tickers: list[str]) -> list[str]:
+    """
+    Gives a share class that is written in several ways (BRK.B and BRK-B) one name, the
+    first one used, so that it is not taken for several companies.
+
+    Args:
+        tickers (list[str]): The tickers, which may occur more than once.
+
+    Returns:
+        list[str]: The tickers in the same order, with one name per share class.
+    """
+    names: dict[str, str] = {}
+
+    return [names.setdefault(write_share_class(ticker), ticker) for ticker in tickers]
+
+
 def to_financial_modeling_prep_symbol(symbol: str) -> str:
     """
     Writes a Yahoo Finance currency or crypto symbol as FinancialModelingPrep writes it,
     so either form can be passed: EURUSD=X becomes EURUSD and BTC-USD becomes BTCUSD.
-    Any other symbol, such as a share class (BRK-B), is returned unchanged.
+    A share class gets a dash (BRK.B becomes BRK-B). Any other symbol is returned unchanged.
 
     Args:
         symbol (str): The symbol, e.g. "EURUSD=X" or "BTC-USD".
@@ -248,7 +287,7 @@ def to_financial_modeling_prep_symbol(symbol: str) -> str:
     ):
         return f"{base}{quote}"
 
-    return symbol
+    return write_share_class(symbol)
 
 
 def get_quote_currency(symbol: str) -> str | None:
@@ -336,8 +375,8 @@ YAHOO_FINANCE_COINS = {
 def to_yahoo_finance_symbol(symbol: str) -> str:
     """
     Writes a FinancialModelingPrep currency pair, coin or commodity as Yahoo Finance writes
-    it: EURUSD becomes EURUSD=X, BTCUSD becomes BTC-USD and CLUSD becomes CL=F. Any other
-    symbol, such as a share, is returned unchanged.
+    it: EURUSD becomes EURUSD=X, BTCUSD becomes BTC-USD and CLUSD becomes CL=F. A share
+    class gets a dash (BRK.B becomes BRK-B). Any other symbol is returned unchanged.
 
     Args:
         symbol (str): The symbol, e.g. "EURUSD".
@@ -363,7 +402,7 @@ def to_yahoo_finance_symbol(symbol: str) -> str:
     quote_currency = get_quote_currency(upper)
 
     if quote_currency is None:
-        return symbol
+        return write_share_class(symbol)
 
     pair = to_financial_modeling_prep_symbol(upper)
     coin = pair.removesuffix(quote_currency)
@@ -827,6 +866,7 @@ def convert_currencies(
     items_not_to_adjust: list[str] | None = None,
     financial_statement_name: str | None = None,
     item_exchange_rate_data: dict[str, pd.DataFrame] | None = None,
+    unconverted: set[str] | None = None,
 ):
     """
     Based on the retrieved currency definitions (e.g. EURUSD=X) for each ticker, obtained
@@ -861,11 +901,14 @@ def convert_currencies(
         item_exchange_rate_data (dict[str, pd.DataFrame] | None): The exchange rate data for specific items,
             as {item: exchange rate data}, used instead of exchange_rate_data for those items, e.g. the closing
             rate of the previous period for Cash Beginning of Period. Defaults to None.
+        unconverted (set[str] | None): Where the tickers without an exchange rate, whose statement stays in
+            the currency it is reported in, are added. Defaults to None.
 
     Returns:
         pd.DataFrame: A DataFrame containing the converted financial statement data.
     """
     no_data = []
+    no_rate = {}
 
     # Cast upfront: pandas 3.0 bans silently upcasting int columns on `.loc`.
     financial_statement_data = financial_statement_data.astype("float64")
@@ -923,9 +966,11 @@ def convert_currencies(
 
             if rates[~same_currency].isna().all():
                 # Column exists (placeholder from a partly-failed batch fetch) but no provider published a rate.
-                raise ValueError(
-                    f"No exchange rate data available for {', '.join(pairs.dropna().unique())}"
+                no_rate[ticker] = ", ".join(
+                    f"{pair[:3]} to {pair[3:6]}"
+                    for pair in pairs[~same_currency].unique()
                 )
+                continue
 
             if items_not_to_adjust is not None:
                 items_to_adjust = [
@@ -999,6 +1044,20 @@ def convert_currencies(
             "%s",
             ", ".join(no_data),
         )
+
+    if no_rate:
+        logger.warning(
+            "No exchange rate is available for the financial statements of %s, so they stay in "
+            "the currency they are reported in: their ratios with a share price or market cap "
+            "mix two currencies.",
+            ", ".join(f"{ticker} ({pairs})" for ticker, pairs in no_rate.items()),
+            extra=logger_model.QUALIFIES_ANSWER,
+        )
+
+    if unconverted is not None:
+        # A later retrieval can have the rate an earlier one missed.
+        unconverted.difference_update(tickers)
+        unconverted.update(no_rate)
 
     currencies_text = []
     for currency, ticker_match in currencies.items():

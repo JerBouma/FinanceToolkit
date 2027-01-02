@@ -5,7 +5,34 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import get_annuity_factor
 from financetoolkit.utilities.error_model import InvalidArgumentError
+
+
+def _check_loan_terms(
+    amount_name: str,
+    amount: float,
+    rate: float | pd.Series,
+    years: float,
+    payments_per_year: int,
+) -> None:
+    """Refuse terms that have no annuity, as the loans controller does: an amount, a term or a
+    number of payments of zero or below, or a rate of -100% a period or below, at which a
+    balance cannot grow back. Without this a term of zero gives a payment of -inf and a
+    negative term a negative payment. A missing value stays missing."""
+    for name, value in (
+        (amount_name, amount),
+        ("years", years),
+        ("payments_per_year", payments_per_year),
+    ):
+        if np.any(np.asarray(value) <= 0):
+            raise InvalidArgumentError(
+                f"{name} must be above 0, not {value!r}. Please pass a positive {name}."
+            )
+    if np.any(np.asarray(rate, dtype=float) <= -payments_per_year):
+        raise InvalidArgumentError(
+            f"rate must be above {-payments_per_year} (above -100% a payment), not {rate!r}."
+        )
 
 
 def get_loan_payment(
@@ -38,18 +65,11 @@ def get_loan_payment(
     Returns:
         float | pd.Series: The payment per period, a series when rate is one.
     """
+    _check_loan_terms("principal", principal, rate, years, payments_per_year)
     periodic_rate = np.asarray(rate, dtype=float) / payments_per_year
     number_of_payments = years * payments_per_year
 
-    # With a zero rate the annuity factor is 0 / 0; the loan is then repaid in equal parts.
-    with np.errstate(divide="ignore", invalid="ignore"):
-        payment = np.where(
-            periodic_rate == 0,
-            principal / number_of_payments,
-            principal
-            * periodic_rate
-            / (1 - (1 + periodic_rate) ** -float(number_of_payments)),
-        )
+    payment = principal / get_annuity_factor(periodic_rate, number_of_payments)
 
     if isinstance(rate, pd.Series):
         return pd.Series(payment, index=rate.index, name=rate.name)
@@ -86,17 +106,11 @@ def get_affordable_loan(
     Returns:
         float | pd.Series: The principal, a series when rate is one.
     """
+    _check_loan_terms("payment", payment, rate, years, payments_per_year)
     periodic_rate = np.asarray(rate, dtype=float) / payments_per_year
     number_of_payments = years * payments_per_year
 
-    with np.errstate(divide="ignore", invalid="ignore"):
-        loan = np.where(
-            periodic_rate == 0,
-            payment * number_of_payments,
-            payment
-            * (1 - (1 + periodic_rate) ** -float(number_of_payments))
-            / periodic_rate,
-        )
+    loan = payment * get_annuity_factor(periodic_rate, number_of_payments)
 
     if isinstance(rate, pd.Series):
         return pd.Series(loan, index=rate.index, name=rate.name)
@@ -136,6 +150,7 @@ def get_amortization_schedule(
         ValueError: If the term is not a whole number of payments, as the schedule has a
             row per payment.
     """
+    _check_loan_terms("principal", principal, rate, years, payments_per_year)
     number_of_payments = int(round(years * payments_per_year))
     if not np.isclose(years * payments_per_year, number_of_payments):
         raise InvalidArgumentError(
@@ -146,13 +161,10 @@ def get_amortization_schedule(
     periodic_rate = rate / payments_per_year
     payment = get_loan_payment(principal, rate, years, payments_per_year)
 
-    # The balance after k payments, in closed form so no rounding accumulates.
+    # Discount the remaining payments instead of subtracting two growing amounts.
     periods = np.arange(number_of_payments + 1)
-    growth = (1 + periodic_rate) ** periods
-    balance = principal * growth - (
-        payment * (growth - 1) / periodic_rate if periodic_rate else payment * periods
-    )
-    balance[-1] = 0.0
+    balance = payment * get_annuity_factor(periodic_rate, number_of_payments - periods)
+    balance[0] = principal
 
     interest = balance[:-1] * periodic_rate
 

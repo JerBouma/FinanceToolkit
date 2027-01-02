@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from financetoolkit.mcp_server.registry import series_model
+from financetoolkit.mcp_server.registry import provider_model, series_model
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 from tests.mcp_server.answers import answer_text
 
@@ -633,3 +633,83 @@ def test_the_returns_of_ken_french_need_no_tickers_and_cover_their_history(
         {"indicator": "get_fama_and_french_portfolios", "start_date": "2000-01-01"},
     )
     assert data_library_answers[-1][1]["start_date"] == "2000-01-01"
+
+
+def test_an_indicator_without_countries_is_not_named_after_the_one_asked_for(
+    monkeypatch, caplog
+):
+    days = pd.period_range("2020-01-01", periods=400, freq="D")
+    generator = np.random.default_rng(1)
+
+    class FixedIncomeStandIn:
+        def __init__(self, **kwargs):
+            pass
+
+        def get_treasury_rates(self, period="daily"):  # noqa: ARG002
+            return pd.DataFrame(
+                generator.normal(size=(400, 2)), days, ["2 Year", "10 Year"]
+            )
+
+    monkeypatch.setattr(provider_model, "FixedIncome", FixedIncomeStandIn)
+
+    def correlate(country: str) -> str:
+        return answer_text(
+            "econometrics",
+            {
+                "indicator": "get_correlation",
+                "series": f"rates:get_treasury_rates:{country}:2 Year;"
+                f"rates:get_treasury_rates:{country}:10 Year",
+            },
+        )
+
+    assert "United States 10 Year" in correlate("United States")
+    germany = correlate("Germany")
+    assert "Treasury Rates 10 Year" in germany
+    assert "Germany 10 Year" not in germany
+    assert "not published per country" in germany
+
+    twice = answer_text(
+        "econometrics",
+        {
+            "indicator": "get_correlation",
+            "series": "rates:get_treasury_rates:Germany:10 Year;"
+            "rates:get_treasury_rates:France:10 Year",
+        },
+    )
+    assert "holds the same figures as the one before" in twice
+
+
+def test_a_table_with_a_column_per_country_gives_a_series_for_each(monkeypatch):
+    """Government bond yields take no countries, but are not the same for each."""
+    months = pd.period_range("2015-01", periods=60, freq="M")
+    generator = np.random.default_rng(1)
+
+    class FixedIncomeStandIn:
+        def __init__(self, **kwargs):
+            pass
+
+        def get_government_bond_yield(self, period="monthly"):  # noqa: ARG002
+            return pd.DataFrame(
+                generator.normal(size=(60, 2)), months, ["Germany", "France"]
+            )
+
+    monkeypatch.setattr(provider_model, "FixedIncome", FixedIncomeStandIn)
+
+    def correlate(*countries: str) -> str:
+        return answer_text(
+            "econometrics",
+            {
+                "indicator": "get_correlation",
+                "series": ";".join(
+                    f"rates:get_government_bond_yield:{country}"
+                    for country in countries
+                ),
+                # Dates of its own, as the server keeps the instance of a range of dates.
+                "start_date": "2014-06-01",
+            },
+        )
+
+    both = correlate("Germany", "France")
+    assert "Germany" in both and "France" in both
+    assert "same figures" not in both
+    assert "has no figures for Brazil" in correlate("Germany", "Brazil")

@@ -55,6 +55,32 @@ def sample_csv_file(sample_portfolio_data):
     os.unlink(tmp.name)
 
 
+def test_folder_ignores_the_files_of_excel_and_macos(tmp_path, sample_portfolio_data):
+    sample_portfolio_data.to_excel(tmp_path / "trades.xlsx", index=False)
+    for name in ("~$trades.xlsx", "._trades.xlsx", "._trades.csv"):
+        (tmp_path / name).write_bytes(b"not a spreadsheet")
+
+    dataset = read_portfolio_dataset(
+        excel_location=[str(tmp_path)],
+        adjust_duplicates=False,
+        date_column=["Date"],
+        date_format_options=["%Y-%m-%d"],
+        name_columns=["Name"],
+        ticker_columns=["Ticker"],
+        price_columns=["Price"],
+        volume_columns=["Volume"],
+        currency_columns=["Currency"],
+        costs_columns=["Costs"],
+        column_mapping={
+            column.lower(): column
+            for column in ["Date", "Name", "Price", "Volume", "Costs", "Currency"]
+        }
+        | {"identifier": "Ticker"},
+    )[0]
+
+    assert len(dataset) == len(sample_portfolio_data)
+
+
 def test_read_portfolio_dataset_missing_file():
     """Test reading portfolio dataset with missing file"""
     with pytest.raises(FileNotFoundError):
@@ -483,6 +509,14 @@ def test_a_price_of_zero_is_accepted():
         ("1\u2019234.56", 1234.56),
         ("1\u202f234,56", 1234.56),
         ("1.5e-3", 0.0015),
+        (".5", 0.5),
+        (",5", 0.5),
+        ("-,5", -0.5),
+        (",5e2", 50.0),
+        ("5.", 5.0),
+        ("5,", 5.0),
+        ("1,234.", 1234.0),
+        ("1.234,", 1234.0),
     ],
 )
 def test_numbers_with_thousands_separators_are_read(text, number):
@@ -558,6 +592,8 @@ def test_duplicates_in_another_case_are_merged(tmp_path):
         # A decimal point anywhere makes the comma one of thousands.
         (["12.5", "2,500"], [12.5, 2500.0]),
         (["0.5", "2,500"], [0.5, 2500.0]),
+        ([",5", "2.500"], [0.5, 2500.0]),
+        ([".5", "2,500"], [0.5, 2500.0]),
     ],
 )
 def test_a_column_reads_its_separators_once(column, numbers):
@@ -757,6 +793,83 @@ def test_a_semicolon_file_with_decimal_commas_on_some_rows_is_read(tmp_path):
     assert read_excel(str(location))["Price"].tolist() == ["650", "1150,50", "650,40"]
 
 
+def test_a_csv_with_a_byte_order_mark_is_read(tmp_path):
+    # Excel writes one at the start of a CSV; it is no part of the first column's name.
+    from financetoolkit.portfolio.helpers import read_excel
+
+    location = tmp_path / "transactions.csv"
+    location.write_bytes(b"\xef\xbb\xbfDate,Price\n2024-01-02,650.40\n")
+
+    dataset = read_excel(str(location))
+    assert list(dataset.columns) == ["Date", "Price"]
+    assert dataset["Price"].tolist() == [650.40]
+
+
+def test_currency_codes_padded_with_spaces_are_read():
+    data = pd.DataFrame(
+        {
+            "Date": ["2023-01-01", "2023-01-02"],
+            "Name": ["Vodafone", "Apple Inc"],
+            "Ticker": ["VOD.L", "AAPL"],
+            "Price": [70.0, 150.0],
+            "Volume": [100, 50],
+            "Currency": [" GBp ", " usd"],
+            "Costs": [1.0, 2.0],
+        }
+    )
+
+    dataset = format_portfolio_dataset(
+        dataset=data,
+        date_columns=["Date"],
+        date_format_options=["%Y-%m-%d"],
+        name_columns=["Name"],
+        tickers_columns=["Ticker"],
+        price_columns=["Price"],
+        volume_columns=["Volume"],
+        currency_columns=["Currency"],
+        costs_columns=["Costs"],
+        column_mapping={
+            "date": "Date",
+            "name": "Name",
+            "identifier": "Ticker",
+            "price": "Price",
+            "volume": "Volume",
+            "currency": "Currency",
+            "costs": "Costs",
+        },
+    )[0]
+
+    assert dataset["Currency"].tolist() == ["GBp", "USD"]
+
+
+def test_a_single_currency_padded_with_spaces_is_read():
+    columns = {
+        "date": "Date",
+        "name": "Name",
+        "identifier": "Ticker",
+        "price": "Price",
+        "volume": "Volume",
+        "currency": "Currency",
+        "costs": "Costs",
+    }
+    dataset = format_portfolio_dataset(
+        dataset=pd.DataFrame(
+            [["2023-01-01", "Apple Inc", "AAPL", 150.0, 50, 2.0]]
+        ).set_axis(["Date", "Name", "Ticker", "Price", "Volume", "Costs"], axis=1),
+        date_columns=["Date"],
+        date_format_options=["%Y-%m-%d"],
+        name_columns=["Name"],
+        tickers_columns=["Ticker"],
+        price_columns=["Price"],
+        volume_columns=["Volume"],
+        currency_columns=" eur ",
+        costs_columns=["Costs"],
+        column_mapping=columns,
+    )[0]
+
+    assert dataset["Currency"].tolist() == ["EUR"]
+
+
 def test_a_file_with_an_uppercase_extension_is_read(tmp_path):
     from financetoolkit.portfolio.helpers import read_excel
 
@@ -835,6 +948,60 @@ def test_a_column_written_in_one_notation_reads_back(separators):
 def test_text_that_is_no_number_is_refused():
     from financetoolkit.portfolio.helpers import convert_to_float
 
-    for text in ("1,23,456", "1.234,5.6", "12a", ""):
+    for text in (
+        "1,23,456",
+        "1.234,5.6",
+        "12a",
+        "",
+        "inf",
+        "-inf",
+        "nan",
+        "1_000",
+        "1e999",
+    ):
         with pytest.raises(ValueError, match="Cannot convert"):
             convert_to_float(text)
+
+
+@pytest.mark.parametrize("decimal", [".", ","])
+def test_portfolio_csv_with_scientific_numbers(tmp_path, decimal):
+    location = tmp_path / "transactions.csv"
+    source = pd.DataFrame(
+        {
+            "Date": ["2024-01-02"] * 3,
+            "Name": ["Asset"] * 3,
+            "Ticker": ["BTC-USD"] * 3,
+            "Price": [1.2e-8, 2.5e-7, 3.0e-9],
+            "Volume": [1.5e8, -2.5e7, 3.0e6],
+            "Currency": ["USD"] * 3,
+            "Costs": [0.0] * 3,
+        }
+    )
+    source.to_csv(location, sep=";", decimal=decimal, float_format="%.2e", index=False)
+    result = read_portfolio_dataset(
+        excel_location=[str(location)],
+        adjust_duplicates=False,
+        date_column=["Date"],
+        date_format_options=["%Y-%m-%d"],
+        name_columns=["Name"],
+        ticker_columns=["Ticker"],
+        price_columns=["Price"],
+        volume_columns=["Volume"],
+        currency_columns=["Currency"],
+        costs_columns=["Costs"],
+        column_mapping={
+            column.lower(): column
+            for column in ["Date", "Name", "Price", "Volume", "Costs", "Currency"]
+        }
+        | {"identifier": "Ticker"},
+    )[0]
+    np.testing.assert_allclose(result["Price"], source["Price"], rtol=1e-12, atol=0)
+    np.testing.assert_allclose(result["Volume"], source["Volume"], rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize("text", ["1,2e", "1,2e+", "1,2e1,5"])
+def test_scientific_numbers_need_a_whole_exponent(text):
+    from financetoolkit.portfolio.helpers import convert_to_float
+
+    with pytest.raises(ValueError, match="Cannot convert"):
+        convert_to_float(text)

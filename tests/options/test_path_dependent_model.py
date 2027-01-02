@@ -988,3 +988,12 @@ def test_partial_time_barrier_at_a_very_high_volatility(volatility):
                 assert np.isfinite(out).all()
                 assert (out >= 0).all()
                 assert out + knock_in == pytest.approx(vanilla)
+
+
+def test_turnbull_wakeman_with_next_to_no_volatility_is_the_discounted_payoff():
+    average = 100 * (np.exp(0.03) - 1) / 0.03
+
+    for strike_price in (90, 100, 110):
+        assert path_dependent_model.get_turnbull_wakeman(
+            100, strike_price, 0.03, 1e-9, 1
+        ) == pytest.approx(np.exp(-0.03) * max(average - strike_price, 0), abs=1e-6)

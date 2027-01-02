@@ -87,7 +87,8 @@ def get_fund_weights(
             "country" (country weightings), "holdings" (the weight of each holding),
             "information" (the fund information, whose columns tell which tickers are funds).
         tickers (list[str]): The funds.
-        api_key (str): The Financial Modeling Prep API key; without one there are no weights.
+        api_key (str): The Financial Modeling Prep API key; without one there are no country weights, and only
+            the ten largest holdings of a fund.
         own_tickers (list[str]): The tickers of the caller's Toolkit.
         own_fund_data (Callable[[str], pd.DataFrame | pd.Series | None]): Returns a fund
             dataset ("sector_weightings", "country_weightings", "holdings" or "information") of the caller's
@@ -101,9 +102,9 @@ def get_fund_weights(
         pd.DataFrame: The weights per category (rows) and fund (columns), empty when there
             are none.
     """
-    # Without an API key there are no fund weightings (or company profiles), which the method
-    # using them reports once, rather than every request.
-    if not api_key:
+    # Without an API key there are no country weightings, which the method using them reports
+    # once, rather than every request.
+    if not api_key and kind == "country":
         return pd.DataFrame()
     # The own data covers every ticker of the Toolkit, stocks included, each of which
     # would be reported as without fund data; other tickers, or some of the own, get a
@@ -126,7 +127,7 @@ def get_fund_weights(
     elif kind == "information":
         result = fund_data("information")
     else:
-        holdings = fund_data("holdings")
+        holdings = fund_data("largest_holdings")
         if holdings is None or holdings.empty:
             return pd.DataFrame()
         # One fund comes back indexed by holding, several by fund and holding.

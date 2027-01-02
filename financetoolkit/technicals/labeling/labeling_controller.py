@@ -1359,8 +1359,9 @@ class LabelingTechnicals:
             "probability", a column per measure and ticker.
 
         Notes:
-        - The bets are those whose barrier was reached; a bet still open at the end of the data
-          has no Holding Period yet and is left out.
+        - A bet still open at the end of the labels has a Side and Target and no Holding Period yet. It counts
+          as open up to their last date; the hit rate leaves it out, as its outcome is not known. Labels of
+          your own without a Target only hold closed bets.
         - A bet counts from the date it is placed up to, but not including, the date it closes.
           The "budget" maximum and the "reserve" fit cover each ticker's whole sample, as in
           López de Prado, so like the labels themselves they describe the bets of the sample
@@ -1429,6 +1430,11 @@ class LabelingTechnicals:
             raise InvalidArgumentError(
                 f"The labels need {', '.join(needed)} columns per ticker, such as the result of "
                 "get_triple_barrier_labels with a side (meta-labels)."
+            )
+        if len(labels) and type(labels.index) is not type(closes.index):
+            raise InvalidArgumentError(
+                "The labels need the dates of the prices as their rows, a "
+                f"{type(closes.index).__name__}, not a {type(labels.index).__name__}."
             )
 
         bet_sizes = _per_ticker(

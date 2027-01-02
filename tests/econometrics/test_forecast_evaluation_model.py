@@ -95,6 +95,23 @@ def test_get_diebold_mariano_test_too_few_observations(recorder):
     )
 
 
+@pytest.mark.parametrize(
+    ("dtype", "observed", "predicted", "error"),
+    [
+        ("uint8", 0, 16, 16),
+        ("int16", 300, 0, 300),
+        ("int8", -128, 0, 128),
+        ("uint64", 2**63, 2**63 + 1, 1),
+    ],
+)
+def test_integer_forecast_errors(dtype, observed, predicted, error):
+    actual = pd.Series([observed], dtype=dtype)
+    forecast = pd.Series([predicted], dtype=dtype)
+
+    assert forecast_evaluation_model.get_mae(actual, forecast) == error
+    assert forecast_evaluation_model.get_rmse(actual, forecast) == error
+
+
 def test_get_rmse_hand_computed():
     # actual - forecast = [-1, 1, -2, 1] -> squared = [1, 1, 4, 1] -> mean 1.75
     actual = pd.Series([10.0, 12.0, 11.0, 13.0])

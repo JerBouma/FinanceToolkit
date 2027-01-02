@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model, helpers
+from financetoolkit import currencies_model, helpers, yfinance_model
 from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.cache.request_model import redact_credentials
@@ -194,106 +194,6 @@ SEARCH_PARAMETERS = {
     "cusip": "cusip",
     "isin": "isin",
 }
-
-
-def get_instruments(
-    api_key: str,
-    query: str,
-    search_method: str = "name",
-    user_subscription: str = "Free",
-) -> pd.DataFrame:
-    """
-    Get a list of instruments based on a query.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        query (str): The query to search for.
-        search_method (str, optional): What the query is. Options are: "name" (the name), "symbol" (the
-            ticker symbol), "cik" (the SEC CIK number), "cusip" (the CUSIP), "isin" (the ISIN). Defaults to "name".
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of instruments.
-    """
-    error_model.check_option("search_method", search_method, tuple(SEARCH_PARAMETERS))
-
-    # The identifier searches take the identifier as their own parameter: given `query`,
-    # FinancialModelingPrep ignores it and answers with Apple for every ISIN or CUSIP.
-    url = (
-        f"https://financialmodelingprep.com/stable/search-{search_method}"
-        f"?{SEARCH_PARAMETERS[search_method]}={quote(str(query), safe='')}&apikey={api_key}"
-    )
-
-    instruments_query = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
-    )
-
-    error_model.check_for_error_messages(
-        {"SEARCH_INSTRUMENTS": instruments_query}, user_subscription=user_subscription
-    )
-
-    if not instruments_query.empty:
-        instruments_query = instruments_query.rename(
-            columns={
-                "symbol": "Symbol",
-                "name": "Name",
-                "companyName": "Name",
-                "currency": "Currency",
-                "exchangeFullName": "Exchange",
-                "exchange": "Exchange Code",
-                "cusip": "CUSIP",
-                "cik": "CIK",
-                "isin": "ISIN",
-                "marketCap": "Market Cap",
-            }
-        )
-
-        instruments_query = instruments_query.set_index("Symbol")
-
-        if search_method in ("isin", "cusip"):
-            instruments_query = _rank_listings_by_volume(
-                instruments_query, api_key, user_subscription
-            )
-
-    return instruments_query
-
-
-def _rank_listings_by_volume(
-    listings: pd.DataFrame, api_key: str, user_subscription: str
-) -> pd.DataFrame:
-    """
-    Puts the primary listing of an ISIN or CUSIP first. The search ranks the listings by
-    their market capitalisation in their own currency, so a listing in Mexican pesos came
-    before the one in US dollars; trading volume counts shares on every exchange alike,
-    and the primary listing trades by far the most.
-
-    Args:
-        listings (pd.DataFrame): The listings, indexed by symbol.
-        api_key (str): The API key from Financial Modeling Prep.
-        user_subscription (str): The user subscription level.
-
-    Returns:
-        pd.DataFrame: The listings with their exchange and volume, most traded first.
-    """
-    quotes = get_cached_financial_data(
-        url=(
-            "https://financialmodelingprep.com/stable/batch-quote"
-            f"?symbols={','.join(listings.index)}&apikey={api_key}"
-        ),
-        user_subscription=user_subscription,
-    )
-
-    if quotes.empty or not {"symbol", "volume"}.issubset(quotes.columns):
-        return listings
-
-    quotes = quotes.drop_duplicates("symbol").set_index("symbol")
-
-    if "exchange" in quotes.columns and "Exchange Code" not in listings.columns:
-        listings["Exchange Code"] = quotes["exchange"].reindex(listings.index)
-
-    listings["Volume"] = quotes["volume"].reindex(listings.index)
-
-    return listings.sort_values("Volume", ascending=False, na_position="last")
 
 
 # The abbreviations in the names of preferred shares and hybrid securities, such as "Aegon
@@ -985,36 +885,6 @@ def _get_line_currencies(
     )
 
 
-def get_stock_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of stocks.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of stocks.
-    """
-    url = f"https://financialmodelingprep.com/stable/stock-list?apikey={api_key}"
-
-    stock_list = get_cached_financial_data(url=url, user_subscription=user_subscription)
-
-    if stock_list.empty:
-        return stock_list
-
-    stock_list = stock_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "companyName": "Name",
-        }
-    )
-
-    stock_list = stock_list.set_index("Symbol").sort_index()
-
-    return stock_list
-
-
 def get_stock_shares_float(
     api_key: str, user_subscription: str = "Free"
 ) -> pd.DataFrame:
@@ -1167,14 +1037,60 @@ def get_sectors_performance(
     return sectors_performance
 
 
+def _get_market_movers(
+    endpoint: str, ranking: str, api_key: str | None, user_subscription: str
+) -> pd.DataFrame:
+    """
+    Get a market-wide list of movers from Financial Modeling Prep, or from Yahoo Finance when it
+    gives none: without an API key, or with the limit of the plan reached.
+
+    Args:
+        endpoint (str): The endpoint of Financial Modeling Prep.
+        ranking (str): The list, one of "gainers", "losers" or "most_active".
+        api_key (str | None): the API key from Financial Modeling Prep.
+        user_subscription (str): The user subscription level.
+
+    Returns:
+        pd.DataFrame: The list in the order of its source, indexed by symbol.
+    """
+    movers = pd.DataFrame()
+
+    if api_key:
+        movers = get_cached_financial_data(
+            url=f"https://financialmodelingprep.com/stable/{endpoint}?apikey={api_key}",
+            user_subscription=user_subscription,
+        )
+
+    if movers.empty:
+        return yfinance_model.get_market_movers(ranking)
+
+    movers = movers.rename(
+        columns={
+            "symbol": "Symbol",
+            "name": "Name",
+            "change": "Change",
+            "price": "Price",
+            "changesPercentage": "Change %",
+            "exchange": "Exchange",
+        }
+    )
+
+    # The change is published in percent and returned as a decimal (0.0125 is +1.25%).
+    if "Change %" in movers.columns:
+        movers["Change %"] = pd.to_numeric(movers["Change %"], errors="coerce") / 100
+
+    return movers.set_index("Symbol")
+
+
 def get_biggest_gainers(
-    api_key: str, user_subscription: str = "Free", index: str | None = None
+    api_key: str | None, user_subscription: str = "Free", index: str | None = None
 ) -> pd.DataFrame:
     """
     Get the biggest gainers of the market or, with an index, among its members.
 
     Args:
-        api_key (str): the API key from Financial Modeling Prep.
+        api_key (str | None): the API key from Financial Modeling Prep. The market-wide list comes from
+            Yahoo Finance without one.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
         index (str | None, optional): The index whose members are ranked, one of
             INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
@@ -1184,54 +1100,32 @@ def get_biggest_gainers(
     """
     if index is not None:
         return get_index_movers(
-            api_key=api_key,
+            api_key=api_key or "",
             index=index,
             ranking="gainers",
             user_subscription=user_subscription,
         )
 
-    url = f"https://financialmodelingprep.com/stable/biggest-gainers?apikey={api_key}"
-
-    biggest_gainers = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
+    biggest_gainers = _get_market_movers(
+        "biggest-gainers", "gainers", api_key, user_subscription
     )
 
     if biggest_gainers.empty:
         return biggest_gainers
 
-    biggest_gainers = biggest_gainers.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "change": "Change",
-            "price": "Price",
-            "changesPercentage": "Change %",
-            "exchange": "Exchange",
-        }
-    )
-
-    # The change is published in percent and returned as a decimal (0.0125 is +1.25%).
-    if "Change %" in biggest_gainers.columns:
-        biggest_gainers["Change %"] = (
-            pd.to_numeric(biggest_gainers["Change %"], errors="coerce") / 100
-        )
-
     # The largest rise first, so the head of the list is what its name promises.
-    biggest_gainers = biggest_gainers.set_index("Symbol").sort_values(
-        "Change %", ascending=False, kind="stable"
-    )
-
-    return biggest_gainers
+    return biggest_gainers.sort_values("Change %", ascending=False, kind="stable")
 
 
 def get_biggest_losers(
-    api_key: str, user_subscription: str = "Free", index: str | None = None
+    api_key: str | None, user_subscription: str = "Free", index: str | None = None
 ) -> pd.DataFrame:
     """
     Get the biggest losers of the market or, with an index, among its members.
 
     Args:
-        api_key (str): the API key from Financial Modeling Prep.
+        api_key (str | None): the API key from Financial Modeling Prep. The market-wide list comes from
+            Yahoo Finance without one.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
         index (str | None, optional): The index whose members are ranked, one of
             INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
@@ -1241,54 +1135,32 @@ def get_biggest_losers(
     """
     if index is not None:
         return get_index_movers(
-            api_key=api_key,
+            api_key=api_key or "",
             index=index,
             ranking="losers",
             user_subscription=user_subscription,
         )
 
-    url = f"https://financialmodelingprep.com/stable/biggest-losers?apikey={api_key}"
-
-    biggest_losers = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
+    biggest_losers = _get_market_movers(
+        "biggest-losers", "losers", api_key, user_subscription
     )
 
     if biggest_losers.empty:
         return biggest_losers
 
-    biggest_losers = biggest_losers.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "change": "Change",
-            "price": "Price",
-            "changesPercentage": "Change %",
-            "exchange": "Exchange",
-        }
-    )
-
-    # The change is published in percent and returned as a decimal (0.0125 is +1.25%).
-    if "Change %" in biggest_losers.columns:
-        biggest_losers["Change %"] = (
-            pd.to_numeric(biggest_losers["Change %"], errors="coerce") / 100
-        )
-
     # The largest fall first, so the head of the list is what its name promises.
-    biggest_losers = biggest_losers.set_index("Symbol").sort_values(
-        "Change %", ascending=True, kind="stable"
-    )
-
-    return biggest_losers
+    return biggest_losers.sort_values("Change %", ascending=True, kind="stable")
 
 
 def get_most_active_stocks(
-    api_key: str, user_subscription: str = "Free", index: str | None = None
+    api_key: str | None, user_subscription: str = "Free", index: str | None = None
 ) -> pd.DataFrame:
     """
     Get the most active stocks of the market or, with an index, among its members.
 
     Args:
-        api_key (str): the API key from Financial Modeling Prep.
+        api_key (str | None): the API key from Financial Modeling Prep. The market-wide list comes from
+            Yahoo Finance without one.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
         index (str | None, optional): The index whose members are ranked, one of
             INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
@@ -1298,42 +1170,14 @@ def get_most_active_stocks(
     """
     if index is not None:
         return get_index_movers(
-            api_key=api_key,
+            api_key=api_key or "",
             index=index,
             ranking="most_active",
             user_subscription=user_subscription,
         )
 
-    url = f"https://financialmodelingprep.com/stable/most-actives?apikey={api_key}"
-
-    most_active = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
-    )
-
-    if most_active.empty:
-        return most_active
-
-    most_active = most_active.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "change": "Change",
-            "price": "Price",
-            "changesPercentage": "Change %",
-            "exchange": "Exchange",
-        }
-    )
-
-    # The change is published in percent and returned as a decimal (0.0125 is +1.25%).
-    if "Change %" in most_active.columns:
-        most_active["Change %"] = (
-            pd.to_numeric(most_active["Change %"], errors="coerce") / 100
-        )
-
     # Kept in the source's order, the most traded first, as there is no volume to sort on.
-    most_active = most_active.set_index("Symbol")
-
-    return most_active
+    return _get_market_movers("most-actives", "most_active", api_key, user_subscription)
 
 
 # How the members of an index are ranked: the column sorted on and whether the lowest come
@@ -1447,45 +1291,6 @@ def get_index_movers(
     return movers.sort_values(column, ascending=ascending, kind="stable")[MOVER_COLUMNS]
 
 
-def get_crypto_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of cryptocurrencies.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of cryptocurrencies.
-    """
-    url = (
-        f"https://financialmodelingprep.com/stable/cryptocurrency-list?apikey={api_key}"
-    )
-
-    crypto_list = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
-    )
-
-    if crypto_list.empty:
-        return crypto_list
-
-    crypto_list = crypto_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            # The endpoint's "exchange" field holds an exchange code such as CCC, not a currency, so labelling the column Currency mislabelled the data.  # noqa: E501
-            "exchange": "Exchange",
-            "icoDate": "ICO Date",
-            "circulatingSupply": "Circulating Supply",
-            "totalSupply": "Total Supply",
-        }
-    )
-
-    crypto_list = crypto_list.set_index("Symbol").sort_index()
-
-    return crypto_list
-
-
 def get_delisted_stocks(
     api_key: str, page: int = 0, limit: int = 100, user_subscription: str = "Free"
 ) -> pd.DataFrame:
@@ -1529,107 +1334,6 @@ def get_delisted_stocks(
     delisted_companies = delisted_companies.set_index("Symbol").sort_index()
 
     return delisted_companies
-
-
-def get_forex_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of forex pairs.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of forex pairs.
-    """
-    # The "symbol/available-forex-currency-pairs" path was retired and answers with an empty list, which then raised a KeyError on the missing columns further down.  # noqa: E501
-    url = f"https://financialmodelingprep.com/stable/forex-list?apikey={api_key}"
-
-    forex_list = get_cached_financial_data(url=url, user_subscription=user_subscription)
-
-    if forex_list.empty:
-        return forex_list
-
-    forex_list = forex_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "fromCurrency": "From Currency",
-            "toCurrency": "To Currency",
-            "fromName": "From Name",
-            "toName": "To Name",
-        }
-    )
-
-    forex_list = forex_list.set_index("Symbol").sort_index()
-
-    return forex_list
-
-
-def get_commodity_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of commodities.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of commodities.
-    """
-    # The "symbol/available-commodities" path was retired and answers with an empty list, which then raised a KeyError on the missing columns further down.  # noqa: E501
-    url = f"https://financialmodelingprep.com/stable/commodities-list?apikey={api_key}"
-
-    commodity_list = get_cached_financial_data(
-        url=url, user_subscription=user_subscription
-    )
-
-    if commodity_list.empty:
-        return commodity_list
-
-    commodity_list = commodity_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "currency": "Currency",
-            "exchange": "Exchange",
-            "tradeMonth": "Trade Month",
-        }
-    )
-
-    commodity_list = commodity_list.set_index("Symbol").sort_index()
-
-    return commodity_list
-
-
-def get_etf_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of ETFs.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of ETFs.
-    """
-    # The "etf/list" path was retired and answers with an empty list, which then raised a KeyError on the missing columns further down.  # noqa: E501
-    url = f"https://financialmodelingprep.com/stable/etf-list?apikey={api_key}"
-
-    etf_list = get_cached_financial_data(url=url, user_subscription=user_subscription)
-
-    if etf_list.empty:
-        return etf_list
-
-    etf_list = etf_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-        }
-    )
-
-    etf_list = etf_list.set_index("Symbol").sort_index()
-
-    return etf_list
 
 
 # The indices whose constituents Financial Modeling Prep publishes, with their endpoint.
@@ -1847,39 +1551,6 @@ def get_index_constituent_changes(
         changes = changes.loc[changes.index <= end_date]
 
     return changes
-
-
-def get_index_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
-    """
-    Get a list of indexes.
-
-    Args:
-        api_key (str): the API key from Financial Modeling Prep.
-        user_subscription (str, optional): The user subscription level. Defaults to "Free".
-
-    Returns:
-        pd.DataFrame: DataFrame of indexes.
-    """
-    # The "symbol/available-indexes" path was retired and answers with an empty list, which then raised a KeyError on the missing columns further down.  # noqa: E501
-    url = f"https://financialmodelingprep.com/stable/index-list?apikey={api_key}"
-
-    index_list = get_cached_financial_data(url=url, user_subscription=user_subscription)
-
-    if index_list.empty:
-        return index_list
-
-    index_list = index_list.rename(
-        columns={
-            "symbol": "Symbol",
-            "name": "Name",
-            "currency": "Currency",
-            "exchange": "Exchange",
-        }
-    )
-
-    index_list = index_list.set_index("Symbol").sort_index()
-
-    return index_list
 
 
 def _format_news(news_data: pd.DataFrame) -> pd.DataFrame:

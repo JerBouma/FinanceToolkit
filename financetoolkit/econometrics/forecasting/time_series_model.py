@@ -131,7 +131,7 @@ def get_arima_aicc(
                 order=(p, d, q),
                 trend=get_arima_trend(d, add_constant),
             ).fit(method="innovations_mle")
-    except (ValueError, np.linalg.LinAlgError):
+    except (ValueError, ZeroDivisionError, np.linalg.LinAlgError):
         return np.inf
 
     return float(result.aicc) if np.isfinite(result.aicc) else np.inf
@@ -169,6 +169,10 @@ def get_arima_order(
         tuple[int, int, int]: The order (p, d, q).
     """
     values = series.dropna()
+    if values.empty or values.min() == values.max():
+        raise ValueError(
+            "The series has no values that change, so it has no ARIMA order."
+        )
     differenced = values
     d = 0
     while (
@@ -681,6 +685,12 @@ def get_var_lag_order(data: pd.DataFrame, max_lags: int = 10) -> pd.DataFrame:
         )
 
     values = aligned.to_numpy(dtype=float)
+    unchanging = aligned.columns[np.ptp(values, axis=0) == 0]
+    if len(unchanging):
+        raise ValueError(
+            f"{', '.join(map(str, unchanging))} does not change, so a VAR model has nothing "
+            "to explain there. Leave it out."
+        )
     observations = len(values) - max_lags
     target = values[max_lags:]
 

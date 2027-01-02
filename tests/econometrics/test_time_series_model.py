@@ -671,3 +671,11 @@ def test_arima_order_selection_finds_the_order():
         1,
         1,
     )
+
+
+def test_arima_aicc_and_order_handle_zero_division_fit_failure():
+    pytest.importorskip("statsmodels")
+    linear = pd.Series(np.arange(1, 31, dtype=float))
+
+    assert np.isinf(time_series_model.get_arima_aicc(linear, 0, 1, 1, True))
+    assert time_series_model.get_arima_order(linear) == (1, 1, 0)

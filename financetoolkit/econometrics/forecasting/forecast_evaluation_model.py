@@ -340,6 +340,19 @@ def get_volatility_forecast(
     return clean_returns.rolling(window=window_size).var().shift(1)
 
 
+def _forecast_errors(actual: pd.Series, forecast: pd.Series) -> np.ndarray:
+    """Subtract forecasts on dates with both values present."""
+    aligned = pd.concat([actual, forecast], axis=1, join="inner").dropna()
+    aligned.columns = ["actual", "forecast"]
+    observed = aligned["actual"].to_numpy()
+    predicted = aligned["forecast"].to_numpy()
+    if observed.dtype.kind in "iu" and predicted.dtype.kind in "iu":
+        # Subtract as Python integers to avoid wraparound and preserve small differences
+        # above 2**53. Convert before squaring or taking the absolute value.
+        return np.subtract(observed, predicted, dtype=object).astype(float)
+    return observed - predicted
+
+
 def get_rmse(
     actual: pd.Series | pd.DataFrame, forecast: pd.Series | pd.DataFrame
 ) -> float | pd.Series:
@@ -400,9 +413,7 @@ def get_rmse(
             }
         )
     if isinstance(actual, pd.Series):
-        aligned = pd.concat([actual, forecast], axis=1, join="inner").dropna()
-        aligned.columns = ["actual", "forecast"]
-        errors = aligned["actual"].to_numpy() - aligned["forecast"].to_numpy()
+        errors = _forecast_errors(actual, forecast)
         return float(np.sqrt(np.mean(errors**2)))
 
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
@@ -467,9 +478,7 @@ def get_mae(
             }
         )
     if isinstance(actual, pd.Series):
-        aligned = pd.concat([actual, forecast], axis=1, join="inner").dropna()
-        aligned.columns = ["actual", "forecast"]
-        errors = aligned["actual"].to_numpy() - aligned["forecast"].to_numpy()
+        errors = _forecast_errors(actual, forecast)
         return float(np.mean(np.abs(errors)))
 
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
@@ -2038,7 +2047,8 @@ def get_mincer_zarnowitz_test(
         "Observations": count,
     }
 
-    if count < MINIMUM_OBSERVATIONS_FOR_MZ_TEST or np.ptp(values[:, 1]) == 0:
+    # Actual values or forecasts that do not change have no slope to test.
+    if count < MINIMUM_OBSERVATIONS_FOR_MZ_TEST or np.ptp(values, axis=0).min() == 0:
         return pd.Series(result)
 
     fit = fit_least_squares(

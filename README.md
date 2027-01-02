@@ -96,7 +96,7 @@ The sections below follow one analysis of the semiconductor sector from start to
 
 ## Discovering the Sector
 
-An analysis starts with a set of companies. The [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) module finds them without needing any tickers yet, through stock screeners, sector performance, news and lists of companies, ETFs, indices, currencies, cryptocurrencies and commodities.
+An analysis starts with a set of companies. The [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) module finds them without needing any tickers yet, through stock screeners, sector performance, news and the [Finance Database 🌎](https://github.com/JerBouma/FinanceDatabase): a search and lists of companies, ETFs, indices, currencies and cryptocurrencies, the listings of a company on every exchange and its peers. These need no API key.
 
 The screener below looks for semiconductor companies on NASDAQ that are worth more than $100 billion:
 
@@ -136,7 +136,7 @@ And below all of them are ranked by market cap.
   <img alt="Discovering the Sector" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/discovery-light.png">
 </picture>
 
-More in the [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) documentation, including the methods used here: [`get_stock_screener`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#get_stock_screener).
+More in the [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) documentation, including the methods used here: [`get_stock_screener`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#get_stock_screener). To start from a name, there is [`search_instruments`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#search_instruments), and [`get_similar_stocks`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#get_similar_stocks) finds the peers of a company.
 
 ## Following the Market
 
@@ -546,7 +546,15 @@ More in the [Portfolio](https://www.jeroenbouma.com/projects/financetoolkit/docs
 
 # MCP Server
 
-The [Finance Toolkit MCP server](https://www.jeroenbouma.com/projects/financetoolkit/mcp) gives AI assistants the Finance Toolkit's calculations, so the numbers in an answer come from a documented formula instead of the model. The hosted server needs nothing installed. The first time your assistant uses it, a browser page asks for your [FMP API key](https://www.jeroenbouma.com/fmp), once. Every assistant connects to the same server URL:
+The [Finance Toolkit MCP server](https://www.jeroenbouma.com/projects/financetoolkit/mcp) gives AI assistants the Finance Toolkit's calculations, so the numbers in an answer come from a documented formula instead of the model.
+
+---
+
+<b><div align="center">See example questions with their answer and the Python code in the Playground, <a href="https://www.jeroenbouma.com/playground?server=ft">here</a>.</div></b>
+
+---
+
+The hosted server needs nothing installed. The first time your assistant uses it, a browser page asks for your [FMP API key](https://www.jeroenbouma.com/fmp), once. Every assistant connects to the same server URL:
 
 ```text
 https://financetoolkit.jeroenbouma.com/mcp
@@ -584,9 +592,7 @@ To run the server on your own machine instead, one command finds your clients' c
 uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup
 ```
 
-For [Rovo CLI](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta), choose **9** in the wizard or append `--client rovo` to the command above. This targets the default personal file `~/.rovo/mcp.json`. If you use a custom MCP path, configure it manually instead.
-
-The [local guides](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients) show how to add it by hand. To see answers before setting anything up, try the [Playground](https://www.jeroenbouma.com/projects/mcp-chat?server=ft).
+The [local guides](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients) show how to add it by hand.
 
 # Questions & Answers
 
@@ -644,7 +650,7 @@ The Finance Toolkit never clears the cache on its own, not even when its own int
 
 ```python
 # Remove only the price history of a single ticker
-toolkit.clear_cache(source="FinancialModelingPrep", ticker="AAPL")
+toolkit.clear_cache(source="FinancialModelingPrep", dataset="historical", ticker="AAPL")
 
 # Remove everything retrieved from the OECD
 toolkit.clear_cache(source="OECD")

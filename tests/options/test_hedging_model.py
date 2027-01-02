@@ -100,6 +100,20 @@ def test_a_path_without_moves_earns_the_time_value():
     assert result["Profit and Loss"] == pytest.approx(result["Option Value"])
 
 
+@pytest.mark.parametrize(
+    ("put_option", "premiums"), [(False, [0.0, 10.0]), (True, [10.0, 0.0])]
+)
+def test_each_path_funds_its_hedge_with_its_own_premium(put_option, premiums):
+    # At zero rates and volatility, the premium is the intrinsic value. With a
+    # flat path the hedge and payoff then exactly offset the opening cash.
+    prices = np.array([[90.0, 90.0], [110.0, 110.0]])
+    result = hedging_model.get_delta_hedging_profit_and_loss(
+        prices, STRIKE, TIME, 0.0, 0.0, put_option=put_option
+    )
+    assert result["Option Value"].tolist() == pytest.approx(premiums)
+    assert result["Profit and Loss"].tolist() == pytest.approx([0.0, 0.0])
+
+
 def test_dividends_are_paid_on_the_shares_held():
     prices = np.linspace(100.0, 110.0, 11)
     paid = np.zeros(11)

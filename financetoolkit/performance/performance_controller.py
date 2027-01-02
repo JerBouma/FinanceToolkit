@@ -22,7 +22,12 @@ from financetoolkit.performance import (
     factor_data_model,
     performance_model,
 )
-from financetoolkit.performance.helpers import determine_within_dataset
+from financetoolkit.performance.helpers import (
+    ASSET,
+    combine_returns_with_factors,
+    determine_within_dataset,
+    pair_returns,
+)
 from financetoolkit.risk.drawdown import drawdown_model
 from financetoolkit.risk.helpers import (
     check_rolling,
@@ -66,6 +71,7 @@ from financetoolkit.utilities.statistics_model import (
     convert_annualized_rate_to_period,
     finalize_dataset,
     get_period_labels,
+    get_returns_between_shared_dates,
     record_whole_range_dates,
     to_multi_index,
     to_period_index,
@@ -450,7 +456,11 @@ class Performance:
         return observations_per_year * float(bars_per_day)
 
     def _get_ratio_observations_per_year(
-        self, period: str, rolling: int | None, columns: pd.Index
+        self,
+        period: str,
+        rolling: int | None,
+        columns: pd.Index,
+        relative: bool = False,
     ) -> pd.Series:
         """
         The observations in a year of the returns a Sharpe or Sortino ratio is computed from,
@@ -462,6 +472,8 @@ class Performance:
             period (str): The period of the ratio.
             rolling (int | None): The rolling window, None for a ratio per period.
             columns (pd.Index): The tickers of the ratio.
+            relative (bool): Whether the ratio is measured against the benchmark, over the dates both
+                trade: a cryptocurrency next to a stock index has 252 such dates a year, not 365.
 
         Returns:
             pd.Series: The observations per year, indexed by ticker.
@@ -474,6 +486,13 @@ class Performance:
             )
         else:
             observations_per_year = self._get_observations_per_year(period)
+
+        observations_per_year = pd.Series(observations_per_year)
+
+        if relative and self._benchmark_name in observations_per_year.index:
+            observations_per_year = observations_per_year.clip(
+                upper=float(observations_per_year[self._benchmark_name])
+            )
 
         return observations_per_year.reindex(columns).fillna(
             float(PERIODS_PER_YEAR["daily"])
@@ -2037,12 +2056,15 @@ class Performance:
 
         logger.info("Calculating Factor Asset Correlations")
         for ticker in self._tickers_with_returns:
+            ticker_df = combine_returns_with_factors(
+                returns[ticker], fama_and_french_period
+            ).reindex(merged_df.index)
             factor_correlations[ticker] = {}
             for dataset_period in dataset_periods:
-                factor_data = merged_df.loc[dataset_period][factors_to_calculate]
+                factor_data = ticker_df.loc[dataset_period][factors_to_calculate]
                 excess_returns = (
-                    merged_df.loc[dataset_period][ticker]
-                    - merged_df.loc[dataset_period]["RF"]
+                    ticker_df.loc[dataset_period][ASSET]
+                    - ticker_df.loc[dataset_period]["RF"]
                 )
 
                 with warnings.catch_warnings():
@@ -3040,15 +3062,18 @@ class Performance:
             "Multi" if method == "multi" else "Individual",
         )
         for ticker in self._tickers_with_returns:
+            ticker_df = combine_returns_with_factors(
+                returns[ticker], fama_and_french_period
+            ).reindex(merged_df.index)
             factor_scores[ticker] = {}
             daily_residuals[ticker] = {}
 
             if method == "multi":
                 for dataset_period in dataset_periods:
-                    factor_data = merged_df.loc[dataset_period][factors_to_calculate]
+                    factor_data = ticker_df.loc[dataset_period][factors_to_calculate]
                     excess_returns = (
-                        merged_df.loc[dataset_period][ticker]
-                        - merged_df.loc[dataset_period]["RF"]
+                        ticker_df.loc[dataset_period][ASSET]
+                        - ticker_df.loc[dataset_period]["RF"]
                     )
 
                     (
@@ -3071,10 +3096,10 @@ class Performance:
                     factor_scores[ticker][factor] = {}
                     daily_residuals[ticker][factor] = {}
                     for dataset_period in dataset_periods:
-                        factor_data = merged_df.loc[dataset_period][factor]
+                        factor_data = ticker_df.loc[dataset_period][factor]
                         excess_returns = (
-                            merged_df.loc[dataset_period][ticker]
-                            - merged_df.loc[dataset_period]["RF"]
+                            ticker_df.loc[dataset_period][ASSET]
+                            - ticker_df.loc[dataset_period]["RF"]
                         )
 
                         (
@@ -3084,17 +3109,29 @@ class Performance:
                             excess_returns=excess_returns, factor=factor_data
                         )
 
+                        observed = excess_returns.notna() & factor_data.notna()
+                        last_factor_value, last_excess_return = (
+                            (
+                                factor_data[observed].iloc[-1],
+                                excess_returns[observed].iloc[-1],
+                            )
+                            if observed.any()
+                            else (np.nan, np.nan)
+                        )
                         # The regression is fitted on the observations within the period, so the reported Factor Value and Residual describe the last observation of that period, on the same scale.  # noqa: E501
                         factor_scores[ticker][factor][dataset_period][
                             "Factor Value"
-                        ] = factor_data.iloc[-1]
+                        ] = last_factor_value
 
-                        factor_scores[ticker][factor][dataset_period][
-                            "Residuals"
-                        ] = excess_returns.iloc[-1] - (
-                            factor_scores[ticker][factor][dataset_period]["Slope"]
-                            * factor_data.iloc[-1]
-                            + factor_scores[ticker][factor][dataset_period]["Intercept"]
+                        factor_scores[ticker][factor][dataset_period]["Residuals"] = (
+                            last_excess_return
+                            - (
+                                factor_scores[ticker][factor][dataset_period]["Slope"]
+                                * last_factor_value
+                                + factor_scores[ticker][factor][dataset_period][
+                                    "Intercept"
+                                ]
+                            )
                         )
 
         if method == "multi":
@@ -3349,9 +3386,21 @@ class Performance:
         returns = self._get_column("daily", "Return", within_period=False)[
             self._tickers_with_returns
         ].loc[self._start_date : self._end_date]
-        factor_dataset = self._get_fama_and_french_dataset(region).reindex(
-            returns.index
+        # Under two keys, as RF and CMA are tickers as well as factors, and from the first return
+        # on, as the factors have a value on the date the prices start too.
+        first = returns.first_valid_index()
+        combined = get_returns_between_shared_dates(
+            pd.concat(
+                {
+                    "Returns": returns.loc[first:],
+                    "Factors": self._get_fama_and_french_dataset(region)
+                    .reindex(returns.index)
+                    .loc[first:],
+                },
+                axis=1,
+            )
         )
+        returns, factor_dataset = combined["Returns"], combined["Factors"]
 
         result = hypothesis_testing_model.get_grs_test(
             returns.sub(factor_dataset["RF"], axis=0), factor_dataset[factors]
@@ -3576,13 +3625,16 @@ class Performance:
 
         logger.info("Calculating Carhart Four Factor Exposures")
         for ticker in self._tickers_with_returns:
+            ticker_df = combine_returns_with_factors(
+                returns[ticker], carhart_period
+            ).reindex(merged_df.index)
             factor_scores[ticker] = {}
 
             for dataset_period in dataset_periods:
-                factor_data = merged_df.loc[dataset_period][factors_to_calculate]
+                factor_data = ticker_df.loc[dataset_period][factors_to_calculate]
                 excess_returns = (
-                    merged_df.loc[dataset_period][ticker]
-                    - merged_df.loc[dataset_period]["RF"]
+                    ticker_df.loc[dataset_period][ASSET]
+                    - ticker_df.loc[dataset_period]["RF"]
                 )
 
                 (
@@ -4891,8 +4943,11 @@ class Performance:
         Where R is the return of the asset and $$R_f$$ the risk free rate over the same period, for example the daily
         returns within a year. A higher Sortino Ratio is a better return for the downside risk taken; for symmetric
         returns it is about the square root of 2 times the Sharpe ratio, so a Sortino Ratio well above that points to
-        returns skewed to the upside. A sample with few returns below zero gives a small, imprecise downside deviation,
-        and a sample without any has no Sortino Ratio at all.
+        returns skewed to the upside. The size also depends on the period of the returns. The example below uses daily
+        returns, while fund reports usually annualize the ratio by multiplying it by the square root of 252, the trading
+        days in a year. A daily Sortino Ratio of 0.19 is then about 3.0 a year, so only compare ratios that are on the
+        same scale. A sample with few returns below zero gives a small, imprecise downside deviation, and a sample
+        without any has no Sortino Ratio at all.
 
         The Smart Sortino Ratio of quantstats divides the Sortino Ratio by the autocorrelation penalty that also gives
         the Smart Sharpe Ratio, so that serially correlated returns no longer flatter it. Positively autocorrelated
@@ -7027,7 +7082,7 @@ class Performance:
             else self._get_column(period, "Return", within_period=True, benchmark=True)
         )
         periods_per_year = self._get_ratio_observations_per_year(
-            period, rolling, returns.columns
+            period, rolling, returns.columns, relative=True
         )
 
         if rolling:
@@ -7205,7 +7260,7 @@ class Performance:
             else self._get_column(period, "Return", within_period=True, benchmark=True)
         )
         periods_per_year = self._get_ratio_observations_per_year(
-            period, rolling, returns.columns
+            period, rolling, returns.columns, relative=True
         )
 
         if rolling:
@@ -7378,7 +7433,7 @@ class Performance:
             period, "Return", within_period=True, benchmark=True
         )
         periods_per_year = self._get_ratio_observations_per_year(
-            period, None, returns.columns
+            period, None, returns.columns, relative=True
         )
 
         upside_capture_ratio = performance_model.get_upside_capture_ratio(
@@ -7843,17 +7898,26 @@ class Performance:
             period, "Return", within_period=True, benchmark=True
         )
         observations_per_year = self._get_ratio_observations_per_year(
-            period, None, excess_return.columns
+            period, None, excess_return.columns, relative=True
         )
+
+        paired = {
+            ticker: pair_returns(
+                asset=excess_return[ticker],
+                market=benchmark_excess_return,
+                market_return=benchmark_returns,
+            )
+            for ticker in excess_return.columns
+        }
 
         bull_bear_beta = {
             ticker: pd.DataFrame.from_dict(
                 {
                     sub_period: performance_model.get_bull_bear_beta(
-                        excess_return.loc[sub_period, ticker],
-                        benchmark_excess_return.loc[sub_period],
+                        paired[ticker].loc[sub_period, "asset"],
+                        paired[ticker].loc[sub_period, "market"],
                         (
-                            benchmark_returns.loc[sub_period]
+                            paired[ticker].loc[sub_period, "market_return"]
                             if market == "return"
                             else None
                         ),
@@ -8601,13 +8665,29 @@ class Performance:
             if period != "daily"
             else pd.Series(1.0, index=excess_return.columns)
         )
+        if period != "daily":
+            # The risks are those of the days on which both the ticker and the benchmark trade.
+            days_per_period = days_per_period.clip(
+                upper=get_days_per_period(
+                    self._get_column(
+                        "daily", "Return", within_period=False, benchmark=True
+                    ),
+                    period,
+                )
+            )
+        paired = {
+            ticker: pair_returns(
+                asset=excess_return[ticker], market=benchmark_excess_return
+            )
+            for ticker in excess_return.columns
+        }
 
         risk_decomposition = {
             ticker: pd.DataFrame.from_dict(
                 {
                     sub_period: performance_model.get_risk_decomposition(
-                        excess_return.loc[sub_period, ticker],
-                        benchmark_excess_return.loc[sub_period],
+                        paired[ticker].loc[sub_period, "asset"],
+                        paired[ticker].loc[sub_period, "market"],
                         days_per_period[ticker],
                     )
                     for sub_period in excess_return.index.get_level_values(0).unique()
@@ -8776,18 +8856,24 @@ class Performance:
         capital_market_line = {}
         for ticker in returns.columns:
             ticker_results = {}
+            paired = pair_returns(
+                asset=returns[ticker],
+                market=benchmark_returns,
+                risk_free=returns[ticker] - excess_return[ticker],
+                asset_excess=excess_return[ticker],
+                market_excess=benchmark_excess_return,
+            )
 
             for sub_period in returns.index.get_level_values(0).unique():
                 ticker_results[sub_period] = performance_model.get_capital_market_line(
-                    returns.loc[sub_period, ticker],
-                    benchmark_returns.loc[sub_period],
-                    returns.loc[sub_period, ticker]
-                    - excess_return.loc[sub_period, ticker],
+                    paired.loc[sub_period, "asset"],
+                    paired.loc[sub_period, "market"],
+                    paired.loc[sub_period, "risk_free"],
                 )
                 ticker_results[sub_period]["Regression Epsilon"] = (
                     performance_model.get_regression_epsilon(
-                        excess_return.loc[sub_period, ticker],
-                        benchmark_excess_return.loc[sub_period],
+                        paired.loc[sub_period, "asset_excess"],
+                        paired.loc[sub_period, "market_excess"],
                         period_excess_return[ticker].get(sub_period, np.nan),
                         benchmark_period_excess_return[ticker].get(sub_period, np.nan),
                     )
@@ -12174,12 +12260,16 @@ class Performance:
 
         for ticker in self._tickers_with_returns:
             ticker_results: dict = {}
+            paired = pair_returns(
+                asset=excess_return[ticker], market=benchmark_excess_return
+            )
 
             for sub_period in excess_return.index.get_level_values(0).unique():
-                asset_excess = excess_return.loc[sub_period, ticker]
-                benchmark_excess = benchmark_excess_return.loc[sub_period]
+                period_returns = paired.loc[sub_period]
 
-                result, _ = timing_model(asset_excess, benchmark_excess)
+                result, _ = timing_model(
+                    period_returns["asset"], period_returns["market"]
+                )
                 ticker_results[sub_period] = result
 
             regression_results[ticker] = pd.DataFrame.from_dict(
@@ -13012,8 +13102,9 @@ class Performance:
         nearly constant within a period, drops out with the means.
         - The daily period needs intraday data (initialise the Toolkit with an intraday period).
         - By default one value is reported per `period`, computed from the daily returns within that period on
-        the dates both the asset and the benchmark have a return. The expectations are population moments
-        (1 / n), so σ_i and σ_m use 1 / n as well and the measure does not depend on the scale of the returns.
+        the dates both the asset and the benchmark have a return, each since the previous date both traded, as for
+        `get_beta`. The expectations are population moments (1 / n), so σ_i and σ_m use 1 / n as well and the
+        measure does not depend on the scale of the returns.
 
         As an example:
 
@@ -13145,8 +13236,8 @@ class Performance:
         nearly constant within a period, drops out with the means.
         - The daily period needs intraday data (initialise the Toolkit with an intraday period).
         - By default one value is reported per `period`, computed from the daily returns within that period on
-        the dates both the asset and the benchmark have a return. The expectations are population moments
-        (1 / n), so σ_i and σ_m use 1 / n as well.
+        the dates both the asset and the benchmark have a return, each since the previous date both traded, as for
+        `get_beta`. The expectations are population moments (1 / n), so σ_i and σ_m use 1 / n as well.
 
         As an example:
 
@@ -13923,6 +14014,14 @@ class Performance:
             self._tickers_with_returns
         ]
         high_ratio = characteristics_model.get_52_week_high_ratio(prices, window=window)
+        warn_about_short_histories(
+            high_ratio.notna().any(),
+            prices.notna().sum(),
+            "52-week high",
+            f"the high of the window needs {window} daily prices",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
+        )
 
         return finalize_dataset(
             dataset=factor_model.sample_by_period(high_ratio, period),
@@ -14043,10 +14142,19 @@ class Performance:
         """
         check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
 
+        returns = self._get_column("daily", "Return", within_period=False)
         information_discreteness = characteristics_model.get_information_discreteness(
-            self._get_column("daily", "Return", within_period=False),
+            returns,
             window=window,
             skip=skip,
+        )
+        warn_about_short_histories(
+            information_discreteness.notna().any(),
+            returns.notna().sum(),
+            "information discreteness",
+            f"the formation period needs {window} daily returns",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
         )
 
         return finalize_dataset(
@@ -14189,6 +14297,14 @@ class Performance:
             target_volatility=target_volatility,
             center_of_mass=center_of_mass,
             periods_per_year=get_observations_per_year(returns),
+        )
+        warn_about_short_histories(
+            time_series_momentum.notna().any(),
+            returns.notna().sum(),
+            "time series momentum",
+            f"the lookback needs {window} daily returns",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
         )
 
         return finalize_dataset(

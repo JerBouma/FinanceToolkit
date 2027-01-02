@@ -205,7 +205,8 @@ def get_trades_from_positions(
     Args:
         prices (pd.Series | pd.DataFrame): The price per date, one column per ticker.
         positions (pd.Series | pd.DataFrame): The position per date in units (or 1, 0 and −1
-            for one unit), one column per ticker with the same names as `prices`. A missing
+            for one unit), one column per ticker with the same names as `prices`. With
+            several price columns, a Series must be named for its ticker. A missing
             position is flat.
         fees (float, optional): The costs as a fraction of the value traded, 0.001 for 0.1%.
             Defaults to 0.0.
@@ -221,11 +222,15 @@ def get_trades_from_positions(
       the close as well.
     """
     prices = prices.to_frame() if isinstance(prices, pd.Series) else prices
-    positions = (
-        positions.to_frame(name=prices.columns[0])
-        if isinstance(positions, pd.Series)
-        else positions
-    )
+    if isinstance(positions, pd.Series):
+        if len(prices.columns) == 1:
+            positions = positions.to_frame(name=prices.columns[0])
+        elif positions.name is None:
+            raise InvalidArgumentError(
+                "Name the position series with its ticker when passing several price columns."
+            )
+        else:
+            positions = positions.to_frame()
     missing = positions.columns.difference(prices.columns)
     if not missing.empty:
         raise ValueError(

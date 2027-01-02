@@ -1468,3 +1468,21 @@ def test_calculate_each_raises_when_nothing_has_a_result_or_the_call_is_wrong(
     monkeypatch.setenv("FINANCETOOLKIT_STRICT_ERRORS", "1")
     with pytest.raises(ZeroDivisionError):
         helpers.calculate_each([1, 0], lambda value: 1 / value, "test")
+
+
+def test_add_target_changes_handles_empty_object_dates():
+    empty = pd.DataFrame(columns=["Date", "Analyst Company", "Price Target"])
+
+    result = helpers.add_target_changes(empty)
+
+    assert result.empty
+    assert list(result.columns) == [
+        "Date",
+        "Analyst Company",
+        "Price Target",
+        "Previous Target",
+        "Previous Date",
+        "Target Change",
+    ]
+    assert pd.api.types.is_string_dtype(result["Previous Date"])
+    assert "Previous Date" not in empty.columns

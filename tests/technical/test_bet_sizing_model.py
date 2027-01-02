@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from scipy import stats
 
-from financetoolkit.technicals.labeling import bet_sizing_model
+from financetoolkit.technicals.labeling import bet_sizing_model, labeling_model
 
 
 def series(values: list[float]) -> pd.Series:
@@ -194,3 +194,62 @@ def test_dynamic_bet_size_by_hand():
         bet_sizing_model.get_dynamic_bet_size(2.0, exponent, "power")
     with pytest.raises(ValueError):
         bet_sizing_model.get_target_bet_sizes(100.0, 115.0, method="unknown")
+
+
+@pytest.mark.parametrize("method", ["budget", "reserve", "probability"])
+def test_a_bet_counts_as_open_before_its_barrier_is_reached(method):
+    """The number of open bets on a date is the same with and without the later prices."""
+    generator = np.random.default_rng(5)
+    prices = pd.Series(
+        100 * np.cumprod(1 + generator.normal(0, 0.01, 300)),
+        index=pd.period_range("2023-01-02", periods=300, freq="D"),
+        name="AAA",
+    )
+    side = pd.Series(np.nan, index=prices.index)
+    side.iloc[30::3] = np.where(generator.random(90) > 0.4, 1.0, -1.0)
+
+    def bets(closes: pd.Series) -> pd.DataFrame:
+        labels = labeling_model.get_triple_barrier_labels(
+            closes,
+            target=pd.Series(0.02, index=closes.index),
+            side=side.reindex(closes.index),
+        )
+        labels.columns = pd.MultiIndex.from_product([labels.columns, ["AAA"]])
+        return bet_sizing_model.get_bet_sizes(closes, labels, method=method)
+
+    full, until = bets(prices), bets(prices.iloc[:250])
+    measures = ["Long Bets", "Short Bets"]
+    assert until[measures].iloc[-1].sum() > 0
+    pd.testing.assert_frame_equal(until[measures], full[measures].iloc[:250])
+    if method == "probability":
+        pd.testing.assert_series_equal(until["Bet Size"], full["Bet Size"].iloc[:250])
+
+
+def test_only_a_bet_that_was_placed_counts_as_open():
+    """A direction on every date is no bet, and a bet is open up to the end of the labels."""
+    index = pd.period_range("2024-01-01", periods=8, freq="D")
+    prices = pd.Series(100.0, index=index, name="AAA")
+    placed = pd.DataFrame(
+        {
+            "Holding Period": [2, np.nan, np.nan, np.nan, np.nan, np.nan],
+            "Side": [1.0] * 6,
+            "Target": [0.02, np.nan, np.nan, np.nan, 0.02, np.nan],
+        },
+        index=index[:6],
+    )
+    placed.columns = pd.MultiIndex.from_product([placed.columns, ["AAA"]])
+
+    open_bets = bet_sizing_model.get_bet_sizes(prices, placed)["Long Bets"]
+    assert open_bets.tolist() == [1, 1, 0, 0, 1, 1, 0, 0]
+
+    # The order of the labels does not matter, and no labels are no bets.
+    pd.testing.assert_series_equal(
+        bet_sizing_model.get_bet_sizes(prices, placed.iloc[::-1])["Long Bets"],
+        open_bets,
+    )
+    nothing = bet_sizing_model.get_bet_sizes(prices, placed.iloc[:0])["Long Bets"]
+    assert nothing.tolist() == [0] * 8
+
+    without_target = placed.drop(columns="Target", level=0)
+    open_bets = bet_sizing_model.get_bet_sizes(prices, without_target)["Long Bets"]
+    assert open_bets.tolist() == [1, 1, 0, 0, 0, 0, 0, 0]

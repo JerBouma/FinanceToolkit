@@ -54,7 +54,8 @@ def test_a_tool_schema_lists_the_parameters_two_of_its_indicators_take(takers):
         own = {name for name, count in takers[tool.name].items() if count == 1}
 
         assert shared <= listed, (tool.name, shared - listed)
-        assert not own & listed, (tool.name, own & listed)
+        # Only the query of search_instruments is listed for a single indicator.
+        assert own & listed == own & {"query"}, (tool.name, own & listed)
         assert tool.inputSchema["additionalProperties"] is True
 
 

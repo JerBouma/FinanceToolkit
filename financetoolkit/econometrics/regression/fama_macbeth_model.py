@@ -171,6 +171,8 @@ def get_fama_macbeth_regression(
 
     factor_names = list(factors.columns)
     asset_names = list(returns.columns)
+    n_assets = len(asset_names)
+    n_factors = len(factor_names)
 
     aligned = pd.concat([returns, factors], axis=1, join="inner").dropna()
     n_periods = len(aligned)
@@ -181,11 +183,9 @@ def get_fama_macbeth_regression(
             f"factors -- need at least {MINIMUM_PERIODS}."
         )
 
-    aligned_returns = aligned[asset_names]
-    aligned_factors = aligned[factor_names]
+    aligned_returns = aligned.iloc[:, :n_assets]
+    aligned_factors = aligned.iloc[:, n_assets:]
 
-    n_assets = len(asset_names)
-    n_factors = len(factor_names)
     minimum_assets = n_factors + (1 if add_constant else 0) + MINIMUM_ASSET_BUFFER
     if n_assets < minimum_assets:
         raise ValueError(

@@ -133,3 +133,41 @@ def test_calendar_effect_without_marked_days(returns):
 
     assert effect["Average Return"].isna().all()
     assert effect["Observations"].tolist() == [0, len(returns), len(returns)]
+
+
+def test_one_return_is_no_evidence_of_a_calendar_effect(returns):
+    # A week and a day: two Mondays and one of every other weekday.
+    dates = pd.bdate_range("2024-01-01", periods=6)
+    week = pd.Series([0.01, -0.02, 0.005, 0.01, -0.01, 0.02], index=dates)
+
+    weekdays = seasonality_model.get_day_of_week_effect(week)
+    assert weekdays.loc["Monday", "p-Value"] < 1
+    assert weekdays.loc["Tuesday":, "p-Value"].isna().all()
+    assert weekdays["Average Return"].iloc[:5].notna().all()
+
+    assert seasonality_model.get_day_of_week_effect(week[:2])["p-Value"].isna().all()
+
+    marked = pd.Series(0, index=returns.index)
+    marked.iloc[10] = 1
+    effect = seasonality_model.get_calendar_effect(returns, marked)
+    assert effect["p-Value"].isna().tolist() == [True, False, True]
+
+    # Two equal returns fit their average exactly as well.
+    equal = returns.copy()
+    marked.iloc[50] = 1
+    equal.iloc[[10, 50]] = 0.01
+    effect = seasonality_model.get_calendar_effect(equal, marked)
+    assert effect["p-Value"].isna().tolist() == [True, False, True]
+
+
+def test_one_weekend_session_leaves_the_test_of_the_other_weekdays(returns):
+    regular = seasonality_model.get_day_of_week_effect(returns)
+    session = pd.Series([0.03], index=[pd.Timestamp("2035-01-07")])
+    if isinstance(returns.index, pd.PeriodIndex):
+        session.index = session.index.to_period(returns.index.freq)
+    extended = seasonality_model.get_day_of_week_effect(pd.concat([returns, session]))
+
+    assert np.isnan(extended.loc["Sunday", "p-Value"])
+    assert extended.loc["Equal Means", "p-Value"] == pytest.approx(
+        regular.loc["Equal Means", "p-Value"], abs=0.01
+    )

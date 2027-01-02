@@ -474,7 +474,7 @@ def test_climate_scenario_applies_the_deviation_to_the_baseline(monkeypatch):
         economics.get_climate_scenario(scenario="Hothouse")
 
 
-def test_long_run_asset_returns_require_accepting_the_licence(monkeypatch):
+def test_long_run_asset_returns_in_nominal_and_real_terms(monkeypatch):
     from financetoolkit import Economics
     from financetoolkit.economics.sources import macrohistory_model
 
@@ -497,10 +497,8 @@ def test_long_run_asset_returns_require_accepting_the_licence(monkeypatch):
 
     economics = Economics(start_date="2019-01-01", end_date="2020-12-31")
 
-    with pytest.raises(InvalidArgumentError):
-        economics.get_long_run_asset_returns()
-    nominal = economics.get_long_run_asset_returns(accept_licence=True)
-    real = economics.get_long_run_asset_returns(accept_licence=True, real=True)
+    nominal = economics.get_long_run_asset_returns()
+    real = economics.get_long_run_asset_returns(real=True)
 
     assert nominal.loc[pd.Period("2020", "Y"), "United States"] == pytest.approx(0.2)
     assert real.loc[pd.Period("2020", "Y"), "United States"] == pytest.approx(

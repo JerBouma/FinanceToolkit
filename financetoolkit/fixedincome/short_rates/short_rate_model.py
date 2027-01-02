@@ -496,7 +496,7 @@ def hull_white_mean(
         )
     )
     forward = np.diff(log_discount) / dt
-    convexity = volatility**2 * (1 - np.exp(-speed * times[:-1])) ** 2 / (2 * speed**2)
+    convexity = volatility**2 * np.expm1(-speed * times[:-1]) ** 2 / (2 * speed**2)
     # The expected rate of every step: today's rate, then the forward rate of the step plus
     # the convexity term.
     expected = np.concatenate([[rate], (forward + convexity)[1:]])
@@ -1421,5 +1421,5 @@ def get_implied_default_probability(
     hazard = spread / (1 - recovery_rate)
     result = {"Hazard Rate": hazard}
     for horizon in horizons:
-        result[f"{horizon:g}Y Default Probability"] = 1 - np.exp(-hazard * horizon)
+        result[f"{horizon:g}Y Default Probability"] = -np.expm1(-hazard * horizon)
     return result

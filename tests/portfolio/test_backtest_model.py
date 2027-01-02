@@ -145,9 +145,17 @@ def test_each_strategy_is_measured_over_its_own_periods():
     returns = pd.DataFrame(
         {"A": [0.01, -0.02, 0.03, 0.0], "Benchmark": [0.02, np.nan, 0.01, np.nan]}
     )
+    rates = pd.Series({"Benchmark": 0.03, "Other": 0.07, "A": 0.01})
     statistics = backtest_model.get_backtest_statistics(
-        returns, pd.DataFrame({"A": [np.nan]}), 4
+        returns, pd.DataFrame({"A": [np.nan]}), 4, risk_free_rate=rates
     )
+
+    # Match rates by strategy and keep only the strategies in the backtest.
+    assert statistics.index.equals(returns.columns)
+    for name, path in returns.items():
+        assert statistics.loc[name, "Sharpe Ratio"] == pytest.approx(
+            (path.mean() * 4 - rates[name]) / (path.std() * 2)
+        )
 
     # A gap in the benchmark leaves the four periods of A as they are.
     assert statistics.loc["A", "Annualized Return"] == pytest.approx(

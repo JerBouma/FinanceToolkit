@@ -155,7 +155,7 @@ def without_fmp_offer(message: str) -> str:
 
 # The package's messages name its Python API: a setting of the Toolkit, a Portfolio object
 # and Python's booleans. An answer of the server names the argument of the tool instead
-# (currency='EUR', accept_licence=true), as there is no Toolkit to create.
+# (currency='EUR', put_option=true), as there is no Toolkit to create.
 PYTHON_WORDING = (
     (re.compile(r"\bToolkit\(\.\.\., (\w+=[^)]*)\)"), r"\1"),
     (re.compile(r" and the Toolkit does not come from a Portfolio"), ""),
@@ -182,7 +182,9 @@ def with_tool_arguments(message: str) -> str:
 
 # The generic message the error handler logs for any failed metric, only worth passing on
 # when nothing more specific was logged.
-GENERIC_FAILURE_PATTERN = re.compile(r" could not be calculated\b")
+# It starts with the name of the method (error_model.handle_errors), where a warning that
+# explains why a model has no value starts with the model.
+GENERIC_FAILURE_PATTERN = re.compile(r"^_?[a-z]+_\w+ could not be calculated\b")
 # The same message for a refusal, which says why itself: sector and country bounds, or all
 # limits together, that the weights of an optimizer or of the check of given weights cannot
 # meet or that cannot be read (optimization_model.get_weight_constraints). Named by its words,
@@ -369,7 +371,7 @@ def call_input_info() -> list[str]:
 # available for EURUSD=X.", and metrics that do not apply to some of them, such as the
 # Altman Z-Score of an insurer, and countries an indicator does not cover.
 MISSING_DATA_PATTERN = re.compile(
-    r"^No (?:\w+ )*data (?:is available|found) for\b|\bdoes not apply to\b"
+    r"^No (?:[\w-]+ )*data (?:is available|found) for\b|\bdoes not apply to\b"
     r"|^The following countries are not available for\b"
     # The metrics a factor analysis cannot rank, left out of an answer for the others.
     r"|\bleft out of the factor analysis\b"
@@ -386,6 +388,8 @@ MISSING_DATA_PATTERN = re.compile(
     r"|^The Global Macro Database repeats\b|^Prices in .+ rose more than tenfold\b"
     # Option prices from a last trade or a wide quote rather than the live market.
     r"|\bmay not reflect the live market\b"
+    # Economic data that end earlier than the publisher's own latest figures.
+    r"|^The claims report of the Department of Labor goes up to\b"
     # A rolling transform step whose windows a skipped period empties.
     r"|\bwindow of '\w+:\d+' that includes it is missing\.$"
     # A transform whose windows are longer than the history before the date range.
@@ -437,6 +441,7 @@ VALUE_NOTE_PATTERN = re.compile(
     r"|^No currency found for\b|^The intraday data is in the currency\b"
     r"|^The daily prices do not reach back to the end of\b"
     r"|\bcover more than a quarter per column\b"
+    r"|^The fiscal years of these companies end in different months\b"
     r"|^The Total of the basket leaves out\b"
 )
 

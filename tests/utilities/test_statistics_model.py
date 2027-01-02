@@ -512,6 +512,29 @@ def test_apply_rounding_prints_no_negative_zero():
     )
 
 
+def test_growth_of_intraday_bars_is_taken_over_the_previous_bar():
+    # Hourly bars are indexed by minutes, whose code "min" is not the "M" of months: the bar
+    # before 10:00 is the one of 09:00, not the empty minute of 09:59.
+    bars = pd.Series(
+        [100.0, 110.0, 99.0],
+        index=pd.PeriodIndex(
+            ["2024-01-02 09:00", "2024-01-02 10:00", "2024-01-02 11:00"], freq="min"
+        ),
+    )
+
+    growth = statistics_model.calculate_growth(bars)
+
+    assert np.isnan(growth.iloc[0])
+    assert growth.iloc[1:].tolist() == pytest.approx([0.1, -0.1])
+
+
+def test_compound_growth_of_intraday_bars_is_refused():
+    minutes = pd.period_range("2024-01-02 09:00", periods=3, freq="min")
+
+    with pytest.raises(ValueError, match="not min"):
+        statistics_model.periods_per_year(pd.Series([1.0, 2.0, 3.0], index=minutes))
+
+
 def test_growth_is_missing_for_a_missing_period_and_the_period_after_it():
     periods = pd.period_range("2019", periods=5, freq="Y")
     data = pd.DataFrame([[100, 110, np.nan, 130, 143.0]], index=["A"], columns=periods)
@@ -793,7 +816,10 @@ def test_bounded_ffill_fills_one_gap_only_inside_the_data():
     assert np.isnan(filled.loc[1, "2021"])
 
 
-def test_by_own_trading_days_counts_each_columns_own_rows():
+@pytest.mark.parametrize(
+    "index", [pd.RangeIndex(4), pd.period_range("2024-01-01", periods=4, freq="D")]
+)
+def test_by_own_trading_days_counts_each_columns_own_rows(index):
     """A row-counting measure counts the rows each column has a value on."""
     from financetoolkit.utilities.statistics_model import by_own_trading_days
 
@@ -802,11 +828,26 @@ def test_by_own_trading_days_counts_each_columns_own_rows():
         return returns.apply(len)
 
     returns = pd.DataFrame(
-        {"A": [0.01, np.nan, 0.02, 0.03], "B": [0.01, 0.02, 0.03, 0.04]}
+        {"A": [0.01, np.nan, 0.02, 0.03], "B": [0.01, 0.02, 0.03, 0.04]},
+        index=index,
     )
 
     # A did not trade on the second row, which only B did.
     assert rows(returns).to_dict() == {"A": 3, "B": 4}
+
+
+def test_by_own_trading_days_keeps_summary_labels_on_period_data():
+    """A summary keeps its statistic names, even when strings are backed by Arrow."""
+    dates = pd.period_range("2024-01-01", periods=3, freq="D")
+    returns = pd.Series([0.02, np.nan, -0.01], index=dates, name="A")
+
+    @statistics_model.by_own_trading_days
+    def summary(data):
+        return data.agg(["min", "max"])
+
+    pd.testing.assert_series_equal(summary(returns), returns.agg(["min", "max"]))
+    frame = returns.to_frame()
+    pd.testing.assert_frame_equal(summary(frame), frame.agg(["min", "max"]))
 
 
 def test_by_own_trading_days_compounds_returns_between_shared_dates():
@@ -1443,3 +1484,55 @@ def test_a_history_too_short_for_an_indicator_is_named(caplog):
         )
     assert named == []
     assert not caplog.records
+
+
+def test_a_return_measured_against_a_benchmark_spans_the_end_of_a_period():
+    # The coin trades on Saturday 31 December and Sunday 1 January, the market from Friday to
+    # Monday: Monday's returns of 2023 hold the coin's Saturday, which falls in 2022.
+    dates = pd.period_range("2022-12-29", "2023-01-03", freq="D")
+    index = pd.MultiIndex.from_arrays([dates.asfreq("Y"), dates])
+    coin = pd.DataFrame({"Coin": [0.01, 0.02, 0.03, 0.04, 0.05, 0.06]}, index)
+    market = pd.Series([0.01, 0.01, np.nan, np.nan, 0.02, 0.01], index)
+    seen = []
+
+    @statistics_model.by_own_trading_days(compound=True)
+    def measure(returns, benchmark_returns):  # noqa: ARG001
+        seen.append(returns)
+        return returns.sum()
+
+    measure(coin, market)
+
+    assert seen[0]["Coin"].tolist() == pytest.approx(
+        [0.01, 0.02, 1.03 * 1.04 * 1.05 - 1, 0.06]
+    )
+
+
+def test_shared_observations_compound_returns_and_keep_prices():
+    dates = pd.period_range("2024-01-05", periods=4, freq="D")  # Friday to Monday
+    data = pd.DataFrame(
+        {"Coin": [0.1, 0.2, 0.3, 0.4], "Stock": [1, None, None, 2]}, dates
+    )
+
+    returns = statistics_model.get_shared_observations(data, "Return")
+    prices = statistics_model.get_shared_observations(data, "Adj Close")
+
+    assert returns["Coin"].tolist() == pytest.approx([0.1, 1.2 * 1.3 * 1.4 - 1])
+    assert prices["Coin"].tolist() == [0.1, 0.4]
+
+
+def test_returns_between_shared_dates_put_the_dates_in_order():
+    dates = pd.period_range("2024-01-01", periods=6, freq="D")
+    returns = pd.DataFrame(
+        {
+            "A": [0.01, 0.02, np.nan, 0.03, 0.04, 0.05],
+            "B": [0.05, 0.04, 0.03, np.nan, 0.02, 0.01],
+        },
+        index=dates,
+    )
+
+    pd.testing.assert_frame_equal(
+        statistics_model.get_returns_between_shared_dates(
+            returns.iloc[[0, 1, 3, 4, 5, 2]]
+        ),
+        statistics_model.get_returns_between_shared_dates(returns),
+    )

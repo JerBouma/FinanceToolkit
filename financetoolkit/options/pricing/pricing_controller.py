@@ -217,8 +217,8 @@ class PricingOptions:
           date that has one or, when no date has a full year before it, that of the latest calendar year in the
           data. A warning then names the inputs used; set the Toolkit's `start_date` a year or more before the
           pricing date to avoid this.
-        - With the escrowed or the Haug-Haug-Lewis dividend model the projected cash dividends are the latest
-          dividend per share before the pricing date, repeated at the median interval between its last ex-dates (see
+        - With the escrowed or the Haug-Haug-Lewis dividend model the projected cash dividends repeat those
+          of the year before the pricing date at the latest dividend per share, without special dividends (see
           `options_model.get_projected_dividends`), so a past pricing date only uses what was known on that date.
         - Related measures: `get_option_chains`, `get_implied_volatility`.
 

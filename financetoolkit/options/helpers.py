@@ -23,6 +23,10 @@ from financetoolkit.utilities.error_model import (
 
 logger = logger_model.get_logger()
 
+# The highest relative risk aversion: beyond it the result rests on the prices of the few
+# highest strikes.
+MAXIMUM_RISK_AVERSION = 10.0
+
 
 def no_options_reason(request_failed: bool) -> str:
     """
@@ -230,6 +234,39 @@ def validate_time_to_expiration(time_to_expiration: float) -> None:
         raise InvalidArgumentError(
             f"time_to_expiration is a number of years above 0, e.g. 1 for one year, not "
             f"{time_to_expiration!r}. Please pass a positive time_to_expiration."
+        )
+
+
+def validate_risk_aversion(risk_aversion: float) -> None:
+    """
+    Refuse a relative risk aversion outside 0 to 10.
+
+    Args:
+        risk_aversion (float): The relative risk aversion.
+
+    Raises:
+        InvalidArgumentError: If it is not a number from 0 to 10.
+    """
+    if not 0 <= risk_aversion <= MAXIMUM_RISK_AVERSION:
+        raise InvalidArgumentError(
+            f"The risk_aversion must be a number from 0 to {MAXIMUM_RISK_AVERSION:g}, not "
+            f"{risk_aversion!r}."
+        )
+
+
+def validate_price_change(price_change: float) -> None:
+    """
+    Refuse a price change that is not between 0 and 1.
+
+    Args:
+        price_change (float): The price change as a decimal.
+
+    Raises:
+        InvalidArgumentError: If it is not a number between 0 and 1.
+    """
+    if not 0 < price_change < 1:
+        raise InvalidArgumentError(
+            f"The price_change is a decimal between 0 and 1, 0.1 for 10%, not {price_change!r}."
         )
 
 

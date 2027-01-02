@@ -181,6 +181,10 @@ def test_the_transport_flag_builds_the_server_as_mcp_transport_does(monkeypatch)
         lambda config: configs.append(config) or types.SimpleNamespace(serve=None),
     )
     monkeypatch.setattr(anyio, "run", lambda serve: None)
+    kept_ready = []
+    monkeypatch.setattr(
+        mcp_controller.finance_database_model, "keep_databases_ready", kept_ready.append
+    )
     for name in (
         "MCP_TRANSPORT",
         "MCP_HOST",
@@ -196,6 +200,7 @@ def test_the_transport_flag_builds_the_server_as_mcp_transport_does(monkeypatch)
     mcp_controller.main()
 
     assert built == ["streamable-http"]
+    assert len(kept_ready) == 1
     assert mcp_controller._resolve_cache_mode("auto", built[0]) == "shared"
 
     server = mcp_controller.get_server("streamable-http")
@@ -249,6 +254,20 @@ def test_project_configs_leave_out_keys_the_global_env_holds(monkeypatch, tmp_pa
 
     assert setup_model.keys_outside_global_env("FMPKEY", "FREDKEY") == ("", "FREDKEY")
     assert setup_model.keys_outside_global_env("OTHER", "") == ("OTHER", "")
+
+
+def test_manual_setup_prints_the_complete_package_spec(monkeypatch, tmp_path):
+    import json
+
+    from financetoolkit.mcp_server.setup import setup_model
+
+    monkeypatch.setattr(setup_model.pathlib.Path, "home", lambda: tmp_path)
+    with setup_model.console.capture() as output:
+        setup_model.write_client_config_uvx("gemini", tmp_path)
+
+    text = output.get()
+    block = json.loads(text[text.index("{") : text.rindex("}") + 1])
+    assert "financetoolkit[mcp]" in block["mcpServers"]["finance-toolkit"]["args"]
 
 
 def test_claude_desktop_on_linux_reads_its_capitalised_config_folder(

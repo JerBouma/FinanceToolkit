@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit.cache.cache_controller import clear_active_cache
+from financetoolkit.economics.sources.damodaran_model import get_market_risk_premium
 from financetoolkit.fixedincome.sources import ecb_model as fixedincome_ecb_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
@@ -1198,6 +1199,64 @@ def test_a_gap_in_us_inflation_is_not_named_for_other_countries(monkeypatch, cap
     assert "No change for United States in 2026-10" in caplog.text
 
 
+COUNTRY_PREMIUM_SHEET = pd.DataFrame(
+    [
+        ["Country and Equity Risk Premiums", None, None, None, None, None],
+        ["Enter the current risk premium", None, None, None, 0.0423, None],
+        [
+            "Country",
+            "Africa",
+            "Moody's rating",
+            "Rating-based Default Spread",
+            "Total Equity Risk Premium",
+            "Country Risk Premium",
+        ],
+        ["United States ", "North America", "Aa1", 0.0015, 0.0446, 0.0023],
+        ["Macao", "Asia", "Aa3", 0.005, 0.0499, 0.0076],
+        ["Unrated", "Asia", "NR", "NA", "NA", "NA"],
+        ["Frontier Markets (no sovereign ratings)", None, None, None, None, None],
+        ["Country", "PRS Composite Risk Score", None, None, "Default Spread", None],
+        ["Algeria", 67, None, None, 0.038, None],
+    ]
+)
+
+
+def test_country_premiums_come_from_damodaran_and_else_from_financial_modeling_prep(
+    monkeypatch, caplog
+):
+    from financetoolkit.economics.sources import damodaran_model
+
+    monkeypatch.setattr(
+        damodaran_model, "get_request", lambda *_, **__: FakeResponse(content=b"")
+    )
+    monkeypatch.setattr(
+        damodaran_model, "read_excel", lambda *_, **__: COUNTRY_PREMIUM_SHEET
+    )
+    copy = pd.DataFrame({"Total Equity Risk Premium": [0.05]}, index=["United States"])
+    monkeypatch.setattr(
+        damodaran_model.fmp_model, "get_market_risk_premium", lambda api_key: copy
+    )
+
+    premiums = get_market_risk_premium("key")
+
+    assert premiums.index.tolist() == ["Macau", "United States"]
+    assert premiums.columns.tolist() == [
+        "Continent",
+        "Country Risk Premium",
+        "Total Equity Risk Premium",
+    ]
+    assert premiums.loc["United States"].tolist() == ["North America", 0.0023, 0.0446]
+    assert all(kind.kind == "f" for kind in premiums.dtypes.iloc[1:])
+
+    # Another layout, or a website that cannot be reached.
+    monkeypatch.setattr(
+        damodaran_model, "read_excel", lambda *_, **__: COUNTRY_PREMIUM_SHEET.iloc[:2]
+    )
+    assert get_market_risk_premium().empty
+    assert "the layout changed" in caplog.text
+    assert get_market_risk_premium("key").equals(copy)
+
+
 def test_damodaran_implied_premium_sheet_is_read_by_its_headers():
     from financetoolkit.economics.sources import damodaran_model
 
@@ -1266,3 +1325,41 @@ def test_implied_equity_risk_premium_is_monthly_by_default(monkeypatch):
     assert periods == ["monthly", "yearly"]
     with pytest.raises(InvalidArgumentError, match="period"):
         economics.get_implied_equity_risk_premium(period="quarterly")
+
+
+def test_a_refresh_that_fails_keeps_the_stored_copy(monkeypatch, tmp_path):
+    import requests
+
+    from financetoolkit.cache import cache_controller
+    from financetoolkit.economics import helpers
+
+    monkeypatch.setattr(helpers.time, "sleep", lambda _: None)
+    answers = {"data": pd.DataFrame({"Value": [1.0]}, index=["United States"])}
+
+    def fetch():
+        if "data" not in answers:
+            raise requests.exceptions.ConnectionError("down")
+        return answers["data"]
+
+    def collect(overwrite):
+        return helpers.collect_cached_data(
+            source="Damodaran",
+            dataset="country_risk_premiums",
+            entity="countries",
+            fetch=fetch,
+            description="premiums",
+            overwrite=overwrite,
+        )
+
+    previous = cache_controller.get_active_cache()
+    cache_controller.set_active_cache(cache_controller.Cache(tmp_path / "cache.db"))
+    try:
+        assert collect(False)["Value"].tolist() == [1.0]
+        answers["data"] = answers["data"] * 2
+        assert collect(False)["Value"].tolist() == [1.0]
+        assert collect(True)["Value"].tolist() == [2.0]
+        del answers["data"]
+        assert collect(True)["Value"].tolist() == [2.0]
+        assert collect(False)["Value"].tolist() == [2.0]
+    finally:
+        cache_controller.set_active_cache(previous)

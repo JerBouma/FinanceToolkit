@@ -8,6 +8,19 @@ from scipy.optimize import minimize
 
 MINIMUM_OBSERVATIONS_FOR_SVI_FIT = 5
 
+# The log-moneyness over which the fitted curve must imply no negative probability, next to that of
+# the quotes: the prices from half to one and a half times the forward price that
+# `get_risk_neutral_density` shows, and the points at which each of the two is checked.
+SVI_DENSITY_RANGE = (np.log(0.5), np.log(1.5))
+SVI_DENSITY_POINTS = 201
+
+# The fit holds the condition at every fifth of these points with a small margin, which is several
+# times faster, and its result is checked at all of them. Only when no start gives a valid curve
+# is it repeated with every point.
+SVI_DENSITY_STEPS = (5, 1)
+SVI_DENSITY_MARGIN = 1e-3
+SVI_VALID_STARTS = 3
+
 # SSVI shares rho, eta and gamma across the expiries (theta comes from the quotes).
 MINIMUM_OBSERVATIONS_FOR_SSVI_FIT = 3
 
@@ -131,6 +144,11 @@ def get_svi_parameters(
         $$c = a + b * sigma * sqrt(1 - rho^2)$$ with the bound $$c >= 0$$ and recovering
         $$a = c - b * sigma * sqrt(1 - rho^2)$$.
 
+        The closest curve can imply a negative probability, mostly beyond the lowest or highest
+        strike, where nothing holds it. Where it does, over the quotes or from half to one and a
+        half times the forward price, the fit is repeated with the
+        condition $$g(k) >= 0$$ of Gatheral and Jacquier (2014), see `get_svi_butterfly_function`.
+
         The raw SVI least-squares surface is not convex and has a large flat region in
         which b collapses to zero, which a local optimizer started from a single guess
         will happily settle in -- returning a straight line through a pronounced smile
@@ -147,6 +165,15 @@ def get_svi_parameters(
             "to calibrate the 5 raw SVI parameters."
         )
 
+    # The optimizer stops once a step improves the sum of squares by less than about 1e-9,
+    # which is all of it for an expiry of a few days (a total variance of 0.0005). The fit is
+    # therefore done with the highest total variance as 1; a and b scale along with it.
+    scale = float(total_variance.max())
+    if scale > 0:
+        total_variance = total_variance / scale
+    else:
+        scale = 1.0
+
     def to_raw_parameters(parameters: np.ndarray) -> tuple[float, ...]:
         # The optimizer works with the minimum total variance c instead of a, so the
         # bound c >= 0 enforces a + b * sigma * sqrt(1 - rho^2) >= 0 exactly.
@@ -154,11 +181,25 @@ def get_svi_parameters(
         a = minimum_variance - b * sigma * np.sqrt(1 - rho**2)
         return a, b, rho, m, sigma
 
-    def objective(parameters: np.ndarray) -> float:
-        a, b, rho, m, sigma = to_raw_parameters(parameters)
-        model_variance = get_svi_total_variance(log_moneyness, a, b, rho, m, sigma)
+    def objective(parameters: np.ndarray) -> tuple[float, np.ndarray]:
+        # The sum of squared errors and its derivatives to c, b, rho, m and sigma.
+        raw_parameters = to_raw_parameters(parameters)
+        errors = get_svi_total_variance(log_moneyness, *raw_parameters) - total_variance
+        _, b, rho, m, sigma = parameters
+        shifted = log_moneyness - m
+        root = np.sqrt(shifted**2 + sigma**2)
+        width = np.sqrt(1 - rho**2)
+        slopes = np.array(
+            [
+                np.ones_like(shifted),
+                rho * shifted + root - sigma * width,
+                b * (shifted + sigma * rho / width),
+                -b * (rho + shifted / root),
+                b * (sigma / root - width),
+            ]
+        )
 
-        return float(np.sum((model_variance - total_variance) ** 2))
+        return float(np.sum(errors**2)), 2 * slopes @ errors
 
     # The minimum of the observed smile is the natural location for m, but a smile whose minimum sits at the edge of the quoted strikes needs the mid-point as a fallback.  # noqa: E501
     log_moneyness_span = max(log_moneyness.max() - log_moneyness.min(), 1e-6)
@@ -179,36 +220,85 @@ def get_svi_parameters(
         for initial_rho in (-0.7, 0.0, 0.7)
     ]
 
-    best_result = None
+    bounds = [
+        (0, None),  # c = a + b * sigma * sqrt(1 - rho^2) >= 0
+        (1e-6, None),  # b >= 0
+        (-0.999, 0.999),  # rho in (-1, 1)
+        (None, None),  # m
+        (1e-6, None),  # sigma > 0
+    ]
+
+    results = []
 
     for initial_guess in initial_guesses:
         result = minimize(
             objective,
             x0=initial_guess,
+            jac=True,
             method="L-BFGS-B",
-            bounds=[
-                (0, None),  # c = a + b * sigma * sqrt(1 - rho^2) >= 0
-                (1e-6, None),  # b >= 0
-                (-0.999, 0.999),  # rho in (-1, 1)
-                (None, None),  # m
-                (1e-6, None),  # sigma > 0
-            ],
+            bounds=bounds,
         )
 
-        if result.success and (best_result is None or result.fun < best_result.fun):
-            best_result = result
+        if result.success:
+            results.append(result)
 
-    if best_result is None:
+    if not results:
         raise ValueError(
             "SVI calibration failed to converge from any of the "
             f"{len(initial_guesses)} starting points."
         )
 
+    best_result = min(results, key=lambda result: result.fun)
+
+    # The closest curve can bend beyond the quotes in a way that no distribution of the price
+    # does. The closest one without a negative probability then replaces it.
+    grid = np.union1d(
+        np.linspace(*SVI_DENSITY_RANGE, SVI_DENSITY_POINTS),
+        # The quotes of an expiry of a few days lie within a few percent.
+        np.linspace(log_moneyness.min(), log_moneyness.max(), SVI_DENSITY_POINTS),
+    )
+
+    def density(parameters: np.ndarray) -> np.ndarray:
+        a, b, rho, m, sigma = to_raw_parameters(parameters)
+        return get_svi_butterfly_function(
+            grid, a=a * scale, b=b * scale, rho=rho, m=m, sigma=sigma
+        )
+
+    if density(best_result.x).min() < 0:
+        # An almost flat smile has no negative probability, so that one start is always valid.
+        flat = [float(total_variance.mean()), 1e-3, 0.0, *initial_guesses[-1][3:]]
+        starts = (best_result.x, flat, *initial_guesses[:SVI_VALID_STARTS])
+        for step in SVI_DENSITY_STEPS:
+            valid = [
+                result
+                for result in (
+                    minimize(
+                        objective,
+                        x0=start,
+                        jac=True,
+                        method="SLSQP",
+                        bounds=bounds,
+                        constraints={
+                            "type": "ineq",
+                            "fun": lambda parameters, step: density(parameters)[::step]
+                            - SVI_DENSITY_MARGIN,
+                            "args": (step,),
+                        },
+                        options={"maxiter": 300, "ftol": 1e-10},
+                    )
+                    for start in starts
+                )
+                if np.isfinite(result.fun) and density(result.x).min() >= 0
+            ]
+            if valid:
+                best_result = min(valid, key=lambda result: result.fun)
+                break
+
     a, b, rho, m, sigma = to_raw_parameters(best_result.x)
 
     return {
-        "a": float(a),
-        "b": float(b),
+        "a": float(a * scale),
+        "b": float(b * scale),
         "rho": float(rho),
         "m": float(m),
         "sigma": float(sigma),

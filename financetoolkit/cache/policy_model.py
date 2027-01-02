@@ -56,6 +56,7 @@ RESERVE_BANK_OF_AUSTRALIA = "ReserveBankOfAustralia"
 EEX = "EEX"
 ESMA = "ESMA"
 DTCC = "DTCC"
+FINANCE_DATABASE = "FinanceDatabase"
 NGFS = "NGFS"
 MACROHISTORY = "Macrohistory"
 DE_NEDERLANDSCHE_BANK = "DeNederlandscheBank"
@@ -165,6 +166,7 @@ POLICIES: dict[str, CachePolicy] = {
     # Filings are restated and take no date range, so a refresh asks for everything.
     f"{FINANCIAL_MODELING_PREP}.statements": CachePolicy(ttl_seconds=DAY),
     f"{YAHOO_FINANCE}.statements": CachePolicy(ttl_seconds=DAY),
+    f"{YAHOO_FINANCE}.reported_currencies": CachePolicy(ttl_seconds=DAY),
     # Company descriptors barely move.
     f"{FINANCIAL_MODELING_PREP}.profile": CachePolicy(ttl_seconds=30 * DAY),
     # The statement currency and fiscal year end, Yahoo Finance's part of the profile.
@@ -300,6 +302,8 @@ POLICIES: dict[str, CachePolicy] = {
     # A past year or archived period of the Treasury yield curve is final; only the current
     # year changes.
     # The swap trades DTCC disseminated on a day, published once the day is over.
+    # Kept as a local database of its own, whose time of the last check the days count from.
+    f"{FINANCE_DATABASE}.instruments": CachePolicy(ttl_seconds=DAY),
     f"{DTCC}.swap_trades": CachePolicy(ttl_seconds=365 * DAY),
     f"{US_TREASURY}.par_yield_curve": CachePolicy(ttl_seconds=DAY),
     f"{US_TREASURY}.par_yield_curve_year": CachePolicy(ttl_seconds=30 * DAY),
@@ -380,6 +384,8 @@ POLICIES: dict[str, CachePolicy] = {
     f"{DAMODARAN}.company_industries": CachePolicy(ttl_seconds=30 * DAY),
     # The implied equity risk premium is updated at the start of every month.
     f"{DAMODARAN}.implied_equity_risk_premium": CachePolicy(ttl_seconds=DAY),
+    # Every January, with the occasional correction in the weeks after.
+    f"{DAMODARAN}.country_risk_premiums": CachePolicy(ttl_seconds=7 * DAY),
     f"{FEDERAL_RESERVE_BOARD}.scenario": CachePolicy(ttl_seconds=30 * DAY),
     # The fitted Treasury curves and the Kim-Wright term premia are updated every week, as one
     # file per curve with the full daily history.

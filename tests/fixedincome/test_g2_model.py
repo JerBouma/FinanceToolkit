@@ -102,6 +102,48 @@ def test_swaption_matches_quantlib(
     ) == pytest.approx(receiver, abs=1e-11)
 
 
+@pytest.mark.parametrize(
+    "case, fixed_rate, payer, receiver",
+    [
+        ("A", -0.002, 0.0109289294199339, 0.0211315158952979),
+        ("A", -0.01, 0.0353370778972814, 0.00472931847118912),
+        ("B", -0.002, 0.0205541928277213, 0.0307567793030853),
+        ("B", -0.01, 0.0433876953656495, 0.0127799359395571),
+    ],
+)
+def test_swaption_at_a_negative_fixed_rate_matches_quantlib(
+    case, fixed_rate, payer, receiver
+):
+    # QuantLib 1.44 as above, a two-year option on a five-year swap, on a flat curve of -0.4%
+    # and with 1,500 intervals.
+    curve = pd.Series([-0.004, -0.004], index=[0.0, 60.0])
+    for swaption_type, expected in (("payer", payer), ("receiver", receiver)):
+        assert g2_model.get_g2_swaption(
+            2, 5, fixed_rate, curve, swaption_type=swaption_type, **PARAMETERS[case]
+        ) == pytest.approx(expected, abs=1e-11)
+
+
+@pytest.mark.parametrize("fixed_rate", [0.0, -0.002, -0.03])
+def test_payer_less_receiver_is_the_forward_swap_without_a_positive_fixed_rate(
+    fixed_rate,
+):
+    # At -3% over 30 years the payer swaption of case B is certain to be exercised.
+    times = 1 + np.arange(1, 31)
+    forward = (
+        discount_factors(FLAT_CURVE, 1.0)
+        - np.sum(fixed_rate * discount_factors(FLAT_CURVE, times))
+        - discount_factors(FLAT_CURVE, 31.0)
+    )
+    for parameters in PARAMETERS.values():
+        payer, receiver = (
+            g2_model.get_g2_swaption(
+                1, 30, fixed_rate, FLAT_CURVE, swaption_type=swaption_type, **parameters
+            )
+            for swaption_type in ("payer", "receiver")
+        )
+        assert payer - receiver == pytest.approx(float(forward), abs=1e-13)
+
+
 def test_payer_less_receiver_is_the_forward_swap():
     curve = pd.Series([0.03, 0.035, 0.04], index=[1, 5, 10])
     for parameters in PARAMETERS.values():

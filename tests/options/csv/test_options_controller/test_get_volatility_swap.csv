@@ -1,0 +1,7 @@
+Ticker,Expiration,Forward Price,Volatility Swap Strike,Variance Swap Strike,Convexity Adjustment
+AAPL,Expiry 1,130.0369,0.2507,0.2508,0.0
+AAPL,Expiry 2,130.1867,0.2507,0.2504,-0.0002
+AAPL,Expiry 3,130.412,0.2506,0.2506,0.0
+MSFT,Expiry 1,240.0172,0.2507,0.2511,0.0004
+MSFT,Expiry 2,240.2938,0.2506,0.2506,0.0
+MSFT,Expiry 3,240.7096,0.2506,0.2507,0.0001

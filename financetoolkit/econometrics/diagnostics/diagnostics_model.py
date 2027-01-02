@@ -851,7 +851,8 @@ def get_wright_variance_ratio_test(
         "wright_rank_score": "Wright R2 Statistic",
         "wright_sign": "Wright S1 Statistic",
     }[method]
-    if n <= 2 * q or q < MINIMUM_VARIANCE_RATIO_Q:
+    # Returns that do not change have no ranks to order.
+    if n <= 2 * q or q < MINIMUM_VARIANCE_RATIO_Q or np.ptp(values) == 0:
         return pd.Series({"Variance Ratio": np.nan, name: np.nan, "P-Value": np.nan})
 
     generator = np.random.default_rng(WRIGHT_SEED)

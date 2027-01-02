@@ -14,6 +14,7 @@ from financetoolkit.utilities.error_model import check_option
 from financetoolkit.utilities.statistics_model import (
     drop_non_finite,
     get_returns_between_shared_dates,
+    has_variation,
     to_period_index,
 )
 
@@ -216,13 +217,15 @@ def calculate_trailing_beta(
             pd.concat([recent_assets[ticker], recent_benchmark], axis=1)
         ).iloc[-window:]
 
-        if len(paired_returns) < 2:  # noqa: PLR2004
+        if len(paired_returns) < 2 or not has_variation(  # noqa: PLR2004
+            paired_returns.iloc[:, 1].to_numpy(dtype=float)
+        ):
             betas[ticker] = float("nan")
             continue
 
         covariance = paired_returns.iloc[:, 0].cov(paired_returns.iloc[:, 1])
         variance = paired_returns.iloc[:, 1].var()
-        betas[ticker] = covariance / variance if variance else float("nan")
+        betas[ticker] = covariance / variance
 
     return pd.Series(betas, dtype=float)
 

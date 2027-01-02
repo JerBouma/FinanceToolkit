@@ -19,49 +19,6 @@ def test_discovery_controller_initialization(recorder):
     recorder.capture(discovery._fmp_plan == "Premium")
 
 
-def test_search_instruments(recorder):
-    """Test search_instruments method."""
-    with patch(
-        "financetoolkit.discovery.discovery_model.get_instruments"
-    ) as mock_get_instruments:
-        mock_data = pd.DataFrame(
-            {
-                "Symbol": ["AAPL", "MSFT", "GOOGL"],
-                "Name": ["Apple Inc.", "Microsoft Corporation", "Alphabet Inc."],
-                "Currency": ["USD", "USD", "USD"],
-            }
-        )
-        mock_get_instruments.return_value = mock_data
-
-        discovery = discovery_controller.Discovery(api_key="test_key")
-        result = discovery.search_instruments(query="Apple")
-
-        recorder.capture(len(result))
-        recorder.capture(result.iloc[0]["Symbol"] == "AAPL")
-
-
-def test_get_stock_list(recorder):
-    """Test get_stock_list method."""
-    with patch(
-        "financetoolkit.discovery.discovery_model.get_stock_list"
-    ) as mock_get_stock_list:
-        mock_data = pd.DataFrame(
-            {
-                "Symbol": ["AAPL", "MSFT", "GOOGL"],
-                "Name": ["Apple Inc.", "Microsoft Corporation", "Alphabet Inc."],
-                "Price": [150.0, 300.0, 2800.0],
-                "Exchange": ["NASDAQ", "NASDAQ", "NASDAQ"],
-            }
-        )
-        mock_get_stock_list.return_value = mock_data
-
-        discovery = discovery_controller.Discovery(api_key="test_key")
-        result = discovery.get_stock_list()
-
-        recorder.capture(len(result))
-        recorder.capture(result.iloc[0]["Symbol"] == "AAPL")
-
-
 def test_get_stock_screener(recorder):
     """Test get_stock_screener method."""
     with patch(
@@ -496,9 +453,14 @@ def test_the_sector_and_industry_snapshots_work_without_arguments(method, name, 
 @pytest.mark.parametrize(
     ("method", "arguments"),
     [
-        ("search_instruments", {"query": "Apple", "search_method": "invalid"}),
+        ("search_instruments", {"query": "Apple", "asset_class": "bonds"}),
         ("search_instruments", {"query": ""}),
-        ("search_instruments", {}),
+        ("search_instruments", {"query": "Apple", "limit": 0}),
+        ("get_similar_stocks", {"symbol": "ASML.AS", "limit": 0}),
+        ("get_commodity_list", {"category": "Metals"}),
+        ("get_instrument_categories", {"asset_class": "bonds"}),
+        ("get_instrument_categories", {"category": "family"}),
+        ("get_instrument_categories", {"asset_class": "etfs", "sector": "Energy"}),
         ("get_sector_performance", {"sector": "Nonsense"}),
         ("get_sector_pe", {"sector": "Nonsense"}),
         ("get_sectors_performance", {"exchange": "INVALID"}),
@@ -644,3 +606,29 @@ def test_a_concurrent_failed_request_does_not_stop_the_step_back(caplog):
         assert discovery.get_sector_performance().equals(snapshot)
 
     assert mock_fn.call_count == 2  # noqa: PLR2004
+
+
+def test_the_instruments_need_no_api_key_and_the_other_methods_ask_for_one():
+    from financetoolkit.utilities.error_model import InvalidArgumentError
+
+    discovery = discovery_controller.Discovery(api_key=None)
+
+    assert discovery.get_commodity_list("energy").loc["CL=F", "Currency"] == "USD"
+    with pytest.raises(InvalidArgumentError, match="needs an API key"):
+        discovery.get_stock_screener()
+    with pytest.raises(InvalidArgumentError, match="needs an API key"):
+        discovery.get_biggest_gainers(index="S&P 500")
+
+
+def test_the_options_of_the_docstring_are_the_categories():
+    """The categories named in the docstring are the ones that can be counted."""
+    from financetoolkit.discovery.instruments import instruments_model
+
+    text = discovery_controller.Discovery.get_instrument_categories.__doc__
+    commodities = discovery_controller.Discovery.get_commodity_list.__doc__
+
+    for columns in instruments_model.CATEGORIES.values():
+        for column in columns:
+            assert f'"{column.replace("market_cap", "market_cap_size")}"' in text
+    for _, _, category, _, _ in instruments_model.COMMODITIES:
+        assert f'"{category}"' in " ".join(commodities.split())

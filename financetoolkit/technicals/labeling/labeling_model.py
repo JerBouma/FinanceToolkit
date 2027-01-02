@@ -310,12 +310,14 @@ def get_triple_barrier_labels(
             "Return": returns,
             "Barrier": barrier,
             "Holding Period": holding_period,
-            "Target": np.where(known, targets, np.nan),
+            # Known when the event takes place, like the side: a row with a Target and no
+            # Holding Period is an event whose barrier is still ahead.
+            "Target": np.where(selected, targets, np.nan),
         },
         index=prices.index,
     )
     if side is not None:
-        labels["Side"] = np.where(known, sides, np.nan)
+        labels["Side"] = np.where(selected, sides, np.nan)
 
     return labels
 

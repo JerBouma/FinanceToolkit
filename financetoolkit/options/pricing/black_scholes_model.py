@@ -3,6 +3,8 @@
 __docformat__ = "google"
 
 
+import math
+
 import numpy as np
 import pandas as pd
 from scipy.interpolate import CubicSpline
@@ -254,15 +256,18 @@ def get_implied_volatility(
     if not lower_bound < market_price < upper_bound:
         return np.nan
 
+    # The formula of get_black_scholes on plain numbers: a chain holds thousands of options, each
+    # priced a dozen times.
+    log_forward_moneyness = math.log(discounted_stock / discounted_strike)
+    root_time = math.sqrt(time_to_expiration)
+    sign = -1 if put_option else 1
+
     def objective(volatility: float) -> float:
-        theoretical_price = get_black_scholes(
-            stock_price=stock_price,
-            strike_price=strike_price,
-            risk_free_rate=risk_free_rate,
-            time_to_expiration=time_to_expiration,
-            volatility=volatility,
-            dividend_yield=dividend_yield,
-            put_option=put_option,
+        spread = volatility * root_time
+        d1 = log_forward_moneyness / spread + spread / 2
+        theoretical_price = sign * (
+            discounted_stock * ndtr(sign * d1)
+            - discounted_strike * ndtr(sign * (d1 - spread))
         )
 
         return theoretical_price - market_price

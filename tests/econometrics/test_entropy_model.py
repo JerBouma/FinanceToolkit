@@ -93,6 +93,27 @@ def test_permutation_entropy_of_a_trend_is_zero_and_of_noise_near_one():
     ) == pytest.approx(np.log2(math.factorial(3)), abs=0.02)
 
 
+def test_ordinal_pattern_preserves_high_digits():
+    order = 16
+    patterns = entropy_model.get_ordinal_patterns(np.arange(order), order)
+
+    assert patterns.tolist() == [sum(i * order**i for i in range(order))]
+
+
+@pytest.mark.parametrize("normalize", [False, True])
+def test_permutation_entropy_distinguishes_large_patterns(normalize):
+    # The two interleaved patterns differ only in the last two ranks.
+    order = 24
+    values = np.repeat(np.arange(order), 2)
+    values[[-3, -1]] = values[[-1, -3]]
+
+    entropy = entropy_model.get_permutation_entropy(
+        values, order=order, delay=2, normalize=normalize
+    )
+    expected = 1 / math.log2(math.factorial(order)) if normalize else 1
+    assert entropy == pytest.approx(expected, abs=1e-14)
+
+
 @pytest.mark.parametrize(
     ("encoding", "expected"),
     [
@@ -211,3 +232,34 @@ def test_share_entropy_of_the_whole_sample_equals_numpy():
         entropy / np.log(len(prices)), abs=1e-12
     )
     assert np.isnan(entropy_model.get_share_entropy(np.array([])))
+
+
+def test_rolling_template_matches_handles_integer_arrays():
+    rng = np.random.default_rng(0)
+    values = rng.integers(0, 10, size=30)
+
+    pairs = entropy_model.get_rolling_template_matches(
+        values, 5, 3, 3, np.full(26, 1.0)
+    )
+    per_template = entropy_model.get_rolling_template_matches(
+        values, 5, 3, 3, np.full(26, 1.0), per_template=True
+    )
+
+    np.testing.assert_array_equal(
+        pairs,
+        entropy_model.get_rolling_template_matches(
+            values.astype(float), 5, 3, 3, np.full(26, 1.0)
+        ),
+    )
+    np.testing.assert_array_equal(
+        per_template,
+        entropy_model.get_rolling_template_matches(
+            values.astype(float), 5, 3, 3, np.full(26, 1.0), per_template=True
+        ),
+    )
+    np.testing.assert_array_equal(
+        pairs,
+        entropy_model.get_rolling_pair_counts(
+            values.astype(float), 5, 3, 3, np.full(26, 1.0)
+        ),
+    )

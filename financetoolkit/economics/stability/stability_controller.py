@@ -7,8 +7,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
-from financetoolkit import fmp_model, helpers
-from financetoolkit.cache import policy_model
+from financetoolkit import helpers
 from financetoolkit.economics.helpers import (
     aggregate_weekly_series,
     buffered_start_date,
@@ -19,6 +18,7 @@ from financetoolkit.economics.helpers import (
 from financetoolkit.economics.sources import (
     bis_model,
     cboe_model,
+    damodaran_model,
     esrb_model,
     fmp_model as economics_fmp_model,
     frb_model,
@@ -1404,7 +1404,9 @@ class StabilityEconomics:
         Also known as: equity risk premium, MRP.
 
         Data source:
-        - FinancialModelingPrep, Market Risk Premium (market-risk-premium):
+        - Aswath Damodaran (NYU Stern), Country Default Spreads and Risk Premiums:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html
+        - FinancialModelingPrep, Market Risk Premium (market-risk-premium), when his website cannot be reached:
           https://site.financialmodelingprep.com/developer/docs/stable/market-risk-premium
 
         Args:
@@ -1418,8 +1420,8 @@ class StabilityEconomics:
             (0.0446 for 4.46%).
 
         Notes:
-        - The same data is available from the Toolkit's market risk premium; both share one cached copy. This requires a
-          FinancialModelingPrep API key, passed when initializing.
+        - The same data is available from the Toolkit's market risk premium; both share one cached copy. No API key is
+          needed.
         - The market risk premium is a key input of the Capital Asset Pricing Model (CAPM) and with that of the cost of
           equity and the WACC. In the CAPM the cost of equity is the risk-free rate plus beta times the total equity
           risk premium. The premium that applies to a company is that of the country where it earns its revenue rather
@@ -1448,38 +1450,15 @@ class StabilityEconomics:
 
         Which returns:
 
-        | Country       | Continent     |   Country Risk Premium |   Total Equity Risk Premium |
-        |:--------------|:--------------|-----------------------:|----------------------------:|
-        | United States | North America |                 0.0023 |                      0.0446 |
-        | Germany       | Europe        |                 0      |                      0.0423 |
-        | Japan         | Asia          |                 0.0091 |                      0.0514 |
-        | Brazil        | South America |                 0.0324 |                      0.0747 |
-        | India         | Asia          |                 0.0285 |                      0.0708 |
+        | Country       | Continent                 |   Country Risk Premium |   Total Equity Risk Premium |
+        |:--------------|:--------------------------|-----------------------:|----------------------------:|
+        | United States | North America             |                 0.0023 |                      0.0446 |
+        | Germany       | Western Europe            |                 0      |                      0.0423 |
+        | Japan         | Asia                      |                 0.0091 |                      0.0514 |
+        | Brazil        | Central and South America |                 0.0324 |                      0.0747 |
+        | India         | Asia                      |                 0.0285 |                      0.0708 |
         """
-        helpers.require_api_key(self._api_key, "the market risk premium")
-
-        # Published per country rather than per ticker, so it is one cache entry, the
-        # same one Toolkit.get_market_risk_premium uses.
-        if self._cache is not None:
-            cached_premium = self._cache.get(
-                source=policy_model.FINANCIAL_MODELING_PREP,
-                dataset="market_risk_premium",
-                entity=policy_model.MARKET_RISK_PREMIUM_ENTITY,
-            )
-            if cached_premium is not None:
-                return cached_premium
-
-        market_risk_premium = fmp_model.get_market_risk_premium(api_key=self._api_key)
-
-        if self._cache is not None and not market_risk_premium.empty:
-            self._cache.set(
-                source=policy_model.FINANCIAL_MODELING_PREP,
-                dataset="market_risk_premium",
-                entity=policy_model.MARKET_RISK_PREMIUM_ENTITY,
-                data=market_risk_premium,
-            )
-
-        return market_risk_premium
+        return damodaran_model.get_market_risk_premium(api_key=self._api_key)
 
     @handle_errors
     def get_ofr_financial_stress_index(

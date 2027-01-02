@@ -323,7 +323,13 @@ def get_two_sample_dispersion_test(
             float(np.std(values_b, ddof=1)) if len(values_b) > 1 else np.nan
         ),
     }
-    if min(len(values_a), len(values_b)) < 2:  # noqa: PLR2004
+    # Two values lie equally far from their centre, so two samples of two have no spread of
+    # the deviations to compare the difference with.
+    fewest = 4 if method == "bartlett" else 5
+    if (
+        min(len(values_a), len(values_b)) < 2  # noqa: PLR2004
+        or len(values_a) + len(values_b) < fewest
+    ):
         return pd.Series({name: np.nan, "P-Value": np.nan, **deviations})
 
     samples = (values_a, values_b)

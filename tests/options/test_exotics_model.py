@@ -64,6 +64,67 @@ def test_svi_fit_keeps_the_total_variance_non_negative():
         ).all()
 
 
+@pytest.mark.parametrize("days", [2, 10, 30, 365])
+def test_svi_fit_finds_an_svi_curve_at_every_expiry(days):
+    """The fit of an exact SVI curve gives that curve, also with little variance left."""
+    from financetoolkit.options.volatility import svi_model
+
+    time_to_expiration = days / 365
+    # The strikes that are quoted and the smile both widen with the square root of time.
+    width = np.sqrt(time_to_expiration)
+    log_moneyness = np.linspace(-0.5, 0.4, 31) * width
+    curve = {
+        "a": 0.01 * time_to_expiration,
+        "b": 0.06 * width,
+        "rho": -0.4,
+        "m": 0.02 * width,
+        "sigma": 0.2 * width,
+    }
+    total_variance = svi_model.get_svi_total_variance(log_moneyness, **curve)
+
+    fitted = svi_model.get_svi_total_variance(
+        log_moneyness, **svi_model.get_svi_parameters(log_moneyness, total_variance)
+    )
+
+    np.testing.assert_allclose(
+        np.sqrt(fitted / time_to_expiration),
+        np.sqrt(total_variance / time_to_expiration),
+        atol=1e-4,
+    )
+
+
+def test_svi_fit_implies_no_negative_probability():
+    """
+    A smile that is steep below the price and flat above it: the closest SVI curve bends so
+    sharply below the lowest strike that the density there is negative.
+    """
+    from financetoolkit.options.volatility import risk_neutral_density_model, svi_model
+
+    log_moneyness = np.linspace(-0.3, 0.33, 64)
+    curve = {"a": 0.0019, "b": 0.2627, "rho": -0.999, "m": -0.3565, "sigma": 0.0692}
+    total_variance = svi_model.get_svi_total_variance(log_moneyness, **curve)
+    fitted = svi_model.get_svi_parameters(log_moneyness, total_variance)
+    densities = [
+        risk_neutral_density_model.get_risk_neutral_density(
+            stock_price=100,
+            forward_price=100,
+            time_to_expiration=0.08,
+            risk_free_rate=0.0,
+            dividend_yield=0.0,
+            svi_parameters=parameters,
+        )
+        for parameters in (curve, fitted)
+    ]
+
+    assert densities[0].min() < -1e-3
+    assert densities[1].min() >= 0
+    np.testing.assert_allclose(
+        svi_model.get_svi_total_variance(log_moneyness, **fitted),
+        total_variance,
+        atol=0.15 * total_variance.mean(),
+    )
+
+
 def test_risk_neutral_density_recovers_the_lognormal_density():
     """
     A flat smile gives a lognormal density. The three-point second difference is accurate
@@ -266,3 +327,28 @@ def test_barrier_option_on_a_grid_with_negative_and_positive_rates():
     assert np.isfinite(grid).all()
     np.testing.assert_allclose(grid.ravel(), single, rtol=1e-12)
     np.testing.assert_allclose(grid[0], 10.0)
+
+
+@pytest.mark.parametrize(
+    ("volatility", "time_to_expiration"), [(0.0, 1.0), (0.2, 0.0), (0.0, 0.0)]
+)
+def test_an_asian_option_without_uncertainty_is_worth_its_discounted_payoff(
+    volatility, time_to_expiration
+):
+    strikes = np.array([90.0, 100.0, 110.0])
+    average = 100 * np.exp(0.5 * 0.03 * time_to_expiration)
+    discount = np.exp(-0.03 * time_to_expiration)
+
+    for put_option, sign in ((False, 1), (True, -1)):
+        np.testing.assert_allclose(
+            exotics_model.get_asian_option(
+                100.0,
+                strikes,
+                0.03,
+                volatility,
+                time_to_expiration,
+                put_option=put_option,
+            ),
+            discount * np.maximum(sign * (average - strikes), 0),
+            atol=1e-12,
+        )

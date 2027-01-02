@@ -487,7 +487,9 @@ def get_finite_difference_option_values(
     $$V(S, K, tau) = K * v(ln(S / K), tau)$$, so the equation is solved once for a strike of 1 on a
     grid of log moneyness that covers every strike, and stepping from expiration back to
     today passes every time to expiration on the way. The value of each strike is read off
-    the grid at $$ln(S / K)$$ with a cubic spline.
+    the grid at $$ln(S / K)$$ with a cubic spline. A call is solved as the put it mirrors,
+    $$C(S, K, r, q) = P(K, S, q, r)$$ (McDonald and Schroder, 1998), whose value is bounded, so it
+    stays accurate at a high volatility and a long time to expiration.
 
     A grid sized for the longest expiration is too coarse for one a day away, so the times
     to expiration are solved in groups whose longest is at most four times their shortest,
@@ -554,6 +556,8 @@ def get_finite_difference_option_values(
         Type." Mathematical Proceedings of the Cambridge Philosophical Society, 43(1),
         50-67. Brennan, M. J., & Schwartz, E. S. (1977). "The Valuation of American Put
         Options." The Journal of Finance, 32(2), 449-462.
+        McDonald, R. L., & Schroder, M. D. (1998). "A Parity Result for American Options."
+        The Journal of Computational Finance, 1(3), 5-13.
         - QuantLib's FdBlackScholesVanillaEngine is used on a 4,000 by 4,000 grid.
 
     As an example:
@@ -594,10 +598,19 @@ def get_finite_difference_option_values(
         rannacher_steps,
         exercise_method,
     )
-    sign = -1 if put_option else 1
-    moneyness = np.log(stock_price / strikes)
     values = np.empty((strikes.size, times.size))
-    values[:, times == 0] = np.maximum(sign * (stock_price - strikes), 0.0)[:, None]
+    values[:, times == 0] = np.maximum(
+        (strikes - stock_price) if put_option else (stock_price - strikes), 0.0
+    )[:, None]
+    # A call is solved as the put with the stock and strike price, and the two rates, swapped.
+    # The value of a call grows without bound over the grid, which the steps of the grid
+    # follow ever worse as the volatility rises; that of a put is at most the strike price.
+    moneyness = np.log(stock_price / strikes)
+    scale = strikes
+    if not put_option:
+        moneyness = -moneyness
+        scale = np.full(strikes.shape, float(stock_price))
+        risk_free_rate, dividend_yield = dividend_yield, risk_free_rate
     positive = np.unique(times[times > 0])
 
     if positive.size == 0 or strikes.size == 0:
@@ -622,7 +635,7 @@ def get_finite_difference_option_values(
             max(moneyness.max(), 0.0) + width,
             price_steps,
         )
-        payoff = np.maximum(sign * (np.exp(grid) - 1), 0.0)
+        payoff = np.maximum(1 - np.exp(grid), 0.0)
         levels = _theta_scheme(
             grid,
             payoff,
@@ -634,15 +647,15 @@ def get_finite_difference_option_values(
             time_steps,
             rannacher_steps,
             _vanilla_boundaries(
-                grid, risk_free_rate, dividend_yield, put_option, american_option
+                grid, risk_free_rate, dividend_yield, True, american_option
             ),
             obstacle=(lambda _time, payoff=payoff: payoff) if american_option else None,
-            exercise_low=put_option,
+            exercise_low=True,
             exercise_method=exercise_method,
         )
 
         for time, level in zip(group, levels, strict=True):
-            values[:, times == time] = (strikes * CubicSpline(grid, level)(moneyness))[
+            values[:, times == time] = (scale * CubicSpline(grid, level)(moneyness))[
                 :, None
             ]
 
@@ -694,7 +707,9 @@ def get_finite_difference_option(
     payoff does not set off oscillations. The grid reaches five standard deviations of the
     log price beyond the stock and strike price, with the discounted intrinsic value at its
     ends, and has a grid point at the strike price; the value at the stock price is read
-    off with a cubic spline.
+    off with a cubic spline. A call is solved as the put it mirrors,
+    $$C(S, K, r, q) = P(K, S, q, r)$$ (McDonald and Schroder, 1998), whose value is bounded, so it
+    stays accurate at a high volatility and a long time to expiration.
 
     American options are solved at every step as a linear complementarity problem, by the
     direct method of Brennan and Schwartz (1977), which eliminates towards the exercise

@@ -13,7 +13,7 @@ balance sheets), the Fixed Income
 sources (the ECB policy rates and Euribor, the Bundesbank, Bank of Canada, Riksbank,
 Norges Bank, the Reserve Bank of Australia, the New York Fed, the Treasury's HQM curve
 and FedInvest prices, EIOPA and ESMA's CEREP), Kenneth French's factor library, Aswath
-Damodaran's datasets, FINRA, and Yahoo Finance (prices, exchange rates, financial
+Damodaran's datasets, FINRA, the Finance Database, and Yahoo Finance (prices, exchange rates, financial
 statements, statistics, option chains, the asset class proxies and the commodity futures
 curves).
 
@@ -38,6 +38,8 @@ import pandas as pd
 import pytest
 
 from financetoolkit import finra_model, historical_model, yfinance_model
+from financetoolkit.discovery.instruments import instruments_model
+from financetoolkit.discovery.sources import finance_database_model
 from financetoolkit.economics.history.history_controller import ASSET_CLASS_PROXIES
 from financetoolkit.economics.sources import (
     bea_model,
@@ -1081,6 +1083,12 @@ STATIC_SOURCES = {
         "Implied Equity Risk Premium",
         (0.01, 0.1),
     ),
+    # The premium of a mature market and up, per country.
+    "Damodaran country equity risk premiums": (
+        damodaran_premium_model.get_market_risk_premium,
+        "Total Equity Risk Premium",
+        (0.02, 0.5),
+    ),
     "Damodaran synthetic rating table": (
         damodaran_model.get_synthetic_rating_table,
         "Default Spread",
@@ -1359,6 +1367,37 @@ def test_yahoo_finance_financial_statement(name):
         ), f"{name} has an implausible {item} {data.loc[item, latest]}"
 
 
+@pytest.mark.parametrize(
+    "asset_class",
+    list(finance_database_model.ASSET_CLASSES),
+    ids="Finance Database {}".format,
+)
+def test_finance_database(asset_class):
+    """Every file has the columns that the lists, filters and searches use."""
+    columns = finance_database_model.get_columns(asset_class)
+
+    assert {
+        *instruments_model.LIST_COLUMNS[asset_class],
+        *instruments_model.CATEGORIES[asset_class],
+        "summary",
+    } <= set(columns), f"The Finance Database {asset_class} miss columns: {columns}"
+    assert (
+        len(instruments_model.get_instruments(asset_class)) > 1000  # noqa: PLR2004
+    ), f"The Finance Database has few {asset_class}"
+
+
+@pytest.mark.parametrize("name", ["Yahoo Finance commodity futures"])
+def test_every_listed_commodity_has_a_price_history(name):
+    without_history = [
+        symbol
+        for symbol in instruments_model.get_commodity_list().index
+        if len(yfinance_model.get_historical_data(symbol, START, END))
+        < 5  # noqa: PLR2004
+    ]
+
+    assert not without_history, f"{name} without prices: {without_history}"
+
+
 @pytest.mark.parametrize("name", ["Yahoo Finance statistics"])
 def test_yahoo_finance_statistics(name):
     statistics = yfinance_model.get_historical_statistics(YAHOO_TICKER)
@@ -1368,10 +1407,27 @@ def test_yahoo_finance_statistics(name):
     assert information["financialCurrency"] == "USD"
     assert pd.Timestamp(information["lastFiscalYearEnd"]) <= pd.Timestamp(TODAY)
 
+    # The quote summary gives BRL for Petrobras, which reports in USD.
+    reported = yfinance_model.get_reported_currencies("PBR")
+    assert set(reported) == {"annual", "quarterly"}
+    assert {code for dates in reported.values() for code in dates.values()} == {"USD"}
+
     periods = pd.PeriodIndex([str(TODAY.year - 1)], freq="Y")
     statement = yfinance_model.get_statistics_statement(YAHOO_TICKER, periods)
 
     assert statement.loc["financialCurrency"].eq("USD").all()
+
+
+@pytest.mark.parametrize("ranking", ["gainers", "losers", "most_active"])
+def test_yahoo_finance_market_movers(ranking, caplog):
+    movers = fetch_or_explain(
+        f"Yahoo Finance {ranking}",
+        lambda: yfinance_model.get_market_movers(ranking),
+        caplog,
+    )
+
+    assert not movers.empty
+    assert movers[["Price", "Change %"]].notna().all(axis=None)
 
 
 @pytest.mark.parametrize("name", ["Yahoo Finance option chain"])

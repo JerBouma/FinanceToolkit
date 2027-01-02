@@ -133,6 +133,7 @@ def to_series_columns(
     reference: SeriesReference,
     benchmark: str | None = None,
     entities_are_columns: bool = False,
+    entities_change_result: bool = True,
 ) -> pd.DataFrame:
     """
     Arranges the answer of an indicator as series by date: the dates become the rows,
@@ -153,6 +154,9 @@ def to_series_columns(
         entities_are_columns (bool, optional): Whether the entities name the columns of an
             answer that has no tickers or countries (the factor returns of Ken French's data
             library), so at least one of them has to be a column. Defaults to False.
+        entities_change_result (bool, optional): Whether the indicator answers per ticker or
+            country. One that does not (the US Treasury rates) is named after the indicator
+            rather than after the country asked for. Defaults to True.
 
     Returns:
         pd.DataFrame: The series, a column each, by date.
@@ -160,10 +164,16 @@ def to_series_columns(
     Raises:
         ValueError: When the answer has no dates or no matching column.
     """
+    # What a series without its ticker or country as a label is named after.
+    owner = (
+        reference.entities[0]
+        if entities_change_result
+        else reference.indicator.removeprefix("get_").replace("_", " ").title()
+    )
     if isinstance(result, pd.Series):
         name = result.name
         if name is None:
-            name = reference.entities[0] if len(reference.entities) == 1 else "Value"
+            name = owner if len(reference.entities) == 1 else "Value"
         frame = result.to_frame(str(name))
     elif isinstance(result, pd.DataFrame):
         frame = result
@@ -240,8 +250,8 @@ def to_series_columns(
             # Named after its ticker or country, so the same field of two references
             # (AAPL's and MSFT's Revenue) stays two series.
             if not has_entity and len(reference.entities) == 1:
-                levels = [reference.entities[0], *levels]
-            names.append(" ".join(levels) if levels else reference.entities[0])
+                levels = [owner, *levels]
+            names.append(" ".join(levels) if levels else owner)
     selected.columns = names
     return selected
 

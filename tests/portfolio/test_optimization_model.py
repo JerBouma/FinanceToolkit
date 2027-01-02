@@ -2455,6 +2455,53 @@ def test_james_stein_does_not_shrink_two_assets_and_keeps_equal_averages():
         estimation_model.get_bodnar_okhrin_parolya_expected_returns(returns.iloc[:5])
 
 
+def test_bop_expected_returns_handles_zero_grand_mean_and_equal_averages():
+    returns, _ = _reference_returns()
+
+    # Distinct asset averages whose grand mean is zero (or floating-point noise around zero):
+    # shifting every return by a constant shifts the estimate by the same constant and keeps alpha.
+    centered = returns - returns.mean()
+    offsets = np.array([0.001, -0.001, 0.0, 0.002, -0.002])
+    zero_grand_mean = centered + offsets
+    shifted = zero_grand_mean + 0.001
+
+    mu_zero, alpha_zero, beta_zero = (
+        estimation_model.get_bodnar_okhrin_parolya_expected_returns(zero_grand_mean)
+    )
+    mu_shifted, alpha_shifted, beta_shifted = (
+        estimation_model.get_bodnar_okhrin_parolya_expected_returns(shifted)
+    )
+
+    assert np.isfinite(mu_zero).all()
+    assert np.isfinite(alpha_zero) and np.isfinite(beta_zero)
+    assert np.allclose(mu_zero + 0.001, mu_shifted, atol=1e-12)
+    assert alpha_zero == pytest.approx(alpha_shifted, abs=1e-12)
+    assert np.allclose(
+        alpha_zero * zero_grand_mean.mean().to_numpy() + beta_zero, mu_zero, atol=1e-12
+    )
+    assert np.allclose(
+        alpha_shifted * shifted.mean().to_numpy()
+        + beta_shifted * shifted.mean().mean(),
+        mu_shifted,
+        atol=1e-12,
+    )
+
+    # Equal averages across all assets (including centered returns) stay at the common average
+    # instead of dividing by zero or exploding from floating-point rounding.
+    equal = centered + 0.0004
+    mu_equal, alpha_equal, beta_equal = (
+        estimation_model.get_bodnar_okhrin_parolya_expected_returns(equal)
+    )
+    assert np.allclose(mu_equal, 0.0004, atol=1e-12)
+    assert (alpha_equal, beta_equal) == (0.0, 1.0)
+
+    mu_centered, alpha_centered, beta_centered = (
+        estimation_model.get_bodnar_okhrin_parolya_expected_returns(centered)
+    )
+    assert np.allclose(mu_centered, 0.0, atol=1e-12)
+    assert (alpha_centered, beta_centered) == (0.0, 1.0)
+
+
 def test_shrunk_and_gerber_covariances_match_the_libraries():
     returns, _ = _reference_returns()
     # PyPortfolioOpt 1.6.0 CovarianceShrinkage(frequency=1).shrunk_covariance(delta=0.1)
@@ -4416,6 +4463,33 @@ def test_onc_redoes_the_clusters_of_below_average_quality():
     assert set(labels[:8]).isdisjoint(labels[8:])
 
 
+def test_onc_ignores_clusters_with_constant_nonzero_silhouettes():
+    # Three equidistant assets at distance 0.4 have identical silhouettes (~0.731) whose
+    # floating-point std() is ~1.11e-16 instead of 0; that cluster has no silhouette dispersion
+    # and must be skipped rather than inflating the average quality and triggering re-clustering
+    # of both remaining blocks.
+    def build_distance(intra_distance: float) -> pd.DataFrame:
+        matrix = np.full((11, 11), 1.0)
+        matrix[:3, :3] = intra_distance
+        matrix[3:7, 3:7] = 0.38
+        matrix[3, 4] = matrix[4, 3] = 0.02
+        matrix[5, 6] = matrix[6, 5] = 0.06
+        matrix[3, 5] = matrix[5, 3] = 0.34
+        matrix[7:11, 7:11] = 0.18
+        matrix[7, 8] = matrix[8, 7] = 0.12
+        matrix[9, 10] = matrix[10, 9] = 0.22
+        matrix[7, 9] = matrix[9, 7] = 0.16
+        matrix = 0.5 * (matrix + matrix.T)
+        np.fill_diagonal(matrix, 0.0)
+        return pd.DataFrame(matrix)
+
+    labels = estimation_model.get_optimal_number_of_clusters(build_distance(0.4))
+    reference = estimation_model.get_optimal_number_of_clusters(build_distance(0.5))
+
+    np.testing.assert_array_equal(labels, reference)
+    np.testing.assert_array_equal(labels, [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2])
+
+
 def test_the_silhouette_coefficients_match_the_definition():
     rng = np.random.default_rng(0)
     points = rng.standard_normal((7, 3))
@@ -5096,3 +5170,41 @@ def test_the_gnpr_histograms_sit_on_the_common_grid_of_multiples_of_the_bandwidt
     assert distance.loc["A", "B"] == pytest.approx(0.581467331055, rel=1e-9)
     assert distance.loc["A", "C"] == pytest.approx(0.516406512019, rel=1e-9)
     assert distance.loc["B", "C"] == pytest.approx(0.554477218364, rel=1e-9)
+
+
+def test_maximum_sharpe_matches_expected_returns_by_asset():
+    expected = optimization_model.get_maximum_sharpe_weights(
+        EXPECTED_RETURNS, COVARIANCE
+    )
+    result = optimization_model.get_maximum_sharpe_weights(
+        EXPECTED_RETURNS.iloc[::-1], COVARIANCE
+    )
+    pd.testing.assert_series_equal(result, expected)
+
+
+def test_mean_variance_matches_expected_returns_by_asset():
+    weights = optimization_model.get_mean_variance_weights(
+        EXPECTED_RETURNS.iloc[::-1], COVARIANCE, target_return=0.1
+    )
+    assert weights @ EXPECTED_RETURNS == pytest.approx(0.1, abs=1e-6)
+
+
+def test_the_frontier_matches_expected_returns_by_asset():
+    frontier = optimization_model.get_efficient_frontier(
+        EXPECTED_RETURNS.iloc[::-1], COVARIANCE, points=5
+    )
+    assert frontier["Expected Return"].is_monotonic_increasing
+    assert frontier["Expected Return"].iloc[-1] == pytest.approx(EXPECTED_RETURNS.max())
+
+
+@pytest.mark.parametrize(
+    "optimizer",
+    [
+        optimization_model.get_maximum_sharpe_weights,
+        optimization_model.get_mean_variance_weights,
+        optimization_model.get_efficient_frontier,
+    ],
+)
+def test_the_optimizer_needs_an_expected_return_for_each_asset(optimizer):
+    with pytest.raises(ValueError, match="Every asset needs an expected return"):
+        optimizer(EXPECTED_RETURNS.rename({"A": "Other"}), COVARIANCE)

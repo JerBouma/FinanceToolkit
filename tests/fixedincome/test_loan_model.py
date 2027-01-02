@@ -79,3 +79,62 @@ def test_get_amortization_schedule_needs_whole_payments():
     assert (
         len(loan_model.get_amortization_schedule(1000, 0.06, 0.1 * 3, 10)) == 3
     )  # noqa: PLR2004
+
+
+def test_loans_at_rates_close_to_zero():
+    # Adding the monthly rate to one rounds to one for both nonzero rates.
+    rates = pd.Series([-1e-16, 0.0, 1e-16], index=["a", "b", "c"], name="Rate")
+    payments = loan_model.get_loan_payment(360_000, rates, 30)
+    loans = loan_model.get_affordable_loan(1000, rates, 30)
+    pd.testing.assert_series_equal(
+        payments, pd.Series(1000.0, index=rates.index, name="Rate"), rtol=1e-13, atol=0
+    )
+    pd.testing.assert_series_equal(
+        loans, pd.Series(360_000.0, index=rates.index, name="Rate"), rtol=1e-13, atol=0
+    )
+
+    schedule = loan_model.get_amortization_schedule(360_000, 1e-16, 30)
+    np.testing.assert_allclose(
+        schedule["Balance"], np.arange(359, -1, -1) * 1000, rtol=1e-13
+    )
+
+
+def test_balance_with_one_payment_left():
+    # At high rates the accumulated principal and payments nearly cancel.
+    schedule = loan_model.get_amortization_schedule(360_000, 1.5, 30)
+    assert schedule["Balance"].iloc[-2] == pytest.approx(
+        schedule["Payment"].iloc[-1] / (1 + 1.5 / 12), rel=1e-13
+    )
+
+
+def test_loan_terms_without_an_annuity_are_refused():
+    # A term of zero gave a payment of -inf and a negative term a negative payment;
+    # the loans controller already refuses these terms, and so does the model.
+    for years in (0, -1):
+        with pytest.raises(ValueError, match="years must be above 0"):
+            loan_model.get_loan_payment(1000, 0.05, years)
+        with pytest.raises(ValueError, match="years must be above 0"):
+            loan_model.get_affordable_loan(100, 0.05, years)
+        with pytest.raises(ValueError, match="years must be above 0"):
+            loan_model.get_amortization_schedule(1000, 0.05, years)
+
+    with pytest.raises(ValueError, match="principal must be above 0"):
+        loan_model.get_loan_payment(0, 0.05, 1)
+    with pytest.raises(ValueError, match="payment must be above 0"):
+        loan_model.get_affordable_loan(0, 0.05, 1)
+    with pytest.raises(ValueError, match="payments_per_year must be above 0"):
+        loan_model.get_loan_payment(1000, 0.05, 1, 0)
+    # -100% a payment or below: a balance cannot grow back from nothing.
+    with pytest.raises(ValueError, match="rate must be above -12"):
+        loan_model.get_loan_payment(1000, -12, 1)
+    with pytest.raises(ValueError, match="rate must be above -12"):
+        loan_model.get_loan_payment(1000, pd.Series([0.05, -13.0]), 1)
+
+    # A negative rate above -100% a payment still has an annuity.
+    assert loan_model.get_loan_payment(1000, -0.05, 1) > 0
+
+
+def test_a_missing_rate_has_no_payment():
+    payment = loan_model.get_loan_payment(1000, pd.Series([0.05, np.nan]), 1)
+
+    assert payment.isna().tolist() == [False, True]

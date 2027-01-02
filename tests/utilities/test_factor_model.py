@@ -496,3 +496,30 @@ def test_a_factor_portfolio_is_no_metric_to_analyse():
         factor_model.get_daily_factors(
             FiveMetrics(), ["get_factor_portfolios"], {}, {}, ["A", "B", "C"]
         )
+
+
+def test_alpha_beta_are_nan_for_constant_nonzero_universe_returns():
+    dates = pd.bdate_range("2024-01-01", periods=20)
+    factor_returns = pd.Series(np.linspace(-0.02, 0.02, len(dates)), index=dates)
+    universe_returns = pd.Series(0.01, index=dates)
+
+    alpha, beta = factor_model.get_alpha_beta(factor_returns, universe_returns, 252.0)
+
+    assert np.isnan(alpha)
+    assert np.isnan(beta)
+
+
+def test_ic_summary_is_nan_for_constant_nonzero_ic():
+    ic = pd.DataFrame({"1 Month": [0.01] * 10})
+
+    summary = factor_model.summarize_information_coefficient(ic)
+
+    for row in (
+        "IC Standard Deviation",
+        "IC Information Ratio",
+        "t-Statistic",
+        "P-Value",
+        "IC Skewness",
+        "IC Kurtosis",
+    ):
+        assert np.isnan(summary.loc[row, "1 Month"])

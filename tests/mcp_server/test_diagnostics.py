@@ -92,6 +92,7 @@ def test_a_refusal_is_the_reason_next_to_warnings(words):
     [
         "get_x could not be calculated for AAPL. ValueError: No objects to concatenate",
         "get_x could not be calculated for AAPL due to missing data. IndexError: x",
+        "_capital_asset_pricing_inputs could not be calculated for AAPL. ValueError: x",
     ],
 )
 def test_a_failure_for_want_of_data_gives_way_to_the_warning_that_names_it(failure):
@@ -100,6 +101,24 @@ def test_a_failure_for_want_of_data_gives_way_to_the_warning_that_names_it(failu
 
     assert diagnostics_model.summarize_reasons([warning, failure]) == warning
     assert diagnostics_model.summarize_reasons([failure]) == failure
+
+
+def test_an_answer_without_values_names_the_cause_rather_than_how_values_read():
+    fiscal_years = (
+        "The fiscal years of these companies end in different months (AAPL September, MSFT "
+        "June), so the same year covers different months. calendar_years=True on the balance "
+        "sheet, income and cash flow statements is required to align them."
+    )
+    cause = (
+        "The composite equity issuance compares the market cap with that of 5 periods earlier, "
+        "and 3 periods of statements and prices were available, so it could not be calculated."
+    )
+    failure = "get_x could not be calculated for AAPL. ValueError: No objects"
+
+    # A warning that explains why there are no values is a cause, whatever its last words.
+    assert diagnostics_model.summarize_reasons([fiscal_years, cause, failure]) == cause
+    assert diagnostics_model.summarize_reasons([fiscal_years, failure]) == failure
+    assert "calendar_years=true" in diagnostics_model.summarize_reasons([fiscal_years])
 
 
 def test_a_series_reads_the_errors_of_its_own_series(monkeypatch):
@@ -218,17 +237,17 @@ def test_an_empty_result_is_not_cached(tmp_path, monkeypatch):
     )
 
     arguments = {
-        "module_name": "economics",
-        "method_name": "get_x",
-        "category": "standalone",
         "countries": ["United States"],
         "start_date": "2026-01-01",
         "end_date": "2026-10-01",
     }
 
-    assert provider.call_method(**arguments).empty
+    assert provider.call_method("economics", "get_x", "standalone", **arguments).empty
     # The empty answer was not stored, so the second call reaches the source again.
-    assert provider.call_method(**arguments).iloc[0, 0] == 0.04
+    assert (
+        provider.call_method("economics", "get_x", "standalone", **arguments).iloc[0, 0]
+        == 0.04
+    )
 
 
 @pytest.mark.parametrize(
@@ -258,19 +277,31 @@ def test_an_answer_without_a_currency_or_exchange_rate_is_not_cached(
     monkeypatch.setattr(provider, "call_standalone_module_functionality", calculate)
 
     arguments = {
-        "module_name": "economics",
-        "method_name": "get_x",
-        "category": "standalone",
         "countries": ["United States"],
         "start_date": "2026-01-01",
         "end_date": "2026-10-01",
     }
 
     with diagnostics_model.capture_call_messages():
-        assert provider.call_method(**arguments).iloc[0, 0] == 0.0
+        assert (
+            provider.call_method("economics", "get_x", "standalone", **arguments).iloc[
+                0, 0
+            ]
+            == 0.0
+        )
         # Once it is found the answer differs, so the first one was not stored.
-        assert provider.call_method(**arguments).iloc[0, 0] == -0.2  # noqa: PLR2004
-        assert provider.call_method(**arguments).iloc[0, 0] == -0.2  # noqa: PLR2004
+        assert (
+            provider.call_method("economics", "get_x", "standalone", **arguments).iloc[
+                0, 0
+            ]
+            == -0.2
+        )  # noqa: PLR2004
+        assert (
+            provider.call_method("economics", "get_x", "standalone", **arguments).iloc[
+                0, 0
+            ]
+            == -0.2
+        )  # noqa: PLR2004
     assert not results
 
 
@@ -553,8 +584,8 @@ def test_messages_name_the_tool_arguments_rather_than_the_python_api():
         == "It needs a Toolkit with a currency, e.g. currency='EUR'."
     )
     assert (
-        diagnostics_model.with_tool_arguments("Pass accept_licence=True to confirm.")
-        == "Pass accept_licence=true to confirm."
+        diagnostics_model.with_tool_arguments("Pass put_option=True for the puts.")
+        == "Pass put_option=true for the puts."
     )
     assert (
         diagnostics_model.with_tool_arguments(

@@ -43,12 +43,9 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
+from financetoolkit.utilities.statistics_model import get_shared_observations
 
 logger = get_logger()
-
-
-# The price columns the Toolkit carries forward on the dates a ticker did not trade.
-PRICE_COLUMNS = ("Open", "High", "Low", "Close", "Adj Close")
 
 
 @filter_shown_columns
@@ -212,11 +209,12 @@ class EconometricsBase:
         one, an asset listed later, another holiday calendar -- does not cut the others
         down to the shared dates. Methods that combine series date by date (regressions,
         VAR, cointegration systems) pass the `tickers` they use and keep the dates all of
-        those series have, so a series outside the model never removes dates.
+        those series have, so a series outside the model never removes dates. The returns on
+        them are those since the previous date they share, see `get_shared_observations`.
 
-        The Toolkit's prices are NaN on the dates a ticker did not trade (an exchange
-        holiday next to a benchmark that traded), see `helpers.mask_non_trading_days`: the
-        carried-forward price is not an observation.
+        The Toolkit's columns are NaN on the dates a ticker did not trade (an exchange
+        holiday next to a benchmark that traded), see `helpers.mask_non_trading_days`: neither
+        the carried-forward price nor the volume of 0 is an observation.
         """
         check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
 
@@ -235,9 +233,7 @@ class EconometricsBase:
                 )
             data = (
                 mask_non_trading_days(frame, column)
-                if self._fills_non_trading_days
-                and column in PRICE_COLUMNS
-                and "Return" in frame.columns
+                if self._fills_non_trading_days and "Return" in frame.columns
                 else frame[column]
             ).loc[self._start_date : self._end_date]
             if tickers is not None:
@@ -262,10 +258,24 @@ class EconometricsBase:
                 )
 
             self._data_cache[key] = (
-                data.dropna(how="all") if tickers is None else data.dropna()
+                data.dropna(how="all")
+                if tickers is None
+                else get_shared_observations(data, column, self._changes)
             )
 
         return self._data_cache[key]
+
+    def _get_shared_pair(
+        self, data: pd.DataFrame, first: str, second: str, column: str
+    ) -> tuple[pd.Series, pd.Series]:
+        """
+        Two of the series on the dates both have an observation, see `get_shared_observations`.
+        """
+        pair = get_shared_observations(
+            data[list(dict.fromkeys([first, second]))], column, self._changes
+        )
+
+        return pair[first], pair[second]
 
     def _get_tickers(self, include_benchmark: bool = False) -> list[str]:
         """

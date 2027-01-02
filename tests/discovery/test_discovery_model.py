@@ -7,60 +7,6 @@ from financetoolkit.discovery import discovery_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
-@pytest.fixture(name="responses")
-def fixture_responses(monkeypatch):
-    """Answer the search and quote endpoints offline, recording every URL."""
-    requested: list[str] = []
-
-    def fake(url, user_subscription="Free", sleep_timer=True):  # noqa: ARG001
-        requested.append(url)
-
-        if "/search-isin" in url:
-            # Ranked by market capitalisation in each listing's own currency.
-            return pd.DataFrame(
-                {
-                    "symbol": ["AAPL.MX", "APC.DE", "AAPL"],
-                    "name": "Apple Inc.",
-                    "isin": "US0378331005",
-                    "marketCap": [91e12, 4.4e12, 4.9e12],
-                }
-            )
-        if "/batch-quote" in url:
-            return pd.DataFrame(
-                {
-                    "symbol": ["AAPL.MX", "APC.DE", "AAPL"],
-                    "exchange": ["MEX", "XETRA", "NASDAQ"],
-                    "volume": [8298, 46309, 37881199],
-                }
-            )
-
-        return pd.DataFrame()
-
-    monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
-
-    return requested
-
-
-def test_an_isin_is_searched_as_an_isin_and_its_primary_listing_comes_first(responses):
-    listings = discovery_model.get_instruments(
-        api_key="KEY", query="US0378331005", search_method="isin"
-    )
-
-    # Asked with `query`, the endpoint answers with Apple whatever the ISIN.
-    assert "search-isin?isin=US0378331005&" in responses[0]
-    assert list(listings.index) == ["AAPL", "APC.DE", "AAPL.MX"]
-    assert listings.loc["AAPL", "Exchange Code"] == "NASDAQ"
-
-
-def test_an_unknown_search_method_is_refused(responses):
-    with pytest.raises(InvalidArgumentError, match="search_method must be one of"):
-        discovery_model.get_instruments(
-            api_key="KEY", query="X", search_method="ticker"
-        )
-
-    assert responses == []
-
-
 @pytest.fixture(name="screener")
 def fixture_screener(monkeypatch):
     """Answer the screener, exchange and exchange rate endpoints offline."""
@@ -250,6 +196,70 @@ def test_movers_changes_are_decimals(monkeypatch, function, ascending):
         assert movers["Change %"].is_monotonic_increasing == ascending
 
 
+@pytest.mark.parametrize("api_key", [None, "KEY"])
+@pytest.mark.parametrize(
+    ("function", "query", "order"),
+    [
+        (discovery_model.get_biggest_gainers, "day_gainers", ["B", "A"]),
+        (discovery_model.get_biggest_losers, "day_losers", ["A", "B"]),
+        (discovery_model.get_most_active_stocks, "most_actives", ["A", "B"]),
+    ],
+)
+def test_yahoo_finance_gives_the_movers_without_financial_modeling_prep(
+    monkeypatch, caplog, api_key, function, query, order
+):
+    from financetoolkit import yfinance_model
+
+    asked = []
+
+    def screen(name, count):
+        asked.append((name, count))
+        quote = {"regularMarketPrice": 10.0, "regularMarketChange": 1.0}
+        return {
+            "quotes": [
+                {
+                    **quote,
+                    "symbol": "A",
+                    "shortName": "A Inc.",
+                    "regularMarketChangePercent": 5.0,
+                    "fullExchangeName": "NYSE",
+                },
+                {
+                    **quote,
+                    "symbol": "B",
+                    "longName": "B Incorporated",
+                    "shortName": "B",
+                    "regularMarketChangePercent": 12.5,
+                    "fullExchangeName": "NasdaqGS",
+                },
+            ]
+        }
+
+    # The limit of the plan leaves the request empty.
+    monkeypatch.setattr(
+        discovery_model, "get_cached_financial_data", lambda **_: pd.DataFrame()
+    )
+    monkeypatch.setattr(yfinance_model.yf, "screen", screen)
+
+    movers = function(api_key=api_key)
+
+    assert asked == [(query, yfinance_model.MAXIMUM_MARKET_MOVERS)]
+    assert list(movers.index) == order and movers.index.name == "Symbol"
+    assert list(movers.columns) == discovery_model.MOVER_COLUMNS
+    assert movers.loc["B", "Change %"] == pytest.approx(0.125)
+    assert movers["Name"].to_dict() == {"A": "A Inc.", "B": "B Incorporated"}
+    assert "at least $2 billion" in caplog.text
+
+    # A refusal, or an answer without a result, gives an empty list.
+    for error in (yfinance_model.yf.exceptions.YFRateLimitError(), IndexError()):
+
+        def refuse(name, count, error=error):  # noqa: ARG001
+            raise error
+
+        monkeypatch.setattr(yfinance_model.yf, "screen", refuse)
+        assert function(api_key=api_key).empty
+
+
 def test_free_float_of_all_stocks_is_a_decimal(monkeypatch):
     def fake(url, user_subscription="Free"):  # noqa: ARG001
         return pd.DataFrame(
@@ -376,11 +386,9 @@ def test_names_with_ampersands_are_sent_whole(monkeypatch):
 
     monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
 
-    discovery_model.get_instruments(api_key="KEY", query="AT&T")
     discovery_model.get_sector_performance(api_key="KEY", sector="Aerospace & Defense")
 
-    assert "query=AT%26T&apikey=KEY" in requested[0]
-    assert "sector=Aerospace%20%26%20Defense&" in requested[1]
+    assert "sector=Aerospace%20%26%20Defense&" in requested[0]
 
 
 def test_the_upper_market_cap_bound_is_sent_in_the_currency_of_the_listings(
@@ -583,44 +591,6 @@ def test_get_sectors_performance_without_any_data_is_empty(monkeypatch):
     )
 
     assert discovery_model.get_sectors_performance("key").empty
-
-
-@pytest.mark.parametrize(
-    ("function", "endpoint", "row"),
-    [
-        (
-            "get_crypto_list",
-            "cryptocurrency-list",
-            {"symbol": "BTCUSD", "name": "Bitcoin", "exchange": "CCC"},
-        ),
-        (
-            "get_index_list",
-            "index-list",
-            {
-                "symbol": "^GSPC",
-                "name": "S&P 500",
-                "currency": "USD",
-                "exchange": "SNP",
-            },
-        ),
-    ],
-)
-def test_instrument_lists_are_indexed_by_symbol(monkeypatch, function, endpoint, row):
-    requested: list[str] = []
-
-    def fake(url, user_subscription="Free"):  # noqa: ARG001
-        requested.append(url)
-        return pd.DataFrame([row, {**row, "symbol": "AAA", "name": "First"}])
-
-    monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
-
-    result = getattr(discovery_model, function)("key")
-
-    assert f"/stable/{endpoint}?" in requested[0]
-    assert result.index.name == "Symbol"
-    assert list(result.index) == sorted(["AAA", row["symbol"]])
-    assert result.loc[row["symbol"], "Name"] == row["name"]
-    assert result.loc[row["symbol"], "Exchange"] == row["exchange"]
 
 
 def _calendar_responses(monkeypatch, releases_per_range=None):

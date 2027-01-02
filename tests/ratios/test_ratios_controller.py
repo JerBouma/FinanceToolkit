@@ -2934,6 +2934,16 @@ def test_get_factor_portfolios_refuses_more_quantiles_than_tickers(ratios_module
         ratios_module.get_factor_portfolios("valuation")
 
 
+def test_factor_portfolios_of_a_single_period_say_what_is_missing(caplog):
+    toolkit = _offline_toolkit()
+    toolkit._start_date = str(toolkit._daily_historical_data.index[-15])
+
+    with caplog.at_level("ERROR", logger="financetoolkit"):
+        toolkit.ratios.get_factor_portfolios(period="yearly")
+
+    assert "No portfolio has a return" in caplog.text
+
+
 def test_the_ratios_on_interest_paid_name_a_statement_without_it(caplog):
     # FinancialModelingPrep gives 0 where a cash flow statement does not state the interest
     # paid, so those periods are left out and the ticker is named rather than left silent.
@@ -3618,6 +3628,27 @@ def test_a_custom_ratio_with_a_broken_formula(ratios_module, formula):
 
     with pytest.raises(InvalidArgumentError, match="The formula of Broken"):
         module.collect_custom_ratios(custom_ratios_dict={"Broken": formula})
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "1 / 0",
+        "1 % 0",
+        "10 ** 400",
+        "9 ** 9 ** 9",
+        "(-1) ** 0.5",
+        "Revenue * (-1) ** 0.5",
+    ],
+)
+def test_a_custom_ratio_without_a_real_answer_is_refused(ratios_module, formula):
+    # Constants have no figures to turn an undefined answer into NaN: the formula is refused like
+    # a broken one, instead of crashing with a ZeroDivisionError or OverflowError, building an
+    # enormous integer, or silently keeping the real part of a complex answer.
+    with pytest.raises(InvalidArgumentError, match="The formula of Broken"):
+        copy.deepcopy(ratios_module).collect_custom_ratios(
+            custom_ratios_dict={"Broken": formula}
+        )
 
 
 def test_custom_ratios_take_any_name(ratios_module):

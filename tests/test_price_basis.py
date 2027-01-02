@@ -147,3 +147,61 @@ def test_a_return_without_dividends_is_the_price_return(monkeypatch):
 
     # The adjusted close holds the dividends, so without them the Return is on the Close.
     assert columns == ["Close", "Adj Close"]
+
+
+def test_equal_highs_stay_equal_after_the_adjustment():
+    from financetoolkit.technicals.technicals_controller import Technicals
+
+    # AT&T (T) with the adjusted close as Yahoo Finance returns it.
+    prices = pd.DataFrame.from_dict(
+        {
+            "2024-05-31": [18.27, 17.47, 18.22, 16.19063377380371],
+            "2024-06-03": [18.33, 17.96, 18.01, 16.004024505615234],
+            "2024-06-04": [18.36, 17.9, 18.35, 16.306156158447266],
+            "2024-06-05": [18.32, 18.16, 18.3, 16.261722564697266],
+            "2024-06-06": [18.45, 18.22, 18.28, 16.24395179748535],
+            "2024-06-07": [18.22, 17.97, 18.1, 16.083999633789062],
+            "2024-06-10": [18.04, 17.75, 17.86, 15.870729446411133],
+            "2024-06-11": [17.95, 17.73, 17.86, 15.870729446411133],
+            "2024-06-12": [18.04, 17.57, 17.61, 15.648574829101562],
+            "2024-06-13": [17.68, 17.42, 17.67, 15.701891899108887],
+            "2024-06-14": [17.75, 17.49, 17.64, 15.6752347946167],
+            "2024-06-17": [17.7, 17.49, 17.67, 15.701891899108887],
+            "2024-06-18": [18.2, 17.86, 18.05, 16.039567947387695],
+            "2024-06-20": [18.16, 17.9, 18.11, 16.092884063720703],
+            "2024-06-21": [18.45, 18.07, 18.4, 16.350584030151367],
+        },
+        orient="index",
+        columns=["High", "Low", "Close", "Adj Close"],
+    )
+    prices.index = pd.PeriodIndex(prices.index, freq="D")
+    prices["Open"] = prices["Close"]
+    prices["Volume"] = 1e6
+    prices["Dividends"] = 0.0
+    historical = pd.concat({"T": prices}, axis=1).swaplevel(axis=1)
+    technicals = Technicals(["T"], {"daily": historical})
+
+    # The high of 18.45 came on 6 June and again on the last day, and the latest one counts.
+    # TA-Lib gives the same values.
+    aroon = technicals.get_aroon_indicator().iloc[-1]
+    assert aroon["Aroon Up"].item() == pytest.approx(100)
+    assert aroon["Aroon Down"].item() == pytest.approx(64.2857)
+
+    # The close takes the same factor, so a close at the high of its day stays at the high.
+    prices.loc["2024-06-21", "Close"] = 18.45
+    prices.loc["2024-06-21", "Adj Close"] = 18.45 * 0.8886191
+    historical = pd.concat({"T": prices}, axis=1).swaplevel(axis=1)
+    at_the_high = Technicals(["T"], {"daily": historical})._get_historical_data(
+        "daily", "Adj Close"
+    )
+    assert at_the_high["Adj Close"]["T"].iloc[-1] == at_the_high["High"]["T"].iloc[-1]
+
+    # A dividend still changes the factor from its ex-dividend date.
+    prices.loc["2024-06-14":, "Adj Close"] *= 1.01
+    prices.loc["2024-06-14", "Dividends"] = 0.18
+    historical = pd.concat({"T": prices}, axis=1).swaplevel(axis=1)
+    adjusted = Technicals(["T"], {"daily": historical})._get_historical_data(
+        "daily", "Adj Close"
+    )
+    factor = adjusted["High"]["T"] / prices["High"]
+    assert factor.iloc[-1] / factor.iloc[0] == pytest.approx(1.01, rel=1e-6)

@@ -2,6 +2,7 @@
 
 import logging
 import time
+from types import SimpleNamespace
 from typing import ClassVar
 
 import numpy as np
@@ -10,6 +11,7 @@ import pytest
 
 from financetoolkit import yfinance_model
 from financetoolkit.utilities import error_model
+from financetoolkit.yfinance_model import get_reported_currencies
 
 
 def metadata_ticker(meta: dict | Exception):
@@ -569,6 +571,75 @@ def test_a_52_53_week_company_is_labelled_and_dated_as_from_fmp(monkeypatch):
     assert availability.loc["HD"].isna().all()
 
 
+def test_reported_currencies_are_those_of_the_figures(monkeypatch, caplog):
+    def figure(date, currency):
+        return {"asOfDate": date, "currencyCode": currency}
+
+    class Client:
+        def get_raw_json(self, url, params):
+            assert url.endswith("/YPF") and params["symbol"] == "YPF"
+            return {
+                "timeseries": {
+                    "result": [
+                        {
+                            "meta": {"type": ["annualTotalAssets"]},
+                            "annualTotalAssets": [
+                                None,
+                                figure("2022-12-31", "ARS"),
+                                figure("2023-12-31", "USD"),
+                            ],
+                        },
+                        {"meta": {"type": ["quarterlyTotalAssets"]}},
+                    ]
+                }
+            }
+
+    monkeypatch.setattr(yfinance_model, "YfData", Client)
+    currencies = get_reported_currencies("YPF")
+    assert currencies == {"annual": {"2022-12-31": "ARS", "2023-12-31": "USD"}}
+
+    class Unreachable:
+        def get_raw_json(self, url, params):
+            raise OSError("timeout")
+
+    monkeypatch.setattr(yfinance_model, "YfData", Unreachable)
+    assert get_reported_currencies("YPF") is None
+
+    # The quote summary names one currency for the company, and not always the right one.
+    monkeypatch.setattr(yfinance_model, "get_reported_currencies", lambda _: currencies)
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_company_information",
+        lambda _: {"financialCurrency": "ARS", "lastFiscalYearEnd": ""},
+    )
+    periods = pd.PeriodIndex(["2021", "2022", "2023", "2024"], freq="Y")
+    statement = pd.DataFrame(
+        [[f"{period}-12-31" for period in periods]],
+        index=["periodEndDate"],
+        columns=periods,
+    )
+    statistics = yfinance_model.get_statistics_statement("YPF", periods, statement)
+    assert statistics.loc["financialCurrency"].tolist() == ["ARS", "ARS", "USD", "USD"]
+
+    # Without the end of the periods, the latest currency.
+    statistics = yfinance_model.get_statistics_statement("YPF", periods)
+    assert statistics.loc["financialCurrency"].eq("USD").all()
+
+    # The quarters have the currency of their own figures.
+    currencies["quarterly"] = {"2022-12-31": "USD"}
+    quarters = pd.PeriodIndex(["2022Q4"], freq="Q")
+    statistics = yfinance_model.get_statistics_statement("YPF", quarters)
+    assert statistics.loc["financialCurrency"].tolist() == ["USD"]
+    statistics = yfinance_model.get_statistics_statement("YPF", periods, statement)
+    assert statistics.loc["financialCurrency"].tolist() == ["ARS", "ARS", "USD", "USD"]
+
+    # Without an answer the currency of the company, with a warning that it can be wrong.
+    monkeypatch.setattr(yfinance_model, "get_reported_currencies", lambda _: None)
+    statistics = yfinance_model.get_statistics_statement("YPF", periods)
+    assert statistics.loc["financialCurrency"].eq("ARS").all()
+    assert "The currency of the figures of YPF could not be retrieved" in caplog.text
+
+
 def test_a_yearly_yahoo_statement_is_a_full_fiscal_year(monkeypatch):
     import pandas as pd
 
@@ -913,6 +984,21 @@ def test_option_expiry_dates_and_chains_come_from_yahoo_finance(monkeypatch):
     assert calls["strike"].tolist() == [100.0]
     assert puts["strike"].tolist() == [90.0]
     assert underlying_price == 101.5
+
+
+def test_options_of_a_share_class_are_asked_with_a_dash(monkeypatch):
+    asked = []
+
+    class NamedTicker(OptionsTicker):
+        def __init__(self, ticker):
+            asked.append(ticker)
+            super().__init__(ticker)
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", NamedTicker)
+    yfinance_model.get_option_expiry_dates("BRK.B")
+    yfinance_model.get_option_chain("BRK.B", "2026-12-18")
+
+    assert asked == ["BRK-B", "BRK-B"]
 
 
 @pytest.mark.parametrize(
@@ -1449,3 +1535,239 @@ def test_a_failed_request_is_no_ticker_without_dividends(
     ):
         events = retrieve("KO")
         assert events.empty if unknown else events is None
+
+
+def test_get_fund_information(monkeypatch):
+    fund = {
+        "quoteType": "ETF",
+        "longName": "SPDR S&P 500",
+        "fundInceptionDate": 727660800,
+        "netExpenseRatio": 0.0945,
+        "navPrice": 700.5,
+        "totalAssets": 1000,
+        "currency": "USD",
+    }
+    information = {
+        "SPY": fund,
+        # The net asset value of a fund listed in pence can be in dollars, which is not given.
+        "IUSA.L": {**fund, "currency": "GBp"},
+        # An inception date after the first trade, which cannot be.
+        "VOO": {**fund, "firstTradeDateMilliseconds": 700000000000},
+        "AAPL": {"quoteType": "EQUITY", "longName": "Apple Inc."},
+        "GONE": {},
+        "DOWN": None,
+    }
+    monkeypatch.setattr(yfinance_model, "get_info_of_ticker", information.get)
+    assert pd.isna(yfinance_model.get_fund_information("VOO")["Inception Date"])
+
+    spy = yfinance_model.get_fund_information("SPY")
+    assert spy["Expense Ratio"] == pytest.approx(0.000945)
+    assert spy["Inception Date"] == "1993-01-22"
+    assert spy["NAV"] == 700.5  # noqa: PLR2004
+    assert "isEtf" not in spy.index
+
+    london = yfinance_model.get_fund_information("IUSA.L")
+    assert london["Name"] == "SPDR S&P 500"
+    assert london[["NAV", "NAV Currency", "Assets Under Management"]].isna().all()
+
+    assert yfinance_model.get_fund_information("AAPL").empty
+    assert yfinance_model.get_fund_information("GONE").empty
+    assert yfinance_model.get_fund_information("DOWN") is None
+
+
+def test_get_fund_portfolio(monkeypatch):
+    class FundTicker:
+        def __init__(self, symbol):
+            self.symbol = symbol
+
+        @property
+        def funds_data(self):
+            if self.symbol in ("DOWN", "GONE"):
+                error = OSError("no answer")
+                error.response = SimpleNamespace(
+                    status_code=404 if self.symbol == "GONE" else 503
+                )
+                raise error
+            return self
+
+        @property
+        def asset_classes(self):
+            return {"stockPosition": 0.5 if self.symbol == "SPY" else 0.0}
+
+        @property
+        def sector_weightings(self):
+            if self.symbol == "AAPL":
+                raise yfinance_model.yf.exceptions.YFDataException(
+                    "No Fund data found."
+                )
+            return {"technology": 0.6, "financial_services": 0.4}
+
+        @property
+        def top_holdings(self):
+            return pd.DataFrame(
+                {"Name": ["Apple Inc"], "Holding Percent": [0.08]},
+                index=pd.Index(["AAPL"], name="Symbol"),
+            )
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", FundTicker)
+
+    sectors, holdings = yfinance_model.get_fund_portfolio("SPY")
+    # Half of the fund is in stocks.
+    assert sectors.to_dict() == {"Technology": 0.3, "Financial Services": 0.2}
+    assert holdings.loc["AAPL"].to_dict() == {"Name": "Apple Inc", "Weight": 0.08}
+
+    sectors, holdings = yfinance_model.get_fund_portfolio("AAPL")
+    assert sectors.empty and holdings.empty
+    assert yfinance_model.get_fund_portfolio("DOWN") is None
+    assert yfinance_model.get_fund_sectors("GONE").empty
+    # A bond fund.
+    assert yfinance_model.get_fund_sectors("BND").empty
+    assert not yfinance_model.get_fund_holdings("BND").empty
+
+
+class AnalystTicker:
+    """Stands in for a ticker with a 10-for-1 split on 2024-06-10."""
+
+    def __init__(self, symbol):
+        self.symbol = symbol
+
+    @property
+    def upgrades_downgrades(self):
+        return pd.DataFrame(
+            {
+                "Firm": ["Baird", "Baird", "Wedbush"],
+                "ToGrade": ["Buy", "Buy", "Hold"],
+                "FromGrade": ["Buy", "Hold", ""],
+                "Action": ["main", "up", "init"],
+                "currentPriceTarget": [150.0, 1200.0, 0.0],
+            },
+            index=pd.DatetimeIndex(
+                ["2024-06-20 10:00", "2024-05-20 09:50", "2024-05-21 09:50"],
+                name="GradeDate",
+            ),
+        )
+
+    @property
+    def recommendations(self):
+        return pd.DataFrame(
+            {
+                "period": ["0m", "-1m"],
+                "strongBuy": [1, 0],
+                "buy": [2, 1],
+                "hold": [1, 1],
+                "sell": [0, 0],
+                "strongSell": [0, 0],
+            }
+        )
+
+    def history(self, **_):
+        return pd.DataFrame(
+            {"Close": [100.0, 110.0, 120.0], "Stock Splits": [0.0, 10.0, 0.0]},
+            index=pd.DatetimeIndex(["2024-05-17", "2024-06-10", "2024-06-20"]),
+        )
+
+
+def test_published_price_targets_are_adjusted_for_splits(monkeypatch):
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", AnalystTicker)
+
+    history = yfinance_model.get_price_target_history("NVDA")
+
+    # 1200 before the split is 120 of today; a target of zero is none.
+    assert history["Price Target"].tolist() == [120.0, 150.0]
+    # The close of the day before, not of the day itself.
+    assert history["Price When Posted"].tolist() == [100.0, 110.0]
+    assert history["Implied Upside"].tolist() == pytest.approx([0.2, 150 / 110 - 1])
+    assert history["Target Change"].iloc[1] == pytest.approx(0.25)
+    assert len(yfinance_model.get_price_target_history("NVDA", "2024-06-01")) == 1
+
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_info_of_ticker",
+        lambda ticker: {"targetMeanPrice": 140.0, "targetHighPrice": 150.0},
+    )
+    targets = yfinance_model.get_price_targets("NVDA")
+    assert targets["Target Consensus"] == 140.0  # noqa: PLR2004
+    assert targets["All Time Average"] == pytest.approx(135)
+    assert targets["Last Month Count"] == 0
+    assert targets["Latest Target Date"] == "2024-06-20"
+
+
+def test_stock_grades_and_recommendations(monkeypatch):
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", AnalystTicker)
+
+    grades = yfinance_model.get_stock_grades("NVDA", "2024-05-20", "2024-05-21")
+    assert grades["Action"].tolist() == ["Upgrade", "Initiate"]
+    assert pd.isna(grades["Previous Grade"].iloc[1])
+
+    recommendations = yfinance_model.get_analyst_recommendations("NVDA")
+    this_month = pd.Timestamp.today().normalize().replace(day=1)
+    assert recommendations.index[-1] == this_month
+    assert recommendations["Analysts"].tolist() == [2, 4]
+
+    consensus = yfinance_model.get_analyst_consensus("NVDA")
+    assert consensus["Buy Share"] == pytest.approx(0.75)
+    assert consensus["Consensus"] == "Buy"
+
+
+def test_a_price_target_is_adjusted_on_the_basis_it_is_given():
+    splits = pd.Series([4.0], index=pd.DatetimeIndex(["2020-08-31"]))
+    targets = pd.DataFrame(
+        [
+            # As published before the split, already adjusted, and of before it shortly after it.
+            ("2019-01-02", "BMO", 160.0, 38.0),
+            ("2019-01-30", "BMO", 38.25, 38.67),
+            ("2020-08-03", "Truist", 480.0, 110.0),
+            ("2020-09-02", "Truist", 520.0, 125.0),
+            # Far from the price for its own sake, as every target of the company is.
+            ("2019-01-30", "Bear", 38.0, 38.67),
+            ("2019-06-30", "Bear", 40.0, 45.0),
+        ],
+        columns=["Date", "Analyst Company", "Price Target", "Price When Posted"],
+    )
+    targets["Date"] = pd.to_datetime(targets["Date"])
+
+    adjusted = yfinance_model.adjust_targets_for_splits(targets, splits)
+    assert adjusted.tolist() == [40.0, 38.25, 120.0, 130.0, 9.5, 10.0]
+    # Without a split nothing changes.
+    unchanged = yfinance_model.adjust_targets_for_splits(targets, splits.iloc[:0])
+    assert unchanged.tolist() == targets["Price Target"].tolist()
+
+
+def test_an_empty_analyst_table_of_a_failed_request_is_told_apart(monkeypatch):
+    class EmptyTicker:
+        def __init__(self, symbol):
+            self.symbol = symbol
+
+        @property
+        def recommendations(self):
+            return pd.DataFrame()
+
+        @property
+        def upgrades_downgrades(self):
+            raise yfinance_model.yf.exceptions.YFDataException("No history found")
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", EmptyTicker)
+    monkeypatch.setattr(
+        yfinance_model, "get_info_of_ticker", {"SPY": {"a": 1}, "DOWN": None}.get
+    )
+
+    assert yfinance_model.get_analyst_consensus("SPY").empty
+    assert yfinance_model.get_analyst_consensus("DOWN") is None
+    assert yfinance_model.get_stock_grades("SPY").empty
+
+
+def test_two_targets_of_a_company_on_a_day_keep_their_order(monkeypatch):
+    views = pd.DataFrame(
+        {"Firm": ["UBS", "UBS"], "currentPriceTarget": [72.0, 62.0]},
+        index=pd.DatetimeIndex(["2024-05-20 15:22", "2024-05-20 12:11"]),
+    )
+    monkeypatch.setattr(yfinance_model, "get_analyst_table", lambda *_: views)
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_price_history",
+        lambda ticker: AnalystTicker(ticker).history().assign(**{"Stock Splits": 0.0}),
+    )
+
+    history = yfinance_model.get_price_target_history("PANW")
+    assert history["Price Target"].tolist() == [62.0, 72.0]
+    assert history["Previous Target"].iloc[1] == 62.0  # noqa: PLR2004

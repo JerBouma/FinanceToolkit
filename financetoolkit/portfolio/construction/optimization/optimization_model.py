@@ -39,6 +39,7 @@ from financetoolkit.utilities.error_model import (
     check_option,
     validate_alpha,
 )
+from financetoolkit.utilities.statistics_model import has_variation
 
 # pylint: disable=too-many-arguments,too-many-locals
 
@@ -1004,7 +1005,7 @@ def get_ledoit_wolf_single_factor_covariance(
     sample = centered.T @ centered / periods
     covariance_market = centered.T @ factor / periods
     variance_market = float(factor @ factor / periods)
-    if variance_market <= 0:
+    if not has_variation(market.to_numpy(dtype=float)):
         raise ValueError("The benchmark's returns have no variance.")
     target = np.outer(covariance_market, covariance_market) / variance_market
     np.fill_diagonal(target, np.diag(sample))
@@ -1617,7 +1618,7 @@ def get_expected_returns(
         if len(market) < 2:  # noqa: PLR2004
             raise ValueError("The benchmark shares too few periods with the assets.")
         variance = market.var()
-        if variance <= 0:
+        if not has_variation(market.to_numpy(dtype=float)):
             raise ValueError("The benchmark's returns have no variance.")
         beta = (
             returns.loc[market.index].apply(lambda column: column.cov(market))
@@ -1877,6 +1878,14 @@ def get_minimum_variance_weights(
     return _as_series(weights, covariance.index)
 
 
+def _align_expected_returns(expected_returns: pd.Series, assets: pd.Index) -> pd.Series:
+    """The expected returns in the order of the assets in the covariance matrix."""
+    aligned = expected_returns.reindex(assets).astype(float)
+    if not np.isfinite(aligned).all():
+        raise ValueError("Every asset needs an expected return.")
+    return aligned
+
+
 def get_maximum_sharpe_weights(
     expected_returns: pd.Series,
     covariance: pd.DataFrame,
@@ -1954,6 +1963,7 @@ def get_maximum_sharpe_weights(
         pd.Series: The weight per asset.
     """
     _validate_covariance(covariance)
+    expected_returns = _align_expected_returns(expected_returns, covariance.index)
     mu = expected_returns.to_numpy() - risk_free_rate
     sigma = get_regularized_covariance(covariance.to_numpy(), l2_regularization)
     constraints = get_weight_constraints(
@@ -2107,6 +2117,7 @@ def get_mean_variance_weights(
             "A portfolio takes a target return or a target volatility, not both: the "
             "one fixes the other on the efficient frontier."
         )
+    expected_returns = _align_expected_returns(expected_returns, covariance.index)
     mu = expected_returns.to_numpy()
     sigma = covariance.to_numpy()
     # SLSQP stops on an absolute change of the objective (ftol), which variances of
@@ -2299,6 +2310,7 @@ def get_efficient_frontier(
         maximum_turnover,
         l2_regularization,
     )
+    expected_returns = _align_expected_returns(expected_returns, covariance.index)
     lowest = float(minimum_variance @ expected_returns)
 
     mu = expected_returns.to_numpy()
@@ -7135,7 +7147,7 @@ def get_market_implied_risk_aversion(
             "The market risk aversion needs at least two benchmark returns."
         )
     variance = float(market.var()) * periods_per_year
-    if variance <= 0:
+    if not has_variation(market.to_numpy(dtype=float)):
         raise ValueError("The benchmark's returns have no variance.")
     risk_aversion = (
         float(market.mean()) * periods_per_year - risk_free_rate
@@ -7958,8 +7970,8 @@ def get_discrete_allocation(
 
 def get_portfolio_risk_metrics(
     returns: pd.Series | pd.DataFrame,
-    periods_per_year: int,
-    risk_free_rate: float = 0.0,
+    periods_per_year: int | pd.Series,
+    risk_free_rate: float | pd.Series = 0.0,
     alpha: float = 0.05,
 ) -> pd.DataFrame:
     """
@@ -7989,9 +8001,10 @@ def get_portfolio_risk_metrics(
     Args:
         returns (pd.Series | pd.DataFrame): The returns per period, one column per
             portfolio.
-        periods_per_year (int): The number of periods in a year, e.g. 252 for daily data.
-        risk_free_rate (float, optional): The average annualized risk free rate over the
-            periods. Defaults to 0.
+        periods_per_year (int | pd.Series): The number of periods in a year, e.g. 252 for
+            daily data, shared or indexed by portfolio.
+        risk_free_rate (float | pd.Series, optional): The average annualized risk free rate
+            over the periods with returns, shared or indexed by portfolio. Defaults to 0.
         alpha (float, optional): The tail probability of the Value at Risk and the
             Conditional Value at Risk, e.g. 0.05 for the worst 5% of periods.
             Defaults to 0.05.

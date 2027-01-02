@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
+from financetoolkit.helpers import get_annuity_factor
+
 # The range the internal rate of return is searched in: from a loss of 99% a year to a
 # return of 1,000% a year.
 LOWEST_RATE = -0.99
@@ -69,8 +71,7 @@ def get_cash_flow_return_on_investment(
 
             def net_present_value(rate: float, flows: np.ndarray) -> float:
                 investment, cash_flow, released, life = flows
-                # The annuity factor of a fractional life, the life itself at a rate of zero.
-                annuity = life if rate == 0 else (1 - (1 + rate) ** -life) / rate
+                annuity = float(get_annuity_factor(rate, life))
                 return cash_flow * annuity + released * (1 + rate) ** -life - investment
 
             low = net_present_value(LOWEST_RATE, values)

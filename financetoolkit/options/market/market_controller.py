@@ -14,8 +14,16 @@ from financetoolkit.options.helpers import (
     get_time_to_expiration,
     no_options_reason,
     validate_positive_inputs,
+    validate_price_change,
+    validate_risk_aversion,
 )
-from financetoolkit.options.market import hedging_model, market_metrics_model
+from financetoolkit.options.market import (
+    earnings_volatility_model,
+    hedging_model,
+    implied_dividend_model,
+    market_metrics_model,
+    option_implied_return_model,
+)
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -36,13 +44,24 @@ logger = logger_model.get_logger()
 
 # What the market metrics take from the historical data while the option chains are live.
 _CHAIN_INPUTS_FROM_HISTORY = (
-    "the risk free rate, the dividend yield and, when a chain quotes no price of "
+    "the risk free rate, the dividends and, when a chain quotes no price of "
     "the underlying, the stock price come from that date"
 )
 
 # Above this bid-ask spread, as a fraction of the straddle, the middle of the quotes says
 # little about where the straddle trades.
 _WIDE_STRADDLE_SPREAD = 0.5
+
+# The index whose options are American; those of the other indices are European.
+_AMERICAN_INDEX_OPTIONS = ("^OEX",)
+
+# The fewest days to expiration of an expiry before the earnings announcement: the volatility of
+# the last few days says little about that of the weeks that follow.
+_MINIMUM_DAYS_BEFORE_EARNINGS = 5
+
+# The most days between the announcement and an expiry after it, as a company can publish its
+# next quarter about two months after the yearly results.
+_MAXIMUM_DAYS_AFTER_EARNINGS = 60
 
 
 def _implied_move_noting_quotes(
@@ -160,11 +179,21 @@ def _volatility_skew_from_solved_volatility(
     )
 
 
+def _is_american(ticker: str, american_option: bool | None) -> bool:
+    """
+    Whether the options on a ticker can be exercised early: as given, or else True for everything
+    but an index other than those in _AMERICAN_INDEX_OPTIONS.
+    """
+    if american_option is not None:
+        return american_option
+    return not ticker.startswith("^") or ticker in _AMERICAN_INDEX_OPTIONS
+
+
 @filter_shown_columns
 @track_sources
 class MarketOptions:
     """
-    Metrics from the option chains: the put-call ratio, max pain, gamma exposure, the implied volatility term structure and skew, the implied move, the model-free implied volatility, the volatility risk premium, the risk-neutral moments and the SKEW index.
+    Metrics from the option chains: the put-call ratio, max pain, gamma exposure, the implied volatility term structure and skew, the implied move, the model-free implied volatility, the volatility risk premium, the risk-neutral moments, the SKEW index, the fair strikes of variance, volatility, gamma and corridor variance swaps, the implied dividends, forward price and interest rate, the expected returns that option prices imply, and the implied volatility of the next earnings announcement.
     """
 
     def _expiries(
@@ -233,8 +262,8 @@ class MarketOptions:
         The calls, puts, stock price, time to expiration, risk free rate and dividend yield.
         The stock price is the one quoted with the chain when available (see _spot_price),
         the time to expiration runs from _current_time to 16:00 New York time on the
-        expiration date, and the dividend yield is the continuously compounded trailing
-        yield on the last historical date (see _dividend_yield_on).
+        expiration date, and the dividend yield is that of the dividends projected before the
+        expiration date (see _dividend_yield_until).
         """
         calls = options_model.get_option_chains([ticker], expiration_date, False)
         puts = options_model.get_option_chains([ticker], expiration_date, True)
@@ -252,10 +281,15 @@ class MarketOptions:
                 "expiration date that lies ahead."
             )
         risk_free_rate = float(self._risk_free_rate.dropna().iloc[-1])
-        # The trailing dividend yield on the last historical date, continuously compounded
-        # as ln(1 + q) like the risk free rate, and 0 for a ticker without dividend data.
+        # 0 for a ticker without dividend data.
         dividend_yield = (
-            self._dividend_yield_on(ticker, self._daily_historical.index[-1])
+            self._dividend_yield_until(
+                ticker,
+                expiration_date,
+                stock_price,
+                risk_free_rate,
+                time_to_expiration,
+            )
             if not self._dividend_yield[ticker].empty
             else 0.0
         )
@@ -614,8 +648,8 @@ class MarketOptions:
         - The stock price is the price of the underlying quoted with the live option chain
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
-          implied volatilities and the gamma use the risk free rate and the dividend yield of
-          the last historical date (both continuously compounded), so leave `end_date` at
+          implied volatilities and the gamma use the risk free rate of the last historical
+          date and the yield of the dividends projected before the expiry (both continuously compounded), so leave `end_date` at
           today: a warning is logged when the history ends more than 5 days before today.
 
         As an example:
@@ -882,8 +916,8 @@ class MarketOptions:
         - The stock price is the price of the underlying quoted with the live option chain
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
-          implied volatilities and the deltas use the risk free rate and the dividend yield
-          of the last historical date (both continuously compounded), so leave `end_date` at
+          implied volatilities and the deltas use the risk free rate of the last historical
+          date and the yield of the dividends projected before the expiry (both continuously compounded), so leave `end_date` at
           today: a warning is logged when the history ends more than 5 days before today.
         - A delta that the quoted strikes of an expiry do not reach (often 10 delta on the
           nearest expiries, which list few far out-of-the-money strikes) is NaN.
@@ -1075,6 +1109,292 @@ class MarketOptions:
                 "Earnings Date",
                 table.index.get_level_values("Ticker").map(earnings_dates),
             )
+        return table
+
+    def _next_earnings_dates(
+        self, earnings_dates: str | dict[str, str] | None
+    ) -> dict[str, str]:
+        """
+        The date (YYYY-MM-DD) of the next earnings announcement of every ticker that has one: as
+        given, for all tickers or per ticker, or else from the earnings function of the Toolkit.
+        """
+        if earnings_dates is None:
+            if self._earnings_function is None:
+                raise InvalidArgumentError(
+                    "The earnings dates come from the Toolkit. Please use this method from a "
+                    "Toolkit (toolkit.options), pass earnings_function when creating the Options "
+                    "class, or give the earnings_dates."
+                )
+            given = self._earnings_function()
+        elif isinstance(earnings_dates, str):
+            given = dict.fromkeys(self._tickers, earnings_dates)
+        elif isinstance(earnings_dates, dict):
+            unknown = [name for name in earnings_dates if name not in self._tickers]
+            if unknown:
+                raise InvalidArgumentError(
+                    f"The earnings_dates name {', '.join(map(str, unknown))}, which are not "
+                    f"among the tickers {', '.join(self._tickers)}."
+                )
+            given = earnings_dates
+        else:
+            raise InvalidArgumentError(
+                "The earnings_dates must be a date (YYYY-MM-DD) or a dictionary with one per "
+                f"ticker, not {earnings_dates!r}."
+            )
+
+        dates = {}
+        for ticker in self._tickers:
+            if not given.get(ticker):
+                logger.warning(
+                    "No upcoming earnings date is known for %s, so it is left out. Give it with "
+                    "earnings_dates.",
+                    ticker,
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+                continue
+            date = pd.to_datetime(given[ticker], errors="coerce")
+            if pd.isna(date):
+                raise InvalidArgumentError(
+                    f"The earnings date {given[ticker]!r} of {ticker} is not a date (YYYY-MM-DD)."
+                )
+            dates[ticker] = date.strftime("%Y-%m-%d")
+            if get_days_to_expiration(dates[ticker], self._current_time()) < 0:
+                raise InvalidArgumentError(
+                    f"The earnings date {dates[ticker]} of {ticker} lies in the past. Give the "
+                    "date of the next announcement."
+                )
+        return dates
+
+    @handle_errors
+    def get_earnings_volatility(
+        self,
+        earnings_dates: str | dict[str, str] | None = None,
+        american_option: bool | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate how far the options market expects the stock price to move on the next earnings
+        announcement itself, apart from the ordinary moves of the days around it.
+
+        The options that expire after an earnings announcement cost more than their ordinary days explain. The
+        implied move of `get_implied_move` contains both, and thus grows with the days up to the expiry. This method
+        separates the two, so that the announcements of companies can be compared, also when they are weeks away or
+        when the first expiry after them is not close.
+
+        The formula for the earnings volatility is as follows:
+
+            - w(T) = sigma(T)^2 * T
+            - Earnings Volatility = sqrt(w_after(t) - w_before(t))
+            - Expected Earnings Move = 4 * N(Earnings Volatility / 2) - 2
+            - Earnings Share = Earnings Volatility^2 / w(T_1)
+
+        Where $$sigma(T)$$ is the implied volatility at the forward price of the expiry at time T in years, w its variance
+        up to that expiry, t the time of the announcement, $$T_1$$ the first expiry after it and N the cumulative standard
+        normal distribution. The variance of the ordinary days grows with time and that of the announcement is added at
+        once, so w makes a step at t. $$w_before$$ and $$w_after$$ are the lines through w of the two closest expiries before
+        and after the announcement, and the difference between them at t is the step.
+
+        Without an expiry before the announcement the ordinary volatility before it is taken equal to the one after,
+        which gives the term structure estimator of Dubinsky, Johannes, Kaeck and Seeger (2019):
+
+            - Earnings Volatility = sqrt((sigma(T_1)^2 - sigma(T_2)^2) / (1 / T_1 - 1 / T_2))
+
+        For more information, see the following papers:
+
+        - Dubinsky, A., Johannes, M., Kaeck, A. and Seeger, N.J. (2019). "Option Pricing of Earnings Announcement Risks."
+          The Review of Financial Studies, 32(2), 646-687.
+        - Leung, T. and Santoli, M. (2014). "Accounting for Earnings Announcements in the Pricing of Equity Options."
+          Journal of Financial Engineering, 1(4), 1450031.
+
+        The Volatility After is what the implied volatility of these options falls to after the announcement if nothing
+        else changes, known as the volatility crush. Compare the Expected Earnings Move with the price reactions of
+        `toolkit.get_earnings_surprise` to see whether the options price a larger move than the company usually makes.
+
+        Also known as: implied earnings move, earnings jump volatility, event volatility, implied event move.
+
+        Data source:
+        - Yahoo Finance, option chains (options):
+          https://finance.yahoo.com/quote/AAPL/options/
+        - FinancialModelingPrep, Earnings Report (earnings):
+          https://site.financialmodelingprep.com/developer/docs/stable/earnings-company
+
+        Args:
+            earnings_dates (str | dict[str, str] | None, optional): The date of the next announcement
+                (YYYY-MM-DD), one for all tickers or a dictionary with one per ticker. Another event,
+                such as a court ruling or a trial result, works as well. Defaults to None, which
+                retrieves the next earnings date of every ticker.
+            american_option (bool | None, optional): Whether the options can be exercised early.
+                Defaults to None, which is False for an index (a ticker that starts with ^, other
+                than ^OEX) and True for the others.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Earnings Date, the Days to Earnings, the Earnings Volatility and
+            Expected Earnings Move (not per year), the first Expiration after the announcement and its
+            At-the-Money Volatility, the ordinary Volatility Before and Volatility After the announcement
+            (per year), the Earnings Share of the variance up to that expiration, and the number of
+            Expiries used.
+
+        Raises:
+            InvalidArgumentError: If an earnings date is not a date, lies in the past or belongs to
+                another ticker, or if no dates are given and there is no source for them.
+
+        Notes:
+        - The announcement is placed at the close of its date. One before the opening moves the price that same day,
+          which hardly matters as both lines are read at the same time. An expiry on the date itself is not used,
+          as it is unknown whether it includes the announcement.
+        - An unconfirmed date that is off by more than the days to the next expiry puts expiries on the wrong side of the
+          announcement, and the result is then wrong as well. A Volatility After far above the Volatility
+          Before can show that the options expect the announcement later.
+        - Any other event between the closest expiries on both sides, such as a decision on interest rates, counts as
+          part of the step.
+        - Expiries more than 60 days after the announcement are left out as they can contain the next one, and those
+          before it with fewer than 5 days left as well. With one expiry after the announcement the ordinary
+          volatility before it is used on both sides.
+        - The volatilities are risk-neutral and include any premium that buyers of these options pay.
+        - The volatility is NaN, with a warning, when the variance makes no upward step at the announcement. For a small
+          expected move the noise in the quotes can be larger than the step.
+        - Outside US market hours Yahoo Finance can report a bid and ask of 0, and the values are NaN.
+        - Related measures: `get_implied_move`, `get_implied_volatility_term_structure`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(["JPM", "NVDA"], api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        toolkit.options.get_earnings_volatility(
+            earnings_dates={"JPM": "2027-01-14", "NVDA": "2027-02-24"}
+        )
+        ```
+
+        Which returns:
+
+        | Ticker   | Earnings Date   |   Days to Earnings |   Earnings Volatility |   Expected Earnings Move | Expiration   |   At-the-Money Volatility |   Volatility Before |   Volatility After |   Earnings Share |   Expiries |
+        |:---------|:----------------|-------------------:|----------------------:|-------------------------:|:-------------|--------------------------:|--------------------:|-------------------:|-----------------:|-----------:|
+        | JPM      | 2027-01-14      |                 14 |                0.0451 |                   0.036  | 2027-01-15   |                    0.3123 |              0.2212 |             0.1914 |           0.507  |          3 |
+        | NVDA     | 2027-02-24      |                 55 |                0.0862 |                   0.0687 | 2027-03-19   |                    0.5257 |              0.4907 |             0.4623 |           0.1258 |          4 |
+        """
+        dates = self._next_earnings_dates(earnings_dates)
+        now = self._current_time()
+        expirations: dict[str, list[str]] = {}
+        for ticker, earnings_date in dates.items():
+            available = options_model.get_option_expiry_dates(ticker)
+            limit = pd.Timestamp(earnings_date) + pd.Timedelta(
+                days=_MAXIMUM_DAYS_AFTER_EARNINGS
+            )
+            before = [
+                date
+                for date in available
+                if date < earnings_date
+                and get_days_to_expiration(date, now) >= _MINIMUM_DAYS_BEFORE_EARNINGS
+            ]
+            after = [
+                date
+                for date in available
+                if date > earnings_date and pd.Timestamp(date) <= limit
+            ]
+            nearest = earnings_volatility_model.EXPIRIES_PER_SIDE
+            expirations[ticker] = before[-nearest:] + after[:nearest]
+        if not expirations:
+            raise ValueError("No upcoming earnings date is known for these tickers.")
+
+        # Per ticker and expiry the time to expiration and the volatility. The clock runs on between
+        # the expiries, so an expiry is found by its date.
+        volatilities: dict[str, dict[str, tuple[float, float]]] = {
+            name: {} for name in expirations
+        }
+
+        def at_the_money(
+            ticker, expiration_date, calls, puts, stock_price, time, rate, _
+        ) -> pd.Series:
+            forward, smile = self._forward_and_volatility(
+                ticker,
+                expiration_date,
+                calls,
+                puts,
+                stock_price,
+                time,
+                rate,
+                _is_american(ticker, american_option),
+            )
+            if not smile.empty and smile.index[0] <= forward <= smile.index[-1]:
+                level = np.interp(
+                    np.log(forward),
+                    np.log(smile.index.to_numpy(dtype=float)),
+                    smile.to_numpy(),
+                )
+                volatilities[ticker][expiration_date] = (time, float(level))
+            return pd.Series(dtype=float)
+
+        self._per_expiry(at_the_money, expirations, 1, None, with_ticker=True)
+
+        rows = {}
+        for ticker, earnings_date in dates.items():
+            # Without any expiry, such as a portfolio; `_expiries` says so.
+            if not options_model.get_option_expiry_dates(ticker):
+                continue
+            time_to_earnings = max(get_time_to_expiration(earnings_date, now), 0.0)
+            quoted = pd.Series(dict(volatilities[ticker].values()), dtype=float)
+            terms = earnings_volatility_model.get_earnings_volatility_terms(
+                quoted, time_to_earnings
+            )
+            first = next(
+                (
+                    date
+                    for date in expirations[ticker]
+                    if date > earnings_date and date in volatilities[ticker]
+                ),
+                None,
+            )
+            if np.isnan(terms["Earnings Volatility"]):
+                logger.warning(
+                    "The options of %s give no earnings volatility for %s: %s.",
+                    ticker,
+                    earnings_date,
+                    (
+                        "their variance makes no upward step on that date, so the date may be "
+                        "wrong or the expected move too small for the quotes to show"
+                        if first is not None and terms["Expiries"] > 1
+                        else "too few expiries around that date could be retrieved with a bid on "
+                        "their options. Outside US market hours Yahoo Finance can report a bid and "
+                        "ask of 0; try again during market hours"
+                    ),
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+            row = terms.astype(object)
+            row["Earnings Date"] = earnings_date
+            row["Days to Earnings"] = float(get_days_to_expiration(earnings_date, now))
+            row["Expiration"] = first
+            rows[ticker] = row
+
+        table = pd.DataFrame(rows).T[
+            [
+                "Earnings Date",
+                "Days to Earnings",
+                "Earnings Volatility",
+                "Expected Earnings Move",
+                "Expiration",
+                "At-the-Money Volatility",
+                "Volatility Before",
+                "Volatility After",
+                "Earnings Share",
+                "Expiries",
+            ]
+        ]
+        table.index.name = "Ticker"
+        numbers = table.columns.difference(["Earnings Date", "Expiration"])
+        table[numbers] = apply_rounding(
+            table[numbers].astype(float),
+            rounding if rounding is not None else self._rounding,
+        )
         return table
 
     def _constant_maturity_terms(
@@ -1853,6 +2173,729 @@ class MarketOptions:
                     trade_date,
                 )
             ),
+            expiration_dates,
+            number_of_expirations,
+            rounding,
+            with_ticker=True,
+        )
+
+    @handle_errors
+    def get_volatility_swap(
+        self,
+        expiration_dates: list[str] | None = None,
+        number_of_expirations: int = 4,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the fair strike of a volatility swap up to every expiry from the option
+        chain: the volatility the options expect the stock to realize, with the method of
+        Carr and Lee (2009), next to the strike of a variance swap.
+
+        A volatility swap pays the volatility the stock realizes up to maturity minus the strike agreed at the start. A
+        variance swap pays the square of that volatility, so it gains more from a rise in volatility than it loses from
+        an equal fall. The buyer pays for that with a higher strike, and the difference between the two strikes, the
+        convexity adjustment, shows how uncertain the options are about the volatility itself.
+
+        The formula for the volatility swap is as follows:
+
+            - Volatility Swap Strike = E(f(S_T)) / sqrt(T)
+            - f(S_T) = sqrt(pi / 2) * exp(x / 2) * abs(x * I_0(x / 2) - x * I_1(x / 2))
+            - x = ln(S_T / F)
+            - E(f(S_T)) = f(K_0) + exp(r * T) * (sum(p=1..n_p, w(K_p) * P(K_p)) + sum(c=1..n_c, w(K_c) * C(K_c)))
+            - w(K_0) = (f(K_1) - f(K_0)) / abs(K_1 - K_0)
+            - w(K_i) = (f(K_{i+1}) - f(K_i)) / abs(K_{i+1} - K_i) - sum(j=0..i-1, w(K_j))
+            - Convexity Adjustment = Variance Swap Strike - Volatility Swap Strike
+
+        Where F is the forward price from put-call parity, $$K_0$$ the highest strike at or below it, $$P(K_p)$$ the $$n_p$$
+        puts at the strikes up to $$K_0$$, $$C(K_c)$$ the $$n_c$$ calls from $$K_0$$, $$w(K_i)$$ the number of options at each
+        strike counted from $$K_0$$, r the continuously compounded risk free rate, T the time to expiration in years and
+        $$I_0$$ and $$I_1$$ the modified Bessel functions of the first kind. The Variance Swap Strike is the square root of
+        the Fair Variance of `get_variance_swap`.
+
+        The payoff f looks like a straddle at the forward price with curved arms. Its value is the expected volatility
+        when the volatility moves independently of the price, and it is built so that a correlation between the two has
+        no first-order effect. A variance swap needs no such assumption. Both assume that the price does not jump.
+
+        For more information, see the following papers:
+
+        - Carr, P. and Lee, R. (2009). "Robust Replication of Volatility Derivatives." Working paper.
+          https://www.ma.imperial.ac.uk/~ajacquie/IC_AMDP/IC_AMDP_Docs/Literature/Projects/CarrLee.pdf
+        - Demeterfi, K., Derman, E., Kamal, M. and Zou, J. (1999). "More Than You Ever Wanted
+          to Know About Volatility Swaps." Goldman Sachs Quantitative Strategies Research
+          Notes.
+
+        The Volatility Swap Strike is the number to compare with a forecast of the realized volatility. The strike of a
+        variance swap is higher because of its convexity, even when the options expect the same volatility.
+
+        Also known as: vol swap, fair volatility strike, realized volatility swap.
+
+        Args:
+            expiration_dates (list[str] | None, optional): The expiries to use, the maturities
+                of the swaps. Defaults to None, the nearest `number_of_expirations` expiries.
+            number_of_expirations (int, optional): The number of nearest expiries to use when
+                no dates are given, at least 1. Defaults to 4.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and expiry the Days to Expiration, Forward Price, Volatility Swap
+            Strike, Variance Swap Strike and Convexity Adjustment, the last three as annualized
+            volatilities in decimals.
+
+        Notes:
+        - The strikes use the strip of the Cboe methodology: options with a bid, walking away from $$K_0$$ until two
+          strikes in a row have none. Outside US market hours Yahoo Finance reports a bid of 0, and the strikes are NaN.
+        - The options are taken at the quoted strikes, with the payoff linear in between. When the strikes are far apart
+          for the time left, the results come out slightly too high: up to about 1.4% too high when the distance between
+          the strikes is a third of $$F * sigma * sqrt(T)$$, and less when they are closer.
+        - The options of single stocks are American and are used as if they were European, as in the other methods here.
+        - A strong correlation between the price and the volatility still has a small effect on the strike: in the Heston
+          model with a correlation of -0.7 and a volatility of variance of 0.6 it was 1.3% too low for a maturity of a
+          year and 0.01% for three months. The Convexity Adjustment is small itself, so that error weighs more on it:
+          for that year it was about a quarter too high. When every strike has nearly the same implied volatility it
+          is close to zero, and the distance between the strikes can then make it slightly negative.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(["AAPL", "^SPX"], api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        toolkit.options.get_volatility_swap(expiration_dates=["2027-01-15", "2027-03-19"])
+        ```
+
+        Which returns:
+
+        |      |            |   Days to Expiration |   Forward Price |   Volatility Swap Strike |   Variance Swap Strike |   Convexity Adjustment |
+        |:-----|:-----------|---------------------:|----------------:|-------------------------:|-----------------------:|-----------------------:|
+        | AAPL | 2027-01-15 |                   18 |         344.699 |                   0.206  |                 0.2206 |                 0.0146 |
+        | AAPL | 2027-03-19 |                   81 |         346.84  |                   0.2573 |                 0.2738 |                 0.0165 |
+        | ^SPX | 2027-01-15 |                   18 |        7434.5   |                   0.1181 |                 0.1435 |                 0.0254 |
+        | ^SPX | 2027-03-19 |                   81 |        7479.19  |                   0.1417 |                 0.1824 |                 0.0407 |
+        """
+        return self._per_expiry(
+            lambda ticker, expiration_date, calls, puts, _, time, rate, __: (
+                market_metrics_model.get_volatility_swap_terms(
+                    calls, puts, time, rate, ticker, expiration_date
+                )
+            ),
+            expiration_dates,
+            number_of_expirations,
+            rounding,
+            with_ticker=True,
+        )
+
+    @handle_errors
+    def get_weighted_variance_swap(
+        self,
+        expiration_dates: list[str] | None = None,
+        number_of_expirations: int = 4,
+        lower_barrier: float | None = None,
+        upper_barrier: float | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the fair strikes of a gamma swap and of corridor variance swaps up to every
+        expiry from the option chain: how the variance the options expect is divided between
+        low and high stock prices.
+
+        A variance swap counts the variance of every day equally. A gamma swap weighs it with the price of the stock on
+        that day, so the variance after a fall counts for less, and a corridor variance swap only counts the days on
+        which the price is between two barriers. All of them can be replicated with the options of the expiry, whatever
+        the volatility does as long as the price does not jump, so together they show where the options place the
+        variance: a down variance well above the up variance means that they expect a more volatile stock after a fall.
+
+        The formula for the weighted variance swaps is as follows:
+
+            - Fair Variance = E(f(S_T)) - f(F)
+            - f_Corridor(S_T) = 2 / T * (S_T * (1 / s - 1 / m) - ln(m / s))
+            - f_Gamma(S_T) = 2 / (T * F) * (S_T * ln(S_T / K_0) - S_T + K_0)
+            - m = min(max(S_T, L), U)
+            - s = min(max(K_0, L), U)
+            - E(f(S_T)) = f(K_0) + exp(r * T) * (sum(p=1..n_p, w(K_p) * P(K_p)) + sum(c=1..n_c, w(K_c) * C(K_c)))
+            - w(K_0) = (f(K_1) - f(K_0)) / abs(K_1 - K_0)
+            - w(K_i) = (f(K_{i+1}) - f(K_i)) / abs(K_{i+1} - K_i) - sum(j=0..i-1, w(K_j))
+            - Downside Share = Down Variance / Fair Variance
+
+        Where F is the forward price from put-call parity, $$K_0$$ the highest strike at or below it, $$P(K_p)$$ the $$n_p$$
+        puts at the strikes up to $$K_0$$, $$C(K_c)$$ the $$n_c$$ calls from $$K_0$$, $$w(K_i)$$ the number of options at each
+        strike counted from $$K_0$$, r the continuously compounded risk free rate, T the time to expiration in years and L
+        and U the barriers of the corridor. The payoff f is $$f_Gamma$$ for the Gamma Variance and $$f_Corridor$$ for the others.
+        Without barriers (L is 0, U infinite) $$f_Corridor$$ is the payoff of the variance swap. The Down
+        Variance has $$U = F$$ and no lower barrier, the Up Variance $$L = F$$ and no upper barrier, so the two add up to the
+        Fair Variance. The Corridor Variance uses the given barriers times F.
+
+        For more information, see the following papers:
+
+        - Carr, P. and Madan, D. (1998). "Towards a Theory of Volatility Trading." In Volatility:
+          New Estimation Techniques for Pricing Derivatives, Risk Books, 417-427.
+        - Lee, R. (2008). "Gamma Swap." University of Chicago.
+          https://math.uchicago.edu/~rl/EQF_gammaswap.pdf
+
+        When the implied volatility falls with the strike, as for most stock indices, the Gamma Variance is below the
+        Fair Variance. Going long a gamma swap and short a variance swap is a position against a steep skew (Lee, 2008).
+
+        Also known as: gamma swap, corridor variance swap, up variance, down variance, semivariance swap.
+
+        Args:
+            expiration_dates (list[str] | None, optional): The expiries to use, the maturities
+                of the swaps. Defaults to None, the nearest `number_of_expirations` expiries.
+            number_of_expirations (int, optional): The number of nearest expiries to use when
+                no dates are given, at least 1. Defaults to 4.
+            lower_barrier (float | None, optional): The lower barrier of a corridor as a fraction of
+                the forward price, 0.9 for 90%. Defaults to None, no lower barrier.
+            upper_barrier (float | None, optional): The upper barrier of a corridor as a fraction of
+                the forward price, 1.1 for 110%. Defaults to None, no upper barrier.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and expiry the Days to Expiration, Forward Price, Fair Variance, Gamma
+            Variance, Down Variance, Up Variance (annualized, as decimals) and Downside Share, and with
+            a barrier the Corridor Variance.
+
+        Raises:
+            InvalidArgumentError: If a barrier is not a number above 0 or the lower barrier is not below
+                the upper one.
+
+        Notes:
+        - With the same volatility at every strike the Downside Share is slightly above one half, as a stock that grows at
+          the forward rate is more often a little below its forward price than above it.
+        - The variance outside a corridor counts as zero, and the average is taken over all days up to the expiry, not
+          only over those within the corridor. The Down and Up Variance are therefore parts of the Fair Variance.
+        - The weights follow the forward price for the expiry, relative to its level today. A contract that uses the
+          stock price itself differs a little when the interest rate and the dividend yield are far apart or the expiry
+          is long, as the stock price then moves away from the forward price for a known reason.
+        - The strikes use the strip of the Cboe methodology: options with a bid, walking away from $$K_0$$ until two
+          strikes in a row have none. Outside US market hours Yahoo Finance reports a bid of 0, and the strikes are NaN.
+        - The options are taken at the quoted strikes, with the payoff linear in between. When the strikes are far apart
+          for the time left, the results come out slightly too high: about 2% too high when the distance between
+          the strikes is a third of $$F * sigma * sqrt(T)$$, and less when they are closer.
+        - The options of single stocks are American and are used as if they were European, as in the other methods here.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(["AAPL", "^SPX"], api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        toolkit.options.get_weighted_variance_swap(
+            expiration_dates=["2027-01-15", "2027-03-19"],
+            lower_barrier=0.9,
+            upper_barrier=1.1,
+        )
+        ```
+
+        Which returns:
+
+        |      |            |   Days to Expiration |   Forward Price |   Fair Variance |   Gamma Variance |   Down Variance |   Up Variance |   Downside Share |   Corridor Variance |
+        |:-----|:-----------|---------------------:|----------------:|----------------:|-----------------:|----------------:|--------------:|-----------------:|--------------------:|
+        | AAPL | 2027-01-15 |                   18 |         344.699 |          0.0487 |           0.0475 |          0.03   |        0.0187 |           0.6157 |              0.0442 |
+        | AAPL | 2027-03-19 |                   81 |         346.84  |          0.075  |           0.0714 |          0.048  |        0.0269 |           0.6406 |              0.0517 |
+        | ^SPX | 2027-01-15 |                   18 |        7434.5   |          0.0206 |           0.0197 |          0.015  |        0.0056 |           0.729  |              0.0176 |
+        | ^SPX | 2027-03-19 |                   81 |        7479.19  |          0.0333 |           0.0294 |          0.0261 |        0.0072 |           0.7848 |              0.0208 |
+        """
+        for name, barrier in (
+            ("lower_barrier", lower_barrier),
+            ("upper_barrier", upper_barrier),
+        ):
+            if barrier is not None and not 0 < barrier < np.inf:
+                raise InvalidArgumentError(
+                    f"{name} is a fraction of the forward price above 0, or None, not {barrier!r}."
+                )
+        if (
+            lower_barrier is not None
+            and upper_barrier is not None
+            and lower_barrier >= upper_barrier
+        ):
+            raise InvalidArgumentError(
+                f"The lower_barrier ({lower_barrier}) must be below the upper_barrier ({upper_barrier})."
+            )
+
+        return self._per_expiry(
+            lambda ticker, expiration_date, calls, puts, _, time, rate, __: (
+                market_metrics_model.get_weighted_variance_swap_terms(
+                    calls,
+                    puts,
+                    time,
+                    rate,
+                    ticker,
+                    expiration_date,
+                    lower_barrier,
+                    upper_barrier,
+                )
+            ),
+            expiration_dates,
+            number_of_expirations,
+            rounding,
+            with_ticker=True,
+        )
+
+    def _index_option_rate(
+        self, rate_ticker: str, expiration_date: str, rates: dict[str, float]
+    ) -> float:
+        """
+        The interest rate that the European options of an index imply for the expiry nearest to a
+        date and at least a week away, NaN without quotes. `rates` keeps the rates of the expiries
+        already read. The options of a day or two are left out as their prices say little about
+        a rate per year.
+        """
+        now = self._current_time()
+        dates = [
+            date
+            for date in options_model.get_option_expiry_dates(rate_ticker)
+            if get_days_to_expiration(date, now) >= market_metrics_model.MINIMUM_DAYS
+        ]
+        if not dates:
+            return np.nan
+        target = pd.Timestamp(expiration_date)
+        nearest = min(dates, key=lambda date: abs(pd.Timestamp(date) - target))
+        if nearest not in rates:
+            calls = options_model.get_option_chains([rate_ticker], nearest, False)
+            puts = options_model.get_option_chains([rate_ticker], nearest, True)
+            if calls.empty or puts.empty:
+                rates[nearest] = np.nan
+            else:
+                quotes = implied_dividend_model.get_paired_quotes(
+                    calls.loc[rate_ticker], puts.loc[rate_ticker]
+                )
+                discount, _, _ = implied_dividend_model.get_implied_discount_factor(
+                    quotes.index.to_numpy(dtype=float),
+                    quotes["Call Price"].to_numpy(),
+                    quotes["Put Price"].to_numpy(),
+                    quotes["Quote Uncertainty"].to_numpy(),
+                )
+                rates[nearest] = float(
+                    -np.log(discount) / get_time_to_expiration(nearest, now)
+                )
+        return rates[nearest]
+
+    @handle_errors
+    def get_implied_dividends(
+        self,
+        expiration_dates: list[str] | None = None,
+        number_of_expirations: int = 6,
+        american_option: bool | None = None,
+        risk_free_rate: float | None = None,
+        rate_ticker: str | None = "^SPX",
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the dividends that the option chain expects a stock to pay up to every
+        expiry, with the forward price and the interest rate that belong to them, next to the
+        dividends the stock would pay if it kept paying as it did.
+
+        A call and a put with the same strike together give the same exposure as the stock, except that the holder of
+        the options does not receive the dividends and pays the strike later. The difference between the two option
+        prices therefore tells which dividends the market expects. An implied dividend below the expected one can point
+        to a dividend cut, and one above it to an increase, or to a stock that is expensive to borrow.
+
+        The formula for the implied dividends is as follows:
+
+            - Implied Dividend Yield = -ln(1 - Implied Dividends / S) / T
+            - Forward Price = (S - Implied Dividends) * exp(r * T)
+            - Expected Dividends = sum(i=1..n, D_i * exp(-r * t_i))
+
+        For European options, such as those on an index, both follow from put-call parity:
+
+            - Implied Dividends = S - A
+            - r = -ln(D) / T
+            - B_ij = (P(K_j) - C(K_j) - P(K_i) + C(K_i)) / (K_j - K_i)
+            - A_i = C(K_i) - P(K_i) + D * K_i
+
+        Where S is the stock price, $$C(K)$$ and $$P(K)$$ the mid price of the call and the put with strike K, T the time to
+        expiration in years, r the continuously compounded Interest Rate, D the discount factor, the median of $$B_ij$$
+        over every pair of strikes whose quotes agree, A the present value of the forward price, the median of $$A_i$$
+        over those strikes, and $$D_i$$ the n projected dividends with their ex-dividend dates $$t_i$$ years from now.
+
+        The options on single stocks are American, for which put-call parity does not hold. For those the method finds
+        the dividends and the volatility at which the American call and put of a strike are both worth their mid price,
+        and takes the median over the five strikes nearest to the stock price. It uses the projected ex-dividend dates,
+        as a dividend just before or just after the expiry changes when it pays to exercise. A stock without
+        projected dividends before the expiry gets a continuous yield instead.
+
+        For more information, see the following papers:
+
+        - van Binsbergen, J., Brandt, M. and Koijen, R. (2012). "On the Timing and Pricing of Dividends." American
+          Economic Review, 102(4), 1596-1618.
+        - van Binsbergen, J.H., Diamond, W.F. and Grotteria, M. (2022). "Risk-Free Interest Rates." Journal of
+          Financial Economics, 143(1), 1-29.
+        - Haug, E.G., Haug, J. and Lewis, A. (2003). "Back to Basics: a New Approach to the Discrete Dividend Problem."
+          Wilmott Magazine, September, 37-47.
+
+        Compare the difference between the implied and the expected dividends with the Quote Uncertainty before drawing a
+        conclusion: a smaller difference lies within the bid-ask spreads. The implied dividends are the price of the
+        dividends today, which includes a discount for their risk, so they are not a pure forecast.
+
+        Also known as: option-implied dividend, dividend strip price, implied forward, box spread rate, implied borrow
+        cost, implied repo rate.
+
+        Args:
+            expiration_dates (list[str] | None, optional): The expiries to use. Defaults to None,
+                the nearest `number_of_expirations` expiries.
+            number_of_expirations (int, optional): The number of nearest expiries to use when
+                no dates are given, at least 1. Defaults to 6.
+            american_option (bool | None, optional): Whether the options can be exercised early.
+                Defaults to None, which is False for an index (a ticker that starts with ^, other
+                than ^OEX) and True for the others.
+            risk_free_rate (float | None, optional): The continuously compounded interest rate for
+                American options. Defaults to None, which uses that of `rate_ticker`.
+            rate_ticker (str | None, optional): The index whose European options give the interest
+                rate for American options, from the expiry nearest to that of the stock. Defaults to
+                "^SPX". None uses the Toolkit's risk-free rate, as does an index without quotes.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and expiry the Days to Expiration, Stock Price, Forward Price, Interest
+            Rate, Implied Dividends and Expected Dividends (present values per share up to the expiry),
+            Implied Dividend Yield (per year), Quote Uncertainty (per share, of the best quoted strike) and the
+            number of Strikes used.
+
+        Raises:
+            InvalidArgumentError: If the risk_free_rate is not a number.
+
+        Notes:
+        - The implied dividends include every other cost or income of holding the stock. A stock that is hard to borrow
+          has higher implied dividends, also when it pays none.
+        - An error in the interest rate of 0.1% per year changes the implied dividend yield by about as much, as the
+          options only show the difference between the two. The Treasury yield is usually below the rate that options
+          imply (van Binsbergen, Diamond and Grotteria, 2022), which is why the rate comes from index options.
+        - Only strikes with a bid and an ask for both options count. Outside US market hours Yahoo Finance can report
+          a bid and ask of 0, or one from months ago. European options need at least ten strikes of which half or
+          more agree with put-call parity within their bid-ask spreads, and give NaN otherwise. The quotes of an index can also be from the night session,
+          while the index itself is from the last close: the implied dividends are then off by the move in between.
+        - For an expiry within a few weeks the yield per year is a small amount divided by a short time, so it moves a
+          lot with the quotes. Look at the Implied Dividends themselves there.
+        - The Expected Dividends repeat those of the past year at the latest amount, without special dividends (see
+          `get_projected_dividends`), so they do not know of a dividend that has been announced since. They are NaN for an index, which has no
+          dividends of its own in the data.
+        - Options on ^VIX follow the futures rather than the index, so their implied dividends have no meaning.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(["KO", "AAPL", "^NDX"], api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        toolkit.options.get_implied_dividends(
+            expiration_dates=["2027-03-19", "2027-06-17"], rate_ticker="^NDX"
+        )
+        ```
+
+        Which returns:
+
+        |                        |   Days to Expiration |   Stock Price |   Forward Price |   Interest Rate |   Implied Dividends |   Expected Dividends |   Implied Dividend Yield |   Quote Uncertainty |   Strikes |
+        |:-----------------------|---------------------:|--------------:|----------------:|----------------:|--------------------:|---------------------:|-------------------------:|--------------------:|----------:|
+        | ('KO', '2027-03-19')   |                   80 |          94.7 |         95.2559 |          0.0479 |              0.4391 |               0.5255 |                   0.0212 |               0.175 |         5 |
+        | ('KO', '2027-06-17')   |                  170 |          94.7 |         95.8608 |          0.0501 |              1.0474 |               1.0439 |                   0.0239 |               0.175 |         5 |
+        | ('AAPL', '2027-03-19') |                   80 |         343.4 |        346.837  |          0.0479 |              0.1856 |               0.2684 |                   0.0025 |               0.35  |         5 |
+        | ('AAPL', '2027-06-17') |                  170 |         343.4 |        350.835  |          0.0501 |              0.6468 |               0.5334 |                   0.004  |               0.35  |         5 |
+        | ('^NDX', '2027-03-19') |                   80 |       27755.8 |      28006.5    |          0.0479 |             41.7884 |             nan      |                   0.0069 |              53.7   |        73 |
+        | ('^NDX', '2027-06-17') |                  170 |       27755.8 |      28328.8    |          0.0501 |             79.5964 |             nan      |                   0.0062 |              90.75  |        37 |
+        """
+        if risk_free_rate is not None and not np.isfinite(risk_free_rate):
+            raise InvalidArgumentError(
+                f"The risk_free_rate must be a number, 0.04 for 4%, not {risk_free_rate!r}."
+            )
+        rates: dict[str, float] = {}
+        without_rate: dict[str, list[str]] = {}
+
+        def terms(
+            ticker, expiration_date, calls, puts, stock_price, time, toolkit_rate, _
+        ) -> pd.Series:
+            american = _is_american(ticker, american_option)
+            rate = toolkit_rate if risk_free_rate is None else risk_free_rate
+            if american and risk_free_rate is None and rate_ticker is not None:
+                implied = self._index_option_rate(rate_ticker, expiration_date, rates)
+                if np.isfinite(implied):
+                    rate = implied
+                else:
+                    without_rate.setdefault(ticker, []).append(expiration_date)
+            times, amounts = self._dividends_until(ticker, expiration_date)
+            result = implied_dividend_model.get_implied_dividend_terms(
+                calls,
+                puts,
+                stock_price,
+                time,
+                float(rate),
+                american,
+                times,
+                amounts,
+            )
+            if np.isnan(result["Implied Dividends"]):
+                logger.warning(
+                    "%s has too few strikes with a usable bid and ask for its %s options, so its "
+                    "implied dividends are empty. Outside US market hours Yahoo Finance can "
+                    "report a bid and ask of 0 or an old one; try again during market hours.",
+                    ticker,
+                    expiration_date,
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+            expected = (
+                np.nan
+                if ticker.startswith("^")
+                else float(amounts @ np.exp(-result["Interest Rate"] * times))
+            )
+            result = result.to_dict()
+            return pd.Series(
+                {
+                    name: result.get(name, expected)
+                    for name in (
+                        "Stock Price",
+                        "Forward Price",
+                        "Interest Rate",
+                        "Implied Dividends",
+                        "Expected Dividends",
+                        "Implied Dividend Yield",
+                        "Quote Uncertainty",
+                        "Strikes",
+                    )
+                }
+            )
+
+        table = self._per_expiry(
+            terms,
+            expiration_dates,
+            number_of_expirations,
+            rounding,
+            with_ticker=True,
+        )
+        if without_rate:
+            logger.warning(
+                "The options of %s have too few strikes with a usable bid and ask to take the "
+                "interest rate from, so the implied dividends of %s use the Toolkit's risk-free "
+                "rate.",
+                rate_ticker,
+                "; ".join(
+                    f"{ticker} ({', '.join(dates)})"
+                    for ticker, dates in without_rate.items()
+                ),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+        return table
+
+    def _forward_and_volatility(
+        self,
+        ticker: str,
+        expiration_date: str,
+        calls: pd.DataFrame,
+        puts: pd.DataFrame,
+        stock_price: float,
+        time_to_expiration: float,
+        risk_free_rate: float,
+        american_option: bool,
+    ) -> tuple[float, pd.Series]:
+        """
+        The forward price of one expiry and the volatility by strike of its out-of-the-money
+        options, an empty Series without options with a bid.
+        """
+        strip, forward = market_metrics_model.get_model_free_strip(
+            calls, puts, time_to_expiration, risk_free_rate
+        )
+        if strip.empty:
+            return forward, pd.Series(dtype=float)
+        if american_option:
+            implied = implied_dividend_model.get_implied_dividend_terms(
+                calls,
+                puts,
+                stock_price,
+                time_to_expiration,
+                risk_free_rate,
+                True,
+                *self._dividends_until(ticker, expiration_date),
+            )["Forward Price"]
+            forward = implied if np.isfinite(implied) else forward
+
+        return forward, option_implied_return_model.get_out_of_the_money_volatility(
+            strip,
+            stock_price,
+            forward,
+            risk_free_rate,
+            time_to_expiration,
+            american_option,
+        )
+
+    @handle_errors
+    def get_option_implied_returns(
+        self,
+        expiration_dates: list[str] | None = None,
+        number_of_expirations: int = 6,
+        risk_aversion: float = 1.0,
+        price_change: float = 0.1,
+        american_option: bool | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the return above the interest rate that investors expect according to the
+        option prices, with the volatility and the probability of a large fall or rise they
+        expect, for every expiry.
+
+        Expected returns are usually estimated from decades of past returns, so they hardly move. Option prices show how
+        much risk investors see today, and Martin (2017) derives from them how much extra return investors at least
+        require for that risk. The estimate reacts at once: it rises when options become expensive, such as in a crisis.
+
+        The formula for the expected excess return is as follows:
+
+            - SVIX = sqrt((E((S_T / F)^2) - 1) / T)
+            - Expected Excess Return = exp(r * T) * (m_1 - 1) / T
+            - Expected Volatility = exp(r * T) * sqrt((m_2 - m_1^2) / T)
+            - m_n = E((S_T / F)^(g + n)) / E((S_T / F)^g)
+
+        Where $$S_T$$ is the stock price at expiration, F the forward price, T the time to expiration in years, r the
+        continuously compounded risk-free rate, g the risk aversion, E the expectation according to the prices of all
+        out-of-the-money options of the expiry and $$m_n$$ the moments that the investor expects. All are per year.
+
+        With a risk aversion of 1 the Expected Excess Return equals $$exp(r * T) * SVIX^2$$. Martin (2017) shows that this
+        is a lower bound for the expected excess return of the market under a mild condition, and finds that it is
+        close to the return itself. The options show the probabilities of an investor without risk aversion. An
+        investor who holds only the market and requires a reward for risk must find a rise more likely, and a fall less
+        likely, to pay those prices. The Probability of Fall and Probability of Rise are what such an investor
+        believes, and the Risk-Neutral ones what the option prices say without that correction.
+
+        For more information, see the following papers:
+
+        - Martin, I. (2017). "What is the Expected Return on the Market?" The Quarterly Journal of Economics, 132(1),
+          367-433.
+        - Kadan, O. and Tang, X. (2020). "A Bound on Expected Stock Returns." The Review of Financial Studies, 33(4),
+          1565-1617.
+        - Martin, I. and Wagner, C. (2019). "What Is the Expected Return on a Stock?" The Journal of Finance, 74(4),
+          1887-1929.
+        - Bliss, R.R. and Panigirtzoglou, N. (2004). "Option-Implied Risk Aversion Estimates." The Journal of Finance,
+          59(1), 407-446.
+
+        The method is made for the market, such as ^SPX or SPY. For a single stock the Expected Excess Return with a
+        risk aversion of 1 is a lower bound under a stricter condition (Kadan and Tang, 2020), which can fail for a
+        stock whose risk is mostly its own: a high SVIX of such a stock is no promise of a high return. Martin and Wagner
+        (2019) expect the returns of two stocks to differ by about half the difference between their $$SVIX^2$$.
+
+        Also known as: SVIX, option-implied equity risk premium, Martin bound, crash probability index.
+
+        Args:
+            expiration_dates (list[str] | None, optional): The expiries to use. Defaults to None,
+                the nearest `number_of_expirations` expiries.
+            number_of_expirations (int, optional): The number of nearest expiries to use when
+                no dates are given, at least 1. Defaults to 6.
+            risk_aversion (float, optional): The relative risk aversion of the investor, from 0 to 10.
+                Defaults to 1, which gives the lower bound of Martin (2017). 0 gives an expected
+                excess return of 0.
+            price_change (float, optional): The fall and the rise in the stock price to give the
+                probability of, between 0 and 1. Defaults to 0.1, for 10%.
+            american_option (bool | None, optional): Whether the options can be exercised early.
+                Defaults to None, which is False for an index (a ticker that starts with ^, other
+                than ^OEX) and True for the others.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and expiry the Days to Expiration, Stock Price, Forward Price, SVIX, Expected
+            Excess Return and Expected Volatility (per year), the Probability of Fall and Probability of Rise up
+            to the expiry, the same two Risk-Neutral, and the number of Strikes used.
+
+        Raises:
+            InvalidArgumentError: If the risk_aversion or the price_change is out of range.
+
+        Notes:
+        - The returns include dividends. The probabilities are of the stock price at the expiry compared to today's,
+          so without dividends and without a fall that recovers before it.
+        - An excess return per year is the one up to the expiry divided by the time in years, not compounded. For an
+          expiry within days it moves a lot with the quotes.
+        - Options on single stocks are American. The volatility of each option is solved with the right to exercise
+          early, and the European price at that volatility is used. The forward price of these comes from
+          `get_implied_dividends` with the Toolkit's risk-free rate.
+        - Only out-of-the-money options with a bid count, without the ones whose volatility lies far from a smooth smile.
+          Nothing is added for prices beyond the lowest and the highest strike, so the SVIX and the Expected Excess
+          Return are somewhat low when few strikes are quoted. A probability there is NaN.
+        - Outside US market hours Yahoo Finance can report a bid and ask of 0, and the values are NaN.
+        - The higher the risk aversion, the more the result depends on the prices of the highest strikes.
+        - Related measures: `get_model_free_implied_volatility`, `get_risk_neutral_moments`, `get_implied_dividends`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(["^SPX"], api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        toolkit.options.get_option_implied_returns(
+            expiration_dates=["2027-01-29", "2027-03-19", "2027-06-17"]
+        )
+        ```
+
+        Which returns:
+
+        | Ticker   | Expiration   |   Days to Expiration |   Stock Price |   Forward Price |   SVIX |   Expected Excess Return |   Expected Volatility |   Probability of Fall |   Probability of Rise |   Risk-Neutral Probability of Fall |   Risk-Neutral Probability of Rise |   Strikes |
+        |:---------|:-------------|---------------------:|--------------:|----------------:|-------:|-------------------------:|----------------------:|----------------------:|----------------------:|-----------------------------------:|-----------------------------------:|----------:|
+        | ^SPX     | 2027-01-29   |                   29 |       7288.85 |         7309.9  | 0.1681 |                   0.0284 |                0.157  |                0.0258 |                0.0024 |                             0.0304 |                             0.0021 |       529 |
+        | ^SPX     | 2027-03-19   |                   78 |       7288.47 |         7343.23 | 0.1771 |                   0.0317 |                0.1598 |                0.0678 |                0.0564 |                             0.0833 |                             0.0507 |       468 |
+        | ^SPX     | 2027-06-17   |                  168 |       7301.38 |         7427.61 | 0.1836 |                   0.0345 |                0.162  |                0.1037 |                0.2599 |                             0.1343 |                             0.2319 |       232 |
+        """
+        validate_risk_aversion(risk_aversion)
+        validate_price_change(price_change)
+
+        def terms(
+            ticker, expiration_date, calls, puts, stock_price, time, rate, _
+        ) -> pd.Series:
+            forward, volatility = self._forward_and_volatility(
+                ticker,
+                expiration_date,
+                calls,
+                puts,
+                stock_price,
+                time,
+                rate,
+                _is_american(ticker, american_option),
+            )
+            result = option_implied_return_model.get_option_implied_return_terms(
+                volatility,
+                stock_price,
+                forward if np.isfinite(forward) else stock_price,
+                rate,
+                time,
+                risk_aversion,
+                price_change,
+            )
+            if np.isnan(result["SVIX"]):
+                logger.warning(
+                    "%s has too few options with a bid for its %s expiry, so its implied "
+                    "returns are empty. Outside US market hours Yahoo Finance can report a bid "
+                    "and ask of 0; try again during market hours.",
+                    ticker,
+                    expiration_date,
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+            return pd.concat(
+                [
+                    pd.Series({"Stock Price": stock_price, "Forward Price": forward}),
+                    result,
+                ]
+            )
+
+        return self._per_expiry(
+            terms,
             expiration_dates,
             number_of_expirations,
             rounding,

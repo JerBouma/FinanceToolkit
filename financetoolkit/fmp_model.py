@@ -3767,11 +3767,12 @@ def get_mergers_acquisitions(
         if "transactionDate" not in deals.columns:
             return ticker, deals, False
 
+        symbol = currencies_model.write_share_class(ticker)
         deals = deals[
-            (deals["symbol"] == ticker) | (deals["targetedSymbol"] == ticker)
+            (deals["symbol"] == symbol) | (deals["targetedSymbol"] == symbol)
         ].copy()
         deals["Role"] = (
-            deals["symbol"].eq(ticker).map({True: "Acquirer", False: "Target"})
+            deals["symbol"].eq(symbol).map({True: "Acquirer", False: "Target"})
         )
         deals["transactionDate"] = pd.to_datetime(deals["transactionDate"])
         deals = (
@@ -4884,19 +4885,7 @@ def get_price_target_history(
             / targets["Price When Posted"].where(targets["Price When Posted"] > 0)
             - 1
         )
-        # The company's previous target, when it published one in the year before: a price
-        # target looks a year ahead, so an older one no longer stands.
-        targets = targets.sort_values("Date", kind="stable")
-        companies = targets.groupby("Analyst Company", sort=False)
-        previous_date = companies["Date"].shift(1)
-        recent = (targets["Date"] - previous_date) <= pd.Timedelta(days=365)
-        targets["Previous Target"] = companies["Price Target"].shift(1).where(recent)
-        targets["Previous Date"] = previous_date.where(recent).dt.strftime("%Y-%m-%d")
-        targets["Target Change"] = (
-            targets["Price Target"]
-            / targets["Previous Target"].where(targets["Previous Target"] > 0)
-            - 1
-        )
+        targets = helpers.add_target_changes(targets)
         targets = targets.set_index(["Date", "Analyst Company"]).sort_index()
         targets = targets.loc[
             start
@@ -4921,48 +4910,6 @@ def get_price_target_history(
     return _collect_per_ticker_frames(
         worker, ticker_list, "price target history", user_subscription
     )
-
-
-# The scale is the conventional one (I/B/E/S, Zacks): 1 is a strong buy, 5 a strong sell.
-RECOMMENDATION_SCALE = {
-    "Strong Buy": 1,
-    "Buy": 2,
-    "Hold": 3,
-    "Sell": 4,
-    "Strong Sell": 5,
-}
-
-
-def add_recommendation_measures(counts: pd.DataFrame) -> pd.DataFrame:
-    """
-    Adds the number of analysts, the share of them recommending a buy and the mean
-    recommendation to the counts of strong buy, buy, hold, sell and strong sell
-    recommendations.
-
-    The formula is as follows:
-
-    - Analysts = Strong Buy + Buy + Hold + Sell + Strong Sell
-    - Buy Share = (Strong Buy + Buy) / Analysts
-    - Mean Recommendation = (1 * Strong Buy + 2 * Buy + 3 * Hold + 4 * Sell + 5 * Strong Sell) / Analysts
-
-    Args:
-        counts (pd.DataFrame): The number of analysts per recommendation, a column each.
-
-    Returns:
-        pd.DataFrame: The counts with the Analysts, Buy Share and Mean Recommendation, NaN
-            for a row without analysts.
-    """
-    counts = counts[list(RECOMMENDATION_SCALE)].apply(pd.to_numeric, errors="coerce")
-    analysts = counts.sum(axis=1, min_count=1)
-    rated = analysts.where(analysts > 0)
-
-    counts["Analysts"] = analysts
-    counts["Buy Share"] = (counts["Strong Buy"] + counts["Buy"]) / rated
-    counts["Mean Recommendation"] = (
-        counts[list(RECOMMENDATION_SCALE)] * pd.Series(RECOMMENDATION_SCALE)
-    ).sum(axis=1, min_count=1) / rated
-
-    return counts
 
 
 def get_analyst_recommendations(
@@ -5021,7 +4968,7 @@ def get_analyst_recommendations(
             )
         ]
 
-        counts = add_recommendation_measures(
+        counts = helpers.add_recommendation_measures(
             recommendations[list(naming)].rename(columns=naming)
         )
 
@@ -5069,7 +5016,7 @@ def collect_analyst_consensus(
     if not set(ANALYST_CONSENSUS_COLUMNS).issubset(consensus.columns):
         return ticker, consensus, False
 
-    measures = add_recommendation_measures(
+    measures = helpers.add_recommendation_measures(
         consensus[list(ANALYST_CONSENSUS_COLUMNS)]
         .rename(columns=ANALYST_CONSENSUS_COLUMNS)
         .iloc[[0]]
@@ -5700,4 +5647,6 @@ def get_stock_peers(
     if "symbol" not in records.columns:
         return []
 
-    return [str(symbol) for symbol in records["symbol"] if str(symbol) != ticker]
+    company = currencies_model.write_share_class(ticker)
+
+    return [str(symbol) for symbol in records["symbol"] if str(symbol) != company]

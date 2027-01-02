@@ -1177,6 +1177,41 @@ def test_a_carried_forward_price_is_not_an_observation():
     assert significance.loc["ASML", "Start Date"] == "2025-04-30"
 
 
+@pytest.mark.parametrize("column", ["Volume", "Dividends", "Cumulative Return"])
+def test_a_ticker_has_no_observations_on_the_days_only_a_coin_trades(column):
+    from financetoolkit import historical_model
+    from financetoolkit.econometrics.econometrics_controller import Econometrics
+    from financetoolkit.helpers import enrich_historical_data
+
+    def history(days, seed):
+        generator = np.random.default_rng(seed)
+        close = 100 * np.cumprod(1 + generator.normal(0, 0.02, len(days)))
+        prices = dict.fromkeys(["Open", "High", "Low", "Close", "Adj Close"], close)
+        prices["Volume"] = generator.uniform(1e6, 2e6, len(days))
+        prices["Dividends"] = np.where(np.arange(len(days)) % 20 == 0, 0.5, 0.0)
+        return enrich_historical_data(pd.DataFrame(prices, index=days))
+
+    every_day = pd.period_range("2025-01-02", "2025-06-30", freq="D")
+    stock = history(every_day[every_day.dayofweek < 5], 0)
+    # Joined and filled as the downloads are.
+    historical = pd.concat({"STOCK": stock, "COIN": history(every_day, 1)}).unstack(0)
+    historical = historical_model.fill_non_trading_days(historical).sort_index()
+
+    econometrics = Econometrics(
+        tickers=["STOCK", "COIN"], historical_data={"daily": historical}, rounding=None
+    )
+    observations = stock[column]
+
+    assert econometrics.get_percentile(column=column)["STOCK"] == pytest.approx(
+        observations.median()
+    )
+    assert econometrics.get_z_score(column=column)["STOCK"] == pytest.approx(
+        statistics_model.get_z_score(observations)
+    )
+    adf_test = econometrics.get_unit_root_test(column=column)["STOCK"]
+    assert adf_test["Lags Used"] + adf_test["Observations"] + 1 == len(observations)
+
+
 def test_a_data_series_keeps_its_observations():
     from financetoolkit.econometrics.econometrics_controller import Econometrics
 
@@ -2366,6 +2401,27 @@ def test_get_long_memory_test(recorder, econometrics_module):
     recorder.capture(
         econometrics_module.get_long_memory_test(method="modified_rescaled_range")
     )
+
+
+def test_long_memory_leaves_out_an_asset_with_fewer_observations_than_lags(caplog):
+    from financetoolkit.econometrics.econometrics_controller import Econometrics
+
+    index = pd.period_range("2023-01-02", periods=400, freq="D")
+    returns = pd.DataFrame(
+        np.random.default_rng(0).normal(0, 0.01, (400, 2)),
+        index=index,
+        columns=["OLD", "NEW"],
+    )
+    returns.loc[index[:340], "NEW"] = np.nan
+    econometrics = Econometrics(data=returns, changes=None)
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        result = econometrics.get_long_memory_test(
+            method="modified_rescaled_range", lags=70
+        )
+
+    assert list(result.columns) == ["OLD"]
+    assert "No long memory test for NEW" in caplog.text
 
 
 def test_the_new_time_series_methods_refuse_an_unknown_method(econometrics_module):

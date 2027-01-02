@@ -11,8 +11,12 @@ from financetoolkit.utilities.statistics_model import (
     WHOLE_RANGE_PERIOD,
     WITHIN_PERIOD_TRANSLATION,
     get_period_labels,
+    get_returns_between_shared_dates,
     to_datetime_index,
 )
+
+# The column of an asset next to the factors: RF and CMA are tickers as well as factors.
+ASSET = "Asset Return"
 
 # A ratio whose denominator is 0, or rounding noise of constant returns (about 1e-16 times the numerator once a
 # constant risk-free rate is subtracted), is undefined rather than infinite or astronomically large. No Sharpe,
@@ -92,6 +96,55 @@ def remove_undefined_ratios(
         return ratio.where(ratio.abs() < RATIO_LIMIT)
 
     return ratio if abs(ratio) < RATIO_LIMIT else np.nan
+
+
+def pair_returns(**returns: pd.Series) -> pd.DataFrame:
+    """
+    The returns of an asset next to those it is measured against on the dates all of them have one, each
+    since the previous such date (see `get_returns_between_shared_dates`), for a measure that is calculated
+    per period: the returns are paired before they are split, as the first return of a period can hold days
+    of the period before. The first pair is the first return of the asset, whose first price is not known here.
+
+    Args:
+        **returns (pd.Series): The returns, by the name of the column they get.
+
+    Returns:
+        pd.DataFrame: The returns on every date of the first series, NaN on the dates not all of them traded.
+    """
+    asset = next(iter(returns.values()))
+    # The others can go back further than the asset, whose first return has no return before it.
+    started = asset.notna().cummax()
+
+    return get_returns_between_shared_dates(pd.DataFrame(returns)[started]).reindex(
+        asset.index
+    )
+
+
+def combine_returns_with_factors(
+    returns: pd.Series, factors: pd.DataFrame
+) -> pd.DataFrame:
+    """
+    The returns of an asset next to the factors, such as those of Fama and French, on the dates both
+    have a value, each since the previous such date (see `get_returns_between_shared_dates`): the
+    factors only have the trading days of their own market.
+
+    Args:
+        returns (pd.Series): The returns of the asset.
+        factors (pd.DataFrame): The factor returns, with the same kind of index.
+
+    Returns:
+        pd.DataFrame: The factors and, as `ASSET`, the returns of the asset on the dates both have a value.
+    """
+    returns = returns.rename(ASSET)
+    first = returns.first_valid_index()
+
+    if first is None:
+        return factors.join(returns, how="inner").iloc[:0]
+
+    combined = factors.join(returns, how="outer").sort_index()
+
+    # The factors go back further than the asset, whose first return has no return before it.
+    return get_returns_between_shared_dates(combined.loc[first:])
 
 
 def determine_within_dataset(

@@ -4581,7 +4581,7 @@ class GreeksOptions:
         - If Color is negative, the option's Gamma bleeds away with each day that passes, which is what happens to a
         strike far from the money that is running out of time to reach it.
 
-        The color of a call option and a put option are equal.
+        The color of a call option and a put option are equal. It is per year; divide it by 365 for the change in one day.
 
         Also known as: gamma decay, DgammaDtime.
 

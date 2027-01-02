@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.statistics_model import has_variation
 
 logger = get_logger()
 
@@ -455,14 +456,20 @@ def get_tracking(
         periods_per_year (int, optional): The returns per year. Defaults to 252.
 
     Returns:
-        pd.Series: The Tracking Difference, Tracking Error, Correlation, Beta and R Squared.
+        pd.Series: The Tracking Difference, Tracking Error, Correlation, Beta and R Squared, the last
+            three NaN for a benchmark whose returns never change.
     """
     data = pd.concat([returns, benchmark_returns], axis=1).dropna()
     if len(data) < 2:  # noqa: PLR2004
         raise ValueError("At least two common returns are needed to measure tracking.")
     fund, benchmark = data.iloc[:, 0], data.iloc[:, 1]
     difference = fund - benchmark
-    correlation = float(fund.corr(benchmark))
+    benchmark_varies = has_variation(benchmark.to_numpy(dtype=float))
+    correlation = (
+        float(fund.corr(benchmark))
+        if benchmark_varies and has_variation(fund.to_numpy(dtype=float))
+        else np.nan
+    )
     return pd.Series(
         {
             "Tracking Difference": float(
@@ -471,7 +478,11 @@ def get_tracking(
             ),
             "Tracking Error": float(difference.std(ddof=1) * np.sqrt(periods_per_year)),
             "Correlation": correlation,
-            "Beta": float(fund.cov(benchmark) / benchmark.var()),
+            "Beta": (
+                float(fund.cov(benchmark) / benchmark.var())
+                if benchmark_varies
+                else np.nan
+            ),
             "R Squared": correlation**2,
         }
     )

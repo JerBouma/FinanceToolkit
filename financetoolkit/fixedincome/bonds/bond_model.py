@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import get_annuity_factor
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The largest gap between the price at a solved yield or spread and the price it solves for,
@@ -345,6 +346,12 @@ def get_current_yield(par_value: float, coupon_rate: float, bond_price: float):
     Returns:
         float: The current yield of the bond.
     """
+    for name, value in (("par_value", par_value), ("bond_price", bond_price)):
+        if np.any(np.asarray(value) <= 0):
+            raise InvalidArgumentError(
+                f"{name} must be above 0, not {value!r}. A bond with no {name.replace('_', ' ')} "
+                "has no current yield."
+            )
     current_yield = (coupon_rate * par_value) / bond_price
 
     return current_yield
@@ -391,6 +398,14 @@ def get_effective_yield(coupon_rate: float, frequency: int) -> float:
     if frequency <= 0:
         raise InvalidArgumentError(
             "The frequency must be a positive number of payments per year."
+        )
+    if np.any(np.asarray(coupon_rate) <= -frequency):
+        # At -100% a coupon period or below the compounding turns a loss of more than the
+        # whole coupon into a smaller one (a -300% coupon paid twice a year would read as
+        # -75%), which no reinvestment earns.
+        raise InvalidArgumentError(
+            f"coupon_rate must be above {-frequency} (above -100% a coupon period), "
+            f"not {coupon_rate!r}."
         )
 
     return (1 + (coupon_rate / frequency)) ** frequency - 1
@@ -1583,11 +1598,7 @@ def get_amortizing_cash_flows(
     elif amortization == "linear":
         principal = np.full(count, par_value / count)
     elif amortization == "annuity":
-        payment = (
-            par_value / count
-            if rate == 0
-            else par_value * rate / (1 - (1 + rate) ** -count)
-        )
+        payment = par_value / float(get_annuity_factor(rate, count))
         # The principal of an annuity grows by (1 + r) every period, the share of the
         # payment the falling interest leaves.
         principal = (payment - par_value * rate) * (1 + rate) ** np.arange(count)

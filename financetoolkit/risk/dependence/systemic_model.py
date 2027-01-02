@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities.error_model import InvalidArgumentError, validate_window
+from financetoolkit.utilities.statistics_model import get_returns_between_shared_dates
 
 # Two assets are the fewest a covariance matrix of a set of assets has more than one eigenvector for.
 MINIMUM_ASSETS = 2
@@ -60,7 +61,7 @@ def get_absorption_ratio(
             "The fraction of eigenvectors is above 0 and at most 1."
         )
 
-    complete = returns.dropna(how="any")
+    complete = get_returns_between_shared_dates(returns)
     values = complete.to_numpy(dtype=float)
     eigenvectors = max(1, round(fraction * values.shape[1]))
 
@@ -190,7 +191,7 @@ def get_financial_turbulence(
             f"minimum_periods ({minimum_periods}) is at most the window ({window})."
         )
 
-    complete = returns.dropna(how="any")
+    complete = get_returns_between_shared_dates(returns)
     values = complete.to_numpy(dtype=float)
     assets = values.shape[1]
 

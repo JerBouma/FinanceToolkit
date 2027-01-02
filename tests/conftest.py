@@ -136,6 +136,86 @@ def known_fmp_plan(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_reported_currencies(request, monkeypatch):
+    """Lets the statements of a stand-in for Yahoo Finance have the currency of the company
+    information, as the currency per period is a request of its own. Its own tests import
+    the function."""
+    if request.config.getoption("--live", default=False) or (
+        os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") == "1"
+    ):
+        return
+
+    from financetoolkit import yfinance_model
+
+    monkeypatch.setattr(
+        yfinance_model, "get_reported_currencies", lambda ticker: {}  # noqa: ARG005
+    )
+
+
+@pytest.fixture(autouse=True)
+def no_country_risk_premiums(request, monkeypatch):
+    """Lets the Cost of Equity use the returns of the benchmark in the datasets, as the
+    table with the premium of every country is downloaded. The tests of the table itself
+    import the function."""
+    if request.config.getoption("--live", default=False) or (
+        os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") == "1"
+    ):
+        return
+
+    from financetoolkit.economics.sources import damodaran_model
+
+    monkeypatch.setattr(
+        damodaran_model,
+        "get_market_risk_premium",
+        lambda api_key=None, overwrite=False: pd.DataFrame(),  # noqa: ARG005
+    )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def no_profiles_without_a_key(live_mode):
+    """Lets the models of a Toolkit without a key, or set to Yahoo Finance, have no company
+    profiles unless a test gives them, as they come from Yahoo Finance. It is in place before
+    the shared models are created, as they keep the function."""
+    if live_mode or os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") == "1":
+        yield
+        return
+
+    from financetoolkit import Toolkit
+
+    get_statement_profile = Toolkit._get_statement_profile
+
+    def stored_or_with_key(self):
+        if not self._profile.empty or (
+            self._api_key and self._enforce_source != "YahooFinance"
+        ):
+            return get_statement_profile(self)
+        return pd.DataFrame()
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(Toolkit, "_get_statement_profile", stored_or_with_key)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def no_portfolio_splits(request, monkeypatch):
+    """Lets the transactions of an offline Portfolio have no stock splits, which come from
+    Yahoo Finance without a key. The test of a split replaces the Toolkit of the Portfolio.
+    """
+    if request.config.getoption("--live", default=False) or (
+        os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") == "1"
+    ):
+        return
+
+    from financetoolkit.portfolio import portfolio_controller
+
+    class NoSplits(portfolio_controller.Toolkit):
+        def get_stock_splits(self, *args, **kwargs):
+            return None
+
+    monkeypatch.setattr(portfolio_controller, "Toolkit", NoSplits)
+
+
+@pytest.fixture(autouse=True)
 def no_network_calls():
     """Fails an offline test that tried to reach the network, even when the package
     caught the error and the test's assertions still held."""
@@ -911,6 +991,14 @@ def economics_module(live_mode):
         end_date="2023-12-31",
         gmdb_source=True,
     )
+
+
+@pytest.fixture(autouse=True)
+def no_known_outages(monkeypatch):
+    """No test starts with a source another one found to be down."""
+    from financetoolkit.economics import helpers
+
+    monkeypatch.setattr(helpers, "_SOURCE_RECORDS", {})
 
 
 @pytest.fixture(autouse=True)

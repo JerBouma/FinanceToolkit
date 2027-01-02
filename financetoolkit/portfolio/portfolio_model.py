@@ -83,6 +83,9 @@ def read_portfolio_dataset(
     for file in excel_location:
         if file.lower().split(".")[-1] not in ["xlsx", "xls", "csv"]:
             for sub_file in os.listdir(file):
+                # Excel keeps a "~$" file next to an open workbook and macOS a "._" file on a drive of another system, neither of which is a spreadsheet.  # noqa: E501
+                if sub_file.startswith(("~$", "._")):
+                    continue
                 if sub_file.lower().endswith(("xlsx", "xls", "csv")):
                     additional_files.append(f"{file}/{sub_file}")
         else:
@@ -417,6 +420,10 @@ def format_portfolio_dataset(
             currency_column_first = "TEMP Currency"
             dataset[currency_column_first] = None
         else:
+            # Files can hold codes padded with spaces (" EUR ").
+            dataset[currency_column_first] = dataset[currency_column_first].map(
+                lambda code: code.strip() if isinstance(code, str) else code
+            )
             if (dataset[currency_column_first].str.len() != CURRENCY_CODE_LENGTH).any():
                 raise InvalidArgumentError(
                     "Currency column must contain 3-letter currency codes only (e.g. EUR, USD or JPY)."
@@ -432,6 +439,7 @@ def format_portfolio_dataset(
             currency_column_first = "currency"
 
     elif isinstance(currency_columns, str):
+        currency_columns = currency_columns.strip()
         if len(currency_columns) != CURRENCY_CODE_LENGTH:
             raise InvalidArgumentError(
                 "Currency must be a 3-letter currency code (e.g. EUR, USD or JPY)."

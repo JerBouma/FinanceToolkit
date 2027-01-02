@@ -5,17 +5,22 @@ __docformat__ = "google"
 from functools import lru_cache
 
 import numpy as np
+from scipy.interpolate import CubicSpline
 from scipy.optimize import brentq
 from scipy.special import ndtr
 
-from financetoolkit.options.helpers import validate_numeric_inputs
+from financetoolkit.options.helpers import (
+    validate_numeric_inputs,
+    validate_time_to_expiration,
+)
 from financetoolkit.options.pricing.black_scholes_model import (
     MAXIMUM_IMPLIED_VOLATILITY,
+    _dividends_before_expiration,
     _has_two_exercise_boundaries,
     _two_boundary_put,
     get_black_scholes,
 )
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The lowest volatility the American implied volatility is searched from. Below it the
 # quadratic approximations raise the exponent λ to powers that no longer fit a float, and
@@ -35,7 +40,7 @@ _BOUNDARY_ITERATIONS = 50
 _BOUNDARY_TOLERANCE = 1e-13
 
 # The QD fixed point boundary is held at 25 Chebyshev-Lobatto nodes in √τ and the iteration
-# stops once the boundary changes less than 1e-12 relative (about 15 iterations, at most 100).
+# stops once the boundary changes less than 1e-12 relative (about 15 iterations).
 # Its integrals use the tanh-sinh rule of Takahasi and Mori (1974) with a step of 1/12 (77
 # points): near expiration the boundary moves like √(τ * ln τ), which Gauss-Legendre points
 # converge on slowly (64 of them are 3e-6 off) and the tanh-sinh points, crowded at both ends,
@@ -51,8 +56,14 @@ _QD_FIXED_POINT_WEIGHTS = (
     * np.cosh(_TANH_SINH_GRID)
     / np.cosh(0.5 * np.pi * np.sinh(_TANH_SINH_GRID)) ** 2
 )
-_QD_FIXED_POINT_ITERATIONS = 100
+# FP-B gains a constant factor per iteration, as little as a fifth close to a risk-free rate
+# of zero, so it needs more iterations than FP-A to reach the same tolerance.
+_QD_FIXED_POINT_ITERATIONS = {"FP-A": 100, "FP-B": 1000}
 _QD_FIXED_POINT_TOLERANCE = 1e-12
+
+# The exercise dates of the coarser of the two prices that an American option with cash
+# dividends is extrapolated from.
+CASH_DIVIDEND_STEPS = 64
 
 
 def _european_and_derivatives(
@@ -1260,7 +1271,7 @@ def _qd_fixed_point_put(
 
     The integrals are taken over s = √(τ - u), which removes the 1 / √(τ - u), with the
     tanh-sinh rule, and the iteration stops once the boundary changes less than 1e-12
-    relative between two iterations (at most 100 iterations per equation). A boundary that
+    relative between two iterations (at most 100 iterations of FP-A and 1,000 of FP-B). A boundary that
     converges with neither returns NaN.
     """
     limit = strike_price * (
@@ -1304,7 +1315,7 @@ def _qd_fixed_point_put(
 
     def iterate(equation: str) -> tuple[np.ndarray, bool]:
         boundary = starting_boundary
-        for _ in range(_QD_FIXED_POINT_ITERATIONS):
+        for _ in range(_QD_FIXED_POINT_ITERATIONS[equation]):
             log_distance = np.append(0.0, np.log(boundary / limit) ** 2)
             earlier_boundary = boundary_at(log_distance, earlier_times)
 
@@ -1607,6 +1618,311 @@ def get_american_option(
         time_to_expiration=time_to_expiration,
         dividend_yield=dividend_yield,
         put_option=put_option,
+    )
+
+
+def _spread_of_steps(times: np.ndarray, time_to_expiration: float) -> list[int]:
+    """
+    The number of exercise dates in each interval between dividends, at least one and about
+    `CASH_DIVIDEND_STEPS` over the whole life of the option.
+
+    Args:
+        times (np.ndarray): The ends of the intervals in years, the last the expiration.
+        time_to_expiration (float): The time to expiration in years.
+
+    Returns:
+        list[int]: The number of steps per interval.
+    """
+    lengths = np.diff(np.concatenate([[0.0], times]))
+    return [
+        max(1, int(np.ceil(CASH_DIVIDEND_STEPS * length / time_to_expiration - 1e-9)))
+        for length in lengths
+    ]
+
+
+def _bermudan_cash_dividends(
+    stock_price: float,
+    strike_price: float,
+    risk_free_rate: float,
+    volatility: float,
+    ends: np.ndarray,
+    dividends: np.ndarray,
+    steps: list[int],
+    put_option: bool,
+) -> float:
+    """
+    The price of an option that may be exercised on a set of dates, on a stock that drops by a
+    cash dividend at the end of some intervals: before the drop for a call and after it for a
+    put, whichever is worth more.
+
+    The value on each date is the discounted expectation of that on the next, a convolution
+    with the normal density on a uniform grid of log prices. The last step before expiration
+    is a Black-Scholes price, so that the kink of the payoff is not integrated over.
+
+    Args:
+        stock_price (float): The stock price.
+        strike_price (float): The strike price.
+        risk_free_rate (float): The continuously compounded risk-free rate.
+        volatility (float): The volatility.
+        ends (np.ndarray): The end of each interval in years, the last the expiration.
+        dividends (np.ndarray): The dividend paid at the end of each interval, 0 for none.
+        steps (list[int]): The number of exercise dates per interval.
+        put_option (bool): Whether the option is a put.
+
+    Returns:
+        float: The price.
+    """
+    lengths = np.diff(np.concatenate([[0.0], ends])) / np.asarray(steps)
+    drift = risk_free_rate - volatility**2 / 2
+    spacing = volatility * np.sqrt(lengths.min()) / 2
+    spread = volatility * np.sqrt(ends[-1])
+    # The grid reaches seven standard deviations around the strike and the stock price, and
+    # further down by the dividends, as the prices that matter lie between those.
+    center = np.log(stock_price)
+    reach = 7 * spread + abs(drift) * ends[-1]
+    paid = float(np.clip(dividends.sum() / stock_price, 0, 0.9))
+    lowest = min(center, np.log(strike_price)) - reach + np.log1p(-paid)
+    highest = max(center, np.log(strike_price)) + reach
+    first = int(np.floor((lowest - center) / spacing))
+    last = int(np.ceil((highest - center) / spacing))
+    log_prices = center + spacing * np.arange(first, last + 1)
+    prices = np.exp(log_prices)
+    sign = -1.0 if put_option else 1.0
+    exercise = np.maximum(sign * (prices - strike_price), 0.0)
+
+    def kernel(length: float) -> tuple[np.ndarray, int]:
+        """The discounted normal density over a step at the grid points around its start."""
+        deviation = volatility * np.sqrt(length)
+        half = int(np.ceil((8 * deviation + abs(drift) * length) / spacing))
+        offsets = spacing * np.arange(-half, half + 1)
+        density = np.exp(-(((offsets - drift * length) / deviation) ** 2) / 2)
+        return (
+            density
+            * spacing
+            / (deviation * np.sqrt(2 * np.pi))
+            * np.exp(-risk_free_rate * length),
+            half,
+        )
+
+    def step_back(values: np.ndarray, weights: np.ndarray, half: int) -> np.ndarray:
+        """The expectation one step earlier; beyond the grid the value is linear in the price."""
+        below = np.exp(log_prices[0] - spacing * np.arange(half, 0, -1))
+        above = np.exp(log_prices[-1] + spacing * np.arange(1, half + 1))
+        low_slope = (values[1] - values[0]) / (prices[1] - prices[0])
+        high_slope = (values[-1] - values[-2]) / (prices[-1] - prices[-2])
+        padded = np.concatenate(
+            [
+                values[0] + low_slope * (below - prices[0]),
+                values,
+                values[-1] + high_slope * (above - prices[-1]),
+            ]
+        )
+        return np.correlate(padded, weights, mode="valid")
+
+    def before_dividend(values: np.ndarray, dividend: float, left: float) -> np.ndarray:
+        """The value just before the stock drops by the dividend, to 0 at the lowest."""
+        dropped = np.maximum(prices - dividend, 0.0)
+        worthless = (
+            strike_price * max(1.0, np.exp(-risk_free_rate * left))
+            if put_option
+            else 0.0
+        )
+        inside = CubicSpline(log_prices, values)(np.log(np.maximum(dropped, prices[0])))
+        return np.where(
+            dropped < prices[0],
+            worthless + (values[0] - worthless) * dropped / prices[0],
+            inside,
+        )
+
+    # A put that expires on an ex-dividend date is exercised after the drop, a call before it.
+    values = np.asarray(
+        get_black_scholes(
+            stock_price=prices,
+            strike_price=strike_price + (dividends[-1] if put_option else 0.0),
+            risk_free_rate=risk_free_rate,
+            volatility=volatility,
+            time_to_expiration=lengths[-1],
+            put_option=put_option,
+        ),
+        dtype=float,
+    )
+    started = True
+    for interval in range(len(steps) - 1, -1, -1):
+        weights, half = kernel(lengths[interval])
+        if not started:
+            values = np.maximum(values, exercise)
+            if dividends[interval] != 0:
+                values = np.maximum(
+                    before_dividend(
+                        values, dividends[interval], ends[-1] - ends[interval]
+                    ),
+                    exercise,
+                )
+            values = step_back(values, weights, half)
+        for _ in range(steps[interval] - 1):
+            values = step_back(np.maximum(values, exercise), weights, half)
+        started = False
+
+    return float(max(values[-first], exercise[-first]))
+
+
+def _american_cash_dividends(
+    stock_price: float,
+    strike_price: float,
+    risk_free_rate: float,
+    volatility: float,
+    time_to_expiration: float,
+    times: np.ndarray,
+    amounts: np.ndarray,
+    put_option: bool,
+) -> float:
+    """
+    The price of `get_american_cash_dividends` for dividends that are already checked, sorted
+    and before the expiration. A negative amount is a rise of the stock price, which only the
+    search for an implied dividend uses.
+
+    Args:
+        stock_price (float): The stock price.
+        strike_price (float): The strike price.
+        risk_free_rate (float): The continuously compounded risk-free rate.
+        volatility (float): The volatility.
+        time_to_expiration (float): The time to expiration in years.
+        times (np.ndarray): The ex-dividend dates in years, at least one.
+        amounts (np.ndarray): The dividend per share on each date.
+        put_option (bool): Whether the option is a put.
+
+    Returns:
+        float: The price.
+    """
+    # Dividends on the same date are paid as one.
+    ends, positions = np.unique(times, return_inverse=True)
+    dividends = np.bincount(positions, weights=amounts)
+    if ends[-1] < time_to_expiration:
+        ends = np.append(ends, time_to_expiration)
+        dividends = np.append(dividends, 0.0)
+    steps = _spread_of_steps(ends, time_to_expiration)
+
+    few, many = (
+        _bermudan_cash_dividends(
+            stock_price,
+            strike_price,
+            risk_free_rate,
+            volatility,
+            ends,
+            dividends,
+            [factor * count for count in steps],
+            put_option,
+        )
+        for factor in (1, 2)
+    )
+    exercise = max(
+        strike_price - stock_price if put_option else stock_price - strike_price, 0.0
+    )
+    return float(max(2 * many - few, exercise))
+
+
+def get_american_cash_dividends(
+    stock_price: float,
+    strike_price: float,
+    risk_free_rate: float,
+    volatility: float,
+    time_to_expiration: float,
+    dividend_times: list[float] | np.ndarray,
+    dividend_amounts: list[float] | np.ndarray,
+    put_option: bool = False,
+) -> float:
+    """
+    Calculate the price of an American option on a stock that pays known cash dividends: what
+    a call or put is worth when the stock drops by each dividend on its ex-dividend date and
+    the holder may exercise at any time.
+
+    A dividend yield spreads the dividends over the year, but the right to exercise early
+    depends on the dates. A call is only ever exercised just before an ex-dividend date, and a
+    put is better held until just after one. The formula is as follows:
+
+    - V_i(x) = max(X(x), exp(-r * Delta t) * E_x(V_{i+1}(S(t_{i+1}))))
+    - W_i(x) = max(X(x), V_i(x - D_i))
+    - V = 2 * V_{2n} - V_n
+
+    where $$V_i(x)$$ is the value at time $$t_i$$ and stock price x, $$X(x)$$ what exercising pays, $$E_x$$ the
+    expectation given that price, r the continuously compounded risk-free rate, $$Delta t$$ the time
+    between two exercise dates, $$W_i(x)$$ the value just before an ex-dividend date, which replaces
+    $$V_i(x)$$ there, and $$D_i$$ the dividend. The stock price follows a lognormal process
+    between the dividends, as in the model of Haug, Haug and Lewis (2003). The last line is
+    an extrapolation in the manner of Geske and Johnson (1984), from n and 2n exercise dates to
+    exercise at any time.
+
+    For more information, see the following papers:
+
+    - Haug, E.G., Haug, J. and Lewis, A. (2003). "Back to Basics: a New Approach to the Discrete
+      Dividend Problem." Wilmott Magazine, September, 37-47.
+    - Geske, R. and Johnson, H.E. (1984). "The American Put Option Valued Analytically." The
+      Journal of Finance, 39(5), 1511-1524.
+
+    Args:
+        stock_price (float): The current stock price.
+        strike_price (float): The option's strike price.
+        risk_free_rate (float): The continuously compounded risk-free interest rate.
+        volatility (float): The volatility of the stock.
+        time_to_expiration (float): The time to expiration in years.
+        dividend_times (list[float] | np.ndarray): The times of the ex-dividend dates, in years
+            from now. Those after the expiration or not after today are left out.
+        dividend_amounts (list[float] | np.ndarray): The cash dividend per share of each
+            ex-dividend date.
+        put_option (bool, optional): Whether the option is a put. Defaults to False.
+
+    Returns:
+        float: The price of the American option. Without a dividend before the expiration this
+        is the QD+ price (see `get_qd_plus`).
+
+    Raises:
+        TypeError: If an input is not a number.
+        ValueError: If the stock price, strike price, volatility or time is not above 0, a
+            dividend is negative or missing, or the times and amounts differ in length.
+    """
+    _validate(
+        stock_price,
+        strike_price,
+        risk_free_rate,
+        volatility,
+        time_to_expiration,
+        0.0,
+    )
+    validate_time_to_expiration(time_to_expiration)
+    if not (
+        np.isfinite(np.asarray(dividend_times, dtype=float)).all()
+        and (np.asarray(dividend_amounts, dtype=float) >= 0).all()
+        and np.isfinite(np.asarray(dividend_amounts, dtype=float)).all()
+    ):
+        raise InvalidArgumentError(
+            "The dividend_times and dividend_amounts must be known, and the amounts 0 or above."
+        )
+    times, amounts = _dividends_before_expiration(
+        dividend_times, dividend_amounts, time_to_expiration
+    )
+    if times.size == 0:
+        return float(
+            get_qd_plus(
+                stock_price,
+                strike_price,
+                risk_free_rate,
+                volatility,
+                time_to_expiration,
+                put_option=put_option,
+            )
+        )
+    if not np.isfinite([stock_price, strike_price, risk_free_rate, volatility]).all():
+        return np.nan
+
+    return _american_cash_dividends(
+        stock_price,
+        strike_price,
+        risk_free_rate,
+        volatility,
+        time_to_expiration,
+        times,
+        amounts,
+        put_option,
     )
 
 

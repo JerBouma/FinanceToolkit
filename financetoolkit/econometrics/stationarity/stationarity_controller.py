@@ -25,7 +25,9 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import apply_rounding
+from financetoolkit.utilities.statistics_model import (
+    apply_rounding,
+)
 from financetoolkit.utilities.transform_model import transform_result
 
 # ruff: noqa: E501
@@ -1697,7 +1699,8 @@ class StationarityEconometrics:
 
         rows = {
             (ticker_a, ticker_b): causality_model.get_granger_causality(
-                returns[ticker_a], returns[ticker_b], max_lag=max_lag
+                *self._get_shared_pair(returns, ticker_a, ticker_b, column),
+                max_lag=max_lag,
             )
             for ticker_a, ticker_b in pairs
         }
@@ -2744,7 +2747,8 @@ class StationarityEconometrics:
         - The Local Whittle Estimator searches d between -0.5 and 1.
         - The test of volatility memory takes the absolute returns, for instance with
           `Econometrics(data=returns.abs(), changes=None)`.
-        - A series needs 50 observations.
+        - A series needs 50 observations that are not all the same, and more than `lags`. An asset without them is
+          left out, with a warning.
 
         As an example:
 
@@ -2793,7 +2797,10 @@ class StationarityEconometrics:
                 logger.warning("No long memory test for %s: %s", ticker, error)
 
         if not results:
-            raise ValueError("None of the assets has 50 observations.")
+            raise ValueError(
+                "None of the assets can be tested: a series needs at least 50 observations that are "
+                "not all the same, and more observations than lags."
+            )
 
         return apply_rounding(
             pd.DataFrame(results), rounding if rounding is not None else self._rounding

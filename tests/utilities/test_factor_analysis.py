@@ -341,7 +341,7 @@ def test_group_without_company_profiles_names_the_alternative(monkeypatch):
 
     assert performance.get_factor_analysis(factor, horizons=1, group="sector").empty
     monkeypatch.setenv("FINANCETOOLKIT_STRICT_ERRORS", "1")
-    with pytest.raises(ValueError, match="Financial Modeling Prep API key.*group=\\{"):
+    with pytest.raises(ValueError, match="none is available.*group=\\{"):
         performance.get_factor_analysis(factor, horizons=1, group="sector")
     with pytest.raises(ValueError, match="need the groups"):
         performance.get_factor_analysis(factor, horizons=1, binning="group")

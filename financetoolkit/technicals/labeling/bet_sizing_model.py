@@ -903,7 +903,8 @@ def get_bet_sizes(
     Args:
         prices (pd.Series): The closes of the ticker, named after the ticker.
         labels (pd.DataFrame): Meta-labels with a Side, Holding Period and (for "probability")
-            Label per date and ticker.
+            Label per date and ticker. With the Target of the triple-barrier labels, a bet with
+            a Side and Target and no Holding Period is still open.
         method (str, optional): "budget", "reserve" or "probability". Defaults to "budget".
         step_size (float | None, optional): The step the bet sizes are rounded to. Defaults to
             None, unrounded.
@@ -923,6 +924,18 @@ def get_bet_sizes(
         .reindex(prices.index)
     )
     sides = labels["Side"].get(ticker, pd.Series(dtype=float)).reindex(prices.index)
+    # A bet that was placed (it has a Target) and has not closed is open up to the last date
+    # the labels cover. A side alone is no bet: it can be a direction given for every date.
+    if len(labels) and "Target" in labels.columns.get_level_values(0):
+        targets = labels["Target"].get(ticker, pd.Series(dtype=float))
+        is_open = (
+            targets.reindex(prices.index).notna()
+            & sides.notna()
+            & holding_periods.isna()
+        )
+        covered = prices.index.searchsorted(labels.index.max(), side="right")
+        until_the_end = pd.Series(covered - np.arange(len(prices)), prices.index)
+        holding_periods = holding_periods.where(~is_open, until_the_end)
     if method == "budget":
         sizes = get_budget_bet_size(holding_periods, sides)
     elif method == "reserve":

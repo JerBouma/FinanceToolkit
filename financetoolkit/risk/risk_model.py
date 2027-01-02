@@ -36,6 +36,29 @@ MINIMUM_QUANTILE_OBSERVATIONS = 2
 # so a wealth within this relative distance of its peak is at the peak.  # noqa: E501
 PEAK_TOLERANCE = 1e-12
 
+# Rows per chunk in apply_to_stacked_windows so intermediate arrays stay cache-sized.
+_WINDOW_CHUNK_ROWS = 256
+
+
+def _rebased_peaks(rebased: np.ndarray, rolling: int | None) -> np.ndarray:
+    """Trailing peak inside each rebased wealth window, floored at 1 while the window reaches start."""
+    if rolling is None:
+        return np.maximum(1.0, np.maximum.accumulate(rebased, axis=1))
+    peaks = rebased.copy()
+    covered = 1
+    while covered * 2 <= rolling:
+        prev = peaks[:, :-covered].copy()
+        peaks[:, covered:] = np.maximum(peaks[:, covered:], prev)
+        covered *= 2
+    if covered < rolling:
+        shift = rolling - covered
+        prev = peaks[:, :-shift].copy()
+        peaks[:, shift:] = np.maximum(peaks[:, shift:], prev)
+    at_start = min(rolling - 1, peaks.shape[1])
+    peaks[:, :at_start] = np.maximum(peaks[:, :at_start], 1.0)
+    return peaks
+
+
 # The number of pairs of days get_move_significance compares at once (a block of days with
 # every earlier day), which bounds the memory of the comparison of a long history.
 MOVE_COMPARISON_BLOCK = 1_048_576
@@ -146,15 +169,32 @@ def apply_to_stacked_windows(
     values = returns.to_numpy(dtype=float).reshape(len(returns), columns)
     rolling_values = np.full(values.shape, np.nan)
 
-    # Column by column, so only one column's windows are held in memory at a time.
-    for column in range(values.shape[1] if len(returns) >= window_size else 0):
-        windows = sliding_window_view(values[:, column], window_size)
-        complete = ~np.isnan(windows).any(axis=1)
-
-        if complete.any():
-            rolling_values[window_size - 1 :, column][complete] = function(
-                windows[complete]
+    n_rows = len(returns)
+    n_windows = n_rows - window_size + 1
+    if n_windows > 0 and columns > 0:
+        valid_prefix = np.cumsum(~np.isnan(values), axis=0)
+        for column in range(columns):
+            cvals = values[:, column]
+            if valid_prefix[-1, column] < window_size:
+                continue
+            counts = valid_prefix[window_size - 1 :, column] - np.concatenate(
+                ([0], valid_prefix[: n_rows - window_size, column])
             )
+            complete = counts == window_size
+            if not complete.any():
+                continue
+            windows = sliding_window_view(cvals, window_size)
+            target = rolling_values[window_size - 1 :, column]
+            # Process in chunks of _WINDOW_CHUNK_ROWS so intermediate arrays stay small.
+            all_complete = bool(complete.all())
+            for start in range(0, n_windows, _WINDOW_CHUNK_ROWS):
+                end = min(start + _WINDOW_CHUNK_ROWS, n_windows)
+                if all_complete:
+                    target[start:end] = function(windows[start:end])
+                else:
+                    mask = complete[start:end]
+                    if mask.any():
+                        target[start:end][mask] = function(windows[start:end][mask])
 
     if isinstance(returns, pd.Series):
         return pd.Series(rolling_values[:, 0], index=returns.index, name=returns.name)
@@ -546,12 +586,7 @@ def drawdowns_of_windows(
         else 1 + np.cumsum(windows, axis=1)
     )
 
-    if rolling is None:
-        high = np.maximum(np.maximum.accumulate(wealth, axis=1), 1)
-    else:
-        # The starting wealth of 1 in front of every row, so the first rolling - 1 highs hold it.
-        padded = np.pad(wealth, ((0, 0), (rolling - 1, 0)), constant_values=1.0)
-        high = sliding_window_view(padded, rolling, axis=1).max(axis=2)
+    high = _rebased_peaks(wealth, rolling)
 
     drawdowns = (wealth - high) / (high if compound_returns else 1)
 
@@ -1567,15 +1602,22 @@ def get_drawdown_table(returns: pd.DataFrame, top: int = 5) -> pd.DataFrame:
         changes = np.diff(np.concatenate([[0], below_peak.astype(int), [0]]))
         run_starts = np.flatnonzero(changes == 1)
         run_ends = np.flatnonzero(changes == -1) - 1
+        if run_starts.size == 0:
+            continue
 
-        episodes = []
+        # Every run lies strictly below 0, so reduceat finds each run's trough depth at once.
+        depths = np.minimum.reduceat(drawdowns, run_starts)
+        top_indices = np.argsort(depths, kind="stable")[:top]
 
-        for run_start, run_end in zip(run_starts, run_ends, strict=True):
+        for rank, index in enumerate(top_indices, start=1):
+            run_start, run_end = int(run_starts[index]), int(run_ends[index])
             trough = run_start + int(np.argmin(drawdowns[run_start : run_end + 1]))
             peak = run_start - 1
             recovery = run_end + 1 if run_end + 1 < len(drawdowns) else None
-            episodes.append(
+            rows.append(
                 {
+                    "Ticker": column,
+                    "Rank": rank,
                     "Peak": dates[peak] if peak >= 0 else np.nan,
                     "Trough": dates[trough],
                     "Recovery": dates[recovery] if recovery is not None else np.nan,
@@ -1604,11 +1646,6 @@ def get_drawdown_table(returns: pd.DataFrame, top: int = 5) -> pd.DataFrame:
                     "Length (Years)": calendar_days(peak, recovery) / DAYS_PER_YEAR,
                 }
             )
-
-        episodes = sorted(episodes, key=lambda episode: episode["Drawdown"])[:top]
-
-        for rank, episode in enumerate(episodes, start=1):
-            rows.append({"Ticker": column, "Rank": rank, **episode})
 
     columns = [
         "Ticker",
@@ -2152,8 +2189,9 @@ def get_autocorrelation(data: pd.Series, lags: int = 10) -> pd.Series:
 
     acf_values = {}
     for lag in range(1, lags + 1):
-        # A lag at or beyond the number of values has no pairs to correlate.
-        if lag >= len(values):
+        # A lag at or beyond the number of values has no pairs to correlate, and values that
+        # do not change have no correlation.
+        if lag >= len(values) or variance == 0:
             acf_values[lag] = np.nan
             continue
         covariance = np.sum((values[:-lag] - mean) * (values[lag:] - mean))
@@ -2490,7 +2528,9 @@ def get_move_significance(
         pd.DataFrame(
             {
                 "Return": values,
-                "Volatility Multiple": values / trailing_volatility.to_numpy(),
+                # Without any move in the window there is no volatility to scale by.
+                "Volatility Multiple": values
+                / trailing_volatility.where(trailing_volatility > 0).to_numpy(),
                 # A quantile of zero or above is no loss to scale the move by: NaN rather than
                 # an infinite or sign-flipped multiple.
                 "VaR Multiple": values

@@ -26,7 +26,10 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import PERIODS_PER_YEAR, apply_rounding
+from financetoolkit.utilities.statistics_model import (
+    PERIODS_PER_YEAR,
+    apply_rounding,
+)
 from financetoolkit.utilities.transform_model import transform_result
 
 # ruff: noqa: E501
@@ -619,8 +622,7 @@ class ForecastingEconometrics:
         result = pd.concat(
             {
                 ticker: time_series_model.get_local_projections(
-                    series[ticker],
-                    series[independent_ticker],
+                    *self._get_shared_pair(series, ticker, independent_ticker, column),
                     horizons=periods,
                     lags=lags,
                     cumulative=cumulative,

@@ -15,7 +15,10 @@ from financetoolkit.utilities.error_model import (
     validate_window,
 )
 from financetoolkit.utilities.logger_model import get_logger
-from financetoolkit.utilities.statistics_model import by_own_trading_days
+from financetoolkit.utilities.statistics_model import (
+    by_own_trading_days,
+    has_variation,
+)
 
 logger = get_logger()
 
@@ -1064,14 +1067,18 @@ def fit_student_t(
         else [returns[column].dropna() for column in returns.columns]
     )
 
-    fitted = [
-        (
-            stats.t.fit(column)
-            if len(column) >= MINIMUM_STUDENT_T_OBSERVATIONS
-            else (np.nan, np.nan, np.nan)
-        )
-        for column in columns
-    ]
+    fitted = []
+    for column in columns:
+        if len(column) < MINIMUM_STUDENT_T_OBSERVATIONS:
+            fitted.append((np.nan, np.nan, np.nan))
+            continue
+        # scipy stops searching once the parameters move by less than 0.0001, which is too
+        # early for the returns of a bond fund or currency pair, whose scale is 0.004 or less.
+        # The returns are therefore fitted in units of their interquartile range, which a few
+        # extreme returns do not stretch as they do the standard deviation.
+        unit = float(column.quantile(0.75) - column.quantile(0.25)) or 1.0
+        degrees_of_freedom, location, scale = stats.t.fit(column / unit)
+        fitted.append((degrees_of_freedom, location * unit, scale * unit))
 
     return (
         np.array([parameters[0] for parameters in fitted], dtype=float),
@@ -1355,7 +1362,9 @@ def get_marginal_var(
     portfolio_var = as_float(_get_portfolio_var(portfolio_returns, alpha, method))
     portfolio_variance = portfolio_returns.var(ddof=1)
 
-    if portfolio_variance == 0 or np.isnan(portfolio_variance):
+    if np.isnan(portfolio_variance) or not has_variation(
+        portfolio_returns.to_numpy(dtype=float)
+    ):
         return pd.Series(np.nan, index=returns.columns)
 
     covariance_with_portfolio = returns.apply(

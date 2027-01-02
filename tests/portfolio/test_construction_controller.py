@@ -2324,7 +2324,7 @@ def _synthetic_construction(
     return construction, returns
 
 
-def test_without_company_profiles_the_error_names_the_api_key(monkeypatch):
+def test_without_company_profiles_the_error_names_the_sources(monkeypatch):
     monkeypatch.setenv("FINANCETOOLKIT_STRICT_ERRORS", "1")
     construction, _ = _synthetic_construction(
         pd.bdate_range("2022-01-03", periods=300).to_period("D")
@@ -2352,7 +2352,7 @@ def test_without_company_profiles_the_error_names_the_api_key(monkeypatch):
         (construction.get_look_through_exposure, 'by="holdings"'),
     ]
     for call, alternative in cases:
-        with pytest.raises(ValueError, match="API key") as error:
+        with pytest.raises(ValueError, match="nor Yahoo Finance") as error:
             call()
         assert alternative in str(error.value)
     # Nothing is cached, so every call asks for the profiles again.
@@ -2487,6 +2487,63 @@ def test_returns_on_every_calendar_day_are_annualized_with_365_days():
         (1 + path).prod() ** (365 / len(path)) - 1
     )
     assert summary["Annualized Volatility"] == pytest.approx(path.std() * np.sqrt(365))
+
+
+@pytest.mark.parametrize("last_rate", [0.03, None])
+def test_backtest_sharpe_ratios_only_use_rates_on_days_with_returns(last_rate):
+    index = pd.bdate_range("2023-01-02", periods=120).to_period("D")
+    construction, returns = _synthetic_construction(index, assets=2)
+    # The benchmark starts ten days before the end. Earlier rates count only for
+    # the equal weight portfolio, even when the last ten quotes are missing.
+    daily = construction._historical_data["daily"]
+    daily["Return", "Benchmark"] = returns.mean(axis=1).iloc[-10:]
+    rates = pd.Series(0.07, index=index, dtype="Float64")
+    rates.iloc[-10:] = last_rate
+    construction._risk_free_rate_data["daily"] = rates
+
+    options = {"methods": "equal_weight", "lookback": 20}
+    paths = construction.get_optimization_backtest(output="returns", **options)
+    summary = construction.get_optimization_backtest(**options)
+
+    for name, rate in {
+        "Equal Weight": rates.loc[paths.index].mean(),
+        "Benchmark": last_rate or 0,
+    }.items():
+        path = paths[name].dropna()
+        assert summary.loc[name, "Sharpe Ratio"] == pytest.approx(
+            (path.mean() * 252 - rate) / (path.std() * np.sqrt(252))
+        )
+
+
+def test_risk_metrics_measure_the_benchmark_over_its_own_dates():
+    # Assets with returns on every calendar day, and a benchmark that only trades on the
+    # weekdays of the last 60 days, when the risk free rate is lower.
+    index = pd.period_range("2023-01-01", periods=200, freq="D")
+    construction, returns = _synthetic_construction(index, assets=2)
+    recent = index[-60:]
+    weekdays = recent[recent.dayofweek < 5]  # noqa: PLR2004
+    construction._historical_data["daily"]["Return", "Benchmark"] = returns.mean(
+        axis=1
+    ).loc[weekdays]
+    rates = pd.Series(0.07, index=index)
+    rates.iloc[-60:] = 0.03
+    construction._risk_free_rate_data["daily"] = rates
+
+    metrics = construction.get_portfolio_risk_metrics(
+        weights={returns.columns[0]: 0.5, returns.columns[1]: 0.5}, rounding=12
+    )
+    benchmark = construction._get_benchmark_returns("daily", index).dropna()
+    assert len(benchmark) == len(weekdays)
+    assert metrics.loc["Annualized Volatility", "Benchmark"] == pytest.approx(
+        benchmark.std() * np.sqrt(252)
+    )
+    assert metrics.loc["Sharpe Ratio", "Benchmark"] == pytest.approx(
+        (benchmark.mean() * 252 - 0.03) / (benchmark.std() * np.sqrt(252))
+    )
+    portfolio = returns.mean(axis=1)
+    assert metrics.loc["Sharpe Ratio", "Portfolio"] == pytest.approx(
+        (portfolio.mean() * 365 - rates.mean()) / (portfolio.std() * np.sqrt(365))
+    )
 
 
 def test_the_backtest_runs_to_the_end_of_the_data(caplog):
@@ -2727,13 +2784,53 @@ def test_equal_weights_are_not_reported_as_rescaled(portfolio_module, caplog):
     assert "The weights sum to" not in caplog.text
 
 
-def test_a_missing_api_key_is_reported_once(portfolio_module, caplog):
+def test_missing_profiles_are_reported_once(portfolio_module, monkeypatch, caplog):
+    monkeypatch.setattr(portfolio_module, "_profile_function", lambda: None)
+    monkeypatch.setattr(
+        portfolio_module, "_fund_function", lambda kind, tickers: pd.DataFrame()
+    )
     with caplog.at_level("ERROR"):
         assert portfolio_module.get_look_through_exposure().empty
 
     errors = [record for record in caplog.records if record.levelname == "ERROR"]
     assert len(errors) == 1
-    assert "Financial Modeling Prep API key" in errors[0].getMessage()
+    assert "neither Financial Modeling Prep nor Yahoo" in errors[0].getMessage()
+
+
+def test_a_fund_without_weightings_for_want_of_a_key_is_named(
+    portfolio_module, monkeypatch, caplog
+):
+    # Yahoo Finance gives the profiles without a key, but not the countries of a fund, nor the
+    # sectors of a bond fund.
+    profile = pd.DataFrame(
+        {
+            "AAPL": ["Technology", "United States", False, False],
+            "MSFT": [None, None, True, False],
+        },
+        index=["Sector", "Country", "isEtf", "isFund"],
+    )
+    monkeypatch.setattr(portfolio_module, "_profile", None)
+    monkeypatch.setattr(portfolio_module, "_profile_function", lambda: profile)
+    monkeypatch.setattr(
+        portfolio_module, "_fund_function", lambda kind, tickers: pd.DataFrame()
+    )
+
+    exposure = portfolio_module.get_look_through_exposure(
+        weights={"AAPL": 0.4, "MSFT": 0.6}
+    )
+
+    assert exposure["Exposure"].to_dict() == {"Unclassified": 0.6, "Technology": 0.4}
+    assert (
+        "No sector weightings data is available for the funds MSFT, so" in caplog.text
+    )
+
+    portfolio_module.get_look_through_exposure(
+        weights={"AAPL": 0.4, "MSFT": 0.6}, by="country"
+    )
+    assert (
+        "No country weightings data is available for the funds MSFT (Financial"
+        in caplog.text
+    )
 
 
 def test_a_fund_without_weightings_of_the_kind_is_unclassified(test_toolkit, caplog):
@@ -2745,7 +2842,7 @@ def test_a_fund_without_weightings_of_the_kind_is_unclassified(test_toolkit, cap
     )
     construction._benchmark_name = None
     construction._fund_function = lambda kind, tickers: (
-        pd.DataFrame({"MSFT": {"Name": "Gold Fund"}})
+        pd.DataFrame({"MSFT": {"Name": "Gold Fund", "Asset Class": "Commodity"}})
         if kind == "information"
         else pd.DataFrame()
     )
@@ -2841,6 +2938,33 @@ def test_a_late_listing_names_the_dates_of_the_sample(caplog):
     assert message.startswith("The sample starts on 2024-01-11")
     assert "B had no return before it" in message
     assert diagnostics_model.MISSING_DATA_PATTERN.search(message)
+
+
+def test_get_returns_handles_duplicate_dates_at_first_valid_index(caplog):
+    dates = pd.DatetimeIndex(
+        [
+            "2024-01-01",
+            "2024-01-01",
+            "2024-01-02",
+            "2024-01-01",
+            "2024-01-03",
+            "2024-01-04",
+        ]
+    )
+    returns = pd.DataFrame(
+        {
+            "A": [np.nan, np.nan, 0.01, 0.02, 0.03, 0.04],
+            "B": [0.01, 0.02, 0.01, -0.01, 0.02, 0.01],
+        },
+        index=dates,
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        sample = _closing_construction(returns)._get_returns("daily", False)
+
+    assert len(sample) == 4
+    assert sample.iloc[0]["A"] == pytest.approx(0.01)
+    assert not caplog.records
 
 
 def test_weights_below_one_hold_the_rest_as_cash_at_the_risk_free_rate(caplog):

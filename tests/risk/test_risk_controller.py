@@ -10,11 +10,11 @@ from financetoolkit.risk import risk_model
 from financetoolkit.risk.distribution import fractal_model
 from financetoolkit.risk.helpers import (
     align_annualized_rate,
-    compound_into_shared_dates,
 )
 from financetoolkit.risk.liquidity import execution_model
 from financetoolkit.risk.value_at_risk import var_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
+from financetoolkit.utilities.statistics_model import get_returns_between_shared_dates
 
 # AAPL's EGARCH fit sits on a near-flat ridge a different libm/BLAS can tip either way; see garch_model.py.
 EGARCH_PLATFORM_DRIFT = pytest.mark.xfail(
@@ -1068,7 +1068,7 @@ def test_marginal_value_at_risk_compounds_the_dates_one_ticker_missed(risk_modul
     risk._historical_data["daily"] = daily
 
     returns = daily["Return"][tickers].dropna(how="all")
-    shared = compound_into_shared_dates(returns)
+    shared = get_returns_between_shared_dates(returns)
     weights = pd.Series(0.5, index=tickers)
 
     assert len(shared) == returns.notna().all(axis=1).sum()
@@ -1661,13 +1661,17 @@ def test_get_garch_forecast_family_variants(recorder, risk_module):
 
 
 def test_get_garch_parameters_family_variants(recorder, risk_module):
+    # The Alpha of AAPL is 0.12145, on the edge between two fourth decimals, and the half-life of a
+    # persistence of 0.998 moves in its fourth decimal, so both are recorded to three.
     recorder.capture(
-        risk_module.get_garch_parameters(method="tgarch", distribution="ged")
+        risk_module.get_garch_parameters(
+            method="tgarch", distribution="ged", rounding=3
+        )
     )
     recorder.capture(risk_module.get_garch_parameters(method="igarch"))
     recorder.capture(
         risk_module.get_garch_parameters(
-            distribution="johnson_su", mean="constant", diagnostics=True
+            distribution="johnson_su", mean="constant", diagnostics=True, rounding=3
         )
     )
 

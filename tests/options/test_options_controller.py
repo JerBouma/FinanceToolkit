@@ -832,6 +832,11 @@ def option_market(monkeypatch, options_module):
     monkeypatch.setattr(
         options_module, "_valuation_time", today + pd.Timedelta(hours=16)
     )
+    # The chains are priced without dividends. Projected from the prices, which end in 2022, they
+    # would depend on the day the tests run.
+    monkeypatch.setattr(
+        options_module, "_projected_dividends", lambda *_: pd.Series(dtype=float)
+    )
     labels = {date: f"Expiry {number}" for number, date in enumerate(expiries, 1)}
     return options_module, labels
 
@@ -1284,19 +1289,45 @@ def test_an_expiry_that_has_closed_is_left_out(option_market, monkeypatch):
     assert not gamma_exposure.empty
 
 
-def test_the_market_metrics_use_the_trailing_continuous_dividend_yield(option_market):
+def test_the_implied_volatility_uses_the_dividends_paid_before_the_expiry(
+    option_market, monkeypatch
+):
     import numpy as np  # noqa: PLC0415
 
     module, labels = option_market
-    ticker = module._tickers[0]
-    last_date = module._daily_historical.index[-1]
-
-    dividend_yield = module._expiry_inputs(ticker, list(labels)[0])[5]
-
-    assert dividend_yield == pytest.approx(module._dividend_yield_on(ticker, last_date))
-    assert dividend_yield == pytest.approx(
-        np.log1p(module._daily_dividend_yield.loc[last_date, ticker])
+    ticker, expiry = module._tickers[0], list(labels)[0]
+    monkeypatch.setattr(
+        module,
+        "_dividends_until",
+        lambda *_: (np.array([1 / 365]), np.array([2.0])),
     )
+
+    _, _, stock, time, rate, dividend_yield = module._expiry_inputs(ticker, expiry)
+    _, _, _, yields, _ = module._solve_implied_volatility(expiry, False, None, None)
+
+    forward = (stock - 2 * np.exp(-rate / 365)) * np.exp(rate * time)
+    assert stock * np.exp((rate - dividend_yield) * time) == pytest.approx(forward)
+    assert yields[ticker] == pytest.approx(dividend_yield)
+
+    # A dividend on the expiration date counts, also when the hours left are fewer than its days.
+    monkeypatch.setattr(
+        module,
+        "_dividends_until",
+        lambda *_: (np.array([time + 1e-4]), np.array([2.0])),
+    )
+    assert module._expiry_inputs(ticker, expiry)[-1] > 0
+
+    # Without the dividends, the trailing yield of the adjusted prices is used.
+    history = module._daily_historical.copy()
+    history["Dividends"] = float("nan")
+    monkeypatch.setattr(module, "_daily_historical", history)
+    assert module._expiry_inputs(ticker, expiry)[-1] == pytest.approx(
+        module._dividend_yield_on(ticker, history.index[-1])
+    )
+
+    # A yield of the user is used as it is.
+    _, _, _, yields, _ = module._solve_implied_volatility(expiry, False, None, 0.03)
+    assert yields[ticker] == 0.03
 
 
 def test_the_implied_volatility_is_solved_from_mid_prices_and_the_quoted_price(
@@ -2190,6 +2221,94 @@ def test_the_variance_swap_is_close_to_the_vix_variance_and_values_a_traded_swap
         module.get_variance_swap(trade_date="2022-12-01")
 
 
+def test_get_volatility_swap(recorder, option_market):
+    module, labels = option_market
+    recorder.capture(stable(module.get_volatility_swap(), labels))
+
+
+def test_the_volatility_swap_strike_is_close_to_that_of_the_variance_swap(
+    option_market,
+):
+    module, _ = option_market
+    swaps = module.get_volatility_swap(rounding=10)
+    variance = module.get_variance_swap(rounding=10)
+
+    # The strikes of these chains carry nearly the same volatility, so there is little convexity.
+    np.testing.assert_allclose(swaps["Convexity Adjustment"], 0, atol=1e-3)
+    np.testing.assert_allclose(
+        swaps["Variance Swap Strike"], variance["Fair Volatility"], atol=1e-9
+    )
+    # The options are priced around a volatility of 25%.
+    np.testing.assert_allclose(swaps["Volatility Swap Strike"], 0.25, atol=0.01)
+
+
+def test_get_weighted_variance_swap(recorder, option_market):
+    module, labels = option_market
+    recorder.capture(stable(module.get_weighted_variance_swap(), labels))
+    recorder.capture(
+        stable(
+            module.get_weighted_variance_swap(
+                number_of_expirations=2, lower_barrier=0.95, upper_barrier=1.05
+            ),
+            labels,
+        )
+    )
+
+
+def test_the_weighted_variance_swaps_divide_the_fair_variance(option_market):
+    module, _ = option_market
+    swaps = module.get_weighted_variance_swap(lower_barrier=0.9, rounding=12)
+    fair = module.get_variance_swap(rounding=12)["Fair Variance"]
+
+    np.testing.assert_allclose(swaps["Fair Variance"], fair, atol=1e-11)
+    np.testing.assert_allclose(
+        swaps["Down Variance"] + swaps["Up Variance"], fair, atol=1e-11
+    )
+    # Low strikes carry a higher volatility.
+    assert (swaps["Downside Share"] > 0.5).all()
+    assert (swaps["Gamma Variance"] < fair).all()
+    assert (swaps["Corridor Variance"] < fair).all()
+
+
+def test_the_swaps_without_a_bid_are_missing(monkeypatch, caplog, option_market):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _ = option_market
+    chains = options_model.get_option_chains
+    monkeypatch.setattr(
+        options_model,
+        "get_option_chains",
+        lambda *arguments: chains(*arguments).assign(Bid=0.0),
+    )
+    volatility = module.get_volatility_swap(number_of_expirations=1)
+    assert volatility["Volatility Swap Strike"].isna().all()
+    weighted = module.get_weighted_variance_swap(
+        number_of_expirations=1, upper_barrier=1.1
+    )
+    assert (
+        weighted.drop(columns=["Days to Expiration", "Forward Price"]).isna().all(None)
+    )
+
+    # Every swap says why, also beside the rows of an MCP answer.
+    module.get_variance_swap(number_of_expirations=1)
+    reasons = [record for record in caplog.records if "no bid quotes" in record.message]
+    assert len(reasons) == 3 * len(volatility)
+    assert all(record.qualifies_answer for record in reasons)
+
+
+def test_the_weighted_variance_swap_refuses_invalid_barriers(options_module):
+    for arguments, message in (
+        ({"lower_barrier": 0}, "lower_barrier is a fraction"),
+        ({"lower_barrier": -0.9}, "lower_barrier is a fraction"),
+        ({"upper_barrier": float("nan")}, "upper_barrier is a fraction"),
+        ({"upper_barrier": float("inf")}, "upper_barrier is a fraction"),
+        ({"lower_barrier": 1.1, "upper_barrier": 0.9}, "must be below"),
+        ({"lower_barrier": 1.0, "upper_barrier": 1.0}, "must be below"),
+    ):
+        with pytest.raises(InvalidArgumentError, match=message):
+            options_module.get_weighted_variance_swap(**arguments)
+
+
 def test_get_delta_hedging_backtest(recorder, options_module):
     recorder.capture(options_module.get_delta_hedging_backtest())
     recorder.capture(
@@ -3078,3 +3197,336 @@ def test_a_failed_expiry_request_is_not_named_as_a_ticker_without_options(
         "Finance could not be reached for its option expiries." in caplog.text
     )
     assert "lists no options of it" not in caplog.text
+
+
+def test_get_implied_dividends_of_european_options(option_market):
+    module, _ = option_market
+    # The chains are priced at 3% without dividends.
+    table = module.get_implied_dividends(
+        american_option=False, rate_ticker=None, rounding=8
+    )
+    assert table.index.get_level_values(0).unique().tolist() == list(module._tickers)
+    assert table["Interest Rate"].to_numpy() == pytest.approx(0.03, abs=1e-4)
+    assert (table["Implied Dividends"].abs() <= table["Quote Uncertainty"]).all(), table
+    assert (table["Strikes"] >= 10).all()
+
+
+def test_get_implied_dividends_of_american_options(option_market, monkeypatch):
+    import numpy as np  # noqa: PLC0415
+
+    from financetoolkit.options import options_model  # noqa: PLC0415
+    from financetoolkit.options.pricing import (  # noqa: PLC0415
+        american_model,
+        black_scholes_model,
+    )
+
+    module, _ = option_market
+    today = module._valuation_time.normalize()
+    rate, requested = 0.047, []
+
+    def chains(tickers, expiration_date, put_option=False):
+        (ticker,) = tickers
+        requested.append(ticker)
+        time = (pd.Timestamp(expiration_date) - today).days / 365
+        index = ticker == "^SPX"
+        price = 5000.0 if index else float(module._prices[ticker].dropna().iloc[-1])
+        strikes = np.linspace(0.9, 1.1, 21 if index else 5) * price
+        values = np.array(
+            [
+                (
+                    black_scholes_model.get_black_scholes(
+                        price, strike, rate, 0.2, time, 0.012, put_option
+                    )
+                    if index
+                    else american_model.get_american_cash_dividends(
+                        price,
+                        strike,
+                        rate,
+                        0.3,
+                        time,
+                        [5 / 365],
+                        [0.01 * price],
+                        put_option,
+                    )
+                )
+                for strike in strikes
+            ]
+        )
+        frame = pd.DataFrame(
+            {"Bid": values * 0.999, "Ask": values * 1.001, "Underlying Price": price},
+            index=pd.Index(strikes, name="Strike Price"),
+        )
+        return pd.concat({ticker: frame}, names=["Ticker"])
+
+    monkeypatch.setattr(options_model, "get_option_chains", chains)
+    # The projection is off by half, only its date counts.
+    monkeypatch.setattr(
+        module,
+        "_projected_dividends",
+        lambda ticker, date, horizon_days: pd.Series(
+            [0.015 * float(module._prices[ticker].dropna().iloc[-1])],
+            # Five days from now, counted from the last date of the prices.
+            index=[(today - date).days + 5],
+        ),
+    )
+
+    table = module.get_implied_dividends(number_of_expirations=2, rounding=8)
+    discount = np.exp(-rate * 5 / 365)
+    share = table["Implied Dividends"] / table["Stock Price"]
+
+    assert table["Interest Rate"].to_numpy() == pytest.approx(rate, abs=1e-5)
+    assert share.to_numpy() == pytest.approx(0.01 * discount, abs=5e-5)
+    assert (table["Expected Dividends"] / table["Stock Price"]).to_numpy() == (
+        pytest.approx(0.015 * discount, abs=1e-6)
+    )
+    # The rate of an expiry is read once, also for several tickers.
+    assert requested.count("^SPX") == 4
+
+    given = module.get_implied_dividends(
+        number_of_expirations=1, risk_free_rate=0.02, rounding=8
+    )
+    assert (given["Interest Rate"] == 0.02).all()
+    assert requested.count("^SPX") == 4
+
+
+def test_get_implied_dividends_without_quotes_says_why(
+    option_market, monkeypatch, caplog
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _ = option_market
+    chains = options_model.get_option_chains
+    monkeypatch.setattr(
+        options_model,
+        "get_option_chains",
+        lambda tickers, *arguments: (
+            pd.DataFrame()
+            if tickers == ["^SPX"]
+            else chains(tickers, *arguments).assign(Bid=0.0, Ask=0.0)
+        ),
+    )
+    table = module.get_implied_dividends(number_of_expirations=1)
+
+    assert table["Implied Dividends"].isna().all()
+    assert (table["Strikes"] == 0).all()
+    assert "report a bid and ask of 0" in caplog.text
+    assert "use the Toolkit's risk-free rate" in caplog.text
+
+
+@pytest.mark.parametrize("rate", [float("nan"), float("inf")])
+def test_get_implied_dividends_refuses_a_missing_rate(option_market, rate):
+    module, _ = option_market
+    with pytest.raises(ValueError, match="risk_free_rate"):
+        module.get_implied_dividends(risk_free_rate=rate)
+
+
+def test_get_option_implied_returns(option_market):
+    import numpy as np  # noqa: PLC0415
+
+    module, _ = option_market
+    table = module.get_option_implied_returns(
+        number_of_expirations=2, american_option=False, rounding=10
+    )
+    time = table["Days to Expiration"] / 365
+    rate = float(module._risk_free_rate.dropna().iloc[-1])
+
+    assert table.index.get_level_values(0).unique().tolist() == list(module._tickers)
+    # The bound of Martin (2017) follows from the SVIX.
+    np.testing.assert_allclose(
+        table["Expected Excess Return"], np.exp(rate * time) * table["SVIX"] ** 2
+    )
+    # The chains are priced with a volatility of 25% at the money that rises for low strikes.
+    assert table["SVIX"].between(0.245, 0.27).all()
+    # The strikes of the first expiry with a bid may end before a fall of 10%.
+    fall = table[["Probability of Fall", "Risk-Neutral Probability of Fall"]].dropna()
+    assert len(fall) >= len(module._tickers)
+    assert (fall.iloc[:, 0] < fall.iloc[:, 1]).all()
+
+    neutral = module.get_option_implied_returns(
+        number_of_expirations=2, risk_aversion=0, american_option=False, rounding=10
+    )
+    assert neutral["Expected Excess Return"].to_numpy() == pytest.approx(0, abs=1e-6)
+    # The options priced as European barely change when they are read as American.
+    american = module.get_option_implied_returns(number_of_expirations=2, rounding=10)
+    np.testing.assert_allclose(american["SVIX"], table["SVIX"], rtol=0.01)
+
+
+def test_get_option_implied_returns_without_quotes_says_why(
+    option_market, monkeypatch, caplog
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _ = option_market
+    chains = options_model.get_option_chains
+    monkeypatch.setattr(
+        options_model,
+        "get_option_chains",
+        lambda *arguments: chains(*arguments).assign(Bid=0.0, Ask=0.0),
+    )
+    table = module.get_option_implied_returns(number_of_expirations=1)
+
+    assert table["SVIX"].isna().all()
+    assert table["Probability of Rise"].isna().all()
+    assert "report a bid and ask of 0" in " ".join(caplog.text.split())
+
+
+@pytest.mark.parametrize("name", ["risk_aversion", "price_change"])
+def test_get_option_implied_returns_refuses_a_missing_number(option_market, name):
+    module, _ = option_market
+    with pytest.raises(ValueError, match=name):
+        module.get_option_implied_returns(**{name: float("nan")})
+
+
+@pytest.fixture
+def earnings_market(monkeypatch, option_market):
+    """Option chains with an announcement in 17 days that moves the price by 6%."""
+    import numpy as np  # noqa: PLC0415
+
+    from financetoolkit.options import options_model  # noqa: PLC0415
+    from financetoolkit.options.pricing import black_scholes_model  # noqa: PLC0415
+
+    module, _ = option_market
+    today = pd.Timestamp.today().normalize()
+    dates = [
+        (today + pd.Timedelta(days=days)).strftime("%Y-%m-%d")
+        for days in (3, 8, 14, 21, 28, 90)
+    ]
+    chains = options_model.get_option_chains
+    rate = float(module._risk_free_rate.dropna().iloc[-1])
+
+    def priced(tickers, expiration_date, put_option=False):
+        table = chains(tickers, expiration_date, put_option)
+        days = (pd.Timestamp(expiration_date) - today).days
+        # The third day and the last expiry should not be used.
+        volatility = 0.9 if days in (3, 90) else 0.3
+        variance = volatility**2 * days / 365 + (0.06**2 if days > 17 else 0)
+        values = black_scholes_model.get_black_scholes(
+            stock_price=table["Underlying Price"].to_numpy(),
+            strike_price=table.index.get_level_values(1).to_numpy(dtype=float),
+            risk_free_rate=rate,
+            volatility=np.sqrt(variance * 365 / days),
+            time_to_expiration=days / 365,
+            put_option=put_option,
+        )
+        return table.assign(
+            Bid=np.maximum(values - 0.001, 0),
+            Ask=values + 0.001,
+            **{"Last Price": values},
+        )
+
+    monkeypatch.setattr(options_model, "get_option_expiry_dates", lambda ticker: dates)
+    monkeypatch.setattr(options_model, "get_option_chains", priced)
+    return module, (today + pd.Timedelta(days=17)).strftime("%Y-%m-%d"), dates
+
+
+def test_get_earnings_volatility(earnings_market):
+    module, earnings_date, dates = earnings_market
+    table = module.get_earnings_volatility(
+        earnings_date, american_option=False, rounding=6
+    )
+
+    assert table.index.tolist() == list(module._tickers)
+    assert table["Earnings Volatility"].to_numpy(float) == pytest.approx(0.06, abs=1e-3)
+    assert table["Expected Earnings Move"].to_numpy(float) == pytest.approx(
+        0.0479, abs=1e-3
+    )
+    assert table["Volatility Before"].to_numpy(float) == pytest.approx(0.3, abs=3e-3)
+    assert table["Volatility After"].to_numpy(float) == pytest.approx(0.3, abs=1e-2)
+    assert (table["Earnings Date"] == earnings_date).all()
+    assert (table["Days to Earnings"] == 17).all()
+    assert (table["Expiration"] == dates[3]).all()
+    assert (table["Expiries"] == 4).all()
+
+    # Read as American these options barely change, and the dates of the Toolkit are the same.
+    module._earnings_function = lambda: dict.fromkeys(module._tickers, earnings_date)
+    american = module.get_earnings_volatility(rounding=6)
+    assert american["Earnings Volatility"].to_numpy(float) == pytest.approx(
+        0.06, abs=2e-3
+    )
+
+
+def test_get_earnings_volatility_names_the_expiry_while_the_clock_runs(
+    earnings_market, monkeypatch
+):
+    # During market hours every expiry is valued at a slightly later time.
+    module, earnings_date, dates = earnings_market
+    times = iter(
+        pd.date_range(
+            pd.Timestamp.now(tz="America/New_York"), periods=1000, freq="1min"
+        )
+    )
+    monkeypatch.setattr(module, "_current_time", lambda: next(times))
+    table = module.get_earnings_volatility(earnings_date, american_option=False)
+
+    assert (table["Expiration"] == dates[3]).all()
+    assert table["Earnings Volatility"].to_numpy(float) == pytest.approx(0.06, abs=2e-3)
+
+
+def test_get_earnings_volatility_leaves_out_a_ticker_without_a_date(
+    earnings_market, caplog
+):
+    module, earnings_date, _ = earnings_market
+    first, *others = module._tickers
+    table = module.get_earnings_volatility({first: earnings_date})
+
+    assert table.index.tolist() == [first]
+    assert all(ticker in caplog.text for ticker in others)
+    assert "earnings_dates" in caplog.text
+
+
+def test_get_earnings_volatility_says_why_it_is_empty(
+    earnings_market, caplog, monkeypatch
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _, dates = earnings_market
+    # The date is wrong: the real announcement lies between the two expiries after it.
+    table = module.get_earnings_volatility(
+        (pd.Timestamp(dates[1]) + pd.Timedelta(days=2)).strftime("%Y-%m-%d"),
+    )
+    assert table["Volatility After"].isna().all()
+    assert "no upward step" in " ".join(caplog.text.split())
+
+    caplog.clear()
+    chains = options_model.get_option_chains
+    monkeypatch.setattr(
+        options_model,
+        "get_option_chains",
+        lambda *arguments: chains(*arguments).assign(Bid=0.0, Ask=0.0),
+    )
+    table = module.get_earnings_volatility(dates[1])
+    assert table["Earnings Volatility"].isna().all()
+    assert table["Expiration"].isna().all()
+    assert "report a bid and ask of 0" in " ".join(caplog.text.split())
+
+
+@pytest.mark.parametrize(
+    "dates", ["soon", "2020-01-02", 20270114, {"UNKNOWN": "2099-01-14"}]
+)
+def test_get_earnings_volatility_refuses_wrong_dates(earnings_market, dates):
+    module, _, _ = earnings_market
+    with pytest.raises(ValueError):
+        module.get_earnings_volatility(dates)
+
+
+def test_get_earnings_volatility_needs_a_source_of_dates(earnings_market):
+    module, _, _ = earnings_market
+    module._earnings_function = None
+    with pytest.raises(ValueError, match="earnings_dates"):
+        module.get_earnings_volatility()
+
+
+def test_get_earnings_volatility_leaves_out_a_ticker_without_options(
+    earnings_market, monkeypatch
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, earnings_date, dates = earnings_market
+    first, *others = module._tickers
+    monkeypatch.setattr(
+        options_model,
+        "get_option_expiry_dates",
+        lambda ticker: [] if ticker == first else dates,
+    )
+
+    assert module.get_earnings_volatility(earnings_date).index.tolist() == others

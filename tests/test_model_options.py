@@ -113,9 +113,17 @@ def test_a_benchmark_per_column_equals_one_column_at_a_time(function, window):
 
 
 def test_correlation_matches_pandas():
+    # A return after a date only one of the two has runs from the last date both have.
+    def between_shared_dates(column):
+        pair = pd.DataFrame({"asset": RETURNS[column], "benchmark": BENCHMARKS[column]})
+        pair = pair.loc[pair["asset"].first_valid_index() :]
+        shared = pair.notna().all(axis=1)
+        wealth = (1 + pair.fillna(0)).cumprod()
+        return (wealth[shared] / wealth[shared].shift(fill_value=1) - 1).corr()
+
     np.testing.assert_allclose(
         get_correlation(RETURNS, BENCHMARKS),
-        [RETURNS[column].corr(BENCHMARKS[column]) for column in RETURNS],
+        [between_shared_dates(column).iloc[0, 1] for column in RETURNS],
     )
     assert get_correlation(RETURNS["a"], RETURNS["a"]) == pytest.approx(1)
 

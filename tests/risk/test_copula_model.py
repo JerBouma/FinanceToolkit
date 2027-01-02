@@ -256,3 +256,12 @@ def test_frank_simulation_kendall_tau_matches_theory_on_large_sample(theta):
     draws = copula_model.get_frank_copula_simulation(theta, 100_000, 0)
     tau = stats.kendalltau(draws["U"], draws["V"])[0]
     assert abs(tau - expected) < 0.01
+
+
+@pytest.mark.parametrize("family", ["gaussian", "student_t", "clayton", "frank"])
+def test_a_series_that_does_not_change_has_no_copula(family):
+    returns = pd.Series(np.random.default_rng(0).normal(size=50))
+    fit = getattr(copula_model, f"get_{family}_copula_parameters")
+
+    with pytest.raises(ValueError, match="does not change"):
+        fit(returns, pd.Series(0.0, index=returns.index))

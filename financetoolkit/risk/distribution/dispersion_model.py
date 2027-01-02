@@ -240,9 +240,9 @@ def get_owa_l_moment_crm_weights(
     moments = moment_weights.shape[1]
 
     if method == "crra":
-        factors = np.cumprod(risk_aversion + np.arange(moments)) / np.cumprod(
-            np.arange(2, moments + 2)
-        )
+        # Multiply the ratios directly since 21! already exceeds the range of int64.
+        steps = np.arange(moments)
+        factors = np.cumprod((risk_aversion + steps) / (steps + 2))
         weights = moment_weights @ (factors / factors.sum())
 
         return np.maximum.accumulate(weights)
@@ -287,8 +287,8 @@ def get_owa_l_moment_crm_weights(
     ):
         # Also depends on the number of returns, so not a mistake in the call by itself.
         raise ValueError(
-            "No L-moment weights meet the constraints: use a higher max_weight or order, "
-            "or method='crra'."
+            f"No L-moment weights meet the constraints for {observations} returns: use a "
+            "longer date range, a higher max_weight or order, or method='crra'."
         )
 
     return moment_weights @ (phi / phi.sum())

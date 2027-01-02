@@ -234,7 +234,7 @@ class PortfolioConstructionBase:
 
         # Daily returns can start a few days apart when a market is closed on the first days.
         first_returns = raw.apply(
-            lambda column: raw.index.get_loc(column.first_valid_index())
+            lambda column: int(np.flatnonzero(column.notna().to_numpy())[0])
         )
         late = first_returns[
             first_returns
@@ -314,12 +314,10 @@ class PortfolioConstructionBase:
     def _get_risk_free_rate(self, period: str, index: pd.Index) -> float:
         """The average annualized risk free rate over the periods, 0 when unknown."""
         risk_free = self._risk_free_rate_data.get(period)
-        risk_free_rate = (
-            float(risk_free.reindex(index).mean())
-            if risk_free is not None and not risk_free.empty
-            else 0.0
-        )
-        return 0.0 if np.isnan(risk_free_rate) else risk_free_rate
+        if risk_free is None or risk_free.empty:
+            return 0.0
+        risk_free_rate = risk_free.reindex(index).mean()
+        return 0.0 if pd.isna(risk_free_rate) else float(risk_free_rate)
 
     def _get_benchmark_returns(
         self, period: str, index: pd.Index | None = None
@@ -512,8 +510,7 @@ class PortfolioConstructionBase:
 
     def _get_profile(self, alternative: str = "") -> pd.DataFrame:
         """
-        The company profiles, retrieved once. Without them (no API key, or none returned)
-        a ValueError names what needs them and, as the alternative, the argument that
+        The company profiles, retrieved once. Without them a ValueError names what needs them and, as the alternative, the argument that
         supplies the same information; nothing is cached, so a later call tries again.
         """
         if self._profile is None:
@@ -523,7 +520,8 @@ class PortfolioConstructionBase:
             if profile is None or profile.empty:
                 raise ValueError(
                     "Company profiles (market capitalizations, sectors and countries) are "
-                    "not available: they need a Financial Modeling Prep API key."
+                    "not available: neither Financial Modeling Prep nor Yahoo Finance "
+                    "gave them."
                     + (f" Alternatively, {alternative}." if alternative else "")
                 )
             self._profile = profile
@@ -551,6 +549,21 @@ class PortfolioConstructionBase:
 
             values = values.map(lambda value: COUNTRY_CODES.get(value, value))
         return values
+
+    def _get_known_funds(self, assets: list[str]) -> list[str]:
+        """The assets the company profiles mark as an ETF or a fund, see `_get_known_stocks`."""
+        profile = self._get_profile()
+        return [
+            asset
+            for asset in assets
+            if asset in profile.columns
+            and any(
+                mark in profile.index
+                and str(profile.loc[mark, asset]).strip().lower()
+                in ("true", "1", "1.0")
+                for mark in ("isEtf", "isFund")
+            )
+        ]
 
     def _get_known_stocks(self, assets: list[str]) -> list[str]:
         """

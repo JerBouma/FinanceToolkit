@@ -72,6 +72,12 @@ def test_look_through_exposure():
     assert holdings["AAPL"] == pytest.approx(0.55)
     assert holdings["Other"] == pytest.approx(0.4)
 
+    share_class = attribution_model.get_look_through_exposure(
+        pd.Series({"BRK.B": 0.5, "SPY": 0.5}),
+        {"BRK.B": pd.Series({"BRK.B": 1.0}), "SPY": pd.Series({"BRK-B": 1.0})},
+    )
+    assert share_class.tolist() == pytest.approx([1.0])
+
 
 def test_money_weighted_return_of_a_short_holding_and_without_a_root():
     # Ten times the money in two weeks annualizes far beyond the old upper bound of 100.
@@ -511,3 +517,83 @@ def test_get_stress_test_holds_the_rest_of_the_weights_as_cash():
         0.8 * -0.2 + 0.2 * 0.01
     )
     assert stress.loc["Crash", "Coverage"] == pytest.approx(0.5)
+
+
+def test_public_market_equivalent_of_a_single_purchase():
+    # 100 became 250 while the benchmark doubled.
+    result = attribution_model.get_public_market_equivalent(
+        pd.Series([-100.0], index=["2023-01-02"]), [2.0], 250.0, "2024-01-02"
+    )
+
+    assert result["Benchmark Value"] == pytest.approx(200)
+    assert result["Benchmark Money-Weighted Return"] == pytest.approx(1.0)
+    assert result["Public Market Equivalent"] == pytest.approx(1.25)
+    assert result["Direct Alpha"] == pytest.approx(0.25)
+
+
+def test_public_market_equivalent_with_a_sale_and_a_dividend():
+    # The benchmark is at 100, 125, 160 and 200 on the four dates.
+    dates = pd.to_datetime(["2021-01-01", "2022-01-01", "2023-01-01"])
+    flows = pd.Series([-1000.0, 50.0, 400.0], index=dates)
+    result = attribution_model.get_public_market_equivalent(
+        flows, [2.0, 1.6, 1.25], 1500.0, "2024-01-01"
+    )
+
+    assert result["Benchmark Value"] == pytest.approx(2000 - 80 - 500)
+    assert result["Public Market Equivalent"] == pytest.approx((80 + 500 + 1500) / 2000)
+
+    # The direct alpha is the rate of the flows in money of the last date.
+    alpha = result["Direct Alpha"]
+    assert (
+        -2000 * (1 + alpha) ** 3 + 80 * (1 + alpha) ** 2 + 500 * (1 + alpha) + 1500
+    ) == pytest.approx(0, abs=1e-6)
+
+    # The benchmark bought and sold for the same amounts holds the units that are left.
+    units = 1000 / 100 - 50 / 125 - 400 / 160
+    assert result["Benchmark Value"] == pytest.approx(units * 200)
+
+
+def test_public_market_equivalent_does_not_count_a_rebalancing_as_new_money():
+    # 600 of one position is sold to buy another one on the same day.
+    flows = pd.Series(
+        [-1000.0, 600.0, -600.0], index=["2022-01-01", "2023-01-01", "2023-01-01"]
+    )
+    result = attribution_model.get_public_market_equivalent(
+        flows, [1.5, 1.2, 1.2], 1800.0, "2024-01-01"
+    )
+
+    assert result["Benchmark Value"] == pytest.approx(1500)
+    assert result["Public Market Equivalent"] == pytest.approx(1.2)
+
+
+def test_public_market_equivalent_of_a_short_position():
+    # Sold for 100 and worth 80 now in a benchmark that did not move.
+    result = attribution_model.get_public_market_equivalent(
+        pd.Series([100.0], index=["2023-01-01"]), [1.0], -80.0, "2024-01-01"
+    )
+
+    assert result["Benchmark Value"] == pytest.approx(-100)
+    assert result["Public Market Equivalent"] == pytest.approx(1.25)
+    assert result["Direct Alpha"] == pytest.approx(-0.2)
+
+
+def test_public_market_equivalent_with_unknown_values():
+    flows = pd.Series([-100.0, 10.0], index=["2022-01-01", "2023-01-01"])
+
+    # Without a benchmark price on the date of a cash flow nothing is known.
+    assert (
+        attribution_model.get_public_market_equivalent(
+            flows, [np.nan, 1.1], 120.0, "2024-01-01"
+        )
+        .isna()
+        .all()
+    )
+
+    # Without a latest value the benchmark still has one.
+    result = attribution_model.get_public_market_equivalent(
+        flows, [1.5, 1.1], np.nan, "2024-01-01"
+    )
+    assert result["Benchmark Value"] == pytest.approx(139)
+    assert np.isfinite(result["Benchmark Money-Weighted Return"])
+    assert np.isnan(result["Public Market Equivalent"])
+    assert np.isnan(result["Direct Alpha"])

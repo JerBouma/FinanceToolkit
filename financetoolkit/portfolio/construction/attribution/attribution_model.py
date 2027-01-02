@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
+from financetoolkit.currencies_model import unify_share_classes
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # Peak-to-trough dates of the S&P 500 in well-known market stress episodes, used as the
@@ -466,6 +467,99 @@ def get_money_weighted_return(cash_flows: pd.Series) -> float:
     return float(solutions[0])
 
 
+def get_public_market_equivalent(
+    cash_flows: pd.Series,
+    benchmark_growth: pd.Series | np.ndarray,
+    latest_value: float,
+    latest_date: pd.Timestamp | str,
+) -> pd.Series:
+    """
+    Compare an investment with the same money in a benchmark: what the benchmark would be worth
+    if it had received every purchase and paid out every sale and dividend of the investment on
+    the same day.
+
+    The money-weighted return alone does not say whether an investment did well, since it was
+    earned in the market of those years. The public market equivalent, developed for private
+    equity funds, settles this by moving every cash flow to the last date with the return of
+    the benchmark.
+
+    The formula is as follows:
+
+    - Growth_k = I_T / I_k
+    - Benchmark Value = sum(k=1..K, Contribution_k * Growth_k) - sum(k=1..K, Distribution_k * Growth_k)
+    - PME = (sum(k=1..K, Distribution_k * Growth_k) + Latest Value) / sum(k=1..K, Contribution_k * Growth_k)
+    - sum(k=1..K, CF_k * Growth_k / (1 + Direct Alpha)^(Days_k / 365)) = 0
+
+    Where $$I_k$$ is the total return index of the benchmark on date k and $$I_T$$ that on the last
+    date, $$Contribution_k$$ the money put in on date k and $$Distribution_k$$ the money taken out,
+    $$CF_k$$ the money taken out minus the money put in, with the latest value as the last one, and
+    $$Days_k$$ the days since the first cash flow.
+
+    For more information, see the following papers:
+
+    - Kaplan, S.N. and Schoar, A. (2005). "Private Equity Performance: Returns, Persistence, and
+      Capital Flows." Journal of Finance, 60(4), 1791-1823.
+    - Long, A.M. and Nickels, C.J. (1996). "A Private Investment Benchmark." AIMR Conference on
+      Venture Capital Investing.
+    - Gredil, O., Griffiths, B. and Stucke, R. (2023). "Benchmarking Private Equity: The Direct
+      Alpha Method." Journal of Corporate Finance, 81.
+
+    Args:
+        cash_flows (pd.Series): The cash flows by date, from the investor's point of view: money
+            invested is negative, money received (sales and dividends) positive. The value still
+            held is not one of them.
+        benchmark_growth (pd.Series | np.ndarray): What one unit of money in the benchmark on the
+            date of each cash flow became on the latest date, with dividends reinvested, in the
+            order of the cash flows.
+        latest_value (float): The value still held on the latest date, negative for a debt such as
+            that of a short position.
+        latest_date (pd.Timestamp | str): The date of the latest value.
+
+    Returns:
+        pd.Series: The Benchmark Value, the Benchmark Money-Weighted Return (that of the same cash
+        flows with the benchmark value at the end), the Public Market Equivalent and the Direct
+        Alpha (an annual rate). A rate that the cash flows do not define is NaN, see
+        `get_money_weighted_return`, and so is everything that depends on an unknown value.
+    """
+
+    def get_rate(flows: pd.Series, value: float) -> float:
+        try:
+            return get_money_weighted_return(
+                pd.concat([flows, pd.Series([value], index=[latest_date])])
+            )
+        except ValueError:
+            return float("nan")
+
+    # Dates, periods and strings all become timestamps, so they fall on the same scale.
+    latest_date = pd.Timestamp(str(latest_date))
+    cash_flows = pd.Series(
+        cash_flows.to_numpy(dtype=float),
+        index=pd.to_datetime(cash_flows.index.astype(str)),
+    )
+    compounded = cash_flows * np.asarray(benchmark_growth, dtype=float)
+    benchmark_value = -float(compounded.sum(skipna=False))
+
+    # Netted per date, as in the money-weighted return: selling one position to buy another on the
+    # same day puts no new money in.
+    netted = compounded.groupby(level=0).sum()
+    contributions = -netted[netted < 0].sum() + max(-latest_value, 0.0)
+    distributions = netted[netted > 0].sum() + max(latest_value, 0.0)
+    known = np.isfinite(benchmark_value) and np.isfinite(latest_value)
+
+    return pd.Series(
+        {
+            "Benchmark Value": benchmark_value,
+            "Benchmark Money-Weighted Return": get_rate(cash_flows, benchmark_value),
+            "Public Market Equivalent": (
+                float(distributions / contributions)
+                if known and contributions > 0
+                else float("nan")
+            ),
+            "Direct Alpha": get_rate(compounded, latest_value),
+        }
+    )
+
+
 def get_scenario_returns(
     prices: pd.DataFrame, scenarios: dict[str, tuple[str, str]]
 ) -> pd.DataFrame:
@@ -629,6 +723,10 @@ def get_look_through_exposure(
         total = total.add(
             get_exposure_shares(exposures.get(str(asset))) * weight, fill_value=0
         )
+
+    # A stock held as BRK.B is the BRK-B that a fund holds.
+    labels = unify_share_classes([str(label) for label in total.index])
+    total = total.set_axis(labels).groupby(level=0, sort=False).sum()
 
     return total.sort_values(ascending=False).rename("Exposure")
 

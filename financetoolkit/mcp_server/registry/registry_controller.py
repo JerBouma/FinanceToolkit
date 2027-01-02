@@ -36,6 +36,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field as PydanticField,
+    model_validator,
 )
 
 from financetoolkit import currencies_model, yfinance_model
@@ -78,6 +79,7 @@ from financetoolkit.mcp_server.registry.formatting_model import (
     SAMPLE_PERIOD_NAMES,
     SAMPLE_PERIODS,
     convert_to_period,
+    country_labels,
     country_names,
     filled_day_notes,
     format_result,
@@ -106,6 +108,7 @@ from financetoolkit.utilities.dataframe_model import filter_columns as _filter_c
 from financetoolkit.utilities.logger_model import get_logger, redact
 from financetoolkit.utilities.sources_model import collect_sources, readable_sources
 from financetoolkit.utilities.statistics_model import normalize_country_name
+from financetoolkit.utilities.transform_model import ROLLING_STEPS, parse_transform
 
 # What the Toolkit logs for a method that needs a benchmark (utilities/error_model.py).
 NEEDS_BENCHMARK_MESSAGE = (
@@ -298,8 +301,9 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "per day, so roughly sqrt(252) smaller than the annualized figure)."
     ),
     "primary_only": (
-        "Set to true to keep only the most traded listing of each company rather than "
-        "every listing (e.g. ING in Amsterdam, New York, Toronto and Frankfurt)."
+        "Set to true to keep only the main listing of each company or fund rather than every "
+        "listing (e.g. ING in Amsterdam, New York, Toronto and Frankfurt). One that trades on "
+        "several large exchanges can keep more than one in the lists of instruments."
     ),
     "maturity_years": (
         "Comma-separated maturities in years to return, e.g. '1,2,5,10,20,30'."
@@ -467,7 +471,8 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "period": "'daily', 'weekly', 'monthly', 'quarterly' or 'yearly'.",
     "gmdb_source": "true uses the Global Macro Database instead of the OECD.",
     "annualize": "true annualizes the ratio.",
-    "primary_only": "true keeps only the most traded listing of each company.",
+    "primary_only": "true keeps only the main listing of each company or fund.",
+    "query": "The name, ticker, ISIN, CUSIP, FIGI, LEI or CIK to search for.",
     "fiscal_period": "The company's fiscal quarter, e.g. '2025Q4'; empty for the latest.",
     "column": "The price column to use, e.g. 'Close'.",
     "strike_price_range": "Strikes within this fraction of the price, e.g. 0.05.",
@@ -928,9 +933,9 @@ TRANSACTION_FIELDS = {
     "currency": "Currency",
 }
 REBALANCING_FREQUENCIES = ("none", "monthly", "quarterly", "yearly")
-# A ticker as the sources write it ("AAPL", "ASML.AS", "BTC-USD", "EURUSD=X", "^GSPC"), checked
-# before it becomes part of a web address.
-TICKER_PATTERN = re.compile(r"^\^?[A-Z0-9][A-Z0-9.\-=^]{0,19}$")
+# A ticker as the sources write it ("AAPL", "ASML.AS", "BTC-USD", "EURUSD=X", "^GSPC") or with
+# its share class after a slash ("BRK/B"), checked before it becomes part of a web address.
+TICKER_PATTERN = re.compile(r"^(?:\^?[A-Z0-9][A-Z0-9.\-=^]{0,19}|[A-Z]{1,5}/[AB])$")
 CURRENCY_PATTERN = re.compile(r"^[A-Za-z]{3}$")
 # An ISIN (IE00BK5BQT80), which is read as the ticker Yahoo Finance's search finds for it.
 ISIN_PATTERN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
@@ -1053,6 +1058,30 @@ def keep_unknown_arguments(
         model_config = ConfigDict(
             **{**arguments.model_config, "extra": "allow", "title": arguments.__name__}
         )
+
+        @model_validator(mode="before")
+        @classmethod
+        def leave_out_null(cls, given: Any) -> Any:
+            """
+            Read a null as an argument left out, so its default applies, unless null is a value
+            of its own next to another default (autocall_barrier, no autocall).
+            """
+            if not isinstance(given, dict):
+                return given
+            optional = {
+                info.alias or name
+                for name, info in cls.model_fields.items()
+                if not info.is_required()
+                and (
+                    info.default is None
+                    or type(None) not in typing.get_args(info.annotation)
+                )
+            }
+            return {
+                name: value
+                for name, value in given.items()
+                if value is not None or name not in optional
+            }
 
         def model_dump_one_level(self) -> dict[str, Any]:
             dumped = {**super().model_dump_one_level(), **(self.model_extra or {})}
@@ -1253,6 +1282,10 @@ def _offer_indicator_list(mcp: Any, tool_name: str) -> None:
 # The fewest indicators of a tool that take a parameter for its input schema to list it.
 MINIMUM_INDICATORS_IN_SCHEMA = 2
 
+# Listed although one indicator takes it: finding a symbol is often the first call a client
+# makes, before it has looked up any indicator.
+ALWAYS_IN_SCHEMA = frozenset({"query"})
+
 
 def _list_shared_parameters(mcp: Any, tool_name: str, own_parameters: set[str]) -> None:
     """Leave the parameters that only one indicator of a tool takes out of its input schema.
@@ -1275,7 +1308,7 @@ def _list_shared_parameters(mcp: Any, tool_name: str, own_parameters: set[str]) 
         return
 
     properties = tool.parameters.get("properties", {})
-    for name in own_parameters:
+    for name in own_parameters - ALWAYS_IN_SCHEMA:
         properties.pop(name, None)
     if "required" in tool.parameters:
         tool.parameters["required"] = [
@@ -1569,6 +1602,90 @@ DIMENSIONLESS_NAME_PARTS = (
     "share_of",
     "weight",
 )
+
+
+# The transform steps after which a value is a change or a score rather than a level: those
+# without a unit of their own (a rate, a score) and those that keep the unit of the values.
+UNITLESS_STEPS = frozenset(
+    {
+        "pct_change",
+        "log_diff",
+        "yoy",
+        "zscore",
+        "percentile",
+        "minmax",
+        "skew",
+        "kurt",
+        "compound",
+        "drawdown",
+    }
+)
+UNIT_CHANGE_STEPS = frozenset(
+    {
+        "diff",
+        "yoy_diff",
+        "stl_seasonal",
+        "hp_cycle",
+        "hamilton_cycle",
+        "bn_cycle",
+        "bk_cycle",
+        "cf_cycle",
+    }
+)
+
+
+class TransformedValues(NamedTuple):
+    """
+    What the values of an answer are after its transform.
+
+    is_level: whether they have a level to index, unlike a change or a score.
+    has_unit: whether they keep the unit (the currency) of the values before it.
+    over_a_row: whether they are changes over a row's own period (a day), of which the last
+        one of a longer period says nothing about that period.
+    """
+
+    is_level: bool = True
+    has_unit: bool = True
+    over_a_row: bool = False
+
+
+def _transformed_values(transform: str | list[str] | None) -> TransformedValues:
+    """
+    What a transform makes of the values: 'diff' gives changes over a row's own period, while
+    'pct_change:12', 'log_diff,std:21' and 'zscore:60' describe a window that ends on the row.
+    """
+    values = TransformedValues()
+    for name, window in parse_transform(transform) if transform else []:
+        if name in UNITLESS_STEPS or name in UNIT_CHANGE_STEPS:
+            values = TransformedValues(
+                is_level=False,
+                has_unit=values.has_unit and name in UNIT_CHANGE_STEPS,
+                over_a_row=name in ("diff", "pct_change", "log_diff") and window == 1,
+            )
+        elif name == "cumsum":
+            # Changes added up start at zero, so they have no level to index either.
+            values = values._replace(over_a_row=False)
+        elif name in ROLLING_STEPS and window != 1:
+            values = values._replace(over_a_row=False)
+    return values
+
+
+def _answers_changes(method_name: str) -> bool:
+    """
+    Whether an indicator answers returns or growth rates, which have no level to index. A
+    total return is the level of a total return index.
+    """
+    return method_name.endswith(
+        ("_growth", "_return", "_returns")
+    ) and not method_name.endswith("_total_return")
+
+
+def _names_ticker(text: str, ticker: str) -> bool:
+    """Whether a text names a ticker, as a word of its own (T is not named by VTI or T.TO)."""
+    return (
+        re.search(rf"(?<![\w.^=/-]){re.escape(ticker)}(?![\w=-]|[./]\w)", text)
+        is not None
+    )
 
 
 def _ranks_amounts(method_name: str, ranking: pd.DataFrame) -> bool:
@@ -2310,6 +2427,8 @@ class RouterGroupSpec(NamedTuple):
             get_* methods.
         method_override (list[str] | None): Explicit ordered list of method names.
             When set, method discovery is bypassed entirely.
+        include_methods (list[str] | None): Methods to add to the discovered get_* ones, whose
+            name starts with something else (search_instruments).
         method_to_module (dict[str, dict[str, str]] | None): Per-method routing table
             used by Mixed groups, mapping method names to {"module": ..., "category": ...}
             dicts.
@@ -2338,6 +2457,7 @@ class RouterGroupSpec(NamedTuple):
     category: str
     collect_method: str | None = None
     method_override: list[str] | None = None
+    include_methods: list[str] | None = None
     method_to_module: dict[str, dict[str, str]] | None = None
     index_category: str | None = None
     description: str | None = None
@@ -2997,6 +3117,7 @@ class ToolRegistry:
                     category=raw["category"],
                     collect_method=raw.get("collect_method"),
                     method_override=method_override,
+                    include_methods=raw.get("include_methods"),
                     method_to_module=raw.get("method_to_module"),
                     index_category=raw.get("index_category"),
                     description=raw.get("description"),
@@ -3144,10 +3265,8 @@ class ToolRegistry:
                     normalize_country_name(entity, country_names())
                     for entity in reference.entities
                 ]
+            target = (module, reference.indicator, category)
             arguments = {
-                "module_name": module,
-                "method_name": reference.indicator,
-                "category": category,
                 # The Toolkit a data series without tickers is reached through needs one
                 # to be built, as for a call of its own tool (config.yaml tickers_optional).
                 "tickers": entities if by_ticker else ["SPY"] if full_history else None,
@@ -3164,6 +3283,11 @@ class ToolRegistry:
             }
             parameters = self._inspector.get_method_param_names(
                 self._module_class_map.get(module), reference.indicator
+            )
+            takes_entities = (
+                by_ticker
+                or full_history
+                or bool({"countries", "country"} & set(parameters))
             )
             # An indicator without a period but with quarterly data (house prices) is asked
             # for it when the analysis runs quarterly or finer: its annual data would be
@@ -3215,10 +3339,12 @@ class ToolRegistry:
                     f"`{reference.indicator}` takes no argument {', '.join(unknown)} in "
                     f"the series '{reference.text[:80]}'."
                 )
-            given = {
-                name: coerce_value(value, signature[name].annotation)
-                for name, value in reference.arguments.items()
-            }
+            given = {}
+            for name, value in reference.arguments.items():
+                try:
+                    given[name] = coerce_value(value, signature[name].annotation)
+                except ValueError as error:
+                    raise ValueError(f"{label}: {name}={value}: {error}") from error
             # The same limits as a call of the indicator's own tool, with its own defaults
             # for the parameters computed together.
             if problem := size_limit_problem(
@@ -3241,17 +3367,29 @@ class ToolRegistry:
                 )
             arguments.update(given)
             prepared.append(
-                (reference, arguments, entities, by_ticker, full_history, parameters)
+                (
+                    reference,
+                    target,
+                    arguments,
+                    entities,
+                    by_ticker,
+                    full_history,
+                    parameters,
+                    takes_entities,
+                )
             )
 
         frames = []
+        same_for_every_country: set[tuple] = set()
         for (
             reference,
+            target,
             arguments,
             entities,
             by_ticker,
             full_history,
             parameters,
+            takes_entities,
         ) in prepared:
             # The messages logged while the indicator runs explain an empty answer, such as
             # a method it does not know.
@@ -3266,11 +3404,11 @@ class ToolRegistry:
             # The whole range as one period ("all") is what the analysis measures, from the
             # series over time: an indicator asked for it would answer a single value.
             if period and period != "all" and "period" in parameters:
-                result = self._provider.call_method(**arguments, period=period)
+                result = self._provider.call_method(*target, **arguments, period=period)
             # An indicator that is not published at the period (a monthly series asked for
             # weekly) is read at its own frequency instead, which the analysis resamples.
             if result is None or getattr(result, "empty", False):
-                result = self._provider.call_method(**arguments)
+                result = self._provider.call_method(*target, **arguments)
             if (
                 result is None
                 or getattr(result, "empty", False)
@@ -3287,6 +3425,30 @@ class ToolRegistry:
                 raise ValueError(
                     f"The series '{reference.text[:80]}' has no values: {reason}"
                 )
+            # An indicator that takes no countries can still have a column for each (government
+            # bond yields); without one, its figures are the same for every country.
+            per_entity = takes_entities
+            if not per_entity and isinstance(result, pd.DataFrame):
+                labels = country_labels(result)
+                per_entity = bool(labels.intersection(entities))
+                if labels and not per_entity:
+                    raise ValueError(
+                        f"`{reference.indicator}` has no figures for {', '.join(entities)}. "
+                        f"Choose from: {', '.join(sorted(labels))}."
+                    )
+            if not per_entity:
+                figures = (
+                    reference.indicator,
+                    reference.column,
+                    tuple(sorted(reference.arguments.items())),
+                )
+                if figures in same_for_every_country:
+                    raise ValueError(
+                        f"`{reference.indicator}` is not published per country, so the series "
+                        f"'{reference.text[:80]}' holds the same figures as the one before "
+                        "it. Name it once."
+                    )
+                same_for_every_country.add(figures)
             # The Total of a basket is a series of its own, next to the tickers.
             resolved = reference._replace(
                 entities=entities + (["Total"] if arguments["toolkit_basket"] else [])
@@ -3306,6 +3468,8 @@ class ToolRegistry:
                         resolved,
                         benchmark,
                         entities_are_columns=full_history,
+                        entities_change_result=per_entity
+                        or entities == ["United States"],
                     ),
                 )
             )
@@ -3379,16 +3543,26 @@ class ToolRegistry:
             for m in group_methods
         }
         indicator_parameter_names = {p.name for p in extra_params}
-        # The parameters each indicator takes as a number only, by the kind of number.
-        number_kinds = {
+        # The types each indicator itself takes: the tool advertises those of all its indicators
+        # together, so text with a comma is a list for one (industry) and one name for another.
+        own_annotations = {
             m: {
-                p.name: kind
+                p.name: p.annotation
                 for p in inspect.signature(
                     getattr(owning_class(m), m)
                 ).parameters.values()
-                if (kind := _number_kind(p.annotation))
+                if p.annotation is not inspect.Parameter.empty
             }
             for m in group_methods
+        }
+        # The parameters each indicator takes as a number only, by the kind of number.
+        number_kinds = {
+            m: {
+                name: kind
+                for name, annotation in annotations.items()
+                if (kind := _number_kind(annotation))
+            }
+            for m, annotations in own_annotations.items()
         }
         # Indicators that take **kwargs (get_factor_analysis) pass the parameters of the
         # metrics they analyse, the get_ methods of their module, on to them; a parameter of
@@ -4030,7 +4204,16 @@ class ToolRegistry:
                     # A disputed parameter is advertised as unset, so an unset value means "no preference" and must reach the indicator's own default rather than another indicator's.  # noqa: E501
                     if pname in disputed_params and val in (None, ""):
                         continue
-                    method_kwargs[pname] = coerce_value(val, pann)
+                    try:
+                        method_kwargs[pname] = coerce_value(
+                            val, own_annotations[method_name].get(pname, pann)
+                        )
+                    except ValueError as error:
+                        record_outcome("invalid", tool_name, method_name)
+                        raise ToolError(
+                            f"Invalid input for `{tool_name}` (`{method_name}`): "
+                            f"{pname}={val!r}: {error}"
+                        ) from error
                     # The tool takes text where another indicator does (alpha), so text that
                     # is no number would only fail inside the calculation.
                     if isinstance(method_kwargs[pname], str) and (
@@ -4348,10 +4531,12 @@ class ToolRegistry:
                             **method_kwargs,
                         )
                     else:
+                        call_target = (
+                            dispatch_module,
+                            method_name,
+                            dispatch_category,
+                        )
                         call_arguments = {
-                            "module_name": dispatch_module,
-                            "method_name": method_name,
-                            "category": dispatch_category,
                             "tickers": tickers,
                             "countries": countries,
                             "start_date": start_date,
@@ -4363,6 +4548,7 @@ class ToolRegistry:
                             "point_in_time": point_in_time,
                         }
                         result = provider.call_method(
+                            *call_target,
                             **call_arguments,
                             benchmark_ticker=benchmark_ticker,
                             toolkit_risk_free_rate=toolkit_risk_free_rate,
@@ -4404,6 +4590,7 @@ class ToolRegistry:
                                 "Set benchmark_ticker to choose another."
                             )
                             result = provider.call_method(
+                                *call_target,
                                 **call_arguments,
                                 benchmark_ticker=benchmark_ticker,
                                 toolkit_risk_free_rate=toolkit_risk_free_rate,
@@ -4422,6 +4609,7 @@ class ToolRegistry:
                         ):
                             benchmark_ticker = None
                             result = provider.call_method(
+                                *call_target,
                                 **call_arguments,
                                 benchmark_ticker=None,
                                 toolkit_risk_free_rate=toolkit_risk_free_rate,
@@ -4462,9 +4650,11 @@ class ToolRegistry:
                 # answer is not converted or sampled to a longer period.
                 # Year-over-year growth is the growth over the past year in every row, so it
                 # can be read once a year.
+                transformed = _transformed_values(method_kwargs.get("transform"))
                 growth_rates = (
                     method_name.endswith("_growth")
                     or method_kwargs.get("growth") is True
+                    or transformed.over_a_row
                 ) and method_kwargs.get("year_over_year") is not True
                 if (
                     requested_period
@@ -4505,6 +4695,7 @@ class ToolRegistry:
                 ):
                     filled_days = filled_day_notes(
                         provider.call_method(
+                            *call_target,
                             **call_arguments,
                             benchmark_ticker=benchmark_ticker,
                             toolkit_risk_free_rate=toolkit_risk_free_rate,
@@ -4649,7 +4840,7 @@ class ToolRegistry:
                             ticker
                             for ticker in tickers
                             if ticker not in labels
-                            and not any(ticker in note for note in notes)
+                            and not any(_names_ticker(note, ticker) for note in notes)
                         ]
                         if labels.intersection(tickers)
                         else []
@@ -4669,10 +4860,7 @@ class ToolRegistry:
                             redact(message.strip().splitlines()[0])
                             for message in call_messages
                             if message.strip()
-                            and re.search(
-                                rf"(?<![\w.^=-]){re.escape(ticker)}(?![\w=-]|\.\w)",
-                                message.strip().splitlines()[0],
-                            )
+                            and _names_ticker(message.strip().splitlines()[0], ticker)
                         ]
                         for ticker in others
                     }
@@ -4819,19 +5007,36 @@ class ToolRegistry:
                 # After the check for missing tickers (a column the base window leaves
                 # empty is not a ticker without data) and before show_columns, limit and
                 # rank, so the base is the average over every fetched row of the window.
+                is_indexed = False
                 if base_window is not None:
                     skipped_by = [
                         f"{pname}=true"
                         for pname in ("growth", "standardize")
                         if method_kwargs.get(pname) is True
                     ]
-                    if skipped_by:
+                    if not transformed.is_level:
+                        given_steps = method_kwargs["transform"]
+                        steps = (
+                            ",".join(given_steps)
+                            if isinstance(given_steps, list)
+                            else given_steps
+                        )
+                        skipped_by.append(f"transform={steps!r}")
+                    if skipped_by or (
+                        _answers_changes(method_name)
+                        and method_kwargs.get("cumulative") is not True
+                    ):
+                        reason = (
+                            f"with {' and '.join(skipped_by)} the values"
+                            if skipped_by
+                            else f"the values of `{method_name}`"
+                        )
                         notes.append(
-                            f"rebase_to={raw_rebase_to!r} was not applied: "
-                            f"with {' and '.join(skipped_by)} the values are changes or "
-                            "standard scores, which have no level to index."
+                            f"rebase_to={raw_rebase_to!r} was not applied: {reason} are "
+                            "changes or standard scores, which have no level to index."
                         )
                     else:
+                        is_indexed = True
                         result, rebase_notes = rebase_result(
                             result, base_window, raw_rebase_to, show_columns
                         )
@@ -5147,6 +5352,8 @@ class ToolRegistry:
                             tickers
                             and not countries
                             and dispatch_category in ("ticker", "toolkit")
+                            and not is_indexed
+                            and transformed.has_unit
                             and _ranks_amounts(method_name, ranking)
                         ):
                             currencies = {
@@ -5180,7 +5387,12 @@ class ToolRegistry:
                 # Most economic series are yearly only, whatever quarterly asks for, and a
                 # series published monthly (inflation) is not made quarterly either: without
                 # a period, quarterly=true gives quarterly figures only where they are published.  # noqa: E501
-                if quarterly and isinstance(result, pd.DataFrame | pd.Series):
+                # An indicator given its period (yearly returns) answers in that one.
+                if (
+                    quarterly
+                    and not ("period" in accepted_params and "period" in given_params)
+                    and isinstance(result, pd.DataFrame | pd.Series)
+                ):
                     shown_period = (
                         "yearly"
                         if is_yearly(result.index)
@@ -5682,7 +5894,10 @@ class ToolRegistry:
                 [m for m in spec.method_override if m not in self._skip_methods]
                 if spec.method_override is not None
                 else self._inspector.discover_group_methods(
-                    cls, spec.collect_method, self._skip_methods
+                    cls,
+                    spec.collect_method,
+                    self._skip_methods,
+                    spec.include_methods,
                 )
             )
             extra_params = self._inspector.collect_group_extra_params(

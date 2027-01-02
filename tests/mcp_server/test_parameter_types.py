@@ -584,3 +584,17 @@ def test_the_performance_tool_shows_the_currency_contribution(captured):
         },
     )
     assert captured[-1]["period"] == "daily"
+
+
+def test_null_reaches_a_parameter_that_takes_it_as_a_value(captured):
+    """No autocall barrier is a barrier reverse convertible, not the default of 1."""
+    call(
+        "options",
+        {
+            "indicator": "get_autocallable_note",
+            "tickers": "AAPL",
+            "autocall_barrier": None,
+        },
+    )
+
+    assert captured[-1].get("autocall_barrier", "left out") is None

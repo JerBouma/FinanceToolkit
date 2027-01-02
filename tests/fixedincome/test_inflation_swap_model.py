@@ -215,3 +215,14 @@ def test_inflation_seasonality_skips_gaps():
     factors = inflation_swap_model.get_inflation_seasonality(index.drop(months[30]))
 
     assert factors.to_numpy() == pytest.approx(np.ones(12), rel=1e-12)
+
+
+def test_inflation_seasonality_rejects_empty_or_non_positive_index():
+    with pytest.raises(ValueError, match="every calendar month"):
+        inflation_swap_model.get_inflation_seasonality(pd.Series(dtype=float))
+
+    months = pd.period_range("2022-01", periods=24, freq="M")
+    with pytest.raises(ValueError, match="every calendar month"):
+        inflation_swap_model.get_inflation_seasonality(pd.Series(np.nan, index=months))
+    with pytest.raises(ValueError, match="every calendar month"):
+        inflation_swap_model.get_inflation_seasonality(pd.Series(0.0, index=months))

@@ -171,8 +171,8 @@ class VolatilityOptions:
             risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
-            uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
-            as the continuously compounded ln(1 + q)). A given value is used as a continuous yield.
+                uses the dividends projected to be paid before the expiration date (see `get_implied_dividends`) as
+                the continuous yield that is worth as much. A given value is used as a continuous yield.
             american_option (bool, optional): Whether to solve the volatility of the American price (QD+) instead of the
                 European Black Scholes price. Defaults to False.
             show_expiration_dates (bool, optional): Whether to show the expiration dates: a list for a single ticker
@@ -208,9 +208,12 @@ class VolatilityOptions:
         - Mid prices and the underlying price quoted with the chain describe the same moment, unlike last traded
           prices, which can be hours or days old for illiquid strikes.
         - The quotes, the underlying price quoted with them and the time to expiration are live, while the risk free
-          rate and the dividend yield come from the last historical date, as does the stock price when a chain
-          quotes no price of the underlying. When that date lies more than five days before today (for example with
+          rate and the dividends the yield is projected from come from the historical data, as does the stock price
+          when a chain quotes no price of the underlying. When that date lies more than five days before today (for example with
           an `end_date` in the past), a warning is logged.
+        - The dividends before the expiration date enter as one yield over the life of the option. That suits European
+          options; an American call that is worth exercising right before an ex-dividend date gets a volatility that
+          is too high or too low with `american_option=True`.
         - Related measures: `get_american_option`, `get_volatility_surface`.
 
         As an example:
@@ -325,7 +328,7 @@ class VolatilityOptions:
             risk_free_rate (float | None): The continuously compounded risk free rate, None
                 for the rate on the last historical date.
             dividend_yield (float | None): The continuous dividend yield, None for the
-                yield of each ticker on the last historical date.
+                yield of the dividends projected before the expiration date.
             american_option (bool, optional): Whether to solve the volatility of the American (QD+)
                 price instead of the Black Scholes price. Defaults to False.
 
@@ -374,7 +377,13 @@ class VolatilityOptions:
             dividend_yield_value[ticker] = (
                 dividend_yield
                 if dividend_yield is not None
-                else self._dividend_yield_on(ticker, current_period)
+                else self._dividend_yield_until(
+                    ticker,
+                    expiration_date,
+                    stock_price[ticker],
+                    float(risk_free_rate),
+                    time_to_expiration,
+                )
             )
 
             # The mid price and the quoted price of the underlying are of the same moment,
@@ -439,7 +448,7 @@ class VolatilityOptions:
             risk_free_rate (float | None): The continuously compounded risk free rate, None
                 for the rate on the last historical date.
             dividend_yield (float | None): The continuous dividend yield, None for the yield
-                of each ticker on the last historical date.
+                of the dividends projected before each expiration date.
             outlier_threshold (float): The number of median absolute deviations beyond which
                 a quote is dropped.
 
@@ -573,7 +582,7 @@ class VolatilityOptions:
             risk_free_rate (float | None): The continuously compounded risk free rate, None
                 for the rate on the last historical date.
             dividend_yield (float | None): The continuous dividend yield, None for the yield
-                of each ticker on the last historical date.
+                of the dividends projected before each expiration date.
             outlier_threshold (float): The number of median absolute deviations beyond which
                 a quote is dropped before fitting.
             method (str): "svi", "ssvi" or "sabr".
@@ -870,10 +879,9 @@ class VolatilityOptions:
                 risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
                 quote to continuous compounding. A rate passed here is used as given, as a continuously compounded
                 rate.
-            dividend_yield (float, optional): The dividend yield to use for the
-                calculation. Defaults to None, which uses the dividend yield on the
-                pricing date (the dividends of the 365 days up to it relative to its close,
-                as the continuously compounded ln(1 + q)). A given value is used as a continuous yield.
+            dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
+                uses the dividends projected to be paid before the expiration date (see `get_implied_dividends`) as
+                the continuous yield that is worth as much. A given value is used as a continuous yield.
             number_of_expirations (int, optional): The number of near-term
                 expiration dates to fit when `expiration_dates` is not given.
                 Defaults to 6.
@@ -911,9 +919,9 @@ class VolatilityOptions:
         that expiry. Every fit is bounded and runs from a fixed grid of starting points, so the same quotes always give
         the same surface.
         - The option chains, the price of the underlying quoted with them and the time to expiration (to 16:00 New
-        York time on the expiration date) are live, while the risk free rate and the dividend yield come from the
-        last historical date; a warning is logged when that date lies more than five days before today. The risk free
-        rate is converted to continuous compounding and the dividend yield is $$ln(1 + Dividend Yield)$$.
+        York time on the expiration date) are live, while the risk free rate and the dividends come from the
+        historical data; a warning is logged when that date lies more than five days before today. The risk free
+        rate is converted to continuous compounding, as is the yield of the dividends projected before each expiry.
         - The Surface SVI Parametrization needs the at-the-money total variance of each expiry, so an expiry whose
         quotes do not straddle the forward price is left out.
         - The SABR Model uses the expansion of Hagan et al. with beta set by `sabr_beta` and $$alpha$$ the smallest
@@ -1145,9 +1153,9 @@ class VolatilityOptions:
                 risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
                 quote to continuous compounding. A rate passed here is used as given, as a continuously compounded
                 rate.
-            dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None,
-                which uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative
-                to its close, as the continuously compounded ln(1 + q)). A given value is used as a continuous yield.
+            dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
+                uses the dividends projected to be paid before the expiration date (see `get_implied_dividends`) as
+                the continuous yield that is worth as much. A given value is used as a continuous yield.
             number_of_expirations (int, optional): The number of near-term expiration dates
                 when `expiration_dates` is not given. Defaults to 6.
             outlier_threshold (float, optional): The number of median absolute deviations
@@ -1181,7 +1189,8 @@ class VolatilityOptions:
         - The strikes are an evenly spaced grid around the price of the underlying quoted with the chains, from
         (1 - `strike_price_range`) to (1 + `strike_price_range`) times it, the same for every expiry, and every expiry
         has its own forward price, so the same strike is another log-moneyness at each expiry.
-        - The risk free rate is converted to continuous compounding and the dividend yield is $$ln(1 + Dividend Yield)$$.
+        - The risk free rate is converted to continuous compounding, as is the yield of the dividends projected before
+          each expiry.
         - Related measures: `get_volatility_surface`.
 
         As an example:
@@ -1351,10 +1360,9 @@ class VolatilityOptions:
                 risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
                 quote to continuous compounding. A rate passed here is used as given, as a continuously compounded
                 rate.
-            dividend_yield (float, optional): The dividend yield to use for the
-                calculation. Defaults to None, which uses the dividend yield on the
-                pricing date (the dividends of the 365 days up to it relative to its close,
-                as the continuously compounded ln(1 + q)). A given value is used as a continuous yield.
+            dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
+                uses the dividends projected to be paid before the expiration date (see `get_implied_dividends`) as
+                the continuous yield that is worth as much. A given value is used as a continuous yield.
             strike_price_range (float, optional): The range of strikes to evaluate
                 the density over, as a fraction of the forward price in each
                 direction. Defaults to 0.5, i.e. from 50% to 150% of the forward
@@ -1383,8 +1391,8 @@ class VolatilityOptions:
         Notes:
         - The first and last grid points have no neighbour on one side and are left out.
         - The option chains, the price of the underlying quoted with them and the time to expiration (to 16:00 New
-          York time on the expiration date) are live, while the risk free rate and the dividend yield come from the
-          last historical date; a warning is logged when that date lies more than five days before today.
+          York time on the expiration date) are live, while the risk free rate and the dividends come from the
+          historical data; a warning is logged when that date lies more than five days before today.
         - A warning is logged (not raised) for any ticker whose density goes negative at some strike.
         - Related measures: `get_implied_volatility`, `get_volatility_surface`, `get_partial_derivative`.
 
@@ -1669,8 +1677,8 @@ class VolatilityOptions:
                 quote to continuous compounding. A rate passed here is used as given, as a continuously compounded
                 rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
-                uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its
-                close, as the continuously compounded ln(1 + q)). A given value is used as a continuous yield.
+                uses the dividends projected to be paid before the expiration date (see `get_implied_dividends`) as
+                the continuous yield that is worth as much. A given value is used as a continuous yield.
             outlier_threshold (float, optional): The number of median absolute deviations from the
                 median implied volatility of an expiration beyond which a quote is dropped before
                 fitting. Defaults to 5.0.
@@ -1830,8 +1838,9 @@ class VolatilityOptions:
                 )
                 continue
 
-            # One spot price, rate and yield for the whole fit: those of the nearest chain, as
-            # the chains of a ticker are fetched within moments of each other.
+            # One spot price and rate for the whole fit: those of the nearest chain, as the chains
+            # of a ticker are fetched within moments of each other. The yield differs per
+            # expiry, with the dividends paid before it.
             nearest = ticker_quotes[0]
             try:
                 fit = heston_model.get_heston_parameters(
@@ -1858,7 +1867,15 @@ class VolatilityOptions:
                         ]
                     ),
                     risk_free_rate=nearest["risk_free_rate"],
-                    dividend_yield=nearest["dividend_yield"],
+                    dividend_yield=np.concatenate(
+                        [
+                            np.full(
+                                len(quote["implied_volatility"]),
+                                quote["dividend_yield"],
+                            )
+                            for quote in ticker_quotes
+                        ]
+                    ),
                 )
             except ValueError as error:
                 logger.warning("The Heston fit of %s failed: %s", ticker, error)

@@ -1753,15 +1753,75 @@ def test_cost_of_equity_uses_the_country_premium_of_each_company(test_toolkit):
     pd.testing.assert_series_equal(mixed.loc["MSFT"], historical.loc["MSFT"])
 
 
-def test_toolkit_without_a_key_has_no_country_premiums(test_toolkit):
-    assert test_toolkit._get_country_risk_premiums().isna().all()
+def test_wacc_names_the_periods_without_a_reported_interest_expense(
+    models_module, monkeypatch, caplog
+):
+    models_module.get_weighted_average_cost_of_capital()
+    assert "No interest expense is reported" not in caplog.text
+
+    income = models_module._income_statement.copy()
+    income.loc[("AAPL", "Interest Expense"), income.columns[-2:]] = [0, float("nan")]
+    monkeypatch.setattr(models_module, "_income_statement", income)
+    wacc = models_module.get_weighted_average_cost_of_capital()
+
+    first, last = income.columns[-2:]
+    assert f"the debt of AAPL in {first}, {last}, so" in caplog.text
+    # A period only the balance sheet has, and a window that is not full, are no missing interest.
+    caplog.clear()
+    monkeypatch.setattr(
+        models_module, "_income_statement", income.drop(columns=[first, last])
+    )
+    models_module.get_weighted_average_cost_of_capital(trailing=2)
+    assert "No interest expense is reported" not in caplog.text
+    monkeypatch.setattr(models_module, "_income_statement", income)
+    assert (
+        wacc.loc[("AAPL", "Weighted Average Cost of Capital"), [first, last]]
+        .isna()
+        .all()
+    )
+
+
+def test_country_premiums_need_no_key(test_toolkit, monkeypatch):
+    from financetoolkit.economics.sources import damodaran_model
+
+    table = pd.DataFrame(
+        {"Total Equity Risk Premium": [0.0446, 0.0487, 0.0423]},
+        index=pd.Index(["United States", "Korea", "Guernsey"], name="Country"),
+    )
+    # Yahoo Finance gives the name of the country, and none for a fund.
+    profile = pd.DataFrame(
+        {"AAPL": ["United States"], "MSFT": ["South Korea"]}, index=["Country"]
+    )
+    asked = []
+
+    def get_market_risk_premium(api_key, overwrite):
+        asked.append((api_key, overwrite))
+        return table
+
+    monkeypatch.setattr(
+        damodaran_model, "get_market_risk_premium", get_market_risk_premium
+    )
+    monkeypatch.setattr(test_toolkit, "_market_risk_premium", pd.DataFrame())
+    monkeypatch.setattr(test_toolkit, "get_profile", lambda: profile)
+
+    premiums = test_toolkit._get_country_risk_premiums()
+    assert premiums.to_dict() == {"AAPL": 0.0446, "MSFT": 0.0487}
+
+    for country in ("Guernsey", "Puerto Rico"):
+        profile["MSFT"] = country
+        premium = {"Guernsey": 0.0423, "Puerto Rico": 0.0446}[country]
+        assert test_toolkit._get_country_risk_premiums()["MSFT"] == premium
+    profile["MSFT"] = None
+    assert test_toolkit._get_country_risk_premiums().isna().tolist() == [
+        False,
+        True,
+    ]
+    assert asked == [(None, False)]
 
 
 def test_country_premiums_follow_the_premium_table_names(
     test_toolkit, monkeypatch, caplog
 ):
-    import pandas as pd
-
     table = pd.DataFrame(
         {"Total Equity Risk Premium": [0.0433, 0.0487, 0.0584, 0.0499]},
         index=pd.Index(

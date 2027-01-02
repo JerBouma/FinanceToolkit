@@ -39,6 +39,28 @@ def test_get_beta(recorder):
     )
 
 
+def test_beta_is_undefined_for_a_constant_nonzero_benchmark():
+    # The mean of seven equal returns can differ from each return by one rounding step.
+    benchmark = pd.Series([0.0001] * 7)
+    asset = pd.Series(np.arange(7) / 100)
+
+    assert np.isnan(performance_model.get_beta(asset, benchmark))
+    assert np.isnan(performance_model.get_beta(benchmark, benchmark))
+
+
+def test_beta_checks_benchmark_variation_on_each_assets_shared_dates():
+    index = pd.MultiIndex.from_product([[1, 2], range(4)])
+    benchmark = pd.Series([0.02] + [0.003] * 3 + [0.01, 0.02] * 2, index=index)
+    returns = pd.DataFrame({"Full": benchmark, "Late": 2 * benchmark})
+    returns.iloc[0, 1] = np.nan
+
+    beta = performance_model.get_beta(returns, benchmark)
+
+    assert np.isnan(beta.loc[1, "Late"])
+    assert beta.loc[2, "Late"] == pytest.approx(2)
+    np.testing.assert_allclose(beta["Full"], 1)
+
+
 def test_get_beta_rolling(recorder):
     recorder.capture(
         performance_model.get_beta(
@@ -1413,6 +1435,35 @@ def test_sharpe_ratio_standard_error_methods():
         performance_model.get_sharpe_ratio_standard_error(normal, "other")
 
 
+@pytest.mark.parametrize("value", [0.0, 0.0001, 0.0003, 0.1])
+def test_measures_of_constant_returns_are_undefined(value):
+    # The mean of equal returns can round away from them, which leaves a variance of noise.
+    index = pd.period_range("2024", periods=60)
+    literal = pd.Series([value] * 60, index=index)
+    # Returns calculated from a price that grows at a constant rate differ by rounding.
+    prices = 100 * (1 + value) ** np.arange(61)
+    calculated = pd.Series(prices[1:] / prices[:-1] - 1, index=index)
+    asset = pd.Series(np.arange(60) % 7 / 100, index=index)
+
+    for constant in (literal, calculated, calculated - 0.0001):
+        assert np.isnan(performance_model.get_beta(asset, constant))
+        for method in ("iid", "non_normal", "gmm"):
+            assert np.isnan(
+                performance_model.get_sharpe_ratio_standard_error(constant, method)
+            )
+        for method in ("memmel", "ledoit_wolf"):
+            assert (
+                performance_model.get_sharpe_ratio_difference(asset, constant, method)
+                .isna()
+                .all()
+            )
+        for method in ("ols", "blume", "fama"):
+            beta = performance_model.get_beta_estimate(
+                asset.to_frame("Asset"), constant, method=method
+            )
+            assert np.isnan(np.asarray(beta, dtype=float)).all()
+
+
 def test_sharpe_ratio_standard_error_widens_with_autocorrelation():
     rng = np.random.default_rng(3)
     shocks = rng.normal(0, 1, 5000)
@@ -1496,6 +1547,34 @@ def test_coskewness_and_cokurtosis_by_hand():
     # With itself, the co-moments are the market's own skewness and (raw) kurtosis.
     assert coskewness["Market"] == pytest.approx((m**3).mean() / m.std(ddof=0) ** 3)
     assert cokurtosis["Market"] == pytest.approx((m**4).mean() / m.std(ddof=0) ** 4)
+
+
+def test_co_moments_pair_moves_over_the_same_days():
+    # A coin trades every day and the market on weekdays: on a Monday, the market's move is
+    # the one since Friday and the coin's own the one since Sunday.
+    dates = pd.period_range("2023-01-02", periods=364, freq="D")
+    generator = np.random.default_rng(1)
+    coin = pd.Series(np.cumprod(1 + generator.normal(0, 0.03, 364)), dates)
+    market = coin**0.5 * np.cumprod(1 + generator.normal(0, 0.005, 364))
+    weekdays = dates[dates.dayofweek < 5]
+    returns = pd.DataFrame({"Coin": coin.pct_change()})
+    market_returns = market[weekdays].pct_change().reindex(dates)
+
+    # The moves of both between the closes of the weekdays.
+    m = market[weekdays].pct_change().dropna().to_numpy()
+    a = coin[weekdays].pct_change().dropna().to_numpy()
+    m, a = m - m.mean(), a - a.mean()
+    residual = a - (a @ m) / (m @ m) * m
+
+    for method, b in (("standardized", a), ("residual", residual)):
+        coskewness = performance_model.get_coskewness(returns, market_returns, method)
+        cokurtosis = performance_model.get_cokurtosis(returns, market_returns, method)
+        assert coskewness["Coin"] == pytest.approx(
+            (b * m**2).mean() / (b.std() * m.std() ** 2)
+        )
+        assert cokurtosis["Coin"] == pytest.approx(
+            (b * m**3).mean() / (b.std() * m.std() ** 3)
+        )
 
 
 def test_coskewness_per_period_uses_each_period_on_its_own():
@@ -3404,6 +3483,119 @@ def test_get_fama_and_french_model_multi_full_results_match_statsmodels():
     assert "Mkt-RF Standard Error" not in without_statistics
 
 
+@pytest.mark.parametrize("outlier", [-0.60, -1.0, 10.0, 1e6])
+def test_rolling_lo_sharpe_and_autocorrelation_penalty_stay_accurate_after_outlier(
+    outlier,
+):
+    rng = np.random.default_rng(42)
+    dates = pd.bdate_range("2020-01-02", periods=800)
+    base = pd.Series(
+        0.0001 + rng.normal(0.0, 1e-5, len(dates)), index=dates, name="Calm"
+    )
+    shocked = base.copy()
+    shocked.iloc[50] = outlier
+
+    window = 252
+    # Include a missing value too so gap handling is verified alongside the outlier.
+    gapped = shocked.copy()
+    gapped.iloc[400] = np.nan
+    frame = pd.DataFrame({"Shocked": shocked, "Gapped": gapped})
+
+    for column, series in frame.items():
+        clean = series.dropna()
+        expected_ap = (
+            clean.rolling(window, min_periods=window)
+            .apply(performance_model.get_autocorrelation_penalty, raw=True)
+            .to_numpy()
+        )
+        actual_ap = (
+            performance_model.get_autocorrelation_penalty(series, window=window)
+            .loc[clean.index]
+            .to_numpy()
+        )
+        np.testing.assert_allclose(
+            actual_ap, expected_ap, rtol=1e-10, atol=1e-10, equal_nan=True
+        )
+        if column == "Gapped":
+            assert np.isnan(
+                performance_model.get_autocorrelation_penalty(
+                    series, window=window
+                ).iloc[400]
+            )
+
+        expected_lo = (
+            clean.rolling(window, min_periods=window)
+            .apply(
+                lambda vals: performance_model.get_lo_sharpe_ratio(
+                    pd.Series(vals), 252
+                ),
+                raw=True,
+            )
+            .to_numpy()
+        )
+        actual_lo = (
+            performance_model.get_lo_sharpe_ratio(series, 252, window=window)
+            .loc[clean.index]
+            .to_numpy()
+        )
+        np.testing.assert_allclose(
+            actual_lo, expected_lo, rtol=1e-7, atol=1e-8, equal_nan=True
+        )
+
+    # Two returns are one pair, which has no correlation; Lo's Sharpe ratio needs 30 returns.
+    assert performance_model.get_autocorrelation_penalty(base, window=2).isna().all()
+    assert performance_model.get_lo_sharpe_ratio(base, 252, window=20).isna().all()
+
+
+@pytest.mark.parametrize("periods_per_year", [12, 252])
+@pytest.mark.parametrize("lags", [None, 0, 5, 500])
+def test_rolling_lo_sharpe_ratio_equals_the_ratio_of_every_window(
+    periods_per_year, lags
+):
+    dates = pd.bdate_range("2020-01-02", periods=60)
+    noise = np.random.default_rng(7).normal(0.0005, 0.01, len(dates))
+    returns = pd.Series(noise, index=dates).ewm(span=3).mean()
+    window = 40
+
+    rolling = performance_model.get_lo_sharpe_ratio(
+        returns, periods_per_year, lags=lags, window=window
+    )
+
+    assert rolling.iloc[: window - 1].isna().all()
+    for end in range(window, len(returns) + 1):
+        expected = performance_model.get_lo_sharpe_ratio(
+            returns.iloc[end - window : end], periods_per_year, lags=lags
+        )
+        assert rolling.iloc[end - 1] == pytest.approx(expected, rel=1e-9, nan_ok=True)
+
+
+def test_rolling_lo_sharpe_and_autocorrelation_penalty_of_returns_that_barely_vary():
+    dates = pd.bdate_range("2020-01-02", periods=80)
+    noise = np.random.default_rng(7).normal(0.0, 1.0, len(dates))
+    constant = pd.Series(0.01, index=dates)
+    rounding = constant + 1e-17 * noise.round()
+    nearly_constant = constant + 1e-12 * noise
+    alternating = pd.Series(np.tile([0.01, -0.01], 40), index=dates)
+
+    for returns in (constant, rounding):
+        for window in (7, 40):
+            penalty = performance_model.get_autocorrelation_penalty(
+                returns, window=window
+            )
+            assert penalty.isna().all()
+        ratio = performance_model.get_lo_sharpe_ratio(returns, 252, window=40)
+        assert ratio.isna().all()
+
+    # A ratio of 1e10 or more is undefined, as without a window.
+    assert np.isnan(performance_model.get_lo_sharpe_ratio(nearly_constant, 252))
+    ratio = performance_model.get_lo_sharpe_ratio(nearly_constant, 252, window=40)
+    assert ratio.isna().all()
+
+    # An autocorrelation of -1 in every window: sqrt(1 + 2 * sum((n - k) / n)) = sqrt(n).
+    penalty = performance_model.get_autocorrelation_penalty(alternating, window=40)
+    np.testing.assert_allclose(penalty.dropna(), np.sqrt(40), rtol=1e-12)
+
+
 def test_co_moment_matches_the_standardized_formula_worked_out_by_hand():
     # Origin: numpy on six hand-written returns, co-moment = E[e_i * e_m^p] / (sqrt(E[e_i^2]) * E[e_m^2]^(p/2))
     # with population moments and demeaned series (Harvey and Siddique, 2000), 0.09960524614951063 for p = 2
@@ -3512,3 +3704,44 @@ def test_residual_standard_deviation_takes_a_benchmark_per_asset_with_gaps(windo
             returns, benchmark, window=window
         ),
     )
+
+
+@pytest.mark.filterwarnings("error")
+def test_a_price_that_does_not_move_has_no_stability():
+    returns = pd.Series(0.0, index=pd.period_range("2024-01-01", periods=30, freq="D"))
+
+    assert np.isnan(performance_model.get_stability_of_returns(returns))
+
+
+@pytest.mark.parametrize("missing", [False, True])
+@pytest.mark.parametrize("per_asset", [False, True])
+def test_covariance_matches_each_assets_benchmark(missing, per_asset):
+    returns = pd.DataFrame(
+        {"A": [0.1, 0.2, 0.3, 0.4], "B": [0.3, 0.2, 0.1, 0.0]},
+        index=pd.date_range("2024-01-01", periods=4),
+    )
+    benchmark = pd.DataFrame(
+        {"B": [0.4, 0.1, 0.2, 0.3], "A": [0.1, 0.2, 0.3, 0.4]},
+        index=returns.index,
+    )
+    if missing:
+        returns.loc[returns.index[0], "A"] = np.nan
+        benchmark.loc[returns.index[-1], "B"] = np.nan
+    if not per_asset:
+        benchmark = benchmark["A"]
+    expected = pd.Series(
+        {
+            name: returns[name].cov(benchmark[name] if per_asset else benchmark)
+            for name in returns
+        }
+    )
+    pd.testing.assert_series_equal(
+        performance_model.get_covariance(returns, benchmark), expected
+    )
+
+
+def test_covariance_refuses_mismatched_benchmark_columns():
+    returns = pd.DataFrame({"A": [0.1, 0.2, 0.3]})
+    benchmark = returns.rename(columns={"A": "B"})
+    with pytest.raises(InvalidArgumentError, match="same column names"):
+        performance_model.get_covariance(returns, benchmark)

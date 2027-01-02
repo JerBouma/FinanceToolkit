@@ -106,6 +106,10 @@ def test_get_money_weighted_return(recorder):
     recorder.capture(portfolio.get_money_weighted_return())
 
 
+def test_get_public_market_equivalent(recorder):
+    recorder.capture(portfolio.get_public_market_equivalent())
+
+
 def test_get_turnover(recorder):
     daily = portfolio.get_turnover(rounding=8)
     recorder.capture(daily[daily["Traded Value"] > 0])
@@ -1311,6 +1315,7 @@ def test_the_toolkit_leaves_the_portfolio_data_untouched():
         ("get_transactions_overview", {}),
         ("get_transactions_performance", {"period": "yearly"}),
         ("get_money_weighted_return", {}),
+        ("get_public_market_equivalent", {}),
         ("get_turnover", {"period": "yearly"}),
         ("get_gross_leverage", {"period": "yearly"}),
         ("get_return_contributions", {"period": "yearly"}),
@@ -1447,7 +1452,8 @@ def test_a_purchase_from_before_a_split_is_restated(
             )
 
     monkeypatch.setattr(portfolio_controller, "Toolkit", _SplitToolkit)
-    held._api_key = "KEY"
+    # Yahoo Finance gives the splits as well, so no key is needed.
+    held._api_key = None
     held._restate_split_transactions()
 
     assert held._portfolio_dataset.loc[first, held._volume_column] == pytest.approx(
@@ -1797,3 +1803,79 @@ def test_a_converted_stock_keeps_its_volatility_next_to_a_coin_on_a_weekend(
         assert with_coin.loc[ticker, "Volatility"] == pytest.approx(
             stocks.loc[ticker, "Volatility"]
         )
+
+
+def test_a_position_in_the_benchmark_equals_the_benchmark(monkeypatch):
+    # Purchases, a sale, costs and a year of dividends of AAPL, with AAPL as the benchmark.
+    trades = pd.DataFrame(
+        {
+            "Date": ["2021-01-11", "2021-06-01", "2022-02-01"],
+            "Ticker": ["AAPL", "AAPL", "AAPL"],
+            "Volume": [10, 5, -4],
+            "Costs": [0.0, 0.0, 0.0],
+        }
+    )
+    single, _ = _self_benchmarked_portfolio(monkeypatch, trades)
+    result = single.get_public_market_equivalent(rounding=12)
+
+    assert (result["Dividends"] > 0).all()
+    assert (result["Received"] > 0).all()
+    # Every dividend goes back in the benchmark on the day the position receives it.
+    assert result["Benchmark Value"].to_numpy() == pytest.approx(
+        result["Latest Value"].to_numpy(), rel=1e-6
+    )
+    assert result["Public Market Equivalent"].to_numpy() == pytest.approx(1, abs=1e-6)
+    assert result["Direct Alpha"].to_numpy() == pytest.approx(0, abs=1e-6)
+    assert result["Benchmark Money-Weighted Return"].to_numpy() == pytest.approx(
+        result["Money-Weighted Return"].to_numpy(), abs=1e-6
+    )
+
+    # The costs of a purchase are not in the benchmark, so they lower the ratio.
+    costly, _ = _self_benchmarked_portfolio(monkeypatch, trades.assign(Costs=-10.0))
+    ratio = costly.get_public_market_equivalent(rounding=12)
+    assert (ratio["Public Market Equivalent"] < 1).all()
+    assert (ratio["Direct Alpha"] < 0).all()
+
+
+def test_the_public_market_equivalent_buys_and_sells_the_benchmark(monkeypatch):
+    trades = pd.DataFrame(
+        {
+            "Date": ["2021-01-11", "2021-03-01", "2021-09-01", "2022-06-01"],
+            "Ticker": ["MSFT", "AAPL", "MSFT", "MSFT"],
+            "Volume": [10, 4, 6, -8],
+            "Costs": [-1.0, -1.0, -1.0, -1.0],
+        }
+    )
+    held, prices = _self_benchmarked_portfolio(monkeypatch, trades)
+    result = held.get_public_market_equivalent(rounding=12)
+
+    # The units of AAPL, the benchmark, day by day: bought and sold with the money of the trades,
+    # its own dividends reinvested and the dividends of the position taken out.
+    days = prices.index.astype(str)
+    close, dividend = prices["Close"], prices["Dividends"]
+    for ticker in ["MSFT", "AAPL"]:
+        own = trades[trades["Ticker"] == ticker].set_index("Date")
+        units = shares = 0.0
+        for number, day in enumerate(days):
+            price = close["AAPL"].iloc[number]
+            units *= 1 + dividend["AAPL"].iloc[number] / price
+            units -= shares * dividend[ticker].iloc[number] / price
+            if day in own.index:
+                volume = own.loc[day, "Volume"]
+                shares += volume
+                units += (volume * close[ticker].iloc[number] + 1.0) / price
+
+        assert result.loc[ticker, "Benchmark Value"] == pytest.approx(
+            units * close["AAPL"].iloc[-1], rel=1e-6
+        )
+
+    # The Portfolio holds the benchmark bought for both.
+    assert result.loc["Portfolio", "Benchmark Value"] == pytest.approx(
+        result.loc[["MSFT", "AAPL"], "Benchmark Value"].sum()
+    )
+    # The columns of the money-weighted return are the same.
+    shared = ["Invested", "Received", "Dividends", "Latest Value"]
+    pd.testing.assert_frame_equal(
+        result[[*shared, "Money-Weighted Return"]],
+        held.get_money_weighted_return(rounding=12)[[*shared, "Money-Weighted Return"]],
+    )

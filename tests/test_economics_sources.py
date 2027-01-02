@@ -1,8 +1,11 @@
 """Offline tests for the keyless high-frequency Economics sources."""
 
+import contextlib
 import importlib
+import io
 import json
 import logging
+import zipfile
 
 import pandas as pd
 import pytest
@@ -27,6 +30,7 @@ from financetoolkit.economics.sources import (
     treasury_model,
     un_sdg_model,
 )
+from financetoolkit.mcp_server.registry.diagnostics_model import MISSING_DATA_PATTERN
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
@@ -1116,7 +1120,149 @@ def test_an_unpublished_bis_period_is_no_data(monkeypatch):
 
     monkeypatch.setattr(bis_model, "get_request", unavailable)
     with pytest.raises(requests.HTTPError):
-        bis_model.request_csv("https://stats.bis.org/x", timeout=1)
+        bis_model.request_csv(f"{bis_model.BASE_URL}WS_DSR/~/Q..P", timeout=1)
+
+
+def test_a_claims_report_that_is_behind_is_named(monkeypatch, caplog):
+    from financetoolkit import Economics
+    from financetoolkit.economics.sources import dol_model
+
+    monkeypatch.setattr(
+        dol_model,
+        "get_initial_jobless_claims",
+        lambda: pd.DataFrame(
+            {"United States": [232000.0]},
+            index=pd.PeriodIndex(["2025-10-18"], freq="D", name="Date"),
+        ),
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        Economics(
+            start_date="2025-10-01", end_date="2025-10-25"
+        ).get_initial_jobless_claims()
+        assert "goes up to the week of" not in caplog.text
+        Economics(
+            start_date="2025-10-01", end_date="2025-12-31"
+        ).get_initial_jobless_claims()
+
+    message = caplog.records[-1].getMessage()
+    assert "goes up to the week of 2025-10-18" in message
+    assert MISSING_DATA_PATTERN.search(message)
+
+
+def bis_file(text: str):
+    """The answer with the zipped CSV file of a complete BIS dataset."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("data.csv", text)
+    response = FakeResponse()
+    response.content = buffer.getvalue()
+    return response
+
+
+def test_the_bis_data_come_from_its_file_when_the_api_is_down(monkeypatch, caplog):
+    text = (
+        "STRUCTURE,STRUCTURE_ID,ACTION,FREQ:Frequency,BORROWERS_CTY:Borrowers' country,"
+        "DSR_BORROWERS:Borrowers,TIME_PERIOD:Time period or range,OBS_VALUE:Observation Value\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,NL: Netherlands,P: Private,2025-Q4,99\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,NL: Netherlands,P: Private,2026-Q1,26.2\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,NL: Netherlands,H: Households,2026-Q1,15\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,US: United States,P: Private,2026-Q2,14.2\n"
+        "dataflow,BIS:WS_DSR(1.0),I,Q: Quarterly,US: United States,P: Private,2026-Q3,99\n"
+        "dataflow,BIS:WS_DSR(1.0),I,,US: United States,P: Private,,\n"
+    )
+    requested = []
+
+    def get_request(url, timeout):
+        requested.append(url)
+        if "stats.bis.org" in url:
+            raise requests.ConnectionError("down")
+        return bis_file(text)
+
+    monkeypatch.setattr(bis_model, "get_request", get_request)
+    monkeypatch.setattr(helpers, "RETRY_DELAY_SECONDS", 0)
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        data = bis_model.get_credit_statistics(
+            "WS_DSR", "Q..P", "2026-01-01", "2026-06-30"
+        )
+
+    assert requested[-1] == "https://data.bis.org/static/bulk/WS_DSR_csv_flat.zip"
+    assert data.index.astype(str).tolist() == ["2026Q1", "2026Q2"]
+    assert data.loc["2026Q1", "Netherlands"] == pytest.approx(0.262)
+    assert data.loc["2026Q2", "United States"] == pytest.approx(0.142)
+    assert data.notna().sum().sum() == 2
+    assert "Using the file it publishes instead" in caplog.text
+
+
+def test_the_series_of_the_bis_file_carry_their_unit(monkeypatch):
+    text = (
+        "STRUCTURE,STRUCTURE_ID,ACTION,FREQ:Frequency,REF_AREA:Reference area,"
+        "TIME_PERIOD:Time period or range,OBS_VALUE:Observation Value,UNIT_MEASURE:Unit of measure\n"
+        'dataflow,BIS:WS_CPP(1.0),I,,DE: Germany,,,"628: Index, 2010 = 100"\n'
+        "dataflow,BIS:WS_CPP(1.0),I,Q: Quarterly,DE: Germany,2026-Q1,101,\n"
+    )
+    monkeypatch.setattr(bis_model, "get_request", lambda url, timeout: bis_file(text))
+
+    series = pd.read_csv(
+        io.StringIO(
+            bis_model.read_bulk_file(
+                f"{bis_model.BASE_URL}WS_CPP/~/Q.?format=csv&detail=nodata", timeout=1
+            )
+        )
+    )
+
+    assert series[["REF_AREA", "UNIT_MEASURE"]].to_numpy().tolist() == [["DE", 628]]
+
+
+def test_the_bis_file_keeps_newer_cached_figures(cache, monkeypatch, caplog):
+    header = (
+        "STRUCTURE,STRUCTURE_ID,ACTION,FREQ:Frequency,REF_AREA:Reference area,"
+        "TIME_PERIOD:Time period or range,OBS_VALUE:Observation Value\n"
+    )
+    row = "dataflow,BIS:WS_CBPOL(1.0),I,D: Daily,US: United States,{},{}\n"
+    file = header + row.format("2026-09-01", 9) + row.format("2026-08-31", 4)
+    answers = {"api": "FREQ,REF_AREA,TIME_PERIOD,OBS_VALUE\n"}
+    answers["api"] += "D,US,2026-09-01,5\nD,US,2026-09-02,6\n"
+    api_calls = []
+
+    def get_request(url, timeout):
+        if "stats.bis.org" not in url:
+            return bis_file(file)
+        api_calls.append(url)
+        if answers["api"] is None:
+            raise requests.ConnectionError("down")
+        return FakeResponse(text=answers["api"])
+
+    monkeypatch.setattr(bis_model, "get_request", get_request)
+    monkeypatch.setattr(helpers, "RETRY_DELAY_SECONDS", 0)
+    monkeypatch.setattr(helpers, "_SOURCE_RECORDS", {})
+    bis_model.get_central_bank_policy_rate("2026-09-01", "2026-09-02")
+
+    answers["api"] = None
+    api_calls.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        rates = bis_model.get_central_bank_policy_rate("2026-08-01", "2026-09-02")
+
+    # The API is asked again before the file is used, and its figures outlast those of the file.
+    assert len(api_calls) == helpers.RETRY_ATTEMPTS
+    assert rates["United States"].dropna().tolist() == pytest.approx([0.04, 0.05, 0.06])
+    assert "Using the file it publishes instead" in caplog.text
+    again = bis_model.get_central_bank_policy_rate("2026-08-01", "2026-09-02")
+    assert again["United States"].dropna().tolist() == pytest.approx([0.04, 0.05, 0.06])
+
+
+def test_a_page_instead_of_the_bis_file_is_an_outage(monkeypatch, caplog):
+    def get_request(url, timeout):
+        if "stats.bis.org" in url:
+            raise requests.ConnectionError("down")
+        return FakeResponse(text="<html>Maintenance</html>")
+
+    monkeypatch.setattr(bis_model, "get_request", get_request)
+    monkeypatch.setattr(helpers, "RETRY_DELAY_SECONDS", 0)
+    data = bis_model.get_credit_statistics("WS_DSR", "Q..P", "2026-01-01", "2026-06-30")
+
+    assert data.empty
+    assert "No data is returned" in caplog.text
 
 
 class WorkbookResponse:
@@ -3814,8 +3960,7 @@ def test_a_failing_first_calendar_window_stops_the_others(monkeypatch):
         ("get_stress_test_scenario", {"authority": "ecb"}),
         ("get_climate_scenario", {"variable": "nonsense"}),
         ("get_climate_scenario", {"model": "nonsense"}),
-        ("get_long_run_asset_returns", {}),
-        ("get_long_run_asset_returns", {"asset_class": "gold", "accept_licence": True}),
+        ("get_long_run_asset_returns", {"asset_class": "gold"}),
         ("get_scenario_set", {"authority": "ecb"}),
         ("get_scenario_set", {"measure": "nonsense"}),
         ("get_chokepoint_transits", {"measure": "volume"}),
@@ -5090,3 +5235,80 @@ def test_the_yearly_real_policy_rate_is_empty_without_inflation(monkeypatch):
     rate = economics.get_real_interest_rate(period="yearly", rate_type="policy")
 
     assert rate.isna().all().all()
+
+
+def test_a_source_that_stays_down_is_asked_once_per_call_until_it_answers(monkeypatch):
+    waited, requested = [], []
+    monkeypatch.setattr(helpers.time, "sleep", waited.append)
+    down = [True]
+
+    def fetch():
+        requested.append(1)
+        if down[0]:
+            raise requests.exceptions.ConnectionError("down")
+        return pd.DataFrame({"A": [1.0]})
+
+    def attempts() -> int:
+        requested.clear()
+        helpers.collect_cached_data("Test", "series", "x", fetch, "test")
+        return len(requested)
+
+    # One failed call can be bad luck, two in a row are an outage.
+    assert [attempts() for _ in range(4)] == [helpers.RETRY_ATTEMPTS] * 2 + [1, 1]
+
+    # The first answer ends the outage, so the next failure is retried again.
+    down[0] = False
+    assert attempts() == 1
+    down[0] = True
+    assert attempts() == helpers.RETRY_ATTEMPTS
+
+
+@pytest.mark.parametrize("kind", ["not found", "unknown shape"])
+def test_an_answer_of_another_kind_shows_the_source_is_reachable(monkeypatch, kind):
+    monkeypatch.setattr(helpers.time, "sleep", lambda seconds: None)
+    down = requests.exceptions.ConnectionError("down")
+    not_found = requests.Response()
+    not_found.status_code = 404
+    answer = (
+        requests.exceptions.HTTPError(response=not_found)
+        if kind == "not found"
+        else ValueError("another shape")
+    )
+    raised = []
+
+    def fetch():
+        raise raised[-1]
+
+    for error in (down, answer, down):
+        raised.append(error)
+        with contextlib.suppress(ValueError):
+            helpers.collect_cached_data("Test", "series", "x", fetch, "test")
+
+    assert helpers._SOURCE_RECORDS["Test"].failed_calls == 1
+
+
+def test_calls_that_overlap_still_show_an_outage():
+    order = helpers._CALL_ORDER
+
+    # Eight calls at once are one failure.
+    started = [next(order) for _ in range(8)]
+    for call in started:
+        helpers._record_failure("Test", call)
+    assert helpers._SOURCE_RECORDS["Test"].failed_calls == 1
+
+    # Of a chain in which each call starts before the one before it ends, those that
+    # started after the last counted failure count.
+    waiting = next(order)
+    for _ in range(6):
+        following = next(order)
+        helpers._record_failure("Test", waiting)
+        waiting = following
+    assert helpers._SOURCE_RECORDS["Test"].failed_calls >= helpers.OUTAGE_CALLS
+
+
+def test_an_answer_wins_from_a_call_that_was_still_waiting():
+    started = next(helpers._CALL_ORDER)
+    helpers._record_answer("Test")
+    helpers._record_failure("Test", started)
+
+    assert helpers._SOURCE_RECORDS["Test"].failed_calls == 0

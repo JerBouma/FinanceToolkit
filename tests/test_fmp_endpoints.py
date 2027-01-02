@@ -467,6 +467,12 @@ def test_etf_methods_do_not_remove_tickers_that_are_not_funds(
         lambda tickers, **kwargs: (pd.DataFrame(), list(tickers)),
     )
 
+    monkeypatch.setattr(
+        toolkit_controller.yfinance_model,
+        "get_fund_portfolio",
+        lambda ticker: (pd.Series(dtype=float), pd.DataFrame()),
+    )
+
     toolkit = toolkit_controller.Toolkit(
         ["AAPL", "MSFT"],
         api_key="test-key",
@@ -1631,7 +1637,7 @@ def test_each_symbol_is_requested_as_itself(monkeypatch):
     names = {
         "M": "Macy's",
         "M&M.NS": "Mahindra & Mahindra",
-        "BRK.B": "Berkshire Hathaway",
+        "BRK-B": "Berkshire Hathaway",
         "^N225": "Nikkei 225",
     }
     requested = []
@@ -1662,7 +1668,7 @@ def test_each_symbol_is_requested_as_itself(monkeypatch):
     # The tickers are requested in parallel, so in any order.
     assert sorted(url.split("?")[1] for url in requested) == [
         "symbol=%5EN225&apikey=K",
-        "symbol=BRK.B&apikey=K",
+        "symbol=BRK-B&apikey=K",
         "symbol=M%26M.NS&apikey=K",
     ]
 
@@ -1677,7 +1683,7 @@ def test_each_symbol_is_requested_as_itself(monkeypatch):
         ),
         (
             "/news?apikey=K&symbols=M&M.NS,BRK.B",
-            "/news?apikey=K&symbols=M%26M.NS,BRK.B",
+            "/news?apikey=K&symbols=M%26M.NS,BRK-B",
         ),
         # An encoded symbol is not encoded twice.
         (
@@ -2134,15 +2140,13 @@ def test_an_answer_that_is_not_json_is_named_once(monkeypatch, caplog):
 def test_an_unanswered_market_risk_premium_is_empty_and_reported(
     monkeypatch, caplog, error, reason
 ):
-    from financetoolkit import Economics
-
     monkeypatch.setattr(
         fmp_model,
         "get_financial_data",
         lambda url: pd.DataFrame(columns=[error]),  # noqa: ARG005
     )
 
-    premium = Economics(api_key="key").get_market_risk_premium()
+    premium = fmp_model.get_market_risk_premium(api_key="key")
 
     assert premium.empty and list(premium.columns) == []
     assert "The market risk premium could not be retrieved" in caplog.text

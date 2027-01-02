@@ -51,7 +51,6 @@ from financetoolkit.fmp_model import (
     get_executives as _get_executives,
     get_insider_trade_statistics as _get_insider_trade_statistics,
     get_institutional_ownership as _get_institutional_ownership,
-    get_market_risk_premium as _get_market_risk_premium,
     get_mergers_acquisitions as _get_mergers_acquisitions,
     get_mutual_fund_holders as _get_mutual_fund_holders,
     get_price_target_history as _get_price_target_history,
@@ -143,6 +142,9 @@ if TYPE_CHECKING:
 # Displays messages, warnings and errors when the Finance Toolkit hits issues.
 logger_model.setup_logger()
 logger = logger_model.get_logger()
+
+# A free float below this share of the shares outstanding is an error in the source.
+MINIMUM_FREE_FLOAT = 0.01
 
 # How far before the date range the risk free rate is looked up, in calendar days, so the
 # first days of the range take the last quote before it: longer than a bond market is closed
@@ -241,6 +243,18 @@ RISK_PREMIUM_COUNTRIES: dict[str, str] = {
     "TC": "Turks and Caicos Islands",
 }
 
+# The code of the countries whose name in a Yahoo Finance profile is not that of the premium table.
+RISK_PREMIUM_CODES: dict[str, str] = {
+    "Andorra": "AD",
+    "Democratic Republic of the Congo": "CD",
+    "Eswatini": "SZ",
+    "Jersey": "JE",
+    "North Macedonia": "MK",
+    "Puerto Rico": "PR",
+    "Republic of the Congo": "CG",
+    "Sint Maarten": "SX",
+}
+
 # Used as the Toolkit's default API key when set as an environment variable.
 API_KEY: str = os.environ.get("FINANCIAL_MODELING_PREP_API_KEY", "")
 FRED_API_KEY: str = os.environ.get("FRED_API_KEY", "")
@@ -308,7 +322,8 @@ class Toolkit:
         For more information on the capabilities of the Finance Toolkit see here: https://www.jeroenbouma.com/projects/financetoolkit
 
         Args:
-            tickers (list | str | None): A string or a list of strings containing the company ticker(s). E.g. 'TSLA' or 'MSFT'.
+            tickers (list | str | None): A list of strings containing the company ticker(s), or a string with one or
+            more separated by commas. E.g. ['TSLA', 'MSFT'], 'TSLA' or 'TSLA, MSFT'.
             Find tickers on various websites or via the FinanceDatabase: https://github.com/JerBouma/financedatabase. Defaults to None.
             api_key (str): An API key from FinancialModelingPrep. Obtain one at https://www.jeroenbouma.com/fmp or leave it
             empty to use Yahoo Finance where possible. The Free plan covers 87 tickers (such as AAPL, MSFT, GOOGL, AMZN,
@@ -346,7 +361,7 @@ class Toolkit:
             format_location (str): Path to custom normalization files. Defaults to "".
             convert_currency (bool | None): Convert financial statements currency to match historical data currency.
             Important for cross-ticker comparison and calculations involving both data types.
-            Defaults to None (True if FMP plan is Premium, False if Free or without an API key). Can be overridden.
+            Defaults to None, which converts them. False keeps them in the currency they are reported in.
             With a currency the statements are always converted, to that currency.
             intraday_period (str | None): Intraday data interval ('1min', '5min', '15min', '30min', '1hour').
             Enables short-term analysis using Risk, Performance, and Technicals modules. Requires FMP Premium.
@@ -403,8 +418,7 @@ class Toolkit:
             - Financial statements: converted from the currency they are reported in, as `convert_currency`
               does to the listing currency, at the closing rate of each fiscal period for the balance
               sheet and the average rate of the fiscal period for the income and cash flow statement.
-              A currency always converts the statements, also when `convert_currency` is False or the FMP
-              plan is Free.
+              A currency always converts the statements, also when `convert_currency` is False.
             - Company profiles, quotes and price targets (prices, market caps, dividends, ranges and
               averages), which are those of today, at the latest exchange rate, and the analyst
               estimates (from the currency the company reports in) at the rate of the end date, that of
@@ -690,8 +704,8 @@ class Toolkit:
         self._enforce_source: str | None = enforce_source
 
         if api_key:
-            # Determines the plan, which drives the sleep timer, what is requested per call
-            # and the currency conversion default. sleep_timer only decides on sleeping.
+            # Determines the plan, which drives the sleep timer and what is requested per
+            # call. sleep_timer only decides on sleeping.
             # The check is no data of an answer, so it names no source.
             with without_sources():
                 self._fmp_plan, invalid_api_key = _determine_subscription_plan(
@@ -712,11 +726,21 @@ class Toolkit:
 
         self._progress_bar = progress_bar
 
-        # These also come from Yahoo Finance, so they exist without a key.
+        # These also come from Yahoo Finance or a public file, so they exist without a key.
         self._profile: pd.DataFrame = pd.DataFrame()
+        self._stock_grades: pd.DataFrame = pd.DataFrame()
+        self._price_targets: pd.DataFrame = pd.DataFrame()
+        self._price_target_history: pd.DataFrame = pd.DataFrame()
+        self._analyst_recommendations: pd.DataFrame = pd.DataFrame()
+        self._analyst_consensus: pd.DataFrame = pd.DataFrame()
+        self._etf_holdings: pd.DataFrame = pd.DataFrame()
+        self._etf_information: pd.DataFrame = pd.DataFrame()
+        self._etf_sector_weightings: pd.DataFrame = pd.DataFrame()
+        self._etf_largest_holdings: pd.DataFrame = pd.DataFrame()
         self._quote: pd.DataFrame = pd.DataFrame()
         self._dividend_calendar: pd.DataFrame = pd.DataFrame()
         self._stock_splits: pd.DataFrame = pd.DataFrame()
+        self._market_risk_premium: pd.DataFrame = pd.DataFrame()
         # The tickers Yahoo Finance gave no answer for, per dataset, which are asked for again.
         self._unanswered_events: dict[str, list[str]] = {}
 
@@ -733,7 +757,6 @@ class Toolkit:
             self._revenue_product_segmentation: pd.DataFrame = pd.DataFrame()
             self._revenue_geographic_segmentation_growth: pd.DataFrame = pd.DataFrame()
             self._revenue_product_segmentation_growth: pd.DataFrame = pd.DataFrame()
-            self._market_risk_premium: pd.DataFrame = pd.DataFrame()
             self._commitment_of_traders: pd.DataFrame = pd.DataFrame()
             self._executives: pd.DataFrame = pd.DataFrame()
             self._executive_compensation: pd.DataFrame = pd.DataFrame()
@@ -747,16 +770,8 @@ class Toolkit:
             self._congressional_trades_chamber: str | None = None
             self._beneficial_ownership: pd.DataFrame = pd.DataFrame()
             self._mutual_fund_holders: pd.DataFrame = pd.DataFrame()
-            self._stock_grades: pd.DataFrame = pd.DataFrame()
-            self._price_targets: pd.DataFrame = pd.DataFrame()
-            self._price_target_history: pd.DataFrame = pd.DataFrame()
-            self._analyst_recommendations: pd.DataFrame = pd.DataFrame()
-            self._analyst_consensus: pd.DataFrame = pd.DataFrame()
-            self._etf_holdings: pd.DataFrame = pd.DataFrame()
             self._etf_holders: pd.DataFrame = pd.DataFrame()
-            self._etf_information: pd.DataFrame = pd.DataFrame()
             self._etf_country_weightings: pd.DataFrame = pd.DataFrame()
-            self._etf_sector_weightings: pd.DataFrame = pd.DataFrame()
             self._earnings_call_transcripts: pd.DataFrame = pd.DataFrame()
             # Which selection the stored transcripts hold, so switching between the latest
             # transcript and the full range does not serve the other one.
@@ -766,6 +781,8 @@ class Toolkit:
 
             # Resolved per ticker on request, so a different list reuses what it shares.
 
+        # The interval the Toolkit is set to, and the one of the bars it retrieved last.
+        self._default_intraday_period = intraday_period or "1hour"
         self._intraday_period = intraday_period
 
         # Resolved per ticker and range on request, so an overlap is reused.
@@ -852,6 +869,8 @@ class Toolkit:
         self._yahoo_balance_sheet_statement: pd.DataFrame | None = None
         self._currencies: list = []
         self._statement_currencies: pd.Series = pd.Series()
+        # The tickers without an exchange rate, whose statements stay as reported.
+        self._unconverted_tickers: set[str] = set()
         self._fiscal_year_adjustments: dict[str, list[dict]] = {}
 
         # Supplied statements carry no filing dates, so point_in_time leaves their tickers out.
@@ -864,15 +883,7 @@ class Toolkit:
         )
 
         # A currency is that of everything in money, the statements included.
-        self._convert_currency = (
-            True
-            if self._currency
-            else (
-                convert_currency
-                if convert_currency is not None
-                else self._fmp_plan != "Free"
-            )
-        )
+        self._convert_currency = bool(self._currency) or convert_currency is not False
 
         # Supplied statements get the Total of a basket as they are, without a currency check.
         self._balance_sheet_statement = self._add_basket_total(
@@ -1575,13 +1586,18 @@ class Toolkit:
         return econometrics
 
     def _other_toolkit(
-        self, tickers: list[str], start: str, end: str, currency: str | None = None
+        self,
+        tickers: list[str],
+        start: str,
+        end: str,
+        currency: str | None = None,
+        quarterly: bool = False,
     ) -> "Toolkit":
         """
         A Toolkit of other tickers (sector funds, a fund's holdings, earlier crises) that
         shares this one's key, cache and source. It is unrounded, as its results are used in
         calculations that are rounded once at the end. With a currency, its prices are in
-        that currency.
+        that currency, and with quarterly its financial statements are quarterly.
         """
         toolkit = Toolkit(
             tickers=tickers,
@@ -1594,6 +1610,7 @@ class Toolkit:
             progress_bar=False,
             rounding=None,
             currency=currency,
+            quarterly=quarterly,
         )
         toolkit._known_price_currencies = self._known_price_currencies  # noqa: SLF001
 
@@ -1732,10 +1749,8 @@ class Toolkit:
             price_function=lambda tickers, start, end: funds_model.get_prices(
                 tickers, start, end, self._other_toolkit, self._currency
             ),
-            profile_function=(
-                self._get_profile_with_fund_marks if self._api_key else lambda: None
-            ),
-            market_cap_function=self._get_market_caps if self._api_key else None,
+            profile_function=self._get_profile_with_fund_marks,
+            market_cap_function=self._get_market_caps,
             fund_function=lambda kind, tickers: funds_model.get_fund_weights(
                 kind,
                 tickers,
@@ -1887,8 +1902,8 @@ class Toolkit:
     def _get_statement_currencies(self, tickers: list[str]) -> pd.Series:
         """
         Returns the currency the financial statements of each ticker are in: the currency of
-        the historical data when the statements are converted to it, otherwise the latest
-        currency each ticker reported in.
+        the historical data when the statements are converted to it, otherwise (as without an
+        exchange rate) the latest currency each ticker reported in.
 
         Args:
             tickers (list[str]): The tickers.
@@ -1897,7 +1912,10 @@ class Toolkit:
             pd.Series: The currency per ticker, empty when it is unknown.
         """
         if self._convert_currency and not self._statement_currencies.empty:
-            return self._get_listing_currencies().reindex(tickers)
+            currencies = self._get_listing_currencies().reindex(tickers)
+            unconverted = [t for t in tickers if t in self._unconverted_tickers]
+            currencies[unconverted] = self._statement_currencies[unconverted].str[:3]
+            return currencies
         if not self._statistics_statement.empty:
             reported = self._statistics_statement.xs(
                 "Reported Currency", axis=0, level=1
@@ -1943,8 +1961,9 @@ class Toolkit:
             )
             logger.warning(
                 "The figures of a basket are summed in one currency, but the tickers are in "
-                "different currencies: %s. No Total is added; set convert_currency=True to "
-                "convert the statements to the currency of the historical data.",
+                "different currencies: %s. No Total is added. convert_currency=True (the "
+                "default) converts the statements to the currency of the historical data where "
+                "there is an exchange rate, and currency='USD' everything to one currency.",
                 listed,
             )
             return statement
@@ -2083,7 +2102,7 @@ class Toolkit:
         """
         if self._profile.empty:
             with hold_errors() as held_errors:
-                if self._api_key:
+                if self._api_key and self._enforce_source != "YahooFinance":
                     self._profile, self._invalid_tickers = self._collect_per_ticker(
                         dataset="profile",
                         tickers=self._tickers,
@@ -2185,7 +2204,7 @@ class Toolkit:
         """
         if self._quote.empty:
             with hold_errors() as held_errors:
-                if self._api_key:
+                if self._api_key and self._enforce_source != "YahooFinance":
                     self._quote, self._invalid_tickers = self._collect_per_ticker(
                         dataset="quote",
                         tickers=self._tickers,
@@ -3608,7 +3627,7 @@ class Toolkit:
     @transform_result
     def get_intraday_data(
         self,
-        period: str = "1hour",
+        period: str | None = None,
         return_column: str = "Close",
         fill_nan: bool = True,
         rounding: int | None = None,
@@ -3663,8 +3682,9 @@ class Toolkit:
         - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
-            period (str, optional): The intraday interval to fetch. Options are: "1min" (1 minute), "5min"
-                (5 minutes), "15min" (15 minutes), "30min" (30 minutes), "1hour" (1 hour). Defaults to "1hour".
+            period (str | None, optional): The intraday interval to fetch. Options are: "1min" (1 minute), "5min"
+                (5 minutes), "15min" (15 minutes), "30min" (30 minutes), "1hour" (1 hour). Defaults to None, the
+                interval the Toolkit is set to (its `intraday_period`), or "1hour" without one.
             return_column (str, optional): The column to use for the return calculation. Defaults to "Close".
             fill_nan (bool, optional): Defines whether to forward fill NaN values. Defaults to True.
             rounding (int | None, optional): Defines the number of decimal places to round the data to. Defaults to
@@ -3691,6 +3711,7 @@ class Toolkit:
               product of ($$1 + Return$$)).
             - The data is retrieved once per period, return column and NaN filling, so calling again with other values
               retrieves it again.
+            - The other modules calculate on the interval retrieved last.
 
         As an example:
 
@@ -3720,6 +3741,11 @@ class Toolkit:
         if not self._api_key and self._enforce_source == "FinancialModelingPrep":
             self._missing_api_key_message()
             return None
+
+        # The other modules calculate on the bars retrieved here, so another interval than the
+        # one the Toolkit was given is only used when it is asked for, and only by that call:
+        # a call without one answers the same whatever was asked before it.
+        period = period or self._default_intraday_period
 
         if period not in ["1min", "5min", "15min", "30min", "1hour"]:
             raise InvalidArgumentError(
@@ -4225,7 +4251,9 @@ class Toolkit:
           Wiley, 3rd edition.
 
         Data source:
-        - FinancialModelingPrep, Market Risk Premium (market-risk-premium):
+        - Aswath Damodaran (NYU Stern), Country Default Spreads and Risk Premiums:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html
+        - FinancialModelingPrep, Market Risk Premium (market-risk-premium), when his website cannot be reached:
           https://site.financialmodelingprep.com/developer/docs/stable/market-risk-premium
 
         Args:
@@ -4272,54 +4300,32 @@ class Toolkit:
         | India         |                 0.0285 |                      0.0708 |
         | South Africa  |                 0.039  |                      0.0813 |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider obtaining a key with the "
-                "following link: https://www.jeroenbouma.com/fmp"
-            )
-            return None
-
         if self._market_risk_premium.empty or overwrite:
-            # Published per country rather than per ticker, so it is one cache entry.
-            cached_premium = (
-                None
-                if overwrite
-                else self._cache.get(
-                    source=policy_model.FINANCIAL_MODELING_PREP,
-                    dataset="market_risk_premium",
-                    entity=policy_model.MARKET_RISK_PREMIUM_ENTITY,
-                )
+            # Imported when first used, as only the Cost of Equity needs the premiums.
+            from financetoolkit.economics.sources import (  # noqa: PLC0415
+                damodaran_model,
             )
 
-            if cached_premium is not None:
-                self._market_risk_premium = cached_premium
-            else:
-                self._market_risk_premium = _get_market_risk_premium(
-                    api_key=self._api_key
-                )
-
-                if not self._market_risk_premium.empty:
-                    self._cache.set(
-                        source=policy_model.FINANCIAL_MODELING_PREP,
-                        dataset="market_risk_premium",
-                        entity=policy_model.MARKET_RISK_PREMIUM_ENTITY,
-                        data=self._market_risk_premium,
-                    )
+            self._market_risk_premium = damodaran_model.get_market_risk_premium(
+                api_key=(
+                    None
+                    if self._enforce_source == "YahooFinance"
+                    else self._api_key or None
+                ),
+                overwrite=overwrite,
+            )
 
         return self._market_risk_premium
 
     def _get_statement_profile(self) -> pd.DataFrame:
         """
-        Returns the company profiles of the tickers (FinancialModelingPrep), with the profile
-        items as index and the tickers as columns, for the models that need a company's
-        industry or IPO date. Empty without an API key or with YahooFinance as the source.
+        Returns the company profiles of the tickers, with the profile items as index and the
+        tickers as columns, for the models that need a company's industry or IPO date (which
+        Yahoo Finance does not give).
 
         Returns:
             pd.DataFrame: The profiles, or an empty DataFrame when they are not available.
         """
-        if not self._api_key or self._enforce_source == "YahooFinance":
-            return pd.DataFrame()
-
         # With remove_invalid_tickers, the profile drops invalid tickers from the Toolkit;
         # reading it for a model must not change the Toolkit's tickers.
         toolkit_tickers = self._tickers
@@ -4335,7 +4341,7 @@ class Toolkit:
         Returns the annual equity risk premium of each company's country: Damodaran's Total
         Equity Risk Premium (the market risk premium) of the country in the company profile.
         The Cost of Equity of the Models uses it as the market risk premium. Tickers without
-        a profile country, a country the table does not cover or no API key are NaN.
+        a profile country (such as an ETF) or with a country the table does not cover are NaN.
 
         The table holds the latest premiums only, so every historical period gets today's
         premium of its country.
@@ -4349,9 +4355,6 @@ class Toolkit:
         tickers = self._get_statement_tickers("Models")
         premiums = pd.Series(index=tickers, dtype=float)
 
-        if not self._api_key or self._enforce_source == "YahooFinance":
-            return premiums
-
         # With remove_invalid_tickers, the profile drops invalid tickers from the Toolkit.
         # Reading the countries must not change the Toolkit's tickers; the invalid tickers it
         # records stay, so a later get_profile (which reuses the profile) still drops them.
@@ -4359,24 +4362,28 @@ class Toolkit:
 
         try:
             market_risk_premium = self.get_market_risk_premium()
+
+            if market_risk_premium.empty:
+                return premiums
+
             profile = self.get_profile()
 
-            if (
-                market_risk_premium is None
-                or market_risk_premium.empty
-                or "Total Equity Risk Premium" not in market_risk_premium.columns
-                or profile is None
-                or profile.empty
-                or "Country" not in profile.index
-            ):
+            if profile is None or profile.empty or "Country" not in profile.index:
                 return premiums
 
             country_premiums = market_risk_premium["Total Equity Risk Premium"]
             country_premiums = country_premiums[~country_premiums.index.duplicated()]
 
             codes = profile.loc["Country"].reindex(tickers).dropna().astype(str)
-            countries = codes.str.upper().map(
-                lambda code: RISK_PREMIUM_COUNTRIES.get(code, COUNTRY_CODES.get(code))
+            # FinancialModelingPrep gives the code of a country and Yahoo Finance its name.
+            code_of_name = {
+                name: code for code, name in COUNTRY_CODES.items()
+            } | RISK_PREMIUM_CODES
+            countries = codes.map(lambda country: code_of_name.get(country, country))
+            countries = countries.map(
+                lambda code: RISK_PREMIUM_COUNTRIES.get(
+                    code.upper(), COUNTRY_CODES.get(code.upper(), code)
+                )
             )
             premiums = countries.map(country_premiums).astype(float).reindex(tickers)
             unmatched = sorted(set(codes[premiums.reindex(codes.index).isna()]))
@@ -5954,6 +5961,84 @@ class Toolkit:
 
         return short_volume
 
+    def _get_share_history(
+        self, tickers: list[str]
+    ) -> tuple[dict[str, pd.Series], dict[str, pd.Series]]:
+        """
+        The weighted average shares, adjusted for every split, and the stock splits of each
+        ticker from the start date up to today, whatever the end date.
+
+        Args:
+            tickers (list[str]): The tickers.
+
+        Returns:
+            tuple[dict[str, pd.Series], dict[str, pd.Series]]: The weighted average shares by
+            the middle date of each quarter, with the years before the first quarter, and the
+            new shares per old share by split date, both without the tickers that have none.
+        """
+        if not tickers:
+            return {}, {}
+
+        today = datetime.now().strftime("%Y-%m-%d")
+        start = pd.Timestamp(self._start_date)
+        # A year earlier, so that a recent start date has a published statement too.
+        first_statement = (start - pd.Timedelta(days=365)).strftime("%Y-%m-%d")
+        average_shares: dict[str, pd.Series] = {}
+
+        for quarterly in (True, False):
+            # A plan with a few quarters can have years that start earlier.
+            missing = [
+                ticker
+                for ticker in tickers
+                if ticker not in average_shares
+                or average_shares[ticker].index[0] > start + pd.DateOffset(months=3)
+            ]
+            if not missing:
+                break
+            statements = self._other_toolkit(
+                missing, first_statement, today, quarterly=quarterly
+            ).get_income_statement()
+            if not isinstance(statements, pd.DataFrame) or statements.empty:
+                continue
+            if statements.index.nlevels == 1:
+                statements = pd.concat({missing[0]: statements})
+            starts = statements.columns.to_timestamp(how="start")
+            middles = starts + (statements.columns.to_timestamp(how="end") - starts) / 2
+            for ticker in missing:
+                if (ticker, "Weighted Average Shares") not in statements.index:
+                    continue
+                shares = pd.Series(
+                    pd.to_numeric(
+                        statements.loc[(ticker, "Weighted Average Shares")],
+                        errors="coerce",
+                    ).to_numpy(),
+                    index=middles,
+                )
+                shares = shares[shares > 0].sort_index()
+                if ticker in average_shares:
+                    quarters = average_shares[ticker]
+                    shares = pd.concat(
+                        [shares[shares.index < quarters.index[0]], quarters]
+                    )
+                if not shares.empty:
+                    average_shares[ticker] = shares
+
+        splits = self._other_toolkit(
+            tickers, self._start_date, today
+        ).get_stock_splits()
+        if not isinstance(splits, pd.DataFrame) or splits.empty:
+            return average_shares, {}
+        if splits.index.nlevels == 1:
+            splits = pd.concat({tickers[0]: splits})
+        ratios = splits["Numerator"].astype(float) / splits["Denominator"].astype(float)
+        ratios = ratios[~ratios.index.duplicated()]
+        ratios = ratios[ratios.map(finra_model.is_stock_split)]
+
+        return average_shares, {
+            ticker: ratios.loc[ticker]
+            for ticker in ratios.index.get_level_values(0).unique()
+        }
+
     @transform_result
     def get_short_interest(
         self,
@@ -5983,6 +6068,7 @@ class Toolkit:
 
         - Days to Cover = Short Interest / Average Daily Volume
         - Short Interest to Float = Short Interest / Float Shares
+        - Float Shares = Float Today * (Shares Outstanding / Shares Outstanding Today) / Split Ratio
 
         The data is published twice a month for each settlement date and only after a delay, so read a change between
         settlement dates rather than the latest figure as the current position.
@@ -6021,10 +6107,13 @@ class Toolkit:
         - The average daily volume is FINRA's: the consolidated volume of the business days
           since the previous settlement date, without trades that are not reported to the
           tape, so the days to cover match FINRA's own figure.
-        - The float is today's (the shares float holds no history), so on earlier settlement
-          dates the share of the float uses the current number of float shares, which differs
-          after share issues, buybacks and splits. Without an API key, or for a company the
-          float is unknown for, the Short Interest to Float is NaN.
+        - The short interest and the volume are in the shares of each settlement date, so they jump at a stock split:
+          after a 4-for-1 split, four times as many shares are sold short.
+        - The float has no history, so that of an earlier settlement date is estimated from today's, with the
+          weighted average shares of the financial statements and the stock splits since (not the spin-offs). The part of the shares
+          that insiders and other long-term owners hold is taken to be the same as today. Without an API key, or for a
+          company the float is unknown for (or reported as less than 1% of the shares, an error in the source), the
+          Short Interest to Float is NaN.
         - A ticker FINRA has no short interest for is left out with a warning.
         - A ticker with an exchange suffix (such as ASML.AS) has no data.
 
@@ -6047,13 +6136,13 @@ class Toolkit:
 
         | Date       |   Short Interest |   Average Daily Volume |   Days to Cover |   Short Interest to Float |
         |:-----------|-----------------:|-----------------------:|----------------:|--------------------------:|
-        | 2026-08-14 |      5.40366e+07 |            1.01713e+07 |          5.3126 |                    0.1282 |
-        | 2026-08-31 |      5.699e+07   |            5.86424e+06 |          9.7182 |                    0.1352 |
-        | 2026-09-15 |      3.90691e+07 |            9.10597e+06 |          4.2905 |                    0.0927 |
-        | 2026-09-30 |      4.26737e+07 |            1.07279e+07 |          3.9778 |                    0.1013 |
-        | 2026-10-15 |      4.80316e+07 |            1.20036e+07 |          4.0014 |                    0.114  |
-        | 2026-10-30 |      4.23938e+07 |            8.08133e+06 |          5.2459 |                    0.1006 |
-        | 2026-11-13 |      4.10544e+07 |            5.97783e+06 |          6.8678 |                    0.0974 |
+        | 2026-08-14 |      5.40366e+07 |            1.01713e+07 |          5.3126 |                    0.1283 |
+        | 2026-08-31 |      5.699e+07   |            5.86424e+06 |          9.7182 |                    0.1351 |
+        | 2026-09-15 |      3.90691e+07 |            9.10597e+06 |          4.2905 |                    0.0926 |
+        | 2026-09-30 |      4.26737e+07 |            1.07279e+07 |          3.9778 |                    0.1011 |
+        | 2026-10-15 |      4.80316e+07 |            1.20036e+07 |          4.0014 |                    0.1138 |
+        | 2026-10-30 |      4.23938e+07 |            8.08133e+06 |          5.2459 |                    0.1005 |
+        | 2026-11-13 |      4.10544e+07 |            5.97783e+06 |          6.8678 |                    0.0973 |
         """
         symbols = {
             ticker: finra_model.to_finra_symbol(ticker, separator="")
@@ -6079,7 +6168,31 @@ class Toolkit:
                 float_shares = pd.to_numeric(
                     shares_float.loc["Float Shares"], errors="coerce"
                 )
+                # FMP gives BRK-B the float of BRK-A, 0.09% of its shares; a listed stock with so few
+                # shares to trade is such an error.
+                if "Free Float" in shares_float.index:
+                    float_shares = float_shares.mask(
+                        pd.to_numeric(shares_float.loc["Free Float"], errors="coerce")
+                        < MINIMUM_FREE_FLOAT
+                    )
 
+        known_float = [
+            ticker
+            for ticker, symbol in symbols.items()
+            if not positions[symbol].empty
+            and pd.notna(float_shares.get(ticker, float("nan")))
+        ]
+        with logger_model.log_nothing():
+            average_shares, split_ratios = self._get_share_history(known_float)
+        if without_history := [
+            ticker for ticker in known_float if ticker not in average_shares
+        ]:
+            logger.warning(
+                "The number of shares over time is unknown for %s, so the Short Interest to Float uses "
+                "today's float on every date, adjusted for stock splits only.",
+                ", ".join(without_history),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
         statistics = {}
 
         for ticker, symbol in symbols.items():
@@ -6094,7 +6207,13 @@ class Toolkit:
                         short_interest, positions[symbol]["Average Daily Volume"]
                     ),
                     "Short Interest to Float": finra_model.get_short_interest_to_float(
-                        short_interest, float_shares.get(ticker, float("nan"))
+                        short_interest,
+                        finra_model.get_historical_float(
+                            float_shares.get(ticker, float("nan")),
+                            short_interest.index,
+                            average_shares.get(ticker),
+                            split_ratios.get(ticker),
+                        ),
                     ),
                 }
             )
@@ -6145,6 +6264,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Stock Grades (grades):
           https://site.financialmodelingprep.com/developer/docs/stable/grades
+        - Yahoo Finance, through yfinance, without a key or plan: the grades of companies listed in the United States.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6202,12 +6322,12 @@ class Toolkit:
         | 2025-12-19 | UBS                   | Neutral          | Neutral        | Maintain |
         | 2025-12-19 | Wells Fargo           | Overweight       | Overweight     | Maintain |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._stock_grades.empty or overwrite:
-            self._stock_grades, self._invalid_tickers = self._collect_per_ticker(
+        self._stock_grades, self._invalid_tickers = self._collect_or_complete(
+            dataset="stock_grades",
+            stored=self._stock_grades,
+            overwrite=overwrite,
+            ticker_axis=ticker_model.TICKER_ON_INDEX,
+            collector=lambda: self._collect_per_ticker(
                 dataset="stock_grades",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_INDEX,
@@ -6219,7 +6339,12 @@ class Toolkit:
                     end_date=self._end_date,
                     user_subscription=self._fmp_plan,
                 ),
-            )
+                report_missing=False,
+            )[0],
+            retrieve=lambda ticker: yfinance_model.get_stock_grades(
+                ticker, self._start_date, self._end_date
+            ),
+        )
 
         self._remove_invalid()
 
@@ -6281,6 +6406,8 @@ class Toolkit:
         - FinancialModelingPrep, Price Target News (price-target-news):
           https://site.financialmodelingprep.com/developer/docs/stable/price-target-news
         - FinancialModelingPrep, Stock Quote (quote): https://site.financialmodelingprep.com/developer/docs/stable/quote
+        - Yahoo Finance, through yfinance, without a key or plan: the current targets, and for companies listed in the
+          United States the number and average per window.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6339,12 +6466,12 @@ class Toolkit:
         | All Time Count           | 277.0      | 371.0      | 310.0      |
         | All Time Average         | 240.05     | 159.08     | 472.93     |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._price_targets.empty or overwrite:
-            self._price_targets, self._invalid_tickers = self._collect_per_ticker(
+        self._price_targets, self._invalid_tickers = self._collect_or_complete(
+            dataset="price_targets",
+            stored=self._price_targets,
+            overwrite=overwrite,
+            ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+            collector=lambda: self._collect_per_ticker(
                 dataset="price_targets",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_COLUMNS,
@@ -6353,7 +6480,10 @@ class Toolkit:
                     api_key=self._api_key,
                     user_subscription=self._fmp_plan,
                 ),
-            )
+                report_missing=False,
+            )[0],
+            retrieve=yfinance_model.get_price_targets,
+        )
 
         self._remove_invalid()
 
@@ -6419,6 +6549,8 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Price Target News (price-target-news):
           https://site.financialmodelingprep.com/developer/docs/stable/price-target-news
+        - Yahoo Finance, through yfinance, without a key or plan: the targets of companies listed in the United States,
+          adjusted for the stock splits since, with the closing price of the trading day before.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6484,29 +6616,29 @@ class Toolkit:
         | 2025-11-20 | Robert W. Baird      |            275 |           0.4744 |               225 |          0.2222 |
         | 2025-11-20 | Susquehanna          |            250 |           0.3403 |                   |                 |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._price_target_history.empty or overwrite:
-            self._price_target_history, self._invalid_tickers = (
-                self._collect_per_ticker(
-                    dataset="price_target_history",
-                    tickers=self._tickers,
-                    ticker_axis=ticker_model.TICKER_ON_INDEX,
-                    parameters={
-                        "start_date": self._start_date,
-                        "end_date": self._end_date,
-                    },
-                    collector=lambda tickers: _get_price_target_history(
-                        tickers=tickers,
-                        api_key=self._api_key,
-                        start_date=self._start_date,
-                        end_date=self._end_date,
-                        user_subscription=self._fmp_plan,
-                    ),
-                )
-            )
+        self._price_target_history, self._invalid_tickers = self._collect_or_complete(
+            dataset="price_target_history",
+            stored=self._price_target_history,
+            overwrite=overwrite,
+            ticker_axis=ticker_model.TICKER_ON_INDEX,
+            collector=lambda: self._collect_per_ticker(
+                dataset="price_target_history",
+                tickers=self._tickers,
+                ticker_axis=ticker_model.TICKER_ON_INDEX,
+                parameters={"start_date": self._start_date, "end_date": self._end_date},
+                collector=lambda tickers: _get_price_target_history(
+                    tickers=tickers,
+                    api_key=self._api_key,
+                    start_date=self._start_date,
+                    end_date=self._end_date,
+                    user_subscription=self._fmp_plan,
+                ),
+                report_missing=False,
+            )[0],
+            retrieve=lambda ticker: yfinance_model.get_price_target_history(
+                ticker, self._start_date, self._end_date
+            ),
+        )
 
         price_target_history = apply_rounding(
             self._price_target_history,
@@ -6554,6 +6686,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Historical Stock Grades (grades-historical):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-grades
+        - Yahoo Finance, through yfinance, without a key or plan: the latest four months.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6606,13 +6739,13 @@ class Toolkit:
         | NVDA | 2025-11-01 |           11 |    50 |      4 |      1 |             0 |         66 |      0.9242 |                1.9242 |
         | NVDA | 2025-12-01 |           11 |    49 |      3 |      1 |             0 |         64 |      0.9375 |                1.9062 |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._analyst_recommendations.empty or overwrite:
-            self._analyst_recommendations, self._invalid_tickers = (
-                self._collect_per_ticker(
+        self._analyst_recommendations, self._invalid_tickers = (
+            self._collect_or_complete(
+                dataset="analyst_recommendations",
+                stored=self._analyst_recommendations,
+                overwrite=overwrite,
+                ticker_axis=ticker_model.TICKER_ON_INDEX,
+                collector=lambda: self._collect_per_ticker(
                     dataset="analyst_recommendations",
                     tickers=self._tickers,
                     ticker_axis=ticker_model.TICKER_ON_INDEX,
@@ -6627,8 +6760,13 @@ class Toolkit:
                         end_date=self._end_date,
                         user_subscription=self._fmp_plan,
                     ),
-                )
+                    report_missing=False,
+                )[0],
+                retrieve=lambda ticker: yfinance_model.get_analyst_recommendations(
+                    ticker, self._start_date, self._end_date
+                ),
             )
+        )
 
         analyst_recommendations = apply_rounding(
             self._analyst_recommendations,
@@ -6684,6 +6822,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Stock Grades Summary (grades-consensus):
           https://site.financialmodelingprep.com/developer/docs/stable/grades-summary
+        - Yahoo Finance, through yfinance, without a key or plan.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6732,12 +6871,12 @@ class Toolkit:
         | Mean Recommendation | 2.4375 | 2.3415 | 2.1807 |
         | Consensus           | Buy    | Buy    | Buy    |
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
-
-        if self._analyst_consensus.empty or overwrite:
-            self._analyst_consensus, _ = self._collect_per_ticker(
+        self._analyst_consensus, _ = self._collect_or_complete(
+            dataset="analyst_consensus",
+            stored=self._analyst_consensus,
+            overwrite=overwrite,
+            ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+            collector=lambda: self._collect_per_ticker(
                 dataset="analyst_consensus",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_COLUMNS,
@@ -6746,34 +6885,246 @@ class Toolkit:
                     api_key=self._api_key,
                     user_subscription=self._fmp_plan,
                 ),
-            )
+                report_missing=False,
+            )[0],
+            retrieve=yfinance_model.get_analyst_consensus,
+        )
 
         return apply_rounding(
             self._analyst_consensus,
             rounding if rounding is not None else self._rounding,
         )
 
+    def _collect_or_complete(  # noqa: PLR0913
+        self,
+        dataset: str,
+        stored: pd.DataFrame,
+        overwrite: bool,
+        ticker_axis: str,
+        collector: Callable[[], pd.DataFrame],
+        retrieve: Callable[[str], pd.DataFrame | pd.Series | None],
+        report_missing: bool = True,
+        report_refusals: bool = False,
+    ) -> tuple[pd.DataFrame, list[str]]:
+        """
+        Collect a dataset from Financial Modeling Prep, and from Yahoo Finance for the tickers it has none
+        of (no key, or a plan without them), once per instance. The tickers Yahoo Finance did not answer
+        for are asked for again on the next call.
+
+        Args:
+            dataset (str): The name of the dataset, such as "price_targets".
+            stored (pd.DataFrame): What was collected before, empty if nothing was.
+            overwrite (bool): Whether to collect it again.
+            ticker_axis (str): Whether the ticker is on the columns or the index, see `ticker_model`.
+            collector (Callable[[], pd.DataFrame]): Retrieves the tickers from Financial Modeling Prep.
+            retrieve (Callable[[str], pd.DataFrame | pd.Series | None]): Retrieves a ticker from Yahoo
+                Finance, None when it could not be reached.
+            report_missing (bool): Whether to name the tickers neither source has data for. Defaults to
+                True.
+            report_refusals (bool): Whether to say why Financial Modeling Prep has no data for the tickers
+                Yahoo Finance has less of as well. Defaults to False.
+
+        Returns:
+            tuple[pd.DataFrame, list[str]]: The data and the tickers without any.
+        """
+        label = dataset.replace("_", " ")
+        on_index = ticker_axis == ticker_model.TICKER_ON_INDEX
+        unanswered = self._unanswered_events.pop(dataset, None)
+        held_errors: list = []
+
+        if not stored.empty and not overwrite:
+            if not unanswered:
+                return stored, []
+            data, missing = stored, unanswered
+        else:
+            data = pd.DataFrame()
+            if self._api_key and self._enforce_source != "YahooFinance":
+                with hold_errors() as held_errors:
+                    data = collector()
+            found = data.index.get_level_values(0) if on_index else data.columns
+            missing = [ticker for ticker in self._tickers if ticker not in found]
+
+        if missing and self._enforce_source == "FinancialModelingPrep":
+            report_held_errors(held_errors, missing)
+            if not self._api_key:
+                self._missing_api_key_message()
+                return data, []
+            if report_missing:
+                logger.warning(
+                    "No %s data is available for %s.", label, ", ".join(missing)
+                )
+            return data, missing
+
+        # A ticker that failed altogether is left out of the results, so each names its ticker.
+        views = dict(
+            run_in_parallel(
+                lambda ticker: (ticker, retrieve(ticker)),
+                [(ticker,) for ticker in missing],
+            )
+        )
+        unreachable = [ticker for ticker in missing if views.get(ticker) is None]
+        parts = {
+            ticker: view
+            for ticker, view in views.items()
+            if view is not None and not view.empty
+        }
+        # A table that has columns but no rows has data on other dates only.
+        other_dates = [
+            ticker
+            for ticker, view in views.items()
+            if isinstance(view, pd.DataFrame) and view.empty and len(view.columns)
+        ]
+        without_data = [
+            ticker
+            for ticker in missing
+            if ticker not in [*parts, *unreachable, *other_dates]
+        ]
+        report_held_errors(
+            held_errors,
+            (
+                missing
+                if report_refusals
+                else unreachable + (without_data if report_missing else [])
+            ),
+        )
+
+        if without_data and report_missing:
+            logger.warning(
+                "No %s data is available for %s.", label, ", ".join(without_data)
+            )
+        if other_dates:
+            logger.warning(
+                "No %s data is available for %s between %s and %s from Yahoo Finance%s.",
+                label,
+                ", ".join(other_dates),
+                self._start_date,
+                self._end_date,
+                (
+                    ", which has the latest four months only"
+                    if dataset == "analyst_recommendations"
+                    else ""
+                ),
+            )
+        if unreachable:
+            self._unanswered_events[dataset] = unreachable
+            logger.warning(
+                "Yahoo Finance could not be reached for the %s of %s.",
+                label,
+                ", ".join(unreachable),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+        if not parts:
+            return data, without_data
+
+        axis = 0 if on_index else 1
+        combined = pd.concat(parts, axis=axis)
+        if not data.empty:
+            combined = pd.concat([data, combined], axis=axis)
+        found = combined.index.get_level_values(0) if on_index else combined.columns
+        # In the order of the tickers.
+        in_order = [ticker for ticker in self._tickers if ticker in found]
+
+        return (
+            (
+                pd.concat({ticker: combined.loc[ticker] for ticker in in_order})
+                if on_index
+                else combined[in_order]
+            ),
+            without_data,
+        )
+
     def _collect_fund_data(
         self, dataset: str, overwrite: bool = False
     ) -> pd.DataFrame | None:
         """
-        Collect a fund dataset of the tickers from Financial Modeling Prep, once per instance.
-        `toolkit.etf` presents them (the holdings, the information, the country weightings and
-        the sector weightings) and builds its analyses on them.
+        Collect a fund dataset of the tickers, once per instance. `toolkit.etf` presents them (the
+        holdings, the information, the country weightings and the sector weightings) and builds its
+        analyses on them.
+
+        Financial Modeling Prep has all of them. Yahoo Finance has the information, the sector
+        weightings and the ten largest holdings as well, for the funds without a key or plan.
 
         Args:
-            dataset (str): The dataset: holdings, holders (the funds that hold each ticker),
-                information, country_weightings or sector_weightings.
+            dataset (str): The dataset: holdings, largest_holdings (the holdings, or the ten largest of
+                the funds without them), holders (the funds that hold each ticker), information,
+                country_weightings or sector_weightings.
             overwrite (bool, optional): Whether to collect the dataset again. Defaults to False.
 
         Returns:
             pd.DataFrame | None: The holdings per fund and asset, or the other datasets with a
-            column per fund. None without an API key.
+            column per fund. None without an API key for the datasets that need one.
         """
-        if not self._api_key:
-            self._missing_api_key_message()
-            return None
+        attribute = f"_etf_{dataset}"
+        retrieve = {
+            "information": yfinance_model.get_fund_information,
+            "sector_weightings": yfinance_model.get_fund_sectors,
+            "largest_holdings": yfinance_model.get_fund_holdings,
+        }.get(dataset)
 
+        if retrieve is None:
+            if not self._api_key:
+                self._missing_api_key_message()
+                return None
+            if getattr(self, attribute).empty or overwrite:
+                setattr(self, attribute, self._collect_fund_data_with_key(dataset))
+            return getattr(self, attribute)
+
+        is_holdings = dataset == "largest_holdings"
+        data, _ = self._collect_or_complete(
+            dataset="fund_holdings" if is_holdings else f"fund_{dataset}",
+            stored=getattr(self, attribute),
+            overwrite=overwrite,
+            ticker_axis=(
+                ticker_model.TICKER_ON_INDEX
+                if is_holdings
+                else ticker_model.TICKER_ON_COLUMNS
+            ),
+            collector=lambda: (
+                self._collect_all_holdings(overwrite)
+                if is_holdings
+                else self._collect_fund_data_with_key(dataset, report_missing=False)
+            ),
+            retrieve=retrieve,
+            # Not every ticker is a fund, and the caller names the funds without weightings.
+            report_missing=is_holdings,
+            report_refusals=is_holdings,
+        )
+        setattr(self, attribute, data)
+
+        if is_holdings and not data.empty:
+            complete = (
+                []
+                if self._etf_holdings.empty
+                else self._etf_holdings.index.get_level_values(0)
+            )
+            largest = [
+                fund
+                for fund in data.index.get_level_values(0).unique()
+                if fund not in complete
+            ]
+            if largest:
+                logger.warning(
+                    "Only the ten largest holdings of %s are available, from Yahoo Finance. Financial "
+                    "Modeling Prep has all of them, with an API key and a plan that includes them.",
+                    ", ".join(largest),
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+
+        return data
+
+    def _collect_all_holdings(self, overwrite: bool = False) -> pd.DataFrame:
+        """The holdings of the funds from Financial Modeling Prep, kept for the analyses of all of them."""
+        if self._etf_holdings.empty or overwrite:
+            self._etf_holdings = self._collect_fund_data_with_key(
+                "holdings", report_missing=False
+            )
+
+        return self._etf_holdings
+
+    def _collect_fund_data_with_key(
+        self, dataset: str, report_missing: bool = True
+    ) -> pd.DataFrame:
+        """A fund dataset from Financial Modeling Prep, see `_collect_fund_data`."""
         # The holdings have a row per asset of every fund, the other datasets a column per fund.
         collector, ticker_axis = {
             "holdings": (_get_etf_holdings, ticker_model.TICKER_ON_INDEX),
@@ -6788,23 +7139,20 @@ class Toolkit:
                 ticker_model.TICKER_ON_COLUMNS,
             ),
         }[dataset]
-        attribute = f"_etf_{dataset}"
+        # Not every ticker is a fund, so a ticker without fund data is not invalid.
+        data, _ = self._collect_per_ticker(
+            dataset=f"etf_{dataset}",
+            tickers=self._tickers,
+            ticker_axis=ticker_axis,
+            collector=lambda tickers: collector(
+                tickers=tickers,
+                api_key=self._api_key,
+                user_subscription=self._fmp_plan,
+            ),
+            report_missing=report_missing,
+        )
 
-        if getattr(self, attribute).empty or overwrite:
-            # Not every ticker is a fund, so a ticker without fund data is not invalid.
-            data, _ = self._collect_per_ticker(
-                dataset=f"etf_{dataset}",
-                tickers=self._tickers,
-                ticker_axis=ticker_axis,
-                collector=lambda tickers: collector(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    user_subscription=self._fmp_plan,
-                ),
-            )
-            setattr(self, attribute, data)
-
-        return getattr(self, attribute)
+        return data
 
     def get_earnings_call_transcripts(
         self,
@@ -8244,6 +8592,7 @@ class Toolkit:
                             "Treasury Shares Number",
                         ],
                         financial_statement_name="balance sheet statement",
+                        unconverted=self._unconverted_tickers,
                     )
 
             self._balance_sheet_statement = self._add_basket_total(
@@ -8580,6 +8929,7 @@ class Toolkit:
                             "Weighted Average Shares Diluted",
                         ],
                         financial_statement_name="income statement",
+                        unconverted=self._unconverted_tickers,
                     )
 
             self._income_statement = self._add_basket_total(
@@ -8926,6 +9276,7 @@ class Toolkit:
                             self._cash_flow_statement, rate="average"
                         ),
                         financial_statement_name="cash flow statement",
+                        unconverted=self._unconverted_tickers,
                         item_exchange_rate_data={
                             "Cash End of Period": self._get_statement_exchange_rates(
                                 self._cash_flow_statement, rate="closing"
@@ -10451,6 +10802,7 @@ class Toolkit:
                     "Treasury Shares Number",
                 ],
                 financial_statement_name="balance sheet statement",
+                unconverted=self._unconverted_tickers,
             )
 
         self._yahoo_balance_sheet_statement = self._remove_unfiled_periods(statement)
@@ -11266,7 +11618,7 @@ class Toolkit:
         toolkit = Toolkit(["AAPL", "MSFT"], api_key="FINANCIAL_MODELING_PREP_KEY")
 
         # Remove only the price history of a single ticker
-        toolkit.clear_cache(source="YahooFinance", ticker="AAPL")
+        toolkit.clear_cache(source="YahooFinance", dataset="historical", ticker="AAPL")
 
         # Remove everything retrieved from the OECD
         toolkit.clear_cache(source="OECD")

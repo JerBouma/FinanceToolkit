@@ -80,6 +80,13 @@ jobs:
         if: steps.wheels.outputs.available != 'false'
         run: uv sync --extra mcp
 
+      # pandas stores text with PyArrow when it is installed, which many environments have
+      # through another package, so the version every pull request runs on is tested with it and
+      # the others without.
+      - name: Install PyArrow
+        if: matrix.python-version == '3.14'
+        run: uv pip install pyarrow
+
       - name: Test with pytest
         if: steps.wheels.outputs.available != 'false'
         run: uv run pytest -n auto --timeout=60

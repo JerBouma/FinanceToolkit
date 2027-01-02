@@ -20,7 +20,8 @@ from datetime import timedelta
 import pandas as pd
 import pytest
 
-from financetoolkit import Discovery, Toolkit
+from financetoolkit import Discovery, Toolkit, fmp_model
+from financetoolkit.discovery import discovery_model
 from financetoolkit.economics.sources import fred_model as economics_fred_model
 from financetoolkit.fixedincome.sources import fred_model
 from tests.live_sources.test_live_sources import (
@@ -53,6 +54,13 @@ FUND = "SPY"
 # The quarter before the last, so the statements and transcripts of the latest quarter
 # need not have been published.
 STATEMENT_START = (TODAY - timedelta(days=800)).strftime("%Y-%m-%d")
+
+
+def market_movers(endpoint: str) -> pd.DataFrame:
+    """The list of an endpoint itself, as Yahoo Finance stands in for one without an answer."""
+    return discovery_model.get_cached_financial_data(
+        url=f"https://financialmodelingprep.com/stable/{endpoint}?apikey={FMP_API_KEY}"
+    )
 
 
 def toolkit(ticker: str = TICKER, start_date: str = STATEMENT_START) -> Toolkit:
@@ -133,25 +141,18 @@ FMP_SOURCES = {
     "FMP commitment of traders": (
         lambda: toolkit("GC", START).get_commitment_of_traders()
     ),
-    "FMP market risk premium": lambda: toolkit().get_market_risk_premium(),
+    "FMP market risk premium": lambda: fmp_model.get_market_risk_premium(FMP_API_KEY),
     "FMP ESG scores": lambda: toolkit().get_esg_scores(),
     # Market discovery
-    "FMP instrument search": lambda: discovery().search_instruments("Apple"),
     "FMP stock screener": lambda: discovery().get_stock_screener(
         market_cap_higher=1_000_000_000_000
     ),
-    "FMP stock list": lambda: discovery().get_stock_list(),
     "FMP shares float list": lambda: discovery().get_stock_shares_float(),
     "FMP sectors performance": lambda: discovery().get_sectors_performance(),
-    "FMP biggest gainers": lambda: discovery().get_biggest_gainers(),
-    "FMP biggest losers": lambda: discovery().get_biggest_losers(),
-    "FMP most active stocks": lambda: discovery().get_most_active_stocks(),
+    "FMP biggest gainers": lambda: market_movers("biggest-gainers"),
+    "FMP biggest losers": lambda: market_movers("biggest-losers"),
+    "FMP most active stocks": lambda: market_movers("most-actives"),
     "FMP delisted stocks": lambda: discovery().get_delisted_stocks(),
-    "FMP crypto list": lambda: discovery().get_crypto_list(),
-    "FMP forex list": lambda: discovery().get_forex_list(),
-    "FMP commodity list": lambda: discovery().get_commodity_list(),
-    "FMP ETF list": lambda: discovery().get_etf_list(),
-    "FMP index list": lambda: discovery().get_index_list(),
     "FMP index constituents": lambda: discovery().get_index_constituents(),
     "FMP index constituent changes": (
         lambda: discovery().get_index_constituent_changes()

@@ -88,3 +88,34 @@ def test_the_modified_rescaled_range_by_hand():
     )
     assert result["Statistic"] == pytest.approx(statistic)
     assert result["Lags"] == 3  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("method", long_memory_model.LONG_MEMORY_METHODS)
+@pytest.mark.parametrize("constant", [0.0, 0.1, 1.0])
+def test_constant_series_raises_value_error(method, constant):
+    series = pd.Series(np.full(100, constant))
+
+    with pytest.raises(ValueError, match="distinct values"):
+        long_memory_model.get_long_memory_test(series, method=method)
+
+
+@pytest.mark.parametrize("lags", [100, 150])
+def test_modified_rescaled_range_rejects_lags_at_or_above_sample_size(lags):
+    series = pd.Series(np.random.default_rng(6).normal(size=100))
+
+    with pytest.raises(ValueError, match="less than the number of observations"):
+        long_memory_model.get_long_memory_test(
+            series, method="modified_rescaled_range", lags=lags
+        )
+
+
+def test_modified_rescaled_range_caps_automatic_lags_below_sample_size():
+    alternating = pd.Series([1.0, -1.0] * 50)
+
+    result = long_memory_model.get_long_memory_test(
+        alternating, method="modified_rescaled_range"
+    )
+
+    assert 0 <= result["Lags"] < len(alternating)
+    assert np.isfinite(result["Statistic"])
+    assert 0.0 <= result["P-Value"] <= 1.0

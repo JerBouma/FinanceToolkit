@@ -246,15 +246,19 @@ def test_a_call_over_the_time_limit_is_counted_as_an_error(tmp_path, monkeypatch
         tool = analytics.counted("slow", analytics_model.run_in_thread(slow))
 
         async def run_calls():
-            return await tool(), await tool()
+            answers = await asyncio.gather(tool(), return_exceptions=True)
+            return answers + await asyncio.gather(tool(), return_exceptions=True)
 
         timed_out, refused = asyncio.run(run_calls())
     finally:
         release.set()
         analytics_model.limit_calls(None, None, str)
 
-    assert "longer than the 0.2 seconds" in timed_out
-    assert "You have 1 calls running" in refused
+    # Raised, so the client sees both flagged as errors rather than as an answer.
+    assert isinstance(timed_out, ToolError)
+    assert isinstance(refused, ToolError)
+    assert "longer than the 0.2 seconds" in str(timed_out)
+    assert "You have 1 calls running" in str(refused)
     assert analytics.outcomes_per_indicator == {"slow": {"error": 1, "invalid": 1}}
 
 

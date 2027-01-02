@@ -130,8 +130,10 @@ def test_other_api_keys_are_left_alone(monkeypatch, api_key):
 def test_discovery_treats_the_placeholder_as_no_key():
     from financetoolkit import Discovery
 
+    # The Finance Database needs no key, so only the methods that do ask for one.
+    discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
     with pytest.raises(ValueError, match="API key from FinancialModelingPrep"):
-        Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+        discovery.get_stock_screener()
 
 
 def test_fixedincome_treats_the_placeholder_as_no_key():
@@ -150,3 +152,17 @@ def test_a_placeholder_fred_key_falls_back_to_the_environment(monkeypatch, place
 
     monkeypatch.delenv("FRED_API_KEY")
     assert validation_model.resolve_fred_api_key(placeholder) == ""
+
+
+@pytest.mark.parametrize(
+    "tickers", ["AAPL, MSFT", "aapl,msft", " AAPL , MSFT ,", [" aapl ", "MSFT"]]
+)
+def test_tickers_are_read_the_same_however_they_are_written(tickers):
+    assert validate(tickers=tickers) == ["AAPL", "MSFT"]
+
+
+def test_two_ways_to_write_a_share_class_are_one_ticker():
+    assert validate(tickers=["BRK.B", "BRK-B", "AAPL", "brk/b"]) == ["BRK.B", "AAPL"]
+    assert validate(tickers=["AAPL", "BRK.B"], benchmark_ticker="BRK-B") == ["AAPL"]
+    with pytest.raises(ValueError, match="both the only ticker and the benchmark"):
+        validate(tickers=["BRK.B"], benchmark_ticker="BRK-B")

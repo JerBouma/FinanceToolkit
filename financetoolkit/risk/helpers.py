@@ -16,6 +16,7 @@ from financetoolkit.utilities.statistics_model import (
     WITHIN_PERIOD_TRANSLATION,
     convert_annualized_rate_to_period,
     get_period_labels,
+    get_returns_between_shared_dates,
     to_period_index,
 )
 
@@ -582,47 +583,6 @@ def get_risk_free_rate_per_ticker(
     return pd.concat(risk_free_rate, axis=1).sort_index()
 
 
-def compound_into_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
-    """
-    The returns on the dates every column has a return, each the return since the previous
-    such date. A date only some columns traded on (a holiday on one exchange, or a weekend
-    for a cryptocurrency next to stocks) is left out and its returns are compounded into
-    the next shared date, so a Monday pairs the three-day return of a stock with the
-    three-day return of a cryptocurrency rather than with its Sunday-to-Monday return.
-    The returns before the first shared date (before a later listing) are left out.
-
-    The formula is as follows:
-
-    - Shared Date Return = prod(i=1..k, 1 + Return_i) - 1
-
-    Where $$Return_i$$ are the k returns since the previous shared date.
-
-    Args:
-        returns (pd.DataFrame): The returns, one column per asset, NaN where an asset has
-            no return.
-
-    Returns:
-        pd.DataFrame: The compounded returns on the shared dates.
-    """
-    # Combining columns with different dates can leave the dates out of order.
-    returns = returns.sort_index()
-    shared = returns.notna().all(axis=1).to_numpy()
-
-    if not shared.any():
-        return returns.iloc[:0]
-
-    # Each date belongs to the first shared date on or after it. The dates before the first shared date start no period with a return of every column, and those after the last one have no shared date to go into.  # noqa: E501
-    group = np.cumsum(shared[::-1])[::-1]
-    within = (np.arange(len(shared)) >= np.argmax(shared)) & (group > 0)
-
-    # The group numbers count down over time, so the groups keep the order of the dates
-    # rather than being sorted by their number.
-    growth = (1 + returns.fillna(0))[within]
-    compounded = growth.groupby(group[within], sort=False).prod() - 1
-
-    return compounded.set_axis(returns.index[shared])
-
-
 def average_two_day_spreads(spreads: pd.Series, rolling: int | None, name) -> pd.Series:
     """
     The mean of the two-day spreads per period, or over the last `rolling` periods, for
@@ -784,7 +744,7 @@ def get_paired_windows(
 
     A date only one of the two traded on (a weekend of a cryptocurrency next to a stock
     market index, or a holiday on one exchange) is compounded into the next shared date
-    (see `compound_into_shared_dates`), so each pair keeps the trading days it shares and
+    (see `get_returns_between_shared_dates`), so each pair keeps the trading days it shares and
     the other tickers of the Toolkit do not change it. The windows
     run from the period in which the pair first spans `rolling` periods to the last period
     of `returns`, so a period without shared returns yields empty arrays.
@@ -799,7 +759,7 @@ def get_paired_windows(
         tuple[pd.Period, np.ndarray, np.ndarray]: The last period of the window and the
         returns of the asset and of the market within it.
     """
-    aligned = compound_into_shared_dates(
+    aligned = get_returns_between_shared_dates(
         pd.concat([returns, market_returns], axis=1, keys=["Asset", "Market"])
     )
 

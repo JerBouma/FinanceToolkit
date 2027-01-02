@@ -137,3 +137,48 @@ def test_get_fama_macbeth_regression_too_few_assets():
         raise AssertionError("Expected a ValueError to be raised.")
     except ValueError:
         pass
+
+
+def test_get_fama_macbeth_regression_overlapping_asset_and_factor_names():
+    rng = np.random.default_rng(4)
+    n_periods, n_assets = 120, 10
+    factors = pd.DataFrame(
+        rng.standard_normal((n_periods, 2)) * 0.02, columns=["Market", "Size"]
+    )
+    true_betas = rng.uniform(0.4, 1.4, (n_assets, 2))
+    returns = pd.DataFrame(
+        factors.to_numpy() @ true_betas.T
+        + rng.standard_normal((n_periods, n_assets)) * 0.01,
+        columns=["Market", "Size", *[f"Asset_{i}" for i in range(n_assets - 2)]],
+    )
+    renamed_returns = returns.rename(
+        columns={"Market": "Asset_Mkt", "Size": "Asset_Size"}
+    )
+
+    single_factor = pd.Series(factors["Market"].to_numpy(), name="Market")
+    unnamed_factor = pd.Series(factors["Market"].to_numpy())
+
+    for overlapping_input, expected_factor_name in [
+        (factors, ["Market", "Size"]),
+        (single_factor, ["Market"]),
+        (unnamed_factor, ["Factor"]),
+    ]:
+        target_returns = (
+            returns.rename(columns={"Market": "Factor"})
+            if expected_factor_name == ["Factor"]
+            else returns
+        )
+        result = fama_macbeth_model.get_fama_macbeth_regression(
+            target_returns, overlapping_input
+        )
+        baseline = fama_macbeth_model.get_fama_macbeth_regression(
+            renamed_returns, overlapping_input
+        )
+        assert result["n_assets"] == n_assets
+        assert result["n_periods"] == n_periods
+        assert result["factor_names"] == expected_factor_name
+        assert result["betas"].shape == (n_assets, len(expected_factor_name))
+        assert np.allclose(result["betas"].to_numpy(), baseline["betas"].to_numpy())
+        assert np.allclose(
+            result["risk_premia"].to_numpy(), baseline["risk_premia"].to_numpy()
+        )

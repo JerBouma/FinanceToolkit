@@ -546,13 +546,15 @@ More in the [Portfolio](https://www.jeroenbouma.com/projects/financetoolkit/docs
 
 # MCP Server
 
+The [Finance Toolkit MCP server](https://www.jeroenbouma.com/projects/financetoolkit/mcp) gives AI assistants the Finance Toolkit's calculations, so the numbers in an answer come from a documented formula instead of the model.
+
 ---
 
 <b><div align="center">See example questions with their answer and the Python code in the Playground, <a href="https://www.jeroenbouma.com/playground?server=ft">here</a>.</div></b>
 
 ---
 
-The [Finance Toolkit MCP server](https://www.jeroenbouma.com/projects/financetoolkit/mcp) gives AI assistants the Finance Toolkit's calculations, so the numbers in an answer come from a documented formula instead of the model. The hosted server needs nothing installed. The first time your assistant uses it, a browser page asks for your [FMP API key](https://www.jeroenbouma.com/fmp), once. Every assistant connects to the same server URL:
+The hosted server needs nothing installed. The first time your assistant uses it, a browser page asks for your [FMP API key](https://www.jeroenbouma.com/fmp), once. Every assistant connects to the same server URL:
 
 ```text
 https://financetoolkit.jeroenbouma.com/mcp

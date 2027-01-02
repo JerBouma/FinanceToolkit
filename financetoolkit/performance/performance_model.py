@@ -2396,6 +2396,154 @@ def get_sortino_ratio(
     raise TypeError("Expects pd.DataFrame, pd.Series inputs, no other value.")
 
 
+_MIN_LO_WINDOW = 30
+_AUTOCORR_CLOSED_FORM_LIMIT = 0.99
+
+
+def _block_window_sums(
+    values: np.ndarray, window: int, block_size: int | None = None
+) -> np.ndarray:
+    """
+    Sum of every rolling window of length `window` using two-ended prefix sums that reset
+    every `block_size` observations (default `window`). Because no window subtracts an
+    earlier block's running total, a large outlier in an earlier block cannot degrade
+    accuracy in later windows.
+    """
+    n = len(values)
+    n_windows = n - window + 1
+    block = window if block_size is None else block_size
+    n_blocks = (n + block - 1) // block
+    padded = np.zeros(n_blocks * block, dtype=np.float64)
+    padded[:n] = np.where(np.isfinite(values), values, 0.0)
+    blocks = padded.reshape(n_blocks, block)
+
+    pref = np.cumsum(blocks, axis=1).ravel()
+    suff = np.cumsum(blocks[:, ::-1], axis=1)[:, ::-1].ravel()
+
+    starts = np.arange(n_windows)
+    if block == window:
+        at_boundary = (starts % block) == 0
+        return np.where(
+            at_boundary,
+            pref[starts + window - 1],
+            suff[starts] + pref[starts + window - 1],
+        )
+
+    offset = starts % block
+    prev_idx = np.maximum(starts - 1, 0)
+    in_block = (offset + window) <= block
+    within_sum = np.where(
+        offset == 0,
+        pref[starts + window - 1],
+        pref[starts + window - 1] - pref[prev_idx],
+    )
+    return np.where(in_block, within_sum, suff[starts] + pref[starts + window - 1])
+
+
+def _block_median_center(
+    values: np.ndarray, block: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Split `values` into blocks of length `block` and shift each block by its median so
+    within-block squares and lag products stay centered near zero even when a block
+    contains a large outlier or missing values.
+    """
+    n = len(values)
+    n_blocks = (n + block - 1) // block
+    padded = np.zeros(n_blocks * block, dtype=np.float64)
+    padded[:n] = values
+    blocks = padded.reshape(n_blocks, block)
+    medians = np.zeros(n_blocks, dtype=np.float64)
+    has_finite = np.isfinite(blocks).any(axis=1)
+    if has_finite.any():
+        medians[has_finite] = np.nanmedian(blocks[has_finite], axis=1)
+    centers = np.repeat(medians, block)[:n]
+    shifted = np.where(np.isfinite(values), values - centers, values)
+    return shifted, centers
+
+
+def _block_dot_sums(
+    a: np.ndarray,
+    b: np.ndarray,
+    ca: np.ndarray,
+    cb: np.ndarray,
+    window: int,
+    block_size: int | None = None,
+) -> np.ndarray:
+    """Rolling sums of `(a + ca) * (b + cb)` split by term so small residuals stay accurate."""
+    return (
+        _block_window_sums(a * b, window, block_size)
+        + _block_window_sums(ca * b, window, block_size)
+        + _block_window_sums(a * cb, window, block_size)
+        + _block_window_sums(ca * cb, window, block_size)
+    )
+
+
+def _rolling_autocorrelation_penalty(series: pd.Series, window: int) -> np.ndarray:
+    """O(T) rolling autocorrelation penalty using median-centered two-ended block sums."""
+    values = series.to_numpy(dtype=np.float64)
+    n = len(values)
+    n_windows = n - window + 1
+    out = np.full(n, np.nan, dtype=np.float64)
+    if n_windows <= 0:
+        return out
+
+    finite_prefix = np.cumsum(np.isfinite(values))
+    complete = (
+        finite_prefix[window - 1 :] - np.concatenate(([0], finite_prefix[: n - window]))
+    ) == window
+    if not complete.any():
+        return out
+
+    shifted, centers = _block_median_center(values, window)
+    raw = np.where(np.isfinite(values), values, 0.0)
+    sx = _block_window_sums(raw, window)
+    win_means = sx / window
+    var_x = _block_dot_sums(shifted, shifted, centers, centers, window) - sx * win_means
+
+    rms = np.sqrt(np.maximum((var_x + sx * win_means) / window, 0.0))
+    min_var = (RETURN_ROUNDING * (1.0 + window * rms)) ** 2
+    if window == 2:  # noqa: PLR2004
+        rho = np.where(var_x > min_var, 1.0, np.nan)
+    else:
+        pair_count = window - 1
+        a, b = shifted[:-1], shifted[1:]
+        ca, cb = centers[:-1], centers[1:]
+        s_prev = _block_window_sums(raw[:-1], pair_count, window)
+        s_next = _block_window_sums(raw[1:], pair_count, window)
+        var_prev = _block_dot_sums(a, a, ca, ca, pair_count, window) - s_prev * (
+            s_prev / pair_count
+        )
+        var_next = _block_dot_sums(b, b, cb, cb, pair_count, window) - s_next * (
+            s_next / pair_count
+        )
+        cov = (
+            _block_dot_sums(a, b, ca, cb, pair_count, window)
+            - (s_prev / pair_count) * s_next
+        )
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rho = np.where(
+                (var_x > min_var) & (var_prev > 0.0) & (var_next > 0.0),
+                np.minimum(np.abs(cov) / np.sqrt(var_prev * var_next), 1.0),
+                np.nan,
+            )
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        closed = (window * rho * (1.0 - rho) - rho + rho ** (window + 1)) / (
+            window * (1.0 - rho) ** 2
+        )
+        total = np.where(rho < _AUTOCORR_CLOSED_FORM_LIMIT, closed, np.nan)
+        if np.any(rho >= _AUTOCORR_CLOSED_FORM_LIMIT):
+            lags = np.arange(1, window, dtype=np.float64)
+            high = rho >= _AUTOCORR_CLOSED_FORM_LIMIT
+            total[high] = np.sum(
+                ((window - lags) / window) * (rho[high, None] ** lags), axis=1
+            )
+        out[window - 1 :] = np.where(complete, np.sqrt(1.0 + 2.0 * total), np.nan)
+
+    return out
+
+
 @by_own_trading_days(rolling_only=True)
 def get_autocorrelation_penalty(
     returns: np.ndarray | pd.Series | pd.DataFrame,
@@ -2450,8 +2598,18 @@ def get_autocorrelation_penalty(
     """
     validate_window("window", window, 2)
     if window is not None:
-        return returns.rolling(window, min_periods=window).apply(
-            get_autocorrelation_penalty, raw=True
+        if isinstance(returns, pd.Series):
+            return pd.Series(
+                _rolling_autocorrelation_penalty(returns, window),
+                index=returns.index,
+                name=returns.name,
+            )
+        return pd.DataFrame(
+            {
+                column: _rolling_autocorrelation_penalty(returns[column], window)
+                for column in returns.columns
+            },
+            index=returns.index,
         )
 
     if (
@@ -6558,6 +6716,62 @@ def get_lo_annualization_factor(
     return float(q / np.sqrt(variance_ratio)) if variance_ratio > 0 else np.nan
 
 
+def _rolling_lo_sharpe_ratio(
+    series: pd.Series, periods_per_year: float, lags: int | None, window: int
+) -> np.ndarray:
+    """O(T * lags) rolling Lo (2002) Sharpe ratio using median-centered two-ended block sums."""
+    values = series.to_numpy(dtype=np.float64)
+    n = len(values)
+    n_windows = n - window + 1
+    out = np.full(n, np.nan, dtype=np.float64)
+    if n_windows <= 0 or window < _MIN_LO_WINDOW:
+        return out
+
+    finite_prefix = np.cumsum(np.isfinite(values))
+    complete = (
+        finite_prefix[window - 1 :] - np.concatenate(([0], finite_prefix[: n - window]))
+    ) == window
+    if not complete.any():
+        return out
+
+    q = int(round(periods_per_year))
+    max_lag = get_newey_west_lags(window) if lags is None else lags
+    max_lag = max(0, min(max_lag, q - 1, window - 2))
+
+    shifted, centers = _block_median_center(values, window)
+    raw = np.where(np.isfinite(values), values, 0.0)
+    sx = _block_window_sums(raw, window)
+    win_means = sx / window
+    var_sum = (
+        _block_dot_sums(shifted, shifted, centers, centers, window) - sx * win_means
+    )
+
+    weighted = np.zeros(n_windows, dtype=np.float64)
+    for lag in range(1, max_lag + 1):
+        pair_count = window - lag
+        left, right = shifted[:-lag], shifted[lag:]
+        c_left, c_right = centers[:-lag], centers[lag:]
+        s_left = _block_window_sums(raw[:-lag], pair_count, window)
+        s_right = _block_window_sums(raw[lag:], pair_count, window)
+        s_prod = _block_dot_sums(left, right, c_left, c_right, pair_count, window)
+        cov_lag = s_prod - win_means * (s_left + s_right) + pair_count * win_means**2
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rho_lag = cov_lag / var_sum + pair_count / (window * (window - 1))
+        weighted += (q - lag) * rho_lag
+
+    variance = var_sum / (window - 1)
+    factor_sq = q + 2.0 * weighted
+    rms = np.sqrt(np.maximum((var_sum + sx * win_means) / window, 0.0))
+    min_var = (RETURN_ROUNDING * (1.0 + window * rms)) ** 2
+    valid = complete & (var_sum > min_var) & (variance > 0.0) & (factor_sq > 0.0)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        eta = q / np.sqrt(factor_sq)
+        sharpe = win_means / np.sqrt(variance)
+        out[window - 1 :] = np.where(valid, eta * sharpe, np.nan)
+
+    return out
+
+
 @by_own_trading_days(rolling_only=True)
 def get_lo_sharpe_ratio(
     excess_returns: pd.Series | pd.DataFrame,
@@ -6622,8 +6836,22 @@ def get_lo_sharpe_ratio(
     """
     validate_window("window", window, 2)
     if window is not None:
-        return excess_returns.rolling(window, min_periods=window).apply(
-            lambda values: get_lo_sharpe_ratio(values, periods_per_year, lags)
+        if isinstance(excess_returns, pd.Series):
+            return pd.Series(
+                _rolling_lo_sharpe_ratio(
+                    excess_returns, periods_per_year, lags, window
+                ),
+                index=excess_returns.index,
+                name=excess_returns.name,
+            )
+        return pd.DataFrame(
+            {
+                column: _rolling_lo_sharpe_ratio(
+                    excess_returns[column], periods_per_year, lags, window
+                )
+                for column in excess_returns.columns
+            },
+            index=excess_returns.index,
         )
 
     if isinstance(excess_returns, pd.DataFrame):

@@ -3483,6 +3483,75 @@ def test_get_fama_and_french_model_multi_full_results_match_statsmodels():
     assert "Mkt-RF Standard Error" not in without_statistics
 
 
+@pytest.mark.parametrize("outlier", [-0.60, -1.0, 10.0, 1e6])
+def test_rolling_lo_sharpe_and_autocorrelation_penalty_stay_accurate_after_outlier(
+    outlier,
+):
+    rng = np.random.default_rng(42)
+    dates = pd.bdate_range("2020-01-02", periods=800)
+    base = pd.Series(
+        0.0001 + rng.normal(0.0, 1e-5, len(dates)), index=dates, name="Calm"
+    )
+    shocked = base.copy()
+    shocked.iloc[50] = outlier
+
+    window = 252
+    # Include a missing value too so gap handling is verified alongside the outlier.
+    gapped = shocked.copy()
+    gapped.iloc[400] = np.nan
+    frame = pd.DataFrame({"Shocked": shocked, "Gapped": gapped})
+
+    for column, series in frame.items():
+        clean = series.dropna()
+        expected_ap = (
+            clean.rolling(window, min_periods=window)
+            .apply(performance_model.get_autocorrelation_penalty, raw=True)
+            .to_numpy()
+        )
+        actual_ap = (
+            performance_model.get_autocorrelation_penalty(series, window=window)
+            .loc[clean.index]
+            .to_numpy()
+        )
+        np.testing.assert_allclose(
+            actual_ap, expected_ap, rtol=1e-10, atol=1e-10, equal_nan=True
+        )
+        if column == "Gapped":
+            assert np.isnan(
+                performance_model.get_autocorrelation_penalty(
+                    series, window=window
+                ).iloc[400]
+            )
+
+        expected_lo = (
+            clean.rolling(window, min_periods=window)
+            .apply(
+                lambda vals: performance_model.get_lo_sharpe_ratio(
+                    pd.Series(vals), 252
+                ),
+                raw=True,
+            )
+            .to_numpy()
+        )
+        actual_lo = (
+            performance_model.get_lo_sharpe_ratio(series, 252, window=window)
+            .loc[clean.index]
+            .to_numpy()
+        )
+        np.testing.assert_allclose(
+            actual_lo, expected_lo, rtol=1e-7, atol=1e-8, equal_nan=True
+        )
+
+    # Minimum window boundary: window=2 gives sqrt(2) for autocorrelation penalty;
+    # Lo Sharpe requires at least 30 observations.
+    np.testing.assert_allclose(
+        performance_model.get_autocorrelation_penalty(base, window=2).dropna(),
+        np.sqrt(2.0),
+        rtol=1e-12,
+    )
+    assert performance_model.get_lo_sharpe_ratio(base, 252, window=20).isna().all()
+
+
 def test_co_moment_matches_the_standardized_formula_worked_out_by_hand():
     # Origin: numpy on six hand-written returns, co-moment = E[e_i * e_m^p] / (sqrt(E[e_i^2]) * E[e_m^2]^(p/2))
     # with population moments and demeaned series (Harvey and Siddique, 2000), 0.09960524614951063 for p = 2

@@ -65,6 +65,25 @@ def test_the_zip_has_the_plugin_at_its_root_and_readable_files(plugin_build, tmp
         ] == ("https://financetoolkit.jeroenbouma.com/mcp")
 
 
+def test_a_checkout_with_crlf_line_endings_builds_the_same_package(
+    plugin_build, tmp_path, monkeypatch
+):
+    # Git for Windows checks text files out with CRLF (core.autocrlf).
+    expected = plugin_build.files()
+    for name in ("plugin.json", "mcp.json", "skills/get-started/SKILL.md"):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        text = (plugin_build.PLUGIN / name).read_bytes().replace(b"\r\n", b"\n")
+        target.write_bytes(text.replace(b"\n", b"\r\n"))
+    monkeypatch.setattr(plugin_build, "PLUGIN", tmp_path)
+
+    package = plugin_build.files()
+
+    assert plugin_build.validate(package) == []
+    assert package == expected
+    assert b"\r" not in package["skills/get-started/SKILL.md"]
+
+
 def test_the_validator_rejects_what_the_submission_rejects(plugin_build):
     package = plugin_build.files()
     manifest = json.loads(package["plugin.json"])

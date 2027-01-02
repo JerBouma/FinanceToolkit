@@ -120,6 +120,42 @@ def get_covariance(
     return returns.cov(benchmark_returns)
 
 
+def _rolling_has_variation(
+    values: pd.Series | pd.DataFrame,
+    window: int,
+    *,
+    min_periods: int | None = None,
+) -> pd.Series | pd.DataFrame:
+    """
+    Rolling counterpart of `has_variation`: True where a window holds at least
+    `min_periods` observations whose observed range exceeds rounding noise.
+    """
+    required = window if min_periods is None else min_periods
+    roller = values.rolling(window=window, min_periods=required)
+    rolling_max = roller.max()
+    rolling_min = roller.min()
+    observed_range = rolling_max - rolling_min
+    max_abs = np.maximum(rolling_max.abs(), rolling_min.abs())
+    threshold = RETURN_ROUNDING * (1.0 + roller.count() * max_abs)
+    return (roller.count() >= required) & (observed_range > threshold)
+
+
+def _grouped_has_variation(
+    values: pd.DataFrame, groups: pd.Index | np.ndarray, *, min_count: int = 2
+) -> pd.DataFrame:
+    """
+    Per-group, per-column counterpart of `has_variation` over aligned observations.
+    """
+    grouped = values.groupby(groups)
+    counts = grouped.count()
+    group_max = grouped.max()
+    group_min = grouped.min()
+    observed_range = group_max - group_min
+    max_abs = np.maximum(group_max.abs(), group_min.abs())
+    threshold = RETURN_ROUNDING * (1.0 + counts * max_abs)
+    return (counts >= min_count) & (observed_range > threshold)
+
+
 @by_own_trading_days(compound=True)
 def get_beta(
     returns: pd.Series | pd.DataFrame,
@@ -184,13 +220,14 @@ def get_beta(
                 else benchmark_returns
             )
             benchmark = own_benchmark.where(frame[column].notna())
-            # A window in which the benchmark did not move (two equal returns) has no beta.
+            # A window in which the benchmark did not move beyond rounding has no beta.
             variance = benchmark.rolling(window=window).var()
+            valid = variance.gt(0) & _rolling_has_variation(benchmark, window)
             rolling_beta.loc[:, column] = get_covariance(
                 frame[column].rolling(window=window), benchmark
-            ) / variance.where(variance > 0)
+            ) / variance.where(valid)
 
-        return rolling_beta
+        return drop_non_finite(rolling_beta)
 
     # The covariance and the benchmark variance are taken over the same dates, those on
     # which both have a return. A benchmark variance over every date would bias the beta
@@ -214,9 +251,9 @@ def get_beta(
     ).groupby(groups).sum(min_count=2)
 
     # The mean of identical returns can round away from their common value, leaving a
-    # spurious positive variance. Check the observed range on each asset's shared dates, where
-    # returns calculated from prices are themselves off by about 1e-16.
-    beta = beta.where(benchmark_groups.max() - benchmark_groups.min() > RETURN_ROUNDING)
+    # spurious positive variance. Check variation on each asset's shared dates with the
+    # same rounding scale used by `has_variation`.
+    beta = beta.where(_grouped_has_variation(benchmark, groups))
 
     if within_period:
         return drop_non_finite(beta)
@@ -515,7 +552,9 @@ def _beta_of_sample(
             )
             complete = ~(np.isnan(asset) | np.isnan(shifts).any(axis=1))
 
-            if complete.sum() <= shifts.shape[1] + 1:
+            if complete.sum() <= shifts.shape[1] + 1 or not has_variation(
+                shifts[complete, lags]
+            ):
                 betas[column] = np.nan
                 continue
 
@@ -790,28 +829,47 @@ def get_frazzini_pedersen_beta(
 
     for column in frame.columns:
         # The benchmark is taken on the dates the asset has a return, so both windows hold the same days.
-        benchmark_log_returns = np.log1p(benchmark_returns.where(frame[column].notna()))
-        asset_volatility = (
-            asset_log_returns[column]
-            .rolling(volatility_window, min_periods=minimum_volatility_observations)
-            .std()
-        )
-        benchmark_volatility = benchmark_log_returns.rolling(
+        asset_log = asset_log_returns[column]
+        benchmark_log = np.log1p(benchmark_returns.where(frame[column].notna()))
+        asset_volatility = asset_log.rolling(
+            volatility_window, min_periods=minimum_volatility_observations
+        ).std()
+        benchmark_volatility = benchmark_log.rolling(
             volatility_window, min_periods=minimum_volatility_observations
         ).std()
         # Overlapping three-day returns: the sum of every three consecutive daily log returns.
-        correlation = (
-            asset_log_returns[column]
-            .rolling(3)
-            .sum()
-            .rolling(correlation_window, min_periods=minimum_correlation_observations)
-            .corr(benchmark_log_returns.rolling(3).sum())
+        asset_overlap = asset_log.rolling(3).sum()
+        benchmark_overlap = benchmark_log.rolling(3).sum()
+        correlation = asset_overlap.rolling(
+            correlation_window, min_periods=minimum_correlation_observations
+        ).corr(benchmark_overlap)
+        valid = (
+            asset_volatility.gt(0)
+            & benchmark_volatility.gt(0)
+            & _rolling_has_variation(
+                asset_log,
+                volatility_window,
+                min_periods=minimum_volatility_observations,
+            )
+            & _rolling_has_variation(
+                benchmark_log,
+                volatility_window,
+                min_periods=minimum_volatility_observations,
+            )
+            & _rolling_has_variation(
+                asset_overlap,
+                correlation_window,
+                min_periods=minimum_correlation_observations,
+            )
+            & _rolling_has_variation(
+                benchmark_overlap,
+                correlation_window,
+                min_periods=minimum_correlation_observations,
+            )
         )
         time_series_beta = (
-            correlation
-            * asset_volatility
-            / benchmark_volatility.where(benchmark_volatility > 0)
-        )
+            correlation * asset_volatility / benchmark_volatility
+        ).where(valid)
         beta[column] = shrinkage * time_series_beta + (1 - shrinkage) * prior_beta
 
     return beta
@@ -5150,7 +5208,10 @@ def get_correlation(
     asset, benchmark = frame.where(both), benchmark.where(both)
 
     if window is not None:
-        correlation = asset.rolling(window=window).corr(benchmark)
+        valid = _rolling_has_variation(asset, window) & _rolling_has_variation(
+            benchmark, window
+        )
+        correlation = asset.rolling(window=window).corr(benchmark).where(valid)
         return drop_non_finite(correlation)
 
     within_period = frame.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
@@ -5164,7 +5225,10 @@ def get_correlation(
         (asset_deviation**2).groupby(groups).sum(min_count=2)
         * (benchmark_deviation**2).groupby(groups).sum(min_count=2)
     )
-    correlation = drop_non_finite(covariance / spread)
+    valid = _grouped_has_variation(asset, groups) & _grouped_has_variation(
+        benchmark, groups
+    )
+    correlation = drop_non_finite((covariance / spread).where(valid))
     if within_period:
         return correlation
     correlation = correlation.iloc[0]
@@ -7239,11 +7303,6 @@ def get_r_squared(
     """
     validate_window("window", window, 2)
     benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
-    if window is not None:
-        return (returns.rolling(window).corr(benchmark_returns) ** 2).replace(
-            [np.inf, -np.inf], np.nan
-        )
-
     if not isinstance(returns, pd.DataFrame | pd.Series):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
@@ -7253,18 +7312,38 @@ def get_r_squared(
     both = frame.notna() & benchmark.notna()
     asset, benchmark = frame.where(both), benchmark.where(both)
 
+    if window is not None:
+        valid = _rolling_has_variation(asset, window) & _rolling_has_variation(
+            benchmark, window
+        )
+        correlation = drop_non_finite(asset.rolling(window).corr(benchmark))
+        r_squared = (
+            (correlation**2)
+            .where(valid & (window >= MINIMUM_REGRESSION_WINDOW))
+            .clip(upper=1.0)
+        )
+        return r_squared if isinstance(returns, pd.DataFrame) else r_squared.iloc[:, 0]
+
     within_period = frame.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
     groups = frame.index.get_level_values(0) if within_period else np.zeros(len(frame))
+
+    valid = _grouped_has_variation(
+        asset, groups, min_count=MINIMUM_REGRESSION_WINDOW
+    ) & _grouped_has_variation(benchmark, groups, min_count=MINIMUM_REGRESSION_WINDOW)
 
     asset = asset - asset.groupby(groups).transform("mean")
     benchmark = benchmark - benchmark.groupby(groups).transform("mean")
 
     # The degrees of freedom cancel out in the ratio.
-    r_squared = (asset * benchmark).groupby(groups).sum(min_count=3) ** 2 / (
-        (asset**2).groupby(groups).sum(min_count=3)
-        * (benchmark**2).groupby(groups).sum(min_count=3)
-    )
-    r_squared = r_squared.replace([np.inf, -np.inf], np.nan)
+    r_squared = (
+        (asset * benchmark).groupby(groups).sum(min_count=MINIMUM_REGRESSION_WINDOW)
+        ** 2
+        / (
+            (asset**2).groupby(groups).sum(min_count=MINIMUM_REGRESSION_WINDOW)
+            * (benchmark**2).groupby(groups).sum(min_count=MINIMUM_REGRESSION_WINDOW)
+        )
+    ).where(valid)
+    r_squared = drop_non_finite(r_squared).clip(upper=1.0)
 
     if within_period:
         return r_squared

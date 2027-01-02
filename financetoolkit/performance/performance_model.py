@@ -2508,8 +2508,8 @@ def get_autocorrelation_penalty(
     """
     validate_window("window", window, 2)
     if window is not None:
-        return returns.rolling(window, min_periods=window).apply(
-            get_autocorrelation_penalty, raw=True
+        return apply_to_stacked_windows(
+            returns, window, autocorrelation_penalty_of_windows
         )
 
     if (
@@ -2547,6 +2547,33 @@ def get_autocorrelation_penalty(
             * np.sum((n_observations - lags) / n_observations * autocorrelation**lags)
         )
     )
+
+
+def autocorrelation_penalty_of_windows(windows: np.ndarray) -> np.ndarray:
+    """
+    Calculate the autocorrelation penalty of every window of returns, see `get_autocorrelation_penalty`.
+
+    Args:
+        windows (np.ndarray): The returns without missing values, a row per window.
+
+    Returns:
+        np.ndarray: The penalty per window, NaN for returns that do not vary.
+    """
+    n_observations = windows.shape[1]
+    current = windows[:, :-1] - windows[:, :-1].mean(axis=1, keepdims=True)
+    following = windows[:, 1:] - windows[:, 1:].mean(axis=1, keepdims=True)
+    lags = np.arange(1, n_observations)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        autocorrelation = np.abs((current * following).sum(axis=1)) / np.sqrt(
+            (current**2).sum(axis=1) * (following**2).sum(axis=1)
+        )
+        # Rounding can put a perfect correlation just above 1.
+        powers = np.minimum(autocorrelation, 1)[:, None] ** lags
+        weights = (n_observations - lags) / n_observations
+        penalty = np.sqrt(1 + 2 * (weights * powers).sum(axis=1))
+
+    return np.where(has_variation(windows.T), penalty, np.nan)
 
 
 def get_annualized_return(
@@ -6686,8 +6713,14 @@ def get_lo_sharpe_ratio(
     """
     validate_window("window", window, 2)
     if window is not None:
-        return excess_returns.rolling(window, min_periods=window).apply(
-            lambda values: get_lo_sharpe_ratio(values, periods_per_year, lags)
+        return remove_undefined_ratios(
+            apply_to_stacked_windows(
+                excess_returns,
+                window,
+                lambda windows: lo_sharpe_ratio_of_windows(
+                    windows, periods_per_year, lags
+                ),
+            )
         )
 
     if isinstance(excess_returns, pd.DataFrame):
@@ -6729,6 +6762,45 @@ def get_lo_sharpe_ratio(
     return remove_undefined_ratios(
         (values.mean() / values.std(ddof=1)) * get_lo_annualization_factor(rho, q)
     )
+
+
+def lo_sharpe_ratio_of_windows(
+    windows: np.ndarray, periods_per_year: float, lags: int | None
+) -> np.ndarray:
+    """
+    Calculate the Sharpe ratio of Lo (2002) of every window of excess returns, see `get_lo_sharpe_ratio`.
+
+    Args:
+        windows (np.ndarray): The excess returns without missing values, a row per window.
+        periods_per_year (float): The number of periods q the Sharpe ratio is scaled to.
+        lags (int | None): The autocorrelations to include, by default the lags of Newey and West.
+
+    Returns:
+        np.ndarray: The ratio per window, NaN with fewer than 30 returns or returns that do not vary.
+    """
+    n = windows.shape[1]
+
+    if n < 30:  # noqa: PLR2004
+        return np.full(len(windows), np.nan)
+
+    q = int(round(periods_per_year))
+    lags = get_newey_west_lags(n) if lags is None else lags
+    lags = max(0, min(lags, q - 1, n - 2))
+
+    mean = windows.mean(axis=1)
+    deviation = windows - mean[:, None]
+    variance = (deviation**2).sum(axis=1)
+    variance_ratio = np.full(len(windows), float(q))
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for lag in range(1, lags + 1):
+            # The autocorrelation with Moran's (1948) correction, as in `get_lo_sharpe_ratio`.
+            rho = (deviation[:, :-lag] * deviation[:, lag:]).sum(axis=1) / variance
+            variance_ratio += 2 * (q - lag) * (rho + (n - lag) / (n * (n - 1)))
+
+        ratio = mean / np.sqrt(variance / (n - 1)) * q / np.sqrt(variance_ratio)
+
+    return np.where(has_variation(windows.T) & (variance_ratio > 0), ratio, np.nan)
 
 
 def get_sharpe_ratio_standard_error(

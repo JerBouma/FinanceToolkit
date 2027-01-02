@@ -47,6 +47,7 @@ _MODULES = {
         "get_sorted_portfolio_weights",
     ],
     "financetoolkit.performance.performance_model": [
+        "autocorrelation_penalty_of_windows",
         "average_largest_drawdown_of_windows",
         "d_ratio_of_windows",
         "download_factor_file",
@@ -161,6 +162,7 @@ _MODULES = {
         "get_variability_weighted_return",
         "get_win_rate",
         "kelly_of_windows",
+        "lo_sharpe_ratio_of_windows",
         "obtain_carhart_momentum_dataset",
         "obtain_factor_returns_dataset",
         "obtain_fama_and_french_dataset",
@@ -176,6 +178,7 @@ _MODULES = {
 
 __all__ = [
     "assign_breakpoint_portfolios",
+    "autocorrelation_penalty_of_windows",
     "average_largest_drawdown_of_windows",
     "d_ratio_of_windows",
     "download_factor_file",
@@ -311,6 +314,7 @@ __all__ = [
     "get_variability_weighted_return",
     "get_win_rate",
     "kelly_of_windows",
+    "lo_sharpe_ratio_of_windows",
     "obtain_broker_dealer_balance_sheet",
     "obtain_carhart_momentum_dataset",
     "obtain_factor_returns_dataset",
@@ -365,6 +369,7 @@ if TYPE_CHECKING:
         get_sorted_portfolio_weights,
     )
     from financetoolkit.performance.performance_model import (
+        autocorrelation_penalty_of_windows,
         average_largest_drawdown_of_windows,
         d_ratio_of_windows,
         download_factor_file,
@@ -479,6 +484,7 @@ if TYPE_CHECKING:
         get_variability_weighted_return,
         get_win_rate,
         kelly_of_windows,
+        lo_sharpe_ratio_of_windows,
         obtain_carhart_momentum_dataset,
         obtain_factor_returns_dataset,
         obtain_fama_and_french_dataset,

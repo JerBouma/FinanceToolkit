@@ -15,7 +15,7 @@ from financetoolkit.portfolio.helpers import get_linear_regression, get_view_vec
 from financetoolkit.risk.dependence import copula_model
 from financetoolkit.risk.volatility import garch_model
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
-from financetoolkit.utilities.statistics_model import has_variation
+from financetoolkit.utilities.statistics_model import RETURN_ROUNDING, has_variation
 
 # pylint: disable=too-many-arguments,too-many-locals
 
@@ -125,7 +125,9 @@ def get_bodnar_okhrin_parolya_expected_returns(
 
     Returns:
         tuple[pd.Series, float, float]: The expected return per asset per period and the
-            weights α of the averages and β of the target.
+            weights α of the averages and β of the target. With a grand mean of 0 the target is
+            a vector of ones, so β is the return it adds to every asset. Averages that are all
+            the same are returned as they are, with α 0 and β 1.
     """
     periods, assets = returns.shape
     if periods <= assets:
@@ -133,15 +135,31 @@ def get_bodnar_okhrin_parolya_expected_returns(
             "The Bodnar-Okhrin-Parolya expected returns need more periods than assets."
         )
     average = returns.mean().to_numpy(dtype=float)
-    target = np.full(assets, average.mean())
     inverse = np.linalg.inv(returns.cov().to_numpy(dtype=float))
-    u = float(average @ inverse @ average)
-    v = float(average @ inverse @ target)
-    w = float(target @ inverse @ target)
-    alpha = ((u - assets / (periods - assets)) * w - v**2) / (u * w - v**2)
-    beta = (1 - alpha) * v / w
+    if not has_variation(average):
+        return pd.Series(average, index=returns.columns), 0.0, 1.0
+
+    # Express the shrinkage with respect to the unit target 1 so alpha and the target
+    # contribution (1 - alpha) * gls_mean stay well-defined when the grand mean is zero
+    # or close to zero; scale beta to the grand mean when it is non-negligible.
+    ones = np.ones(assets)
+    gls_mean = float(average @ inverse @ ones) / float(ones @ inverse @ ones)
+    residual = average - gls_mean
+    dispersion = float(residual @ inverse @ residual)
+    if not dispersion > 0:
+        return pd.Series(average, index=returns.columns), 0.0, 1.0
+
+    alpha = 1.0 - (assets / (periods - assets)) / dispersion
+    target_contribution = (1.0 - alpha) * gls_mean
+    grand_mean = float(average.mean())
+    scale = float(np.max(np.abs(average)))
+    if abs(grand_mean) > RETURN_ROUNDING * (1 + assets * scale):
+        beta = target_contribution / grand_mean
+    else:
+        beta = target_contribution
+
     return (
-        pd.Series(alpha * average + beta * target, index=returns.columns),
+        pd.Series(alpha * average + target_contribution, index=returns.columns),
         float(alpha),
         float(beta),
     )
@@ -2425,20 +2443,16 @@ def get_optimal_number_of_clusters(
 
     def quality(silhouettes: np.ndarray) -> float:
         if has_variation(silhouettes):
-            spread = silhouettes.std()
-            if spread > 0:
-                return float(silhouettes.mean() / spread)
+            return float(silhouettes.mean() / silhouettes.std())
         return np.inf if silhouettes.mean() > 0 else -np.inf
 
     def cluster_qualities(silhouettes: np.ndarray, labels: np.ndarray) -> dict:
         # The quality per cluster; one whose silhouettes are all equal has none.
-        qualities = {}
-        for label in np.unique(labels):
-            values = silhouettes[labels == label]
-            spread = values.std()
-            if has_variation(values) and spread > 0:
-                qualities[label] = float(values.mean() / spread)
-        return qualities
+        return {
+            label: float(values.mean() / values.std())
+            for label in np.unique(labels)
+            if has_variation(values := silhouettes[labels == label])
+        }
 
     def base(points: np.ndarray, largest: int) -> tuple[np.ndarray, np.ndarray]:
         euclidean = squareform(pdist(points))

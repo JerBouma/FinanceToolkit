@@ -2455,6 +2455,53 @@ def test_james_stein_does_not_shrink_two_assets_and_keeps_equal_averages():
         estimation_model.get_bodnar_okhrin_parolya_expected_returns(returns.iloc[:5])
 
 
+def test_bop_expected_returns_handles_zero_grand_mean_and_equal_averages():
+    returns, _ = _reference_returns()
+
+    # Distinct asset averages whose grand mean is zero (or floating-point noise around zero):
+    # shifting every return by a constant shifts the estimate by the same constant and keeps alpha.
+    centered = returns - returns.mean()
+    offsets = np.array([0.001, -0.001, 0.0, 0.002, -0.002])
+    zero_grand_mean = centered + offsets
+    shifted = zero_grand_mean + 0.001
+
+    mu_zero, alpha_zero, beta_zero = (
+        estimation_model.get_bodnar_okhrin_parolya_expected_returns(zero_grand_mean)
+    )
+    mu_shifted, alpha_shifted, beta_shifted = (
+        estimation_model.get_bodnar_okhrin_parolya_expected_returns(shifted)
+    )
+
+    assert np.isfinite(mu_zero).all()
+    assert np.isfinite(alpha_zero) and np.isfinite(beta_zero)
+    assert np.allclose(mu_zero + 0.001, mu_shifted, atol=1e-12)
+    assert alpha_zero == pytest.approx(alpha_shifted, abs=1e-12)
+    assert np.allclose(
+        alpha_zero * zero_grand_mean.mean().to_numpy() + beta_zero, mu_zero, atol=1e-12
+    )
+    assert np.allclose(
+        alpha_shifted * shifted.mean().to_numpy()
+        + beta_shifted * shifted.mean().mean(),
+        mu_shifted,
+        atol=1e-12,
+    )
+
+    # Equal averages across all assets (including centered returns) stay at the common average
+    # instead of dividing by zero or exploding from floating-point rounding.
+    equal = centered + 0.0004
+    mu_equal, alpha_equal, beta_equal = (
+        estimation_model.get_bodnar_okhrin_parolya_expected_returns(equal)
+    )
+    assert np.allclose(mu_equal, 0.0004, atol=1e-12)
+    assert (alpha_equal, beta_equal) == (0.0, 1.0)
+
+    mu_centered, alpha_centered, beta_centered = (
+        estimation_model.get_bodnar_okhrin_parolya_expected_returns(centered)
+    )
+    assert np.allclose(mu_centered, 0.0, atol=1e-12)
+    assert (alpha_centered, beta_centered) == (0.0, 1.0)
+
+
 def test_shrunk_and_gerber_covariances_match_the_libraries():
     returns, _ = _reference_returns()
     # PyPortfolioOpt 1.6.0 CovarianceShrinkage(frequency=1).shrunk_covariance(delta=0.1)

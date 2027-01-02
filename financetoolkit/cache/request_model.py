@@ -38,6 +38,8 @@ def redact_credentials(url: str) -> str:
         ),
         url,
     )
-    redacted = redacted.replace("?&", "?").replace("&&", "&").rstrip("?&")
+    redacted = re.sub(r"\?&+", "?", redacted)
+    redacted = re.sub(r"&{2,}", "&", redacted)
+    redacted = re.sub(r"[?&]+(?=$|#)", "", redacted)
 
     return redact(redacted)

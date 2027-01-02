@@ -3542,14 +3542,58 @@ def test_rolling_lo_sharpe_and_autocorrelation_penalty_stay_accurate_after_outli
             actual_lo, expected_lo, rtol=1e-7, atol=1e-8, equal_nan=True
         )
 
-    # Minimum window boundary: window=2 gives sqrt(2) for autocorrelation penalty;
-    # Lo Sharpe requires at least 30 observations.
-    np.testing.assert_allclose(
-        performance_model.get_autocorrelation_penalty(base, window=2).dropna(),
-        np.sqrt(2.0),
-        rtol=1e-12,
-    )
+    # Two returns are one pair, which has no correlation; Lo's Sharpe ratio needs 30 returns.
+    assert performance_model.get_autocorrelation_penalty(base, window=2).isna().all()
     assert performance_model.get_lo_sharpe_ratio(base, 252, window=20).isna().all()
+
+
+@pytest.mark.parametrize("periods_per_year", [12, 252])
+@pytest.mark.parametrize("lags", [None, 0, 5, 500])
+def test_rolling_lo_sharpe_ratio_equals_the_ratio_of_every_window(
+    periods_per_year, lags
+):
+    dates = pd.bdate_range("2020-01-02", periods=60)
+    noise = np.random.default_rng(7).normal(0.0005, 0.01, len(dates))
+    returns = pd.Series(noise, index=dates).ewm(span=3).mean()
+    window = 40
+
+    rolling = performance_model.get_lo_sharpe_ratio(
+        returns, periods_per_year, lags=lags, window=window
+    )
+
+    assert rolling.iloc[: window - 1].isna().all()
+    for end in range(window, len(returns) + 1):
+        expected = performance_model.get_lo_sharpe_ratio(
+            returns.iloc[end - window : end], periods_per_year, lags=lags
+        )
+        assert rolling.iloc[end - 1] == pytest.approx(expected, rel=1e-9, nan_ok=True)
+
+
+def test_rolling_lo_sharpe_and_autocorrelation_penalty_of_returns_that_barely_vary():
+    dates = pd.bdate_range("2020-01-02", periods=80)
+    noise = np.random.default_rng(7).normal(0.0, 1.0, len(dates))
+    constant = pd.Series(0.01, index=dates)
+    rounding = constant + 1e-17 * noise.round()
+    nearly_constant = constant + 1e-12 * noise
+    alternating = pd.Series(np.tile([0.01, -0.01], 40), index=dates)
+
+    for returns in (constant, rounding):
+        for window in (7, 40):
+            penalty = performance_model.get_autocorrelation_penalty(
+                returns, window=window
+            )
+            assert penalty.isna().all()
+        ratio = performance_model.get_lo_sharpe_ratio(returns, 252, window=40)
+        assert ratio.isna().all()
+
+    # A ratio of 1e10 or more is undefined, as without a window.
+    assert np.isnan(performance_model.get_lo_sharpe_ratio(nearly_constant, 252))
+    ratio = performance_model.get_lo_sharpe_ratio(nearly_constant, 252, window=40)
+    assert ratio.isna().all()
+
+    # An autocorrelation of -1 in every window: sqrt(1 + 2 * sum((n - k) / n)) = sqrt(n).
+    penalty = performance_model.get_autocorrelation_penalty(alternating, window=40)
+    np.testing.assert_allclose(penalty.dropna(), np.sqrt(40), rtol=1e-12)
 
 
 def test_co_moment_matches_the_standardized_formula_worked_out_by_hand():

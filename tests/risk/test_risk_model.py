@@ -1367,3 +1367,66 @@ def test_a_price_that_does_not_move_has_no_autocorrelation_or_volatility_multipl
     assert risk_model.get_autocorrelation(returns, lags=3).isna().all()
     significance = risk_model.get_move_significance(returns)
     assert significance["Volatility Multiple"].isna().all()
+
+
+def test_rolling_ui_and_drawdown_table_match_direct_calculation_across_edge_cases():
+    rng = np.random.default_rng(17)
+    dates = pd.bdate_range("2024-01-02", periods=60)
+    returns = pd.DataFrame(
+        {
+            "Full": rng.normal(0.0005, 0.015, 60),
+            "Gapped": np.where(
+                np.isin(np.arange(60), [0, 12, 25, 40]),
+                np.nan,
+                rng.normal(0.0005, 0.015, 60),
+            ),
+            "Constant": np.zeros(60),
+            "TotalLoss": np.concatenate(([0.05, -1.0], rng.normal(0.001, 0.01, 58))),
+        },
+        index=dates,
+    )
+
+    # Rolling UI matches direct calculation on each column's observed trading days.
+    for rolling in (5, 14, None):
+        for compound in (True, False):
+            for window in (2, 10):
+                result = risk_model.get_ui(
+                    returns,
+                    rolling=rolling,
+                    compound_returns=compound,
+                    window_size=window,
+                )
+                for col in returns.columns:
+                    compact = returns[col].dropna()
+                    assert (
+                        result.loc[returns.index[returns[col].isna()], col].isna().all()
+                    )
+                    for end in range(window - 1, len(compact)):
+                        sub = compact.iloc[end - window + 1 : end + 1]
+                        with np.errstate(divide="ignore", invalid="ignore"):
+                            expected = float(
+                                np.sqrt(
+                                    (
+                                        risk_model.drawdowns_of_windows(
+                                            sub.to_numpy().reshape(1, -1),
+                                            rolling=rolling,
+                                            compound_returns=compound,
+                                        )
+                                        ** 2
+                                    ).mean()
+                                )
+                            )
+                        np.testing.assert_allclose(
+                            result.loc[compact.index[end], col],
+                            expected,
+                            rtol=1e-11,
+                            atol=1e-12,
+                            equal_nan=True,
+                        )
+
+    # Drawdown table handles gapped, constant, and total-loss columns cleanly.
+    table = risk_model.get_drawdown_table(returns, top=5)
+    assert "Constant" not in table.index.get_level_values(0)
+    assert "TotalLoss" in table.index.get_level_values(0)
+    assert table.loc[("TotalLoss", 1), "Drawdown"] == pytest.approx(-1.0)
+    assert np.isnan(table.loc[("TotalLoss", 1), "Recovery"])

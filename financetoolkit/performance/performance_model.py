@@ -120,6 +120,42 @@ def get_covariance(
     return returns.cov(benchmark_returns)
 
 
+def _rolling_has_variation(
+    values: pd.Series | pd.DataFrame,
+    window: int,
+    *,
+    min_periods: int | None = None,
+) -> pd.Series | pd.DataFrame:
+    """
+    Rolling counterpart of `has_variation`: True where a window holds at least
+    `min_periods` observations whose observed range exceeds rounding noise.
+    """
+    required = window if min_periods is None else min_periods
+    roller = values.rolling(window=window, min_periods=required)
+    rolling_max = roller.max()
+    rolling_min = roller.min()
+    observed_range = rolling_max - rolling_min
+    max_abs = np.maximum(rolling_max.abs(), rolling_min.abs())
+    threshold = RETURN_ROUNDING * (1.0 + roller.count() * max_abs)
+    return (roller.count() >= required) & (observed_range > threshold)
+
+
+def _grouped_has_variation(
+    values: pd.DataFrame, groups: pd.Index | np.ndarray, *, min_count: int = 2
+) -> pd.DataFrame:
+    """
+    Per-group, per-column counterpart of `has_variation` over aligned observations.
+    """
+    grouped = values.groupby(groups)
+    counts = grouped.count()
+    group_max = grouped.max()
+    group_min = grouped.min()
+    observed_range = group_max - group_min
+    max_abs = np.maximum(group_max.abs(), group_min.abs())
+    threshold = RETURN_ROUNDING * (1.0 + counts * max_abs)
+    return (counts >= min_count) & (observed_range > threshold)
+
+
 @by_own_trading_days(compound=True)
 def get_beta(
     returns: pd.Series | pd.DataFrame,
@@ -184,13 +220,14 @@ def get_beta(
                 else benchmark_returns
             )
             benchmark = own_benchmark.where(frame[column].notna())
-            # A window in which the benchmark did not move (two equal returns) has no beta.
+            # A window in which the benchmark did not move beyond rounding has no beta.
             variance = benchmark.rolling(window=window).var()
+            valid = variance.gt(0) & _rolling_has_variation(benchmark, window)
             rolling_beta.loc[:, column] = get_covariance(
                 frame[column].rolling(window=window), benchmark
-            ) / variance.where(variance > 0)
+            ) / variance.where(valid)
 
-        return rolling_beta
+        return drop_non_finite(rolling_beta)
 
     # The covariance and the benchmark variance are taken over the same dates, those on
     # which both have a return. A benchmark variance over every date would bias the beta
@@ -214,9 +251,9 @@ def get_beta(
     ).groupby(groups).sum(min_count=2)
 
     # The mean of identical returns can round away from their common value, leaving a
-    # spurious positive variance. Check the observed range on each asset's shared dates, where
-    # returns calculated from prices are themselves off by about 1e-16.
-    beta = beta.where(benchmark_groups.max() - benchmark_groups.min() > RETURN_ROUNDING)
+    # spurious positive variance. Check variation on each asset's shared dates with the
+    # same rounding scale used by `has_variation`.
+    beta = beta.where(_grouped_has_variation(benchmark, groups))
 
     if within_period:
         return drop_non_finite(beta)
@@ -515,7 +552,9 @@ def _beta_of_sample(
             )
             complete = ~(np.isnan(asset) | np.isnan(shifts).any(axis=1))
 
-            if complete.sum() <= shifts.shape[1] + 1:
+            if complete.sum() <= shifts.shape[1] + 1 or not has_variation(
+                shifts[complete, lags]
+            ):
                 betas[column] = np.nan
                 continue
 
@@ -790,28 +829,47 @@ def get_frazzini_pedersen_beta(
 
     for column in frame.columns:
         # The benchmark is taken on the dates the asset has a return, so both windows hold the same days.
-        benchmark_log_returns = np.log1p(benchmark_returns.where(frame[column].notna()))
-        asset_volatility = (
-            asset_log_returns[column]
-            .rolling(volatility_window, min_periods=minimum_volatility_observations)
-            .std()
-        )
-        benchmark_volatility = benchmark_log_returns.rolling(
+        asset_log = asset_log_returns[column]
+        benchmark_log = np.log1p(benchmark_returns.where(frame[column].notna()))
+        asset_volatility = asset_log.rolling(
+            volatility_window, min_periods=minimum_volatility_observations
+        ).std()
+        benchmark_volatility = benchmark_log.rolling(
             volatility_window, min_periods=minimum_volatility_observations
         ).std()
         # Overlapping three-day returns: the sum of every three consecutive daily log returns.
-        correlation = (
-            asset_log_returns[column]
-            .rolling(3)
-            .sum()
-            .rolling(correlation_window, min_periods=minimum_correlation_observations)
-            .corr(benchmark_log_returns.rolling(3).sum())
+        asset_overlap = asset_log.rolling(3).sum()
+        benchmark_overlap = benchmark_log.rolling(3).sum()
+        correlation = asset_overlap.rolling(
+            correlation_window, min_periods=minimum_correlation_observations
+        ).corr(benchmark_overlap)
+        valid = (
+            asset_volatility.gt(0)
+            & benchmark_volatility.gt(0)
+            & _rolling_has_variation(
+                asset_log,
+                volatility_window,
+                min_periods=minimum_volatility_observations,
+            )
+            & _rolling_has_variation(
+                benchmark_log,
+                volatility_window,
+                min_periods=minimum_volatility_observations,
+            )
+            & _rolling_has_variation(
+                asset_overlap,
+                correlation_window,
+                min_periods=minimum_correlation_observations,
+            )
+            & _rolling_has_variation(
+                benchmark_overlap,
+                correlation_window,
+                min_periods=minimum_correlation_observations,
+            )
         )
         time_series_beta = (
-            correlation
-            * asset_volatility
-            / benchmark_volatility.where(benchmark_volatility > 0)
-        )
+            correlation * asset_volatility / benchmark_volatility
+        ).where(valid)
         beta[column] = shrinkage * time_series_beta + (1 - shrinkage) * prior_beta
 
     return beta
@@ -2396,154 +2454,6 @@ def get_sortino_ratio(
     raise TypeError("Expects pd.DataFrame, pd.Series inputs, no other value.")
 
 
-_MIN_LO_WINDOW = 30
-_AUTOCORR_CLOSED_FORM_LIMIT = 0.99
-
-
-def _block_window_sums(
-    values: np.ndarray, window: int, block_size: int | None = None
-) -> np.ndarray:
-    """
-    Sum of every rolling window of length `window` using two-ended prefix sums that reset
-    every `block_size` observations (default `window`). Because no window subtracts an
-    earlier block's running total, a large outlier in an earlier block cannot degrade
-    accuracy in later windows.
-    """
-    n = len(values)
-    n_windows = n - window + 1
-    block = window if block_size is None else block_size
-    n_blocks = (n + block - 1) // block
-    padded = np.zeros(n_blocks * block, dtype=np.float64)
-    padded[:n] = np.where(np.isfinite(values), values, 0.0)
-    blocks = padded.reshape(n_blocks, block)
-
-    pref = np.cumsum(blocks, axis=1).ravel()
-    suff = np.cumsum(blocks[:, ::-1], axis=1)[:, ::-1].ravel()
-
-    starts = np.arange(n_windows)
-    if block == window:
-        at_boundary = (starts % block) == 0
-        return np.where(
-            at_boundary,
-            pref[starts + window - 1],
-            suff[starts] + pref[starts + window - 1],
-        )
-
-    offset = starts % block
-    prev_idx = np.maximum(starts - 1, 0)
-    in_block = (offset + window) <= block
-    within_sum = np.where(
-        offset == 0,
-        pref[starts + window - 1],
-        pref[starts + window - 1] - pref[prev_idx],
-    )
-    return np.where(in_block, within_sum, suff[starts] + pref[starts + window - 1])
-
-
-def _block_median_center(
-    values: np.ndarray, block: int
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Split `values` into blocks of length `block` and shift each block by its median so
-    within-block squares and lag products stay centered near zero even when a block
-    contains a large outlier or missing values.
-    """
-    n = len(values)
-    n_blocks = (n + block - 1) // block
-    padded = np.zeros(n_blocks * block, dtype=np.float64)
-    padded[:n] = values
-    blocks = padded.reshape(n_blocks, block)
-    medians = np.zeros(n_blocks, dtype=np.float64)
-    has_finite = np.isfinite(blocks).any(axis=1)
-    if has_finite.any():
-        medians[has_finite] = np.nanmedian(blocks[has_finite], axis=1)
-    centers = np.repeat(medians, block)[:n]
-    shifted = np.where(np.isfinite(values), values - centers, values)
-    return shifted, centers
-
-
-def _block_dot_sums(
-    a: np.ndarray,
-    b: np.ndarray,
-    ca: np.ndarray,
-    cb: np.ndarray,
-    window: int,
-    block_size: int | None = None,
-) -> np.ndarray:
-    """Rolling sums of `(a + ca) * (b + cb)` split by term so small residuals stay accurate."""
-    return (
-        _block_window_sums(a * b, window, block_size)
-        + _block_window_sums(ca * b, window, block_size)
-        + _block_window_sums(a * cb, window, block_size)
-        + _block_window_sums(ca * cb, window, block_size)
-    )
-
-
-def _rolling_autocorrelation_penalty(series: pd.Series, window: int) -> np.ndarray:
-    """O(T) rolling autocorrelation penalty using median-centered two-ended block sums."""
-    values = series.to_numpy(dtype=np.float64)
-    n = len(values)
-    n_windows = n - window + 1
-    out = np.full(n, np.nan, dtype=np.float64)
-    if n_windows <= 0:
-        return out
-
-    finite_prefix = np.cumsum(np.isfinite(values))
-    complete = (
-        finite_prefix[window - 1 :] - np.concatenate(([0], finite_prefix[: n - window]))
-    ) == window
-    if not complete.any():
-        return out
-
-    shifted, centers = _block_median_center(values, window)
-    raw = np.where(np.isfinite(values), values, 0.0)
-    sx = _block_window_sums(raw, window)
-    win_means = sx / window
-    var_x = _block_dot_sums(shifted, shifted, centers, centers, window) - sx * win_means
-
-    rms = np.sqrt(np.maximum((var_x + sx * win_means) / window, 0.0))
-    min_var = (RETURN_ROUNDING * (1.0 + window * rms)) ** 2
-    if window == 2:  # noqa: PLR2004
-        rho = np.where(var_x > min_var, 1.0, np.nan)
-    else:
-        pair_count = window - 1
-        a, b = shifted[:-1], shifted[1:]
-        ca, cb = centers[:-1], centers[1:]
-        s_prev = _block_window_sums(raw[:-1], pair_count, window)
-        s_next = _block_window_sums(raw[1:], pair_count, window)
-        var_prev = _block_dot_sums(a, a, ca, ca, pair_count, window) - s_prev * (
-            s_prev / pair_count
-        )
-        var_next = _block_dot_sums(b, b, cb, cb, pair_count, window) - s_next * (
-            s_next / pair_count
-        )
-        cov = (
-            _block_dot_sums(a, b, ca, cb, pair_count, window)
-            - (s_prev / pair_count) * s_next
-        )
-        with np.errstate(divide="ignore", invalid="ignore"):
-            rho = np.where(
-                (var_x > min_var) & (var_prev > 0.0) & (var_next > 0.0),
-                np.minimum(np.abs(cov) / np.sqrt(var_prev * var_next), 1.0),
-                np.nan,
-            )
-
-    with np.errstate(divide="ignore", invalid="ignore"):
-        closed = (window * rho * (1.0 - rho) - rho + rho ** (window + 1)) / (
-            window * (1.0 - rho) ** 2
-        )
-        total = np.where(rho < _AUTOCORR_CLOSED_FORM_LIMIT, closed, np.nan)
-        if np.any(rho >= _AUTOCORR_CLOSED_FORM_LIMIT):
-            lags = np.arange(1, window, dtype=np.float64)
-            high = rho >= _AUTOCORR_CLOSED_FORM_LIMIT
-            total[high] = np.sum(
-                ((window - lags) / window) * (rho[high, None] ** lags), axis=1
-            )
-        out[window - 1 :] = np.where(complete, np.sqrt(1.0 + 2.0 * total), np.nan)
-
-    return out
-
-
 @by_own_trading_days(rolling_only=True)
 def get_autocorrelation_penalty(
     returns: np.ndarray | pd.Series | pd.DataFrame,
@@ -2598,18 +2508,8 @@ def get_autocorrelation_penalty(
     """
     validate_window("window", window, 2)
     if window is not None:
-        if isinstance(returns, pd.Series):
-            return pd.Series(
-                _rolling_autocorrelation_penalty(returns, window),
-                index=returns.index,
-                name=returns.name,
-            )
-        return pd.DataFrame(
-            {
-                column: _rolling_autocorrelation_penalty(returns[column], window)
-                for column in returns.columns
-            },
-            index=returns.index,
+        return apply_to_stacked_windows(
+            returns, window, autocorrelation_penalty_of_windows
         )
 
     if (
@@ -2647,6 +2547,33 @@ def get_autocorrelation_penalty(
             * np.sum((n_observations - lags) / n_observations * autocorrelation**lags)
         )
     )
+
+
+def autocorrelation_penalty_of_windows(windows: np.ndarray) -> np.ndarray:
+    """
+    Calculate the autocorrelation penalty of every window of returns, see `get_autocorrelation_penalty`.
+
+    Args:
+        windows (np.ndarray): The returns without missing values, a row per window.
+
+    Returns:
+        np.ndarray: The penalty per window, NaN for returns that do not vary.
+    """
+    n_observations = windows.shape[1]
+    current = windows[:, :-1] - windows[:, :-1].mean(axis=1, keepdims=True)
+    following = windows[:, 1:] - windows[:, 1:].mean(axis=1, keepdims=True)
+    lags = np.arange(1, n_observations)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        autocorrelation = np.abs((current * following).sum(axis=1)) / np.sqrt(
+            (current**2).sum(axis=1) * (following**2).sum(axis=1)
+        )
+        # Rounding can put a perfect correlation just above 1.
+        powers = np.minimum(autocorrelation, 1)[:, None] ** lags
+        weights = (n_observations - lags) / n_observations
+        penalty = np.sqrt(1 + 2 * (weights * powers).sum(axis=1))
+
+    return np.where(has_variation(windows.T), penalty, np.nan)
 
 
 def get_annualized_return(
@@ -5308,7 +5235,10 @@ def get_correlation(
     asset, benchmark = frame.where(both), benchmark.where(both)
 
     if window is not None:
-        correlation = asset.rolling(window=window).corr(benchmark)
+        valid = _rolling_has_variation(asset, window) & _rolling_has_variation(
+            benchmark, window
+        )
+        correlation = asset.rolling(window=window).corr(benchmark).where(valid)
         return drop_non_finite(correlation)
 
     within_period = frame.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
@@ -5322,7 +5252,10 @@ def get_correlation(
         (asset_deviation**2).groupby(groups).sum(min_count=2)
         * (benchmark_deviation**2).groupby(groups).sum(min_count=2)
     )
-    correlation = drop_non_finite(covariance / spread)
+    valid = _grouped_has_variation(asset, groups) & _grouped_has_variation(
+        benchmark, groups
+    )
+    correlation = drop_non_finite((covariance / spread).where(valid))
     if within_period:
         return correlation
     correlation = correlation.iloc[0]
@@ -6716,62 +6649,6 @@ def get_lo_annualization_factor(
     return float(q / np.sqrt(variance_ratio)) if variance_ratio > 0 else np.nan
 
 
-def _rolling_lo_sharpe_ratio(
-    series: pd.Series, periods_per_year: float, lags: int | None, window: int
-) -> np.ndarray:
-    """O(T * lags) rolling Lo (2002) Sharpe ratio using median-centered two-ended block sums."""
-    values = series.to_numpy(dtype=np.float64)
-    n = len(values)
-    n_windows = n - window + 1
-    out = np.full(n, np.nan, dtype=np.float64)
-    if n_windows <= 0 or window < _MIN_LO_WINDOW:
-        return out
-
-    finite_prefix = np.cumsum(np.isfinite(values))
-    complete = (
-        finite_prefix[window - 1 :] - np.concatenate(([0], finite_prefix[: n - window]))
-    ) == window
-    if not complete.any():
-        return out
-
-    q = int(round(periods_per_year))
-    max_lag = get_newey_west_lags(window) if lags is None else lags
-    max_lag = max(0, min(max_lag, q - 1, window - 2))
-
-    shifted, centers = _block_median_center(values, window)
-    raw = np.where(np.isfinite(values), values, 0.0)
-    sx = _block_window_sums(raw, window)
-    win_means = sx / window
-    var_sum = (
-        _block_dot_sums(shifted, shifted, centers, centers, window) - sx * win_means
-    )
-
-    weighted = np.zeros(n_windows, dtype=np.float64)
-    for lag in range(1, max_lag + 1):
-        pair_count = window - lag
-        left, right = shifted[:-lag], shifted[lag:]
-        c_left, c_right = centers[:-lag], centers[lag:]
-        s_left = _block_window_sums(raw[:-lag], pair_count, window)
-        s_right = _block_window_sums(raw[lag:], pair_count, window)
-        s_prod = _block_dot_sums(left, right, c_left, c_right, pair_count, window)
-        cov_lag = s_prod - win_means * (s_left + s_right) + pair_count * win_means**2
-        with np.errstate(divide="ignore", invalid="ignore"):
-            rho_lag = cov_lag / var_sum + pair_count / (window * (window - 1))
-        weighted += (q - lag) * rho_lag
-
-    variance = var_sum / (window - 1)
-    factor_sq = q + 2.0 * weighted
-    rms = np.sqrt(np.maximum((var_sum + sx * win_means) / window, 0.0))
-    min_var = (RETURN_ROUNDING * (1.0 + window * rms)) ** 2
-    valid = complete & (var_sum > min_var) & (variance > 0.0) & (factor_sq > 0.0)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        eta = q / np.sqrt(factor_sq)
-        sharpe = win_means / np.sqrt(variance)
-        out[window - 1 :] = np.where(valid, eta * sharpe, np.nan)
-
-    return out
-
-
 @by_own_trading_days(rolling_only=True)
 def get_lo_sharpe_ratio(
     excess_returns: pd.Series | pd.DataFrame,
@@ -6836,22 +6713,14 @@ def get_lo_sharpe_ratio(
     """
     validate_window("window", window, 2)
     if window is not None:
-        if isinstance(excess_returns, pd.Series):
-            return pd.Series(
-                _rolling_lo_sharpe_ratio(
-                    excess_returns, periods_per_year, lags, window
+        return remove_undefined_ratios(
+            apply_to_stacked_windows(
+                excess_returns,
+                window,
+                lambda windows: lo_sharpe_ratio_of_windows(
+                    windows, periods_per_year, lags
                 ),
-                index=excess_returns.index,
-                name=excess_returns.name,
             )
-        return pd.DataFrame(
-            {
-                column: _rolling_lo_sharpe_ratio(
-                    excess_returns[column], periods_per_year, lags, window
-                )
-                for column in excess_returns.columns
-            },
-            index=excess_returns.index,
         )
 
     if isinstance(excess_returns, pd.DataFrame):
@@ -6893,6 +6762,45 @@ def get_lo_sharpe_ratio(
     return remove_undefined_ratios(
         (values.mean() / values.std(ddof=1)) * get_lo_annualization_factor(rho, q)
     )
+
+
+def lo_sharpe_ratio_of_windows(
+    windows: np.ndarray, periods_per_year: float, lags: int | None
+) -> np.ndarray:
+    """
+    Calculate the Sharpe ratio of Lo (2002) of every window of excess returns, see `get_lo_sharpe_ratio`.
+
+    Args:
+        windows (np.ndarray): The excess returns without missing values, a row per window.
+        periods_per_year (float): The number of periods q the Sharpe ratio is scaled to.
+        lags (int | None): The autocorrelations to include, by default the lags of Newey and West.
+
+    Returns:
+        np.ndarray: The ratio per window, NaN with fewer than 30 returns or returns that do not vary.
+    """
+    n = windows.shape[1]
+
+    if n < 30:  # noqa: PLR2004
+        return np.full(len(windows), np.nan)
+
+    q = int(round(periods_per_year))
+    lags = get_newey_west_lags(n) if lags is None else lags
+    lags = max(0, min(lags, q - 1, n - 2))
+
+    mean = windows.mean(axis=1)
+    deviation = windows - mean[:, None]
+    variance = (deviation**2).sum(axis=1)
+    variance_ratio = np.full(len(windows), float(q))
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for lag in range(1, lags + 1):
+            # The autocorrelation with Moran's (1948) correction, as in `get_lo_sharpe_ratio`.
+            rho = (deviation[:, :-lag] * deviation[:, lag:]).sum(axis=1) / variance
+            variance_ratio += 2 * (q - lag) * (rho + (n - lag) / (n * (n - 1)))
+
+        ratio = mean / np.sqrt(variance / (n - 1)) * q / np.sqrt(variance_ratio)
+
+    return np.where(has_variation(windows.T) & (variance_ratio > 0), ratio, np.nan)
 
 
 def get_sharpe_ratio_standard_error(
@@ -7467,11 +7375,6 @@ def get_r_squared(
     """
     validate_window("window", window, 2)
     benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
-    if window is not None:
-        return (returns.rolling(window).corr(benchmark_returns) ** 2).replace(
-            [np.inf, -np.inf], np.nan
-        )
-
     if not isinstance(returns, pd.DataFrame | pd.Series):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
@@ -7481,18 +7384,38 @@ def get_r_squared(
     both = frame.notna() & benchmark.notna()
     asset, benchmark = frame.where(both), benchmark.where(both)
 
+    if window is not None:
+        valid = _rolling_has_variation(asset, window) & _rolling_has_variation(
+            benchmark, window
+        )
+        correlation = drop_non_finite(asset.rolling(window).corr(benchmark))
+        r_squared = (
+            (correlation**2)
+            .where(valid & (window >= MINIMUM_REGRESSION_WINDOW))
+            .clip(upper=1.0)
+        )
+        return r_squared if isinstance(returns, pd.DataFrame) else r_squared.iloc[:, 0]
+
     within_period = frame.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
     groups = frame.index.get_level_values(0) if within_period else np.zeros(len(frame))
+
+    valid = _grouped_has_variation(
+        asset, groups, min_count=MINIMUM_REGRESSION_WINDOW
+    ) & _grouped_has_variation(benchmark, groups, min_count=MINIMUM_REGRESSION_WINDOW)
 
     asset = asset - asset.groupby(groups).transform("mean")
     benchmark = benchmark - benchmark.groupby(groups).transform("mean")
 
     # The degrees of freedom cancel out in the ratio.
-    r_squared = (asset * benchmark).groupby(groups).sum(min_count=3) ** 2 / (
-        (asset**2).groupby(groups).sum(min_count=3)
-        * (benchmark**2).groupby(groups).sum(min_count=3)
-    )
-    r_squared = r_squared.replace([np.inf, -np.inf], np.nan)
+    r_squared = (
+        (asset * benchmark).groupby(groups).sum(min_count=MINIMUM_REGRESSION_WINDOW)
+        ** 2
+        / (
+            (asset**2).groupby(groups).sum(min_count=MINIMUM_REGRESSION_WINDOW)
+            * (benchmark**2).groupby(groups).sum(min_count=MINIMUM_REGRESSION_WINDOW)
+        )
+    ).where(valid)
+    r_squared = drop_non_finite(r_squared).clip(upper=1.0)
 
     if within_period:
         return r_squared

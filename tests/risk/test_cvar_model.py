@@ -274,6 +274,51 @@ def test_get_cvar_cornish_fisher_matches_performance_analytics_on_a_long_sample(
     )
 
 
+def test_rolling_cvar_historic_matches_percentile_across_alpha_ties_and_gaps():
+    dates = pd.bdate_range("2024-01-02", periods=30)
+    returns = pd.DataFrame(
+        {
+            "Continuous": np.linspace(-0.05, 0.04, 30),
+            "Ties": np.tile([-0.03, -0.01, 0.0, 0.02, 0.05], 6),
+            "Gapped": np.where(
+                np.isin(np.arange(30), [0, 7, 15, 29]),
+                np.nan,
+                np.linspace(-0.04, 0.03, 30),
+            ),
+        },
+        index=dates,
+    )
+
+    for alpha in (0.0, 0.05, 0.25, 0.5, 1.0):
+        for window in (1, 5, 10):
+            rolling = cvar_model.get_cvar_historic(returns, alpha=alpha, window=window)
+            for col in returns.columns:
+                series = returns[col]
+                compact = series.dropna()
+                expected_compact = cvar_model.get_cvar_historic(
+                    compact, alpha=alpha, window=window
+                )
+                assert rolling.loc[series.index[series.isna()], col].isna().all()
+                np.testing.assert_allclose(
+                    rolling.loc[compact.index, col].to_numpy(),
+                    expected_compact.to_numpy(),
+                    rtol=1e-13,
+                    atol=1e-14,
+                    equal_nan=True,
+                )
+                # Also verify directly against np.percentile on every complete compact window.
+                for end in range(window - 1, len(compact)):
+                    sub = compact.iloc[end - window + 1 : end + 1].to_numpy()
+                    var = np.percentile(sub, alpha * 100)
+                    expected = sub[sub <= var].mean()
+                    np.testing.assert_allclose(
+                        rolling.loc[compact.index[end], col],
+                        expected,
+                        rtol=1e-13,
+                        atol=1e-14,
+                    )
+
+
 def test_get_cvar_cornish_fisher_matches_the_edgeworth_integral():
     returns = pd.Series(
         stats.t.rvs(6, size=3000, random_state=np.random.default_rng(1)) * 0.01

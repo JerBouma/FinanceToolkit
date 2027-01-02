@@ -125,7 +125,9 @@ def get_bodnar_okhrin_parolya_expected_returns(
 
     Returns:
         tuple[pd.Series, float, float]: The expected return per asset per period and the
-            weights α of the averages and β of the target.
+            weights α of the averages and β of the target. With a grand mean of 0 the target is
+            a vector of ones, so β is the return it adds to every asset. Averages that are all
+            the same are returned as they are, with α 0 and β 1.
     """
     periods, assets = returns.shape
     if periods <= assets:
@@ -2440,9 +2442,8 @@ def get_optimal_number_of_clusters(
         return labels
 
     def quality(silhouettes: np.ndarray) -> float:
-        spread = silhouettes.std()
-        if spread > 0:
-            return float(silhouettes.mean() / spread)
+        if has_variation(silhouettes):
+            return float(silhouettes.mean() / silhouettes.std())
         return np.inf if silhouettes.mean() > 0 else -np.inf
 
     def cluster_qualities(silhouettes: np.ndarray, labels: np.ndarray) -> dict:
@@ -2450,7 +2451,7 @@ def get_optimal_number_of_clusters(
         return {
             label: float(values.mean() / values.std())
             for label in np.unique(labels)
-            if (values := silhouettes[labels == label]).std() > 0
+            if has_variation(values := silhouettes[labels == label])
         }
 
     def base(points: np.ndarray, largest: int) -> tuple[np.ndarray, np.ndarray]:

@@ -99,7 +99,7 @@ def skill_text(prompt: dict, rules: str) -> str:
 
 def generated_skills() -> dict[str, str]:
     """The workflow skills written from the server's prompts, per `skills/<name>/SKILL.md` path."""
-    config = yaml.safe_load(CONFIG.read_text())
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     rules = config.get("prompt_rules", "")
     return {
         f"skills/{skill_name(prompt['name'])}/SKILL.md": skill_text(prompt, rules)
@@ -107,14 +107,23 @@ def generated_skills() -> dict[str, str]:
     }
 
 
+def text_file(path: Path) -> bytes:
+    """
+    A text file of the plugin with LF line endings, as in the repository. A Windows checkout
+    (Git's core.autocrlf) has CRLF, which the front matter of a skill can't start with, and the
+    ZIP would differ from one built elsewhere.
+    """
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
 def files() -> dict[str, bytes]:
     """Every file of the package, per path inside the ZIP (the plugin root is the ZIP root)."""
     package = {
-        "plugin.json": (PLUGIN / "plugin.json").read_bytes(),
-        "mcp.json": (PLUGIN / "mcp.json").read_bytes(),
-        "skills/get-started/SKILL.md": (
+        "plugin.json": text_file(PLUGIN / "plugin.json"),
+        "mcp.json": text_file(PLUGIN / "mcp.json"),
+        "skills/get-started/SKILL.md": text_file(
             PLUGIN / "skills/get-started/SKILL.md"
-        ).read_bytes(),
+        ),
         "assets/logo.png": ICON.read_bytes(),
         "assets/icon.png": ICON.read_bytes(),
     }

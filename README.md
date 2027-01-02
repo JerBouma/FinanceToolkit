@@ -546,7 +546,15 @@ More in the [Portfolio](https://www.jeroenbouma.com/projects/financetoolkit/docs
 
 # MCP Server
 
-The [Finance Toolkit MCP server](https://www.jeroenbouma.com/projects/financetoolkit/mcp) gives AI assistants the Finance Toolkit's calculations, so the numbers in an answer come from a documented formula instead of the model. The hosted server needs nothing installed. The first time your assistant uses it, a browser page asks for your [FMP API key](https://www.jeroenbouma.com/fmp), once. Every assistant connects to the same server URL:
+The [Finance Toolkit MCP server](https://www.jeroenbouma.com/projects/financetoolkit/mcp) gives AI assistants the Finance Toolkit's calculations, so the numbers in an answer come from a documented formula instead of the model.
+
+---
+
+<b><div align="center">See example questions with their answer and the Python code in the Playground, <a href="https://www.jeroenbouma.com/playground?server=ft">here</a>.</div></b>
+
+---
+
+The hosted server needs nothing installed. The first time your assistant uses it, a browser page asks for your [FMP API key](https://www.jeroenbouma.com/fmp), once. Every assistant connects to the same server URL:
 
 ```text
 https://financetoolkit.jeroenbouma.com/mcp
@@ -584,7 +592,7 @@ To run the server on your own machine instead, one command finds your clients' c
 uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup
 ```
 
-The [local guides](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients) show how to add it by hand. To see answers before setting anything up, try the [Playground](https://www.jeroenbouma.com/projects/mcp-chat?server=ft).
+The [local guides](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients) show how to add it by hand.
 
 # Questions & Answers
 

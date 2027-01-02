@@ -868,6 +868,72 @@ def test_the_expectile_var_matches_the_normal_expectile():
     )
 
 
+def test_vectorized_expectile_kernel_and_gpd_match_reference_across_edge_cases():
+    rng = np.random.default_rng(77)
+    # Span multiple internal chunk sizes (> 64 columns) with NaNs, constant, and short columns.
+    df = pd.DataFrame(
+        {
+            "Normal": rng.normal(0.0, 0.01, 200),
+            "WithNaN": np.where(
+                np.arange(200) % 17 == 0, np.nan, rng.standard_t(5, 200) * 0.01
+            ),
+            "Const": np.full(200, 0.005),
+            "Single": np.concatenate([[0.01], np.full(199, np.nan)]),
+            "Empty": np.full(200, np.nan),
+            **{f"C{i}": rng.normal(0.0002, 0.015, 200) for i in range(70)},
+        }
+    )
+
+    # Expectile DataFrame matches scalar get_expectile column-by-column.
+    exp_df = var_model.get_var_expectile(df, 0.05)
+    for col in df.columns:
+        ref = var_model.get_expectile(df[col].dropna().to_numpy(dtype=float), 0.05)
+        np.testing.assert_allclose(
+            exp_df[col], ref, rtol=1e-11, atol=1e-12, equal_nan=True
+        )
+
+    # Expectile within_period matches per-period calls.
+    within = pd.concat({"P1": df.iloc[:100], "P2": df.iloc[100:]})
+    within.index = pd.MultiIndex.from_arrays(
+        [within.index.get_level_values(0), np.arange(len(within))]
+    )
+    exp_wp = var_model.get_var_expectile(within, 0.05)
+    pd.testing.assert_series_equal(
+        exp_wp.loc["P1"],
+        var_model.get_var_expectile(df.iloc[:100], 0.05),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        exp_wp.loc["P2"],
+        var_model.get_var_expectile(df.iloc[100:], 0.05),
+        check_names=False,
+    )
+
+    # Kernel VaR and within_period kernel VaR match scalar brentq reference.
+    vk_wp = var_model.get_var_kernel(within, 0.05)
+    for period, sub in [("P1", df.iloc[:100]), ("P2", df.iloc[100:])]:
+        expected = var_model.get_var_kernel(sub, 0.05)
+        np.testing.assert_allclose(
+            vk_wp.loc[period].to_numpy(),
+            expected.to_numpy(),
+            rtol=1e-12,
+            atol=1e-12,
+            equal_nan=True,
+        )
+
+    # GPD DataFrame fit matches single-column fit_generalized_pareto on every column.
+    gpd_df = var_model.get_generalized_pareto_fit(df, threshold_percentile=0.90)
+    for col in df.columns:
+        ref = var_model.get_generalized_pareto_fit(df[col], threshold_percentile=0.90)
+        np.testing.assert_allclose(
+            gpd_df[col].to_numpy(),
+            ref.to_numpy(),
+            rtol=1e-5,
+            atol=1e-10,
+            equal_nan=True,
+        )
+
+
 def test_the_expectile_var_balances_the_weighted_gains_and_losses():
     returns = pd.DataFrame(
         {"A": [-0.05, -0.02, 0.01, 0.03, 0.04], "B": [0.01] * 5},

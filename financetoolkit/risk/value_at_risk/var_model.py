@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from scipy import optimize, stats
 from scipy.optimize import brentq
+from scipy.special import ndtr, ndtri
 
 from financetoolkit.helpers import concat_periods, periods_to_rows
 from financetoolkit.risk import risk_model
@@ -61,6 +62,34 @@ MINIMUM_SPREAD_OBSERVATIONS = 2
 
 # A GARCH fit needs a long sample: as rugarch's ugarchfit, at least 100 returns per fit.
 MINIMUM_GARCH_OBSERVATIONS = 100
+
+# Cache-friendly column/row tile sizes and mathematical constants for vectorized VaR/GPD solvers.
+_INV_SQRT_2PI = 1.0 / np.sqrt(2.0 * np.pi)
+_KERNEL_CHUNK_ROWS = 64
+_EXPECTILE_CHUNK_COLS = 64
+_GPD_COL_CHUNK = 64
+_GPD_GRID_CHUNK = 32
+_GPD_PARABOLIC_ROUNDS = 8
+_GPD_GOLDEN_STEPS = 60
+_INV_PHI = (np.sqrt(5.0) - 1.0) / 2.0
+_GPD_REFINEMENT_TOL = 1e-12
+_KERNEL_SOLVER_TOL = 1e-14
+_KERNEL_MAX_ITER = 40
+_HALF = 0.5
+_QUARTER = 0.25
+_PARABOLIC_DENOM_MIN = -1e-30
+_MIN_KERNEL_OBS = risk_model.MINIMUM_QUANTILE_OBSERVATIONS
+_MIN_EXPECTILE_OBS = _MIN_KERNEL_OBS
+
+_GPD_FIT_INDEX = [
+    "Threshold",
+    "Exceedances",
+    "Exceedance Probability",
+    "Shape (xi)",
+    "Scale (beta)",
+    "Shape Standard Error",
+    "Scale Standard Error",
+]
 
 
 @by_own_trading_days(rolling_only=True)
@@ -173,16 +202,85 @@ def get_var_expectile(
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
     if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
-        result = returns.groupby(level=0, sort=False).agg(
-            lambda column: get_expectile(column.dropna().to_numpy(dtype=float), alpha)
-        )
+        periods = returns.index.get_level_values(0).unique()
+        period_data_list = []
+
+        for sub_period in periods:
+            period_data = _expectiles_dataframe(returns.loc[sub_period], alpha)
+            period_data.name = sub_period
+
+            if not period_data.empty:
+                period_data_list.append(period_data)
+
+        result = concat_periods(
+            period_data_list, returns.columns, periods[:0], axis=1
+        ).T
         result.index.name = None
 
         return result
 
-    return returns.apply(
-        lambda column: get_expectile(column.dropna().to_numpy(dtype=float), alpha)
-    )
+    return _expectiles_dataframe(returns, alpha)
+
+
+def _expectiles_dataframe(returns: pd.DataFrame, alpha: float) -> pd.Series:
+    """
+    Exact vectorized piecewise-linear alpha-expectiles across all columns of a DataFrame.
+
+    Sorting each L2-sized column block contiguously along time gives sorted observations
+    and prefix sums. At each sorted observation, the asymmetric balance function is strictly
+    decreasing, so counting the knots with positive balance yields the exact closed-form
+    root between adjacent observations.
+    """
+    n_cols = len(returns.columns)
+    if n_cols == 0:
+        return pd.Series(dtype=float, index=returns.columns)
+    n_rows = len(returns)
+    if n_rows < _MIN_EXPECTILE_OBS:
+        return pd.Series(np.nan, index=returns.columns, dtype=float)
+
+    values = returns.to_numpy(dtype=float)
+    out = np.full(n_cols, np.nan, dtype=np.float64)
+    one_minus_2a = 1.0 - 2.0 * alpha
+
+    for start in range(0, n_cols, _EXPECTILE_CHUNK_COLS):
+        end = min(start + _EXPECTILE_CHUNK_COLS, n_cols)
+        sorted_rows = np.sort(np.ascontiguousarray(values[:, start:end].T), axis=1)
+        counts = np.sum(np.isfinite(sorted_rows), axis=1)
+        valid = counts >= _MIN_EXPECTILE_OBS
+        if not valid.any():
+            continue
+
+        sv = sorted_rows[valid]
+        cv = counts[valid]
+        row_idx = np.arange(sv.shape[0])
+        non_const = sv[row_idx, cv - 1] > sv[:, 0]
+        if not non_const.any():
+            continue
+
+        sv = sv[non_const]
+        cv = cv[non_const]
+        row_idx = np.arange(sv.shape[0])
+        sv_clean = np.where(np.arange(sv.shape[1])[None, :] < cv[:, None], sv, 0.0)
+        prefix = np.zeros((sv_clean.shape[0], sv_clean.shape[1] + 1), dtype=np.float64)
+        np.cumsum(sv_clean, axis=1, out=prefix[:, 1:])
+        total = prefix[row_idx, cv]
+        ks = np.arange(sv_clean.shape[1], dtype=np.float64)[None, :]
+        in_range = np.arange(sv_clean.shape[1])[None, :] < cv[:, None]
+        balance = np.where(
+            in_range,
+            alpha * total[:, None]
+            + one_minus_2a * prefix[:, :-1]
+            - (ks + alpha * (cv[:, None] - 2.0 * ks)) * sv_clean,
+            -np.inf,
+        )
+        k_star = np.sum(balance > 0.0, axis=1)
+        p_star = prefix[row_idx, k_star]
+        denom = k_star + alpha * (cv - 2 * k_star)
+        roots = (alpha * total + one_minus_2a * p_star) / denom
+        target_indices = np.flatnonzero(valid)[non_const] + start
+        out[target_indices] = roots
+
+    return pd.Series(out, index=returns.columns, dtype=float)
 
 
 def get_var_gaussian(
@@ -268,6 +366,107 @@ def get_kernel_bandwidth(samples: np.ndarray) -> np.ndarray:
     return samples.std(axis=1, ddof=1) * (4 / (3 * samples.shape[1])) ** 0.2
 
 
+def _var_kernel_solve_with_bw(
+    samples: np.ndarray, bandwidth: np.ndarray, alpha: float
+) -> np.ndarray:
+    """
+    Solve the smoothed Gaussian kernel VaR equation for every row of `samples` using
+    precomputed row `bandwidth` values in L2-resident chunks via safeguarded Newton-Raphson.
+    """
+    result = samples[:, 0].astype(float).copy()
+    valid = np.flatnonzero(bandwidth > 0)
+    if valid.size == 0:
+        return result
+
+    n_cols = samples.shape[1]
+    z_alpha = float(ndtri(alpha))
+    bw_scale = z_alpha / ((4.0 / (3.0 * n_cols)) ** 0.2)
+
+    m_max = min(_KERNEL_CHUNK_ROWS, valid.size)
+    z_buf = np.empty((m_max, n_cols), dtype=np.float64)
+    e_buf = np.empty((m_max, n_cols), dtype=np.float64)
+    q_buf = np.empty(m_max, dtype=np.float64)
+    lo_buf = np.empty(m_max, dtype=np.float64)
+    hi_buf = np.empty(m_max, dtype=np.float64)
+    f_buf = np.empty(m_max, dtype=np.float64)
+    df_buf = np.empty(m_max, dtype=np.float64)
+    inv_h_buf = np.empty(m_max, dtype=np.float64)
+    q_next_buf = np.empty(m_max, dtype=np.float64)
+    neg_buf = np.empty(m_max, dtype=bool)
+    pos_buf = np.empty(m_max, dtype=bool)
+
+    # Batched safeguarded Newton-Raphson over scipy.special.ndtr in L2-resident chunks.
+    for start in range(0, valid.size, _KERNEL_CHUNK_ROWS):
+        idx = valid[start : start + _KERNEL_CHUNK_ROWS]
+        m = len(idx)
+        vals = samples[idx]
+        h = bandwidth[idx]
+        inv_h = inv_h_buf[:m]
+        np.reciprocal(h, out=inv_h)
+
+        lo = lo_buf[:m]
+        hi = hi_buf[:m]
+        np.min(vals, axis=1, out=lo)
+        np.max(vals, axis=1, out=hi)
+        mean_v = vals.mean(axis=1)
+
+        q = q_buf[:m]
+        np.multiply(h, bw_scale, out=q)
+        np.add(q, mean_v, out=q)
+        lo -= 10.0 * h
+        hi += 10.0 * h
+        np.clip(q, lo, hi, out=q)
+
+        z = z_buf[:m]
+        e = e_buf[:m]
+        f = f_buf[:m]
+        df = df_buf[:m]
+        q_next = q_next_buf[:m]
+        neg = neg_buf[:m]
+        pos = pos_buf[:m]
+
+        for _ in range(_KERNEL_MAX_ITER):
+            np.subtract(q[:, None], vals, out=z)
+            np.multiply(z, inv_h[:, None], out=z)
+            ndtr(z, out=e)
+            np.mean(e, axis=1, out=f)
+            np.subtract(f, alpha, out=f)
+
+            np.less(f, 0.0, out=neg)
+            np.greater(f, 0.0, out=pos)
+            np.copyto(lo, q, where=neg)
+            np.copyto(hi, q, where=pos)
+
+            np.multiply(z, z, out=e)
+            np.multiply(e, -_HALF, out=e)
+            np.exp(e, out=e)
+            np.mean(e, axis=1, out=df)
+            np.multiply(df, _INV_SQRT_2PI * inv_h, out=df)
+
+            done = (np.abs(f) <= _KERNEL_SOLVER_TOL) | ((hi - lo) <= _KERNEL_SOLVER_TOL)
+            if done.all():
+                break
+
+            np.divide(f, df, out=q_next)
+            np.subtract(q, q_next, out=q_next)
+            in_bracket = (q_next > lo) & (q_next < hi) & np.isfinite(q_next)
+            mid = _HALF * (lo + hi)
+            np.copyto(mid, q_next, where=in_bracket)
+            np.copyto(q, mid, where=~done)
+
+        result[idx] = q
+
+    return result
+
+
+def _var_kernel_samples_with_bw(
+    samples: np.ndarray, alpha: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return both kernel VaR and Silverman bandwidth for every row of `samples`."""
+    bandwidth = get_kernel_bandwidth(samples)
+    return _var_kernel_solve_with_bw(samples, bandwidth, alpha), bandwidth
+
+
 def get_var_kernel_samples(samples: np.ndarray, alpha: float) -> np.ndarray:
     """
     Calculate the kernel Value at Risk of every row of returns without missing values: the
@@ -287,24 +486,182 @@ def get_var_kernel_samples(samples: np.ndarray, alpha: float) -> np.ndarray:
     Returns:
         np.ndarray: The VaR of every row as a return, negative for a loss.
     """
-    bandwidth = get_kernel_bandwidth(samples)
-    result = samples[:, 0].astype(float)
+    return _var_kernel_samples_with_bw(samples, alpha)[0]
 
-    for row in np.flatnonzero(bandwidth > 0):
-        values, width = samples[row], bandwidth[row]
-        # The kernel distribution function is below alpha ten bandwidths under the lowest
-        # return and above it ten bandwidths over the highest.
-        result[row] = brentq(
-            lambda quantile, values=values, width=width: stats.norm.cdf(
-                (quantile - values) / width
-            ).mean()
-            - alpha,
-            values.min() - 10 * width,
-            values.max() + 10 * width,
-            xtol=1e-14,
-        )
+
+def _var_kernel_ragged(
+    samples: np.ndarray, counts: np.ndarray, alpha: float
+) -> np.ndarray:
+    """
+    Batched safeguarded Newton-Raphson kernel VaR for rows with variable valid lengths
+    `counts` (rows in `samples` are NaN-padded beyond `counts[i]`, or all-NaN when
+    `counts[i] == 0`). Returns NaN for rows with fewer than 2 valid observations or zero
+    spread, and `samples[i, 0]` for constant non-empty rows.
+    """
+    n_rows, max_cols = samples.shape
+    result = np.full(n_rows, np.nan, dtype=np.float64)
+    if n_rows == 0 or max_cols == 0:
+        return result
+
+    valid_mask = np.arange(max_cols)[None, :] < counts[:, None]
+    safe_counts = np.where(counts > 0, counts, 1).astype(np.float64)
+    vals_zero = np.where(valid_mask, samples, 0.0)
+    means = vals_zero.sum(axis=1) / safe_counts
+    diffs = np.where(valid_mask, samples - means[:, None], 0.0)
+    variances = (diffs * diffs).sum(axis=1) / np.where(counts > 1, counts - 1, 1)
+    stds = np.sqrt(np.maximum(variances, 0.0))
+
+    row_min = np.where(valid_mask, samples, np.inf).min(axis=1)
+    row_max = np.where(valid_mask, samples, -np.inf).max(axis=1)
+    constant = (counts >= _MIN_KERNEL_OBS) & (row_max == row_min)
+    result[constant] = row_min[constant]
+
+    active_rows = np.flatnonzero((counts >= _MIN_KERNEL_OBS) & (stds > 0.0))
+    if active_rows.size == 0:
+        return result
+
+    bw_factor = (4.0 / (3.0 * safe_counts)) ** 0.2
+    bandwidth = stds * bw_factor
+    z_alpha = float(ndtri(alpha))
+
+    m_max = min(_KERNEL_CHUNK_ROWS, active_rows.size)
+    z_buf = np.empty((m_max, max_cols), dtype=np.float64)
+    e_buf = np.empty((m_max, max_cols), dtype=np.float64)
+    q_buf = np.empty(m_max, dtype=np.float64)
+    lo_buf = np.empty(m_max, dtype=np.float64)
+    hi_buf = np.empty(m_max, dtype=np.float64)
+    f_buf = np.empty(m_max, dtype=np.float64)
+    df_buf = np.empty(m_max, dtype=np.float64)
+    inv_h_buf = np.empty(m_max, dtype=np.float64)
+    q_next_buf = np.empty(m_max, dtype=np.float64)
+    neg_buf = np.empty(m_max, dtype=bool)
+    pos_buf = np.empty(m_max, dtype=bool)
+    pad_mask_buf = np.empty((m_max, max_cols), dtype=bool)
+
+    for start in range(0, active_rows.size, _KERNEL_CHUNK_ROWS):
+        idx = active_rows[start : start + _KERNEL_CHUNK_ROWS]
+        m = len(idx)
+        vals = np.where(valid_mask[idx], samples[idx], 0.0)
+        pmask = pad_mask_buf[:m]
+        np.logical_not(valid_mask[idx], out=pmask)
+        cnt_f = safe_counts[idx]
+        h = bandwidth[idx]
+        inv_h = inv_h_buf[:m]
+        np.reciprocal(h, out=inv_h)
+
+        lo = lo_buf[:m]
+        hi = hi_buf[:m]
+        np.copyto(lo, row_min[idx])
+        np.copyto(hi, row_max[idx])
+        q = q_buf[:m]
+        np.multiply(h, z_alpha / bw_factor[idx], out=q)
+        np.add(q, means[idx], out=q)
+        lo -= 10.0 * h
+        hi += 10.0 * h
+        np.clip(q, lo, hi, out=q)
+
+        z = z_buf[:m]
+        e = e_buf[:m]
+        f = f_buf[:m]
+        df = df_buf[:m]
+        q_next = q_next_buf[:m]
+        neg = neg_buf[:m]
+        pos = pos_buf[:m]
+
+        for _ in range(_KERNEL_MAX_ITER):
+            np.subtract(q[:, None], vals, out=z)
+            np.multiply(z, inv_h[:, None], out=z)
+            ndtr(z, out=e)
+            np.putmask(e, pmask, 0.0)
+            np.sum(e, axis=1, out=f)
+            np.divide(f, cnt_f, out=f)
+            np.subtract(f, alpha, out=f)
+
+            np.less(f, 0.0, out=neg)
+            np.greater(f, 0.0, out=pos)
+            np.copyto(lo, q, where=neg)
+            np.copyto(hi, q, where=pos)
+
+            np.multiply(z, z, out=e)
+            np.multiply(e, -_HALF, out=e)
+            np.exp(e, out=e)
+            np.putmask(e, pmask, 0.0)
+            np.sum(e, axis=1, out=df)
+            np.multiply(df, _INV_SQRT_2PI * inv_h / cnt_f, out=df)
+
+            done = (np.abs(f) <= _KERNEL_SOLVER_TOL) | ((hi - lo) <= _KERNEL_SOLVER_TOL)
+            if done.all():
+                break
+
+            np.divide(f, df, out=q_next)
+            np.subtract(q, q_next, out=q_next)
+            in_bracket = (q_next > lo) & (q_next < hi) & np.isfinite(q_next)
+            mid = _HALF * (lo + hi)
+            np.copyto(mid, q_next, where=in_bracket)
+            np.copyto(q, mid, where=~done)
+
+        result[idx] = q
 
     return result
+
+
+def _pack_period_observations(
+    returns: pd.DataFrame,
+) -> tuple[list, np.ndarray, np.ndarray]:
+    """
+    Pack a (period, date) MultiIndex DataFrame into a 2D array of valid observations per
+    period and column (NaN-padded to the longest cell) together with the valid counts.
+    """
+    vals = returns.to_numpy(dtype=float)
+    n_cols = vals.shape[1]
+    period_codes, period_uniques = pd.factorize(
+        returns.index.get_level_values(0), sort=False
+    )
+    n_periods = len(period_uniques)
+    order = np.argsort(period_codes, kind="mergesort")
+    sorted_codes = period_codes[order]
+    p_starts = np.searchsorted(sorted_codes, np.arange(n_periods), side="left")
+    p_ends = np.searchsorted(sorted_codes, np.arange(n_periods), side="right")
+
+    total_cells = n_periods * n_cols
+    cell_counts = np.zeros(total_cells, dtype=np.int64)
+    vals_ordered = vals[order]
+    max_len = 0
+    for p_idx in range(n_periods):
+        s_row = int(p_starts[p_idx])
+        e_row = int(p_ends[p_idx])
+        if s_row == e_row or n_cols == 0:
+            continue
+        col_cnts = np.sum(~np.isnan(vals_ordered[s_row:e_row]), axis=0)
+        cell_counts[p_idx * n_cols : (p_idx + 1) * n_cols] = col_cnts
+        max_len = max(max_len, int(col_cnts.max()))
+
+    packed = np.full((total_cells, max_len), np.nan, dtype=np.float64)
+    if max_len > 0:
+        for p_idx in range(n_periods):
+            s_row = int(p_starts[p_idx])
+            e_row = int(p_ends[p_idx])
+            if s_row == e_row or n_cols == 0:
+                continue
+            sub = vals_ordered[s_row:e_row]
+            base = p_idx * n_cols
+            cnts = cell_counts[base : base + n_cols]
+            for col in range(n_cols):
+                c = int(cnts[col])
+                if c == 0:
+                    continue
+                col_vals = sub[:, col]
+                packed[base + col, :c] = col_vals[~np.isnan(col_vals)]
+
+    return list(period_uniques), packed, cell_counts
+
+
+def _unpack_period_series(
+    flat_vals: np.ndarray, n_periods: int, columns: pd.Index, periods: list
+) -> pd.DataFrame:
+    """Reshape flat period-by-column values back into a DataFrame indexed by period."""
+    mat = flat_vals.reshape(n_periods, len(columns))
+    return pd.DataFrame(mat, index=pd.Index(periods), columns=columns)
 
 
 def get_var_kernel(
@@ -347,9 +704,38 @@ def get_var_kernel(
     """
     validate_alpha(alpha)
 
-    return risk_model.apply_to_observations(
-        returns, lambda samples: get_var_kernel_samples(samples, alpha)
-    )
+    if isinstance(returns, pd.DataFrame):
+        if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
+            periods, packed, cell_counts = _pack_period_observations(returns)
+            flat = _var_kernel_ragged(packed, cell_counts, alpha)
+            return _unpack_period_series(flat, len(periods), returns.columns, periods)
+
+        n_cols = returns.shape[1]
+        out = np.full(n_cols, np.nan, dtype=np.float64)
+        if n_cols > 0:
+            vals = returns.to_numpy(dtype=float)
+            n_rows = vals.shape[0]
+            if n_rows >= _MIN_KERNEL_OBS:
+                valid_mask = ~np.isnan(vals)
+                counts = valid_mask.sum(axis=0)
+                complete = np.flatnonzero(counts == n_rows)
+                bw_factor = (4.0 / (3.0 * n_rows)) ** 0.2
+                for start in range(0, complete.size, _KERNEL_CHUNK_ROWS):
+                    idx = complete[start : start + _KERNEL_CHUNK_ROWS]
+                    blk = np.ascontiguousarray(vals[:, idx].T)
+                    bw = blk.std(axis=1, ddof=1) * bw_factor
+                    out[idx] = _var_kernel_solve_with_bw(blk, bw, alpha)
+                for col in np.flatnonzero(
+                    (counts >= _MIN_KERNEL_OBS) & (counts < n_rows)
+                ):
+                    col_vals = vals[valid_mask[:, col], col][None, :]
+                    out[col] = get_var_kernel_samples(col_vals, alpha)[0]
+        return pd.Series(out, index=returns.columns)
+
+    values = returns.dropna().to_numpy(dtype=float)
+    if len(values) < _MIN_KERNEL_OBS:
+        return np.nan
+    return float(get_var_kernel_samples(values[None, :], alpha)[0])
 
 
 def get_gpd_profile_log_likelihood(
@@ -572,14 +958,7 @@ def get_generalized_pareto_fit(
     ```
     """
     if isinstance(returns, pd.DataFrame):
-        return pd.DataFrame(
-            {
-                column: get_generalized_pareto_fit(
-                    returns[column], threshold_percentile, threshold
-                )
-                for column in returns.columns
-            }
-        )
+        return _fit_gpd_dataframe(returns, threshold_percentile, threshold)
 
     losses = -returns.dropna()
 
@@ -619,6 +998,327 @@ def get_generalized_pareto_fit(
         },
         name=returns.name,
     )
+
+
+def _fit_gpd_block(
+    u_sub: np.ndarray,
+    nu_sub: np.ndarray,
+    max_exc_sub: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Batched profile-likelihood GPD MLE across normalized excesses `u_sub = y / max(y)`
+    (zero-padded beyond each column's true exceedance count `nu_sub`): evaluates
+    `GPD_PROFILE_GRID` in L2-resident tiles, then refines each column's bracket with
+    safeguarded 3-point parabolic zoom and exact golden-section fallback to 1e-12.
+    """
+    n_fit = u_sub.shape[0]
+    grid = GPD_PROFILE_GRID
+    n_grid = len(grid)
+    nu_f = nu_sub.astype(np.float64)
+
+    ll_c = np.empty((n_fit, n_grid), dtype=np.float64)
+    for gs in range(0, n_grid, _GPD_GRID_CHUNK):
+        ge = min(gs + _GPD_GRID_CHUNK, n_grid)
+        tg = grid[gs:ge]
+        shape_g = (
+            np.log1p(tg[:, None, None] * u_sub[None, :, :]).sum(axis=2) / nu_f[None, :]
+        )
+        scale_g = shape_g / tg[:, None]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            ll_g = np.where(
+                (shape_g > -1.0) & (scale_g > 0.0),
+                -np.log(scale_g) - (1.0 + shape_g),
+                -np.inf,
+            )
+        ll_c[:, gs:ge] = ll_g.T
+
+    def eval_ll(t_vec: np.ndarray, mat: np.ndarray, nu: np.ndarray) -> np.ndarray:
+        sh = np.log1p(t_vec[:, None] * mat).sum(axis=1) / nu
+        sc = sh / t_vec
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return np.where(
+                (sh > -1.0) & (sc > 0.0),
+                -np.log(sc) - (1.0 + sh),
+                -np.inf,
+            )
+
+    best_idx = np.argmax(ll_c, axis=1)
+    row_ar = np.arange(n_fit)
+    best_t = grid[best_idx]
+    best_ll = ll_c[row_ar, best_idx]
+    a = grid[np.maximum(best_idx - 1, 0)]
+    b = grid[np.minimum(best_idx + 1, n_grid - 1)]
+    h = b - a
+
+    for _ in range(_GPD_PARABOLIC_ROUNDS):
+        if np.max(h) <= _GPD_REFINEMENT_TOL:
+            break
+        mid = _HALF * (a + b)
+        fa = eval_ll(a, u_sub, nu_f)
+        fm = eval_ll(mid, u_sub, nu_f)
+        fb = eval_ll(b, u_sub, nu_f)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            denom = fb - 2.0 * fm + fa
+            v = mid - _QUARTER * h * (fb - fa) / denom
+        valid_v = (denom < _PARABOLIC_DENOM_MIN) & np.isfinite(v) & (v > a) & (v < b)
+        v_safe = np.where(valid_v, v, mid)
+        fv = np.where(valid_v, eval_ll(v_safe, u_sub, nu_f), fm)
+        use_v = fv > fm
+        cand_t = np.where(use_v, v_safe, mid)
+        cand_ll = np.where(use_v, fv, fm)
+        imp = cand_ll > best_ll
+        best_t = np.where(imp, cand_t, best_t)
+        best_ll = np.where(imp, cand_ll, best_ll)
+        # Unimodal parabolic bracket update: if v is valid, narrow to [mid, b] (v > mid, fv >= fm),
+        # [a, v] (v > mid, fv < fm), [a, mid] (v < mid, fv >= fm), or [v, b] (v < mid, fv < fm).
+        v_right = v > mid
+        v_wins = fv >= fm
+        par_a = np.where(
+            v_right,
+            np.where(v_wins, mid, a),
+            np.where(v_wins, a, v),
+        )
+        par_b = np.where(
+            v_right,
+            np.where(v_wins, b, v),
+            np.where(v_wins, mid, b),
+        )
+        a_infeas = ~np.isfinite(fa)
+        b_infeas = ~np.isfinite(fb)
+        fb_wins = (fb >= fm) & (fb >= fa)
+        fa_wins = (fa >= fm) & (fa >= fb)
+        fb_a = np.where(
+            a_infeas,
+            np.where(fb_wins, mid, a),
+            np.where(fa_wins, a, np.where(fb_wins, mid, a + _QUARTER * h)),
+        )
+        fb_b = np.where(
+            a_infeas,
+            np.where(fb_wins, b, mid),
+            np.where(
+                b_infeas,
+                np.where(fa_wins, mid, b),
+                np.where(fa_wins, mid, np.where(fb_wins, b, b - _QUARTER * h)),
+            ),
+        )
+        a = np.where(valid_v, par_a, fb_a)
+        b = np.where(valid_v, par_b, fb_b)
+        h = b - a
+
+    active = np.flatnonzero(h > _GPD_REFINEMENT_TOL)
+    if active.size > 0:
+        u_act = u_sub[active]
+        nu_act = nu_f[active]
+        aa = a[active].copy()
+        bb = b[active].copy()
+        fa_act = eval_ll(aa, u_act, nu_act)
+        fb_act = eval_ll(bb, u_act, nu_act)
+        hh = bb - aa
+        cc = aa + (1.0 - _INV_PHI) * hh
+        dd = aa + _INV_PHI * hh
+        fcc = eval_ll(cc, u_act, nu_act)
+        fdd = eval_ll(dd, u_act, nu_act)
+        for _ in range(_GPD_GOLDEN_STEPS):
+            if np.max(hh) <= _GPD_REFINEMENT_TOL:
+                break
+            # When both interior points are -inf (infeasible), step toward the feasible endpoint.
+            left = np.where(
+                fcc == fdd,
+                np.isfinite(fa_act) & ~np.isfinite(fb_act),
+                fcc > fdd,
+            )
+            bb_n = np.where(left, dd, bb)
+            aa_n = np.where(left, aa, cc)
+            fb_act = np.where(left, fdd, fb_act)
+            fa_act = np.where(left, fa_act, fcc)
+            cc_n = np.where(left, aa_n + (1.0 - _INV_PHI) * (bb_n - aa_n), dd)
+            dd_n = np.where(left, cc, aa_n + _INV_PHI * (bb_n - aa_n))
+            ex_x = np.where(left, cc_n, dd_n)
+            ex_f = eval_ll(ex_x, u_act, nu_act)
+            fcc_n = np.where(left, ex_f, fdd)
+            fdd_n = np.where(left, fcc, ex_f)
+            aa, bb, cc, dd, fcc, fdd = aa_n, bb_n, cc_n, dd_n, fcc_n, fdd_n
+            hh = bb - aa
+        t_g = np.where(fcc >= fdd, cc, dd)
+        f_g = np.maximum(fcc, fdd)
+        imp = f_g > best_ll[active]
+        best_t[active] = np.where(imp, t_g, best_t[active])
+
+    sh_final = np.log1p(best_t[:, None] * u_sub).sum(axis=1) / nu_f
+    sc_final = sh_final / best_t * max_exc_sub
+    return sh_final, sc_final
+
+
+def _fit_gpd_dataframe(
+    returns: pd.DataFrame,
+    threshold_percentile: float = 0.90,
+    threshold: float | None = None,
+) -> pd.DataFrame:
+    """Vectorized batched Peak-over-Threshold GPD fit across all columns of a DataFrame."""
+    n_cols = len(returns.columns)
+    if n_cols == 0:
+        return pd.DataFrame(
+            np.nan,
+            index=_GPD_FIT_INDEX,
+            columns=returns.columns,
+            dtype=np.float64,
+        )
+
+    vals = returns.to_numpy(dtype=float)
+    n_rows = vals.shape[0]
+    losses = -vals
+    counts = np.sum(np.isfinite(losses), axis=0)
+
+    u = np.full(n_cols, np.nan, dtype=np.float64)
+    n_exc = np.zeros(n_cols, dtype=np.int64)
+    exc_prob = np.full(n_cols, np.nan, dtype=np.float64)
+    shapes = np.full(n_cols, np.nan, dtype=np.float64)
+    scales = np.full(n_cols, np.nan, dtype=np.float64)
+    shape_err = np.full(n_cols, np.nan, dtype=np.float64)
+    scale_err = np.full(n_cols, np.nan, dtype=np.float64)
+
+    for cs in range(0, n_cols, _GPD_COL_CHUNK):
+        ce = min(cs + _GPD_COL_CHUNK, n_cols)
+        blk = np.ascontiguousarray(losses[:, cs:ce].T)
+        b_size = ce - cs
+        cb = counts[cs:ce]
+        if not (cb > 0).any():
+            continue
+
+        fit_local_parts: list[np.ndarray] = []
+        u_sub_parts: list[np.ndarray] = []
+        nu_fit_parts: list[np.ndarray] = []
+        m_max_parts: list[np.ndarray] = []
+
+        if threshold is None and n_rows > 0:
+            complete = np.flatnonzero(cb == n_rows)
+            incomplete = np.flatnonzero((cb > 0) & (cb < n_rows))
+            if complete.size == b_size:
+                complete = None
+        else:
+            complete = np.empty(0, dtype=np.int64)
+            incomplete = np.flatnonzero(cb > 0)
+
+        if threshold is None and n_rows > 0 and (complete is None or complete.size > 0):
+            sub_blk = blk if complete is None else blk[complete]
+            pos = threshold_percentile * (n_rows - 1)
+            lo = int(np.floor(pos))
+            hi = int(np.ceil(pos))
+            sub_blk.partition(lo, axis=1)
+            if lo == hi:
+                ub = sub_blk[:, lo].copy()
+            else:
+                v_lo = sub_blk[:, lo]
+                v_hi = sub_blk[:, lo + 1 :].min(axis=1)
+                t = pos - lo
+                diff = v_hi - v_lo
+                ub = np.where(t < _HALF, v_lo + t * diff, v_hi - (1.0 - t) * diff)
+            tail_blk = sub_blk[:, lo + 1 :]
+            mask_ex = tail_blk > ub[:, None]
+            kb = mask_ex.sum(axis=1)
+            target_idx = np.arange(b_size) if complete is None else complete
+            u[cs + target_idx] = ub
+            n_exc[cs + target_idx] = kb
+            exc_prob[cs + target_idx] = kb / n_rows
+
+            fit_local = np.flatnonzero(kb >= MINIMUM_NUMBER_OF_EXCEEDANCES)
+            if fit_local.size > 0:
+                ex_sub = tail_blk[fit_local]
+                m_sub = mask_ex[fit_local]
+                ex_only = np.where(m_sub, ex_sub - ub[fit_local, None], 0.0)
+                m_max = ex_only.max(axis=1)
+                u_sub_c = ex_only / m_max[:, None]
+                fit_local_parts.append(target_idx[fit_local])
+                u_sub_parts.append(u_sub_c)
+                nu_fit_parts.append(kb[fit_local])
+                m_max_parts.append(m_max)
+
+        if incomplete.size > 0:
+            ex_list = []
+            inc_fit_list = []
+            max_list = []
+            for off in incomplete:
+                raw = blk[off]
+                col = raw[np.isfinite(raw)]
+                c = col.size
+                if threshold is not None:
+                    uj = float(threshold)
+                else:
+                    pos = threshold_percentile * (c - 1)
+                    lo = int(np.floor(pos))
+                    hi = int(np.ceil(pos))
+                    pcol = col.copy()
+                    pcol.partition(lo)
+                    if lo == hi:
+                        uj = float(pcol[lo])
+                    else:
+                        v_lo = float(pcol[lo])
+                        v_hi = float(pcol[lo + 1 :].min())
+                        t = pos - lo
+                        diff = v_hi - v_lo
+                        uj = v_lo + t * diff if t < _HALF else v_hi - (1.0 - t) * diff
+                ex = col[col > uj] - uj
+                k = len(ex)
+                u[cs + off] = uj
+                n_exc[cs + off] = k
+                exc_prob[cs + off] = k / c
+                if k >= MINIMUM_NUMBER_OF_EXCEEDANCES:
+                    ex_list.append(ex)
+                    inc_fit_list.append(int(off))
+                    max_list.append(float(ex.max()))
+            if inc_fit_list:
+                inc_fit_arr = np.asarray(inc_fit_list, dtype=np.int64)
+                inc_m_max = np.asarray(max_list, dtype=np.float64)
+                inc_nu = np.asarray([len(e) for e in ex_list], dtype=np.int64)
+                max_nu = int(inc_nu.max())
+                u_sub_i = np.zeros((inc_fit_arr.size, max_nu), dtype=np.float64)
+                for i, ex in enumerate(ex_list):
+                    u_sub_i[i, : len(ex)] = ex / inc_m_max[i]
+                fit_local_parts.append(inc_fit_arr)
+                u_sub_parts.append(u_sub_i)
+                nu_fit_parts.append(inc_nu)
+                m_max_parts.append(inc_m_max)
+
+        if not fit_local_parts:
+            continue
+
+        fit_local = np.concatenate(fit_local_parts)
+        nu_fit = np.concatenate(nu_fit_parts)
+        m_max_all = np.concatenate(m_max_parts)
+        max_nu_all = max(p.shape[1] for p in u_sub_parts)
+        if all(p.shape[1] == max_nu_all for p in u_sub_parts):
+            u_sub_all = np.vstack(u_sub_parts)
+        else:
+            u_sub_all = np.zeros((fit_local.size, max_nu_all), dtype=np.float64)
+            row_off = 0
+            for part in u_sub_parts:
+                u_sub_all[row_off : row_off + part.shape[0], : part.shape[1]] = part
+                row_off += part.shape[0]
+
+        sh_b, sc_b = _fit_gpd_block(u_sub_all, nu_fit, m_max_all)
+        valid_se = sh_b > MINIMUM_GPD_STANDARD_ERROR_SHAPE
+        shapes[cs + fit_local] = sh_b
+        scales[cs + fit_local] = sc_b
+        shape_err[cs + fit_local] = np.where(
+            valid_se, (1.0 + sh_b) / np.sqrt(nu_fit), np.nan
+        )
+        scale_err[cs + fit_local] = np.where(
+            valid_se, sc_b * np.sqrt(2.0 * (1.0 + sh_b) / nu_fit), np.nan
+        )
+
+    return pd.DataFrame(
+        {
+            "Threshold": u,
+            "Exceedances": n_exc.astype(np.float64),
+            "Exceedance Probability": exc_prob,
+            "Shape (xi)": shapes,
+            "Scale (beta)": scales,
+            "Shape Standard Error": shape_err,
+            "Scale Standard Error": scale_err,
+        },
+        index=returns.columns,
+        columns=_GPD_FIT_INDEX,
+    ).T
 
 
 def fit_gpd_tail(
@@ -881,13 +1581,20 @@ def get_tail_share(returns: pd.DataFrame, threshold: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray: The share per column, NaN for a column without losses or threshold.
     """
-    shares = []
-    for position, column in enumerate(returns.columns):
-        losses = -returns[column].dropna().to_numpy(dtype=float)
-        below = losses[losses <= threshold[position]]
-        shares.append(np.mean(losses >= below.max()) if below.size else np.nan)
-
-    return np.asarray(shares, dtype=float)
+    n_cols = len(returns.columns)
+    if n_cols == 0:
+        return np.empty(0, dtype=float)
+    losses = -returns.to_numpy(dtype=float)
+    thresh = np.asarray(threshold, dtype=float)
+    has_below = np.any(losses <= thresh[None, :], axis=0)
+    below_max = np.max(np.where(losses <= thresh[None, :], losses, -np.inf), axis=0)
+    valid_counts = np.sum(~np.isnan(losses), axis=0)
+    at_or_above = np.sum(losses >= below_max[None, :], axis=0)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        shares = np.where(
+            has_below & (valid_counts > 0), at_or_above / valid_counts, np.nan
+        )
+    return shares.astype(float)
 
 
 def validate_evt_alpha(

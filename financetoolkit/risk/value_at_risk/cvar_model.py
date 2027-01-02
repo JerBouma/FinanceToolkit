@@ -2,7 +2,9 @@
 
 import numpy as np
 import pandas as pd
+from numpy.lib.stride_tricks import sliding_window_view
 from scipy import stats
+from scipy.special import ndtr
 
 from financetoolkit.helpers import concat_periods
 from financetoolkit.risk import risk_model
@@ -21,6 +23,59 @@ ALPHA_CONSTRAINT = 0.5
 
 # Two levels when a 'within period' index nests days inside a period (2020Q1).
 MULTI_PERIOD_INDEX_LEVELS = 2
+
+# L2-resident chunk size and constants for rolling historical CVaR and kernel CVaR.
+_CVAR_WINDOW_CHUNK = 256
+_INV_SQRT_2PI = 1.0 / np.sqrt(2.0 * np.pi)
+_HALF = 0.5
+_MIN_KERNEL_OBS = risk_model.MINIMUM_QUANTILE_OBSERVATIONS
+
+
+def _cvar_tail_mean_from_partitioned(
+    partitioned: np.ndarray, alpha: float
+) -> np.ndarray:
+    """
+    Exact mean of elements `<= linear_percentile(row, alpha * 100)` for every row of
+    `partitioned`, already partitioned in-place at `hi = ceil(alpha * (W - 1))`.
+    """
+    if alpha <= 0.0:
+        return partitioned.min(axis=1)
+    if alpha >= 1.0:
+        return partitioned.mean(axis=1)
+
+    window = partitioned.shape[1]
+    pos = alpha * (window - 1)
+    lo = int(np.floor(pos))
+    hi = int(np.ceil(pos))
+    frac = pos - lo
+
+    s_lo = partitioned[:, lo] if lo == hi else partitioned[:, :hi].max(axis=1)
+    s_hi = partitioned[:, hi]
+    diff = s_hi - s_lo
+    # Match NumPy's _lerp exactly so ties at 1-ULP boundaries agree with np.percentile.
+    dar = np.where(frac >= _HALF, s_hi - diff * (1.0 - frac), s_lo + diff * frac)
+
+    # When s_lo <= dar < s_hi, the tail is exactly the first lo + 1 partitioned entries.
+    strict = (dar >= s_lo) & (dar < s_hi)
+    if strict.all():
+        return (
+            partitioned[:, : lo + 1].sum(axis=1) / (lo + 1)
+            if lo < hi
+            else partitioned[:, 0].copy()
+        )
+
+    result = (
+        partitioned[:, : lo + 1].sum(axis=1) / (lo + 1)
+        if lo < hi
+        else partitioned[:, 0].copy()
+    )
+    for tie in np.flatnonzero(~strict):
+        row = partitioned[tie]
+        mask = row <= dar[tie]
+        count = int(mask.sum())
+        result[tie] = row[mask].sum() / count if count > 0 else np.nan
+
+    return result
 
 
 @by_own_trading_days(rolling_only=True)
@@ -60,16 +115,68 @@ def get_cvar_historic(
     """
     validate_window("window", window, 1)
     if window is not None:
+        columns = 1 if returns.ndim == 1 else returns.shape[1]
+        values = returns.to_numpy(dtype=float).reshape(len(returns), columns)
+        rolling_values = np.full(values.shape, np.nan)
+        n_rows = len(returns)
 
-        def _cvar(windows):
-            value_at_risk = np.percentile(windows, alpha * 100, axis=1, keepdims=True)
+        if n_rows >= window and columns > 0:
+            n_windows = n_rows - window + 1
+            chunk = _CVAR_WINDOW_CHUNK
+            m_max = min(chunk, n_windows)
+            w_buf = np.empty((m_max, window), dtype=np.float64)
+            complete_buf = np.empty(m_max, dtype=bool)
+            count_buf = np.empty(m_max, dtype=np.int64)
+            nan_mask = np.isnan(values)
+            valid_prefix = np.zeros((columns, n_rows + 1), dtype=np.int64)
+            if columns == 1:
+                np.cumsum(~nan_mask[:, 0], out=valid_prefix[0, 1:])
+            else:
+                np.cumsum(~nan_mask, axis=0, out=valid_prefix[:, 1:].T)
 
-            # The value at the percentile is always in the tail, so no window has an empty one.
-            return np.nanmean(
-                np.where(windows <= value_at_risk, windows, np.nan), axis=1
+            for column in range(columns):
+                vp = valid_prefix[column]
+                if vp[-1] < window:
+                    continue
+                cvals = values[:, column]
+                for start in range(0, n_windows, chunk):
+                    end = min(start + chunk, n_windows)
+                    m = end - start
+                    counts = count_buf[:m]
+                    np.subtract(
+                        vp[start + window : end + window],
+                        vp[start:end],
+                        out=counts,
+                    )
+                    complete = complete_buf[:m]
+                    np.equal(counts, window, out=complete)
+                    if not complete.any():
+                        continue
+
+                    win = sliding_window_view(cvals[start : end + window - 1], window)
+                    w = w_buf[:m]
+                    np.copyto(w, win)
+                    if 0.0 < alpha < 1.0:
+                        hi = int(np.ceil(alpha * (window - 1)))
+                        if hi > 0:
+                            w.partition(hi, axis=1)
+                    res = _cvar_tail_mean_from_partitioned(w, alpha)
+                    target = rolling_values[
+                        window - 1 + start : window - 1 + end, column
+                    ]
+                    if complete.all():
+                        target[:] = res
+                    else:
+                        target[complete] = res[complete]
+
+        if isinstance(returns, pd.Series):
+            return pd.Series(
+                rolling_values[:, 0], index=returns.index, name=returns.name
             )
 
-        return risk_model.apply_to_stacked_windows(returns, window, _cvar)
+        return pd.DataFrame(
+            rolling_values, index=returns.index, columns=returns.columns
+        )
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
@@ -154,6 +261,105 @@ def get_cvar_gaussian(
     return returns.std(ddof=1) * -stats.norm.pdf(za) / alpha + returns.mean()
 
 
+def _cvar_kernel_ragged(
+    samples: np.ndarray, counts: np.ndarray, alpha: float
+) -> np.ndarray:
+    """Batched kernel CVaR over NaN-padded per-(period, column) observations."""
+    n_rows, max_cols = samples.shape
+    out = np.full(n_rows, np.nan, dtype=np.float64)
+    if n_rows == 0 or max_cols == 0:
+        return out
+
+    value_at_risk = var_model._var_kernel_ragged(samples, counts, alpha)
+    valid_mask = np.arange(max_cols)[None, :] < counts[:, None]
+    safe_counts = np.where(counts > 0, counts, 1).astype(np.float64)
+    vals_zero = np.where(valid_mask, samples, 0.0)
+    means = vals_zero.sum(axis=1) / safe_counts
+    diffs = np.where(valid_mask, samples - means[:, None], 0.0)
+    variances = (diffs * diffs).sum(axis=1) / np.where(counts > 1, counts - 1, 1)
+    stds = np.sqrt(np.maximum(variances, 0.0))
+
+    row_min = np.where(valid_mask, samples, np.inf).min(axis=1)
+    row_max = np.where(valid_mask, samples, -np.inf).max(axis=1)
+    constant = (counts >= _MIN_KERNEL_OBS) & (row_max == row_min)
+    out[constant] = row_min[constant]
+
+    active = np.flatnonzero(
+        (counts >= _MIN_KERNEL_OBS) & (stds > 0.0) & np.isfinite(value_at_risk)
+    )
+    if active.size == 0:
+        return out
+
+    bandwidth = stds[active] * ((4.0 / (3.0 * safe_counts[active])) ** 0.2)
+    chunk = var_model._KERNEL_CHUNK_ROWS
+    m_max = min(chunk, active.size)
+    z_buf = np.empty((m_max, max_cols), dtype=np.float64)
+    e_buf = np.empty((m_max, max_cols), dtype=np.float64)
+    pmask_buf = np.empty((m_max, max_cols), dtype=bool)
+    inv_alpha = 1.0 / alpha
+
+    for start in range(0, active.size, chunk):
+        idx = active[start : start + chunk]
+        m = len(idx)
+        z = z_buf[:m]
+        e = e_buf[:m]
+        pmask = pmask_buf[:m]
+        np.logical_not(valid_mask[idx], out=pmask)
+        sp = bandwidth[start : start + m, None]
+        vals = np.where(valid_mask[idx], samples[idx], 0.0)
+        np.subtract(value_at_risk[idx, None], vals, out=z)
+        np.divide(z, sp, out=z)
+        ndtr(z, out=e)
+        np.multiply(e, vals, out=e)
+        np.putmask(e, pmask, 0.0)
+        np.multiply(z, z, out=z)
+        np.multiply(z, -_HALF, out=z)
+        np.exp(z, out=z)
+        np.multiply(z, sp * _INV_SQRT_2PI, out=z)
+        np.putmask(z, pmask, 0.0)
+        np.subtract(e, z, out=e)
+        out[idx] = (e.sum(axis=1) / safe_counts[idx]) * inv_alpha
+
+    return out
+
+
+def _cvar_kernel_from_var_and_bw(
+    samples: np.ndarray,
+    value_at_risk: np.ndarray,
+    bandwidth: np.ndarray,
+    alpha: float,
+) -> np.ndarray:
+    """Evaluate closed-form Gaussian kernel CVaR in L2-resident chunks from VaR and bandwidth."""
+    spread = np.where(bandwidth > 0, bandwidth, 1.0)
+    n_rows, n_cols = samples.shape
+    out = np.empty(n_rows, dtype=np.float64)
+    chunk = var_model._KERNEL_CHUNK_ROWS
+    m_max = min(chunk, n_rows)
+    z_buf = np.empty((m_max, n_cols), dtype=np.float64)
+    e_buf = np.empty((m_max, n_cols), dtype=np.float64)
+    inv_alpha = 1.0 / alpha
+
+    for start in range(0, n_rows, chunk):
+        end = min(start + chunk, n_rows)
+        m = end - start
+        z = z_buf[:m]
+        e = e_buf[:m]
+        sp = spread[start:end, None]
+        np.subtract(value_at_risk[start:end, None], samples[start:end], out=z)
+        np.divide(z, sp, out=z)
+        ndtr(z, out=e)
+        np.multiply(e, samples[start:end], out=e)
+        np.multiply(z, z, out=z)
+        np.multiply(z, -_HALF, out=z)
+        np.exp(z, out=z)
+        np.multiply(z, sp * _INV_SQRT_2PI, out=z)
+        np.subtract(e, z, out=e)
+        np.mean(e, axis=1, out=out[start:end])
+
+    out *= inv_alpha
+    return np.where(bandwidth > 0, out, samples[:, 0])
+
+
 def get_cvar_kernel(
     returns: pd.Series | pd.DataFrame, alpha: float
 ) -> pd.Series | pd.DataFrame | float:
@@ -188,20 +394,47 @@ def get_cvar_kernel(
     """
     validate_alpha(alpha)
 
-    def kernel_cvar(samples: np.ndarray) -> np.ndarray:
-        value_at_risk = var_model.get_var_kernel_samples(samples, alpha)[:, np.newaxis]
-        bandwidth = var_model.get_kernel_bandwidth(samples)[:, np.newaxis]
-        # A sample of equal returns has no spread to smooth: its CVaR is that return.
-        spread = np.where(bandwidth > 0, bandwidth, 1.0)
-        standardized = (value_at_risk - samples) / spread
-        tail = (
-            samples * stats.norm.cdf(standardized)
-            - spread * stats.norm.pdf(standardized)
-        ).mean(axis=1) / alpha
+    if isinstance(returns, pd.DataFrame):
+        if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
+            periods, packed, cell_counts = var_model._pack_period_observations(returns)
+            flat = _cvar_kernel_ragged(packed, cell_counts, alpha)
+            return var_model._unpack_period_series(
+                flat, len(periods), returns.columns, periods
+            )
 
-        return np.where(bandwidth[:, 0] > 0, tail, samples[:, 0])
+        n_cols = returns.shape[1]
+        out = np.full(n_cols, np.nan, dtype=np.float64)
+        chunk = var_model._KERNEL_CHUNK_ROWS
+        if n_cols > 0:
+            vals = returns.to_numpy(dtype=float)
+            n_rows = vals.shape[0]
+            if n_rows >= _MIN_KERNEL_OBS:
+                valid_mask = ~np.isnan(vals)
+                counts = valid_mask.sum(axis=0)
+                complete = np.flatnonzero(counts == n_rows)
+                bw_factor = (4.0 / (3.0 * n_rows)) ** 0.2
+                for start in range(0, complete.size, chunk):
+                    idx = complete[start : start + chunk]
+                    blk = np.ascontiguousarray(vals[:, idx].T)
+                    bw = blk.std(axis=1, ddof=1) * bw_factor
+                    vk = var_model._var_kernel_solve_with_bw(blk, bw, alpha)
+                    out[idx] = _cvar_kernel_from_var_and_bw(blk, vk, bw, alpha)
+                for col in np.flatnonzero(
+                    (counts >= _MIN_KERNEL_OBS) & (counts < n_rows)
+                ):
+                    row = vals[valid_mask[:, col], col][None, :]
+                    bw = var_model.get_kernel_bandwidth(row)
+                    vk = var_model._var_kernel_solve_with_bw(row, bw, alpha)
+                    out[col] = _cvar_kernel_from_var_and_bw(row, vk, bw, alpha)[0]
+        return pd.Series(out, index=returns.columns)
 
-    return risk_model.apply_to_observations(returns, kernel_cvar)
+    values = returns.dropna().to_numpy(dtype=float)
+    if len(values) < _MIN_KERNEL_OBS:
+        return np.nan
+    row = values[None, :]
+    bw = var_model.get_kernel_bandwidth(row)
+    vk = var_model._var_kernel_solve_with_bw(row, bw, alpha)
+    return float(_cvar_kernel_from_var_and_bw(row, vk, bw, alpha)[0])
 
 
 def get_weighted_cvar(

@@ -621,3 +621,55 @@ def test_cornish_fisher_cvar_of_the_toolkit_is_performance_analytics_modified_es
     for ticker in returns.columns:
         reference = _performance_analytics_modified_es(returns[ticker].dropna(), 0.05)
         assert abs(result[ticker] - reference) < 1e-3
+
+
+def test_rolling_cvar_historic_and_within_period_kernel_cvar_match_references():
+    rng = np.random.default_rng(91)
+    # 300 rows spans >1 internal chunk; test ties, NaNs, and boundary alphas.
+    dates = pd.bdate_range("2023-01-02", periods=300)
+    df = pd.DataFrame(
+        {
+            "A": rng.standard_t(5, 300) * 0.01,
+            "Tied": np.where(np.arange(300) % 7 == 0, -0.0301, 0.0),
+            "Late": np.concatenate([np.full(10, np.nan), rng.normal(0.0, 0.015, 290)]),
+        },
+        index=dates,
+    )
+
+    for alpha, window in [(0.05, 60), (0.25, 5), (0.0, 8), (1.0, 8)]:
+        got = cvar_model.get_cvar_historic(df, alpha=alpha, window=window)
+        for col in df.columns:
+            s = df[col]
+            expected = pd.Series(np.nan, index=dates)
+            for end in range(window - 1, len(s)):
+                sl = s.iloc[end - window + 1 : end + 1]
+                if sl.notna().all():
+                    expected.iloc[end] = cvar_model.get_cvar_historic(sl, alpha=alpha)
+            np.testing.assert_allclose(
+                got[col].to_numpy(),
+                expected.to_numpy(),
+                rtol=1e-12,
+                atol=1e-12,
+                equal_nan=True,
+            )
+
+    # Within-period kernel CVaR matches per-period kernel CVaR.
+    within = pd.concat({"Q1": df.iloc[:150], "Q2": df.iloc[150:]})
+    within.index = pd.MultiIndex.from_arrays(
+        [within.index.get_level_values(0), np.arange(len(within))]
+    )
+    got_ck = cvar_model.get_cvar_kernel(within, alpha=0.05)
+    np.testing.assert_allclose(
+        got_ck.loc["Q1"].to_numpy(),
+        cvar_model.get_cvar_kernel(df.iloc[:150], alpha=0.05).to_numpy(),
+        rtol=1e-12,
+        atol=1e-12,
+        equal_nan=True,
+    )
+    np.testing.assert_allclose(
+        got_ck.loc["Q2"].to_numpy(),
+        cvar_model.get_cvar_kernel(df.iloc[150:], alpha=0.05).to_numpy(),
+        rtol=1e-12,
+        atol=1e-12,
+        equal_nan=True,
+    )

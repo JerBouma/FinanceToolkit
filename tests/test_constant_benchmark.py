@@ -191,3 +191,14 @@ def test_r_squared_rolling_requires_three_observations_and_stays_bounded_by_one(
     assert (valid >= 0.0).all().all()
     assert (valid <= 1.0).all().all()
     np.testing.assert_allclose(valid.to_numpy(), 1.0, atol=1e-12)
+
+
+@pytest.mark.parametrize("window", [2, 5])
+def test_rolling_r_squared_of_one_asset_is_a_series(window):
+    benchmark = ASSETS["B"]
+    result = performance_model.get_r_squared(ASSETS["A"], benchmark, window=window)
+    frame = performance_model.get_r_squared(ASSETS[["A"]], benchmark, window=window)
+
+    assert isinstance(result, pd.Series)
+    pd.testing.assert_series_equal(result, frame["A"], check_names=False)
+    assert result.notna().any() == (window >= 3)

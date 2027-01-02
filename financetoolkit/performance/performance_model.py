@@ -838,8 +838,8 @@ def get_frazzini_pedersen_beta(
             volatility_window, min_periods=minimum_volatility_observations
         ).std()
         # Overlapping three-day returns: the sum of every three consecutive daily log returns.
-        asset_overlap = asset_log.rolling(3).sum()  # noqa: PLR2004
-        benchmark_overlap = benchmark_log.rolling(3).sum()  # noqa: PLR2004
+        asset_overlap = asset_log.rolling(3).sum()
+        benchmark_overlap = benchmark_log.rolling(3).sum()
         correlation = asset_overlap.rolling(
             correlation_window, min_periods=minimum_correlation_observations
         ).corr(benchmark_overlap)
@@ -7313,15 +7313,16 @@ def get_r_squared(
     asset, benchmark = frame.where(both), benchmark.where(both)
 
     if window is not None:
-        if window < MINIMUM_REGRESSION_WINDOW:
-            return pd.DataFrame(
-                np.nan, index=frame.index, columns=frame.columns, dtype=np.float64
-            )
         valid = _rolling_has_variation(asset, window) & _rolling_has_variation(
             benchmark, window
         )
         correlation = drop_non_finite(asset.rolling(window).corr(benchmark))
-        return (correlation**2).where(valid).clip(upper=1.0)
+        r_squared = (
+            (correlation**2)
+            .where(valid & (window >= MINIMUM_REGRESSION_WINDOW))
+            .clip(upper=1.0)
+        )
+        return r_squared if isinstance(returns, pd.DataFrame) else r_squared.iloc[:, 0]
 
     within_period = frame.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
     groups = frame.index.get_level_values(0) if within_period else np.zeros(len(frame))

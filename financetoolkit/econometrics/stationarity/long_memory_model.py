@@ -141,7 +141,8 @@ def get_long_memory_test(
 
     if method == "modified_rescaled_range":
         if lags is not None and lags >= count:
-            raise InvalidArgumentError(
+            # A ValueError, as it depends on the series: another asset can have enough observations.
+            raise ValueError(
                 f"lags must be less than the number of observations ({count}), "
                 f"not {lags}."
             )

@@ -2403,6 +2403,27 @@ def test_get_long_memory_test(recorder, econometrics_module):
     )
 
 
+def test_long_memory_leaves_out_an_asset_with_fewer_observations_than_lags(caplog):
+    from financetoolkit.econometrics.econometrics_controller import Econometrics
+
+    index = pd.period_range("2023-01-02", periods=400, freq="D")
+    returns = pd.DataFrame(
+        np.random.default_rng(0).normal(0, 0.01, (400, 2)),
+        index=index,
+        columns=["OLD", "NEW"],
+    )
+    returns.loc[index[:340], "NEW"] = np.nan
+    econometrics = Econometrics(data=returns, changes=None)
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        result = econometrics.get_long_memory_test(
+            method="modified_rescaled_range", lags=70
+        )
+
+    assert list(result.columns) == ["OLD"]
+    assert "No long memory test for NEW" in caplog.text
+
+
 def test_the_new_time_series_methods_refuse_an_unknown_method(econometrics_module):
     for method_name in [
         "get_exponential_smoothing_forecast",
